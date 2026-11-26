@@ -33,6 +33,30 @@ pub struct TranscribeOptions {
     /// For a progress bar; the values can step back a little where a window
     /// re-hears a sentence the one before it cut.
     pub on_heard: Option<OnHeard>,
+    /// Told each window's lines as soon as the window is done, in seconds
+    /// into the source's audio: the same lines [`Transcribe::segments`]
+    /// collects at the end, so a caller can show them as they are written.
+    /// A window's lines are final; the next window starts after them.
+    pub on_segments: Option<OnSegments>,
+}
+
+/// A [`TranscribeOptions::on_segments`] callback.
+#[derive(Clone)]
+pub struct OnSegments(pub Arc<SegmentsFn>);
+
+/// What an [`OnSegments`] calls.
+pub type SegmentsFn = dyn Fn(&[Segment]) + Send + Sync;
+
+impl OnSegments {
+    pub fn new(f: impl Fn(&[Segment]) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(f))
+    }
+}
+
+impl std::fmt::Debug for OnSegments {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnSegments(..)")
+    }
 }
 
 /// A [`TranscribeOptions::on_heard`] callback.
@@ -60,6 +84,7 @@ impl Default for TranscribeOptions {
             no_speech_threshold: 0.6,
             logprob_threshold: -1.0,
             on_heard: None,
+            on_segments: None,
         }
     }
 }
@@ -285,6 +310,19 @@ impl DecodedAudioHook for Transcribe {
             let piece = stream.samples[..n].to_vec();
             let (found, used) = self.window(&piece, final_piece, &mut stream)?;
             decoded = true;
+            if let Some(on_segments) = &self.options.on_segments
+                && !found.is_empty()
+            {
+                let written: Vec<Segment> = found
+                    .iter()
+                    .map(|s| Segment {
+                        start: stream.start + s.start,
+                        end: stream.start + s.end,
+                        text: s.text.clone(),
+                    })
+                    .collect();
+                (on_segments.0)(&written);
+            }
             segments.extend(
                 found
                     .iter()
