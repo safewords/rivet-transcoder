@@ -208,6 +208,21 @@ impl Engine {
         task: Task,
         heard: &mut dyn FnMut(f64),
     ) -> Result<WindowResult> {
+        self.transcribe_window_with(samples, language, task, heard, &mut |_| {})
+    }
+
+    /// [`transcribe_window`](Self::transcribe_window), and `words` is told
+    /// the window's text so far (timestamps left out) each time the model
+    /// writes another piece of a word: what it has written, not yet what
+    /// the window keeps.
+    pub fn transcribe_window_with(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+        task: Task,
+        heard: &mut dyn FnMut(f64),
+        words: &mut dyn FnMut(&str),
+    ) -> Result<WindowResult> {
         let features = self.encode(samples)?;
         let language = match language {
             Some(l) => l.to_string(),
@@ -241,6 +256,11 @@ impl Engine {
             tokens.push(next);
             if self.tokens.is_timestamp(next) {
                 heard(self.tokens.seconds(next).min(window_seconds));
+            } else if next < self.tokens.eot {
+                // Every special token follows `<|endoftext|>`; this one is
+                // text. The whole prefix is decoded again, because a word's
+                // bytes can be split across tokens (UTF-8 mid-character).
+                words(&self.tokens.decode(&tokens[prompt.len()..]));
             }
             if next == self.tokens.eot || self.decoder.room() == 0 {
                 break;

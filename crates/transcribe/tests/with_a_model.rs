@@ -7,7 +7,9 @@
 
 use std::sync::Arc;
 
-use rivet_transcribe::{OnHeard, SpeechModel, Transcribe, TranscribeOptions, transcribe};
+use rivet_transcribe::{
+    OnHeard, OnWords, SpeechModel, Transcribe, TranscribeOptions, Words, transcribe,
+};
 
 #[test]
 fn transcribes_speech_with_real_weights() {
@@ -19,6 +21,7 @@ fn transcribes_speech_with_real_weights() {
         return;
     };
     let heard = Arc::new(std::sync::Mutex::new(Vec::<f64>::new()));
+    let words = Arc::new(std::sync::Mutex::new(Vec::<Words>::new()));
     let t = Arc::new(
         Transcribe::load(
             &SpeechModel::new(&model, "test"),
@@ -26,6 +29,10 @@ fn transcribes_speech_with_real_weights() {
                 on_heard: Some(OnHeard::new({
                     let heard = Arc::clone(&heard);
                     move |s| heard.lock().unwrap().push(s)
+                })),
+                on_words: Some(OnWords::new({
+                    let words = Arc::clone(&words);
+                    move |w| words.lock().unwrap().push(w.clone())
                 })),
                 ..TranscribeOptions::default()
             },
@@ -65,6 +72,17 @@ fn transcribes_speech_with_real_weights() {
         heard.iter().all(|s| *s >= 0.0 && *s <= end + 31.0),
         "{heard:?}"
     );
+    // Words were told as they were written: more calls than lines, each
+    // window's text growing, and every window settled at its end.
+    let words = words.lock().unwrap().clone();
+    eprintln!("on_words: {} calls", words.len());
+    assert!(words.len() > out.segments.len(), "{} calls", words.len());
+    assert!(words.last().is_some_and(|w| w.done && w.text.is_empty()));
+    for pair in words.windows(2) {
+        if !pair[0].done && !pair[1].done && pair[0].start == pair[1].start {
+            assert!(pair[1].text.len() >= pair[0].text.len(), "{pair:?}");
+        }
+    }
     if let Ok(expect) = std::env::var("RIVET_WHISPER_EXPECT") {
         assert!(
             text.contains(&expect.to_lowercase()),

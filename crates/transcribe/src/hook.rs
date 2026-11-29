@@ -38,6 +38,42 @@ pub struct TranscribeOptions {
     /// collects at the end, so a caller can show them as they are written.
     /// A window's lines are final; the next window starts after them.
     pub on_segments: Option<OnSegments>,
+    /// Told the words the model is writing, as it writes them: a window's
+    /// text so far, many times a second, for a caller that shows speech
+    /// turning into text live. **Tentative**: the window may yet be judged
+    /// to hold no speech, or keep only the sentences it finished (the rest
+    /// is heard again by the next window). Each window ends with a call
+    /// whose [`Words::done`] is set and whose text is empty; what the window
+    /// kept arrives through `on_segments` just before it.
+    pub on_words: Option<OnWords>,
+}
+
+/// What an [`OnWords`] is told.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Words {
+    /// Where the window being written starts, in seconds into the source's
+    /// audio.
+    pub start: f64,
+    /// The window's text so far.
+    pub text: String,
+    /// The window is finished: forget its tentative text.
+    pub done: bool,
+}
+
+/// A [`TranscribeOptions::on_words`] callback.
+#[derive(Clone)]
+pub struct OnWords(pub Arc<dyn Fn(&Words) + Send + Sync>);
+
+impl OnWords {
+    pub fn new(f: impl Fn(&Words) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(f))
+    }
+}
+
+impl std::fmt::Debug for OnWords {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnWords(..)")
+    }
 }
 
 /// A [`TranscribeOptions::on_segments`] callback.
@@ -85,6 +121,7 @@ impl Default for TranscribeOptions {
             logprob_threshold: -1.0,
             on_heard: None,
             on_segments: None,
+            on_words: None,
         }
     }
 }
@@ -226,11 +263,21 @@ impl Transcribe {
             .language
             .clone()
             .or_else(|| stream.language.clone());
-        let result = engine.transcribe_window(
+        let mut written = |text: &str| {
+            if let Some(on_words) = &self.options.on_words {
+                (on_words.0)(&Words {
+                    start: base,
+                    text: text.to_string(),
+                    done: false,
+                });
+            }
+        };
+        let result = engine.transcribe_window_with(
             &heard,
             language.as_deref(),
             self.options.task,
             &mut heard_to,
+            &mut written,
         )?;
         drop(engine);
         stream
@@ -328,6 +375,13 @@ impl DecodedAudioHook for Transcribe {
                     .iter()
                     .map(|s| json!([stream.start + s.start, stream.start + s.end, s.text])),
             );
+            if let Some(on_words) = &self.options.on_words {
+                (on_words.0)(&Words {
+                    start: stream.start,
+                    text: String::new(),
+                    done: true,
+                });
+            }
             let used = ((used * 16_000.0).round() as usize).clamp(1, n);
             stream.samples.drain(..used);
             stream.start += used as f64 / 16_000.0;

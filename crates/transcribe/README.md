@@ -57,6 +57,14 @@ audio the model has heard, in seconds, as it writes: at each timestamp it
 emits (the end of a line, every few seconds of speech) and at the end of every
 window, rather than only once per 30-second window.
 
+For live captions, `TranscribeOptions::on_words` is told the words as the
+model writes them: the current window's text so far, after every token. It is
+tentative, because the window may still be judged speechless or keep only the
+sentences it finished. Each window ends with a call whose `done` is set and
+whose text is empty, just after `on_segments` has been told what the window
+kept. Show the settled lines from `on_segments`, then the latest `on_words`
+text after them.
+
 From the command line:
 
 ```sh
