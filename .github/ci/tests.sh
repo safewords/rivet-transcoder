@@ -93,7 +93,7 @@ group_codec_tests() {
   # The same through OpenCL and the kernels' SPIR-V, on Intel's OpenCL for
   # CPUs. It compiles the kernels first, which takes it a while.
   if [ "$NO_RUN" != 1 ]; then
-    .github/ci/deps.sh ocl-icd-libopencl1
+    .github/ci/deps.sh ocl-icd-libopencl1 clinfo strace
     OPENCL=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
     OCL_ICD_VENDORS=$OPENCL/vendors
     LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
