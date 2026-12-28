@@ -524,8 +524,8 @@ the work is the symbols. A picture's intra blocks wait for each other, which
 costs the card hundreds of short launches; a stream of intra pictures gains
 least. That is why the tier stays off unless asked for.
 
-**What has been checked.** On a GTX 1080 (Pascal), an RTX 2060 SUPER (Turing)
-and an RTX 5060 (Blackwell), every frame is compared with the software
+**What has been checked.** On a GTX 1080 (Pascal), an RTX 2060 SUPER (Turing),
+an RTX 3070 (Ampere) and an RTX 5060 (Blackwell), every frame is compared with the software
 decoders':
 
 - `tests/cuda_decode.rs`: a stream of each format NVDEC tends to refuse, and any

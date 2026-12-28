@@ -870,8 +870,11 @@ So a card is four to eight times as fast as the default, and **its files are
 larger**: about a seventh for H.264 and H.265 and a quarter for AV1. An RTX 5060,
 on a busy host, did 80 to 103 (H.264), 75 to 110 (H.265) and 37 to 43 (AV1)
 frames a second at 1280x720, and about 50 at 1920x1080 for the first two. It is
-one animated film: no camera footage was measured. NVENC could not be opened
-where this was measured; where a card has it for the codec, it is what to use.
+one animated film: no camera footage was measured. **Where NVENC takes the codec it is about
+three times as fast**, which is why it goes first: 2410 frames at 1280x720 on one
+RTX 3070, NVDEC before both, took 6.7 s against 20.2 s for H.264 and 9.0 s
+against 24.8 s for H.265 (whole jobs; sizes were not compared). For AV1 that card
+has no NVENC, and its CUDA cores took 50.9 s.
 AV1 has no palettes and no intra block copy here, which makes screen recordings
 many times larger than the software encoder's.
 
@@ -904,8 +907,8 @@ that return altered data, give an error or a stream. `tests/cuda_encode.rs`
 runs the three through rivet with the kernels on the CPU. On a card it demands
 the same packets, byte for byte (the PTX rounds each `f32` operation by itself,
 so there is no room to differ), and prints the speed beside the software
-encoder's. A GTX 1080 (Pascal), an RTX 2060 SUPER (Turing) and an RTX 5060
-(Blackwell) pass it, and `tests/cuda_many.rs` (random sizes, depths and
+encoder's. A GTX 1080 (Pascal), an RTX 2060 SUPER (Turing), an RTX 3070 (Ampere)
+and an RTX 5060 (Blackwell) pass it, and `tests/cuda_many.rs` (random sizes, depths and
 settings) and `tests/cuda_cards.rs` (every card and codec at once) as well:
 
 ```sh

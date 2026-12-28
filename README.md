@@ -692,7 +692,7 @@ FFmpeg](#no-ffmpeg).
   — H.264, H.265 and AV1 for what a card's NVENC refuses (AV1 before Ada,
   10-bit H.264): rate control and entropy coding on the CPU, the rest on the
   card. Behind NVENC, ahead of the software encoders; `cuda` by name. **Off by
-  default**; checked on three generations of card, byte for byte as on the CPU.
+  default**; checked on four generations of card, byte for byte as on the CPU.
   Such a card runs several encoders at once. See
   [codec-encode.md](docs/codec-encode.md#cuda-cores--encodecudars).
 - **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
