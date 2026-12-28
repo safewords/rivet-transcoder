@@ -99,14 +99,22 @@ group_codec_tests() {
     LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
     export OCL_ICD_VENDORS LD_LIBRARY_PATH
   fi
-  RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
-    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture || {
-    for exe in $(find target/release -name 'cuda_encode-*' -perm -u+x -type f -newer .github/ci/tests.sh); do
-      RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 gdb -batch -ex run -ex 'bt 40' -ex 'info registers rsp rip' \
-        -ex 'x/3i $rip' --args "$exe" --nocapture --test-threads 1 2>&1 | tail -90
+  # DEBUG-BEGIN
+  if [ "$NO_RUN" != 1 ]; then
+    cargo test -p rivet-codec --release --features serde,qsv --locked --test cuda_encode --no-run 2>&1 | tee /tmp/exe | tail -2
+    exe=$(grep -o 'target/release/[^)]*cuda_encode-[0-9a-f]*' /tmp/exe | tail -1)
+    export RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1
+    for one in h264 h265 av1; do
+      echo "=== $one"; (cd crates/codec && timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
+      echo "=== $one, one item at a time"; (cd crates/codec && CL_CONFIG_CPU_VECTORIZER_MODE=1 timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
+      echo "=== $one, more private memory"; (cd crates/codec && CL_CONFIG_CPU_FORCE_PRIVATE_MEM_SIZE=16MB timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
+      (cd crates/codec && timeout 300 gdb -batch -ex 'handle SIGPIPE nostop' -ex run -ex 'bt 30' -ex 'info registers' -ex 'x/6i $rip' -ex 'info threads' --args "../../$exe" --exact $one --nocapture 2>&1 | grep -v 'New Thread\|exited\]' | tail -100)
     done
-    return 1
-  }
+    exit 1
+  fi
+  # DEBUG-END
+  RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
+    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
   # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
   # kernels, run on the CPU: decoded one by one, and with the device ahead.
   [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh
