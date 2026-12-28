@@ -43,20 +43,47 @@ macro_rules! entry_points {
     };
 }
 
-#[cfg(feature = "h264")]
+#[cfg(any(feature = "h264", feature = "h264_enc"))]
 #[path = "../../h26x/src/gpu/h264/kernels.rs"]
-mod h264;
+mod h264_dec;
 #[cfg(feature = "h264")]
-h264::h264_kernels!(entry_points, h264);
+h264_dec::h264_kernels!(entry_points, h264_dec);
 
 #[cfg(feature = "hevc")]
 #[path = "../../h26x/src/gpu/hevc/kernels.rs"]
-mod hevc;
-#[cfg(feature = "hevc")]
-hevc::hevc_kernels!(entry_points, hevc);
+mod hevc_dec;
+#[cfg(all(feature = "hevc", not(feature = "hevc_enc")))]
+hevc_dec::hevc_kernels!(entry_points, hevc_dec);
+// The encoder launches just this one of them, and a card's compiler can take
+// most of a minute over the others.
+#[cfg(feature = "hevc_enc")]
+entry_points!(hevc_dec; hevc_pack(HevcPack));
 
 #[cfg(feature = "av1")]
 #[path = "../../av1/src/gpu/kernels.rs"]
-mod av1;
+mod av1_dec;
 #[cfg(feature = "av1")]
-av1::av1_kernels!(entry_points, av1);
+av1_dec::av1_kernels!(entry_points, av1_dec);
+
+// The encoders' modules have decode kernels as well, only those they launch:
+// they reconstruct with them. (`super::h264_dec` and so on is what an encoder's kernels call
+// the decoder's by, here and in its own crate.)
+#[cfg(feature = "h264_enc")]
+#[path = "../../h26x/src/gpu/h264/enc/kernels.rs"]
+mod h264_enc;
+#[cfg(feature = "h264_enc")]
+use h264_enc::batch as h264_enc_batch;
+#[cfg(feature = "h264_enc")]
+h264_enc::h264_enc_kernels!(entry_points, h264_enc_batch);
+
+#[cfg(feature = "hevc_enc")]
+#[path = "../../h26x/src/gpu/hevc/enc/kernels.rs"]
+mod hevc_enc;
+#[cfg(feature = "hevc_enc")]
+hevc_enc::hevc_enc_kernels!(entry_points, hevc_enc);
+
+#[cfg(feature = "av1_enc")]
+#[path = "../../av1/src/gpu/enc/kernels.rs"]
+mod av1_enc;
+#[cfg(feature = "av1_enc")]
+av1_enc::av1_enc_kernels!(entry_points, av1_enc);

@@ -18,15 +18,16 @@
 //! software decoders: for a stream NVDEC refuses, or for a codec it has been
 //! kept from (`DISABLE_NVDEC`). It is off by default because what it saves
 //! depends on the codec and the host: `docs/codec-decode.md` has figures from
-//! real cards. `tests/cuda_decode.rs` is the check to run on one after a kernel
-//! changes, since the CPU cannot show what NVIDIA's compiler makes of the PTX.
+//! real cards. `tests/cuda_decode.rs`, `cuda_many.rs` and `cuda_cards.rs` are
+//! the checks to run on one after a kernel changes, since the CPU cannot show
+//! what NVIDIA's compiler makes of the PTX.
 
 mod api;
 mod device;
 #[cfg(test)]
 mod tests;
 
-pub use device::{Counts, CudaDevice, Ptx};
+pub use device::{Context, Counts, CudaDevice, Ptx};
 
 use anyhow::Result;
 

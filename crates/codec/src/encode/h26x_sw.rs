@@ -306,6 +306,8 @@ impl Inner {
 /// Software H.264 / H.265 encoder on the native `h26x` crate.
 pub struct H26xEncoder {
     inner: Inner,
+    /// What makes the device `inner` runs on, if it runs on one.
+    device: Option<MakeDevice>,
     /// The configuration `inner` was built from, kept so `reset` can build
     /// it again.
     cfg: h26x::encode::Config,
@@ -415,6 +417,49 @@ pub(crate) fn preset_structure(
     }
 }
 
+/// Takes out of `cfg` what the encoders on a device do not have and nobody
+/// asked for: the tuning table's weighted prediction and lookaheads. What the
+/// rung did ask for is refused, so that the software tier serves it.
+///
+/// A coded picture buffer counts as asked for even where the table declared
+/// it, as it does for every rung with a bitrate: it bounds the peak that a
+/// playlist's BANDWIDTH states. Keeping it takes coding a picture again when
+/// it came out too big, and by then the device is pictures ahead.
+fn fit_to_device(
+    codec: VideoCodec,
+    cfg: &mut h26x::encode::Config,
+    asked: &super::tuning::EncodeOverrides,
+) -> Result<()> {
+    if cfg.cbr {
+        bail!("the CUDA encoders have no constant-rate mode (`rate=cbr`)");
+    }
+    if cfg.cpb_ms > 0 {
+        bail!(
+            "the CUDA encoders cannot hold a bitrate rung to its {} ms buffer; `buffer=0` asks for \
+             an average bitrate with no bound on its peaks",
+            cfg.cpb_ms
+        );
+    }
+    if asked.weighted_pred == Some(true) {
+        bail!("the CUDA encoders have no weighted prediction (`wp=on`)");
+    }
+    if codec == VideoCodec::H265 && cfg.aq_strength > 0.0 {
+        bail!("the CUDA H.265 encoder has no adaptive quantisation (`aq=`)");
+    }
+    cfg.weighted_pred = false;
+    cfg.tree_lookahead = 0;
+    cfg.lookahead = 0;
+    Ok(())
+}
+
+/// Makes the device an encoder runs on: once, and again for every reset.
+#[cfg(feature = "nvidia")]
+pub type MakeDevice =
+    std::sync::Arc<dyn Fn() -> Result<Box<dyn h26x::gpu::device::Device>> + Send + Sync>;
+/// No device, in a build without them.
+#[cfg(not(feature = "nvidia"))]
+type MakeDevice = std::convert::Infallible;
+
 impl H26xEncoder {
     /// Whether this tier serves `codec`.
     pub fn supports(codec: VideoCodec) -> bool {
@@ -429,6 +474,17 @@ impl H26xEncoder {
     /// useful than a picture with the planes misread — or a 10-bit request
     /// shipped at 8.
     pub fn new(config: EncoderConfig) -> Result<Self> {
+        Self::build(config, None)
+    }
+
+    /// The same encoder with its sample work on a device: what is left here is
+    /// the rate control and the entropy coding.
+    #[cfg(feature = "nvidia")]
+    pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
+        Self::build(config, Some(device))
+    }
+
+    fn build(config: EncoderConfig, device: Option<MakeDevice>) -> Result<Self> {
         if !Self::supports(config.codec) {
             bail!(
                 "the native h26x encoders produce H.264 and H.265, not {:?}",
@@ -526,7 +582,7 @@ impl H26xEncoder {
                 .unwrap_or(1)
         };
 
-        let cfg = h26x::encode::Config {
+        let mut cfg = h26x::encode::Config {
             width: config.width,
             height: config.height,
             bit_depth,
@@ -613,37 +669,52 @@ impl H26xEncoder {
             legacy_decisions: false,
         };
 
-        let inner = Self::build_inner(config.codec, &cfg)?;
+        if device.is_some() {
+            fit_to_device(config.codec, &mut cfg, o)?;
+        }
+        let inner = Self::build_inner(config.codec, &cfg, device.as_ref())?;
 
-        tracing::warn!(
-            codec = ?config.codec,
-            width = config.width,
-            height = config.height,
-            bit_depth,
-            rate = ?cfg.rate,
-            cpb_ms = cfg.cpb_ms,
-            lookahead = cfg.lookahead,
-            preset = ?cfg.preset,
-            bframes = cfg.bframes,
-            pyramid = cfg.pyramid,
-            max_refs = cfg.max_refs,
-            tree_lookahead = cfg.tree_lookahead,
-            transform_8x8 = p.transform_8x8,
-            subparts = p.subparts,
-            sao = p.sao,
-            aq_strength = cfg.aq_strength,
-            weighted_pred = cfg.weighted_pred,
-            max_cu_depth = ?cfg.max_cu_depth,
-            threads,
-            colour = ?cfg.colour,
-            hdr10_static_metadata = cfg.mastering_display.is_some() || cfg.content_light.is_some(),
-            "no {:?} encode silicon available — falling back to the native software encoder, \
-             which is far slower than any hardware backend",
-            config.codec
-        );
+        macro_rules! say {
+            ($level:ident, $what:literal) => {
+                tracing::$level!(
+                codec = ?config.codec,
+                width = config.width,
+                height = config.height,
+                bit_depth,
+                rate = ?cfg.rate,
+                cpb_ms = cfg.cpb_ms,
+                lookahead = cfg.lookahead,
+                preset = ?cfg.preset,
+                bframes = cfg.bframes,
+                pyramid = cfg.pyramid,
+                max_refs = cfg.max_refs,
+                tree_lookahead = cfg.tree_lookahead,
+                transform_8x8 = p.transform_8x8,
+                subparts = p.subparts,
+                sao = p.sao,
+                aq_strength = cfg.aq_strength,
+                weighted_pred = cfg.weighted_pred,
+                max_cu_depth = ?cfg.max_cu_depth,
+                threads,
+                colour = ?cfg.colour,
+                hdr10_static_metadata = cfg.mastering_display.is_some() || cfg.content_light.is_some(),
+                    $what
+                )
+            };
+        }
+        if device.is_some() {
+            say!(info, "encoding on the CUDA cores");
+        } else {
+            say!(
+                warn,
+                "no encode silicon available: falling back to the native software encoder, which is \
+                 far slower than any hardware backend"
+            );
+        }
 
         Ok(Self {
             inner,
+            device,
             cfg,
             codec: config.codec,
             width: config.width,
@@ -654,7 +725,27 @@ impl H26xEncoder {
         })
     }
 
-    fn build_inner(codec: VideoCodec, cfg: &h26x::encode::Config) -> Result<Inner> {
+    fn build_inner(
+        codec: VideoCodec,
+        cfg: &h26x::encode::Config,
+        device: Option<&MakeDevice>,
+    ) -> Result<Inner> {
+        #[cfg(feature = "nvidia")]
+        if let Some(make) = device {
+            let device = make()?;
+            return Ok(match codec {
+                VideoCodec::H264 => Inner::H264(Box::new(
+                    h26x::encode::h264::H264Encoder::with_device(cfg.clone(), device)
+                        .context("the CUDA H.264 encoder refused the configuration")?,
+                )),
+                _ => Inner::Hevc(Box::new(
+                    h26x::encode::h265::H265Encoder::with_device(cfg.clone(), device)
+                        .context("the CUDA H.265 encoder refused the configuration")?,
+                )),
+            });
+        }
+        #[cfg(not(feature = "nvidia"))]
+        let _ = device;
         Ok(match codec {
             VideoCodec::H264 => Inner::H264(Box::new(
                 h26x::encode::h264::H264Encoder::new(cfg.clone())
@@ -777,7 +868,7 @@ impl Encoder for H26xEncoder {
     /// reuse, which is what makes the software tier behave like the hardware
     /// ones under the same pool.
     fn reset(&mut self) -> Result<()> {
-        self.inner = Self::build_inner(self.codec, &self.cfg)?;
+        self.inner = Self::build_inner(self.codec, &self.cfg, self.device.as_ref())?;
         self.pts.clear();
         self.ready.clear();
         tracing::debug!(
@@ -793,6 +884,45 @@ impl Encoder for H26xEncoder {
 mod tests {
     use super::*;
     use crate::encode::tuning::{QualityTarget, SpeedTier};
+
+    /// On a device the table's defaults give way; what a rung asks for, and
+    /// the bound on its peaks, does not.
+    #[test]
+    fn a_device_gets_what_it_has_and_refuses_the_rest() {
+        let asked = super::super::tuning::EncodeOverrides::default();
+        let table = h26x::encode::Config {
+            weighted_pred: true,
+            tree_lookahead: 16,
+            lookahead: 8,
+            ..Default::default()
+        };
+        for codec in [VideoCodec::H264, VideoCodec::H265] {
+            let mut cfg = table.clone();
+            fit_to_device(codec, &mut cfg, &asked).unwrap();
+            assert!(!cfg.weighted_pred);
+            assert_eq!((cfg.tree_lookahead, cfg.lookahead), (0, 0));
+
+            let refused = |cfg: &h26x::encode::Config, asked: &_| {
+                format!(
+                    "{:#}",
+                    fit_to_device(codec, &mut cfg.clone(), asked).unwrap_err()
+                )
+            };
+            let mut buffered = table.clone();
+            buffered.cpb_ms = 1000;
+            assert!(refused(&buffered, &asked).contains("1000 ms buffer"));
+            buffered.cbr = true;
+            assert!(refused(&buffered, &asked).contains("constant-rate"));
+            let mut wp = asked;
+            wp.weighted_pred = Some(true);
+            assert!(refused(&table, &wp).contains("weighted prediction"));
+        }
+        let mut aq = table;
+        aq.aq_strength = 0.5;
+        assert!(fit_to_device(VideoCodec::H265, &mut aq.clone(), &asked).is_err());
+        fit_to_device(VideoCodec::H264, &mut aq, &asked).unwrap();
+        assert_eq!(aq.aq_strength, 0.5);
+    }
 
     /// Each tier is the encoder's preset with the structure it was tuned
     /// at; a named `bframes` is a flat run; a bitrate rung has no tree.

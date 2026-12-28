@@ -504,6 +504,9 @@ fn the_ptx_is_up_to_date() {
         ("h264", include_str!("ptx/h264.sources")),
         ("hevc", include_str!("ptx/hevc.sources")),
         ("av1", include_str!("ptx/av1.sources")),
+        ("h264_enc", include_str!("ptx/h264_enc.sources")),
+        ("hevc_enc", include_str!("ptx/hevc_enc.sources")),
+        ("av1_enc", include_str!("ptx/av1_enc.sources")),
     ] {
         assert!(sources.lines().count() >= 2, "{codec}");
         for line in sources.lines() {
@@ -517,7 +520,14 @@ fn the_ptx_is_up_to_date() {
                 "{path} changed: run crates/cuda-kernels/build.sh {codec}"
             );
         }
-        let ptx = super::kernels(codec).unwrap().text;
+        use crate::{encode::cuda::kernels, frame::VideoCodec};
+        let ptx = match codec {
+            "h264_enc" => kernels(VideoCodec::H264),
+            "hevc_enc" => kernels(VideoCodec::H265),
+            "av1_enc" => kernels(VideoCodec::Av1),
+            _ => super::kernels(codec),
+        };
+        let ptx = ptx.unwrap().text;
         assert!(ptx.contains(&format!(".entry {codec}_")), "{codec}");
         assert!(!ptx.contains(".extern"), "{codec}: an unresolved symbol");
     }

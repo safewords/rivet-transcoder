@@ -7,12 +7,12 @@
 .address_size 64
 
 	// .globl	_RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind // -- Begin function _RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind
-.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26410SP_DEQUANT[72] = {10, 0, 0, 0, 13, 0, 0, 0, 16, 0, 0, 0, 11, 0, 0, 0, 14, 0, 0, 0, 18, 0, 0, 0, 13, 0, 0, 0, 16, 0, 0, 0, 20, 0, 0, 0, 14, 0, 0, 0, 18, 0, 0, 0, 23, 0, 0, 0, 16, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 18, 0, 0, 0, 23, 0, 0, 0, 29};
-.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2643TC0[156] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 2, 3, 1, 2, 3, 2, 2, 3, 2, 2, 4, 2, 3, 4, 2, 3, 4, 3, 3, 5, 3, 4, 6, 3, 4, 6, 4, 5, 7, 4, 5, 8, 4, 6, 9, 5, 7, 10, 6, 8, 11, 6, 8, 13, 7, 10, 14, 8, 11, 16, 9, 12, 18, 10, 13, 20, 11, 15, 23, 13, 17, 25};
-.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644BETA[52] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18};
-.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644SP_A[12] = {16, 0, 0, 0, 20, 0, 0, 0, 25};
-.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645ALPHA[52] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 5, 6, 7, 8, 9, 10, 12, 13, 15, 17, 20, 22, 25, 28, 32, 36, 40, 45, 50, 56, 63, 71, 80, 90, 101, 113, 127, 144, 162, 182, 203, 226, 255, 255};
-.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648SP_QUANT[72] = {51, 51, 0, 0, 130, 31, 0, 0, 123, 20, 0, 0, 140, 46, 0, 0, 66, 29, 0, 0, 52, 18, 0, 0, 98, 39, 0, 0, 154, 25, 0, 0, 98, 16, 0, 0, 146, 36, 0, 0, 193, 22, 0, 0, 63, 14, 0, 0, 0, 32, 0, 0, 123, 20, 0, 0, 27, 13, 0, 0, 114, 28, 0, 0, 207, 17, 0, 0, 77, 11};
+.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec10SP_DEQUANT[72] = {10, 0, 0, 0, 13, 0, 0, 0, 16, 0, 0, 0, 11, 0, 0, 0, 14, 0, 0, 0, 18, 0, 0, 0, 13, 0, 0, 0, 16, 0, 0, 0, 20, 0, 0, 0, 14, 0, 0, 0, 18, 0, 0, 0, 23, 0, 0, 0, 16, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 18, 0, 0, 0, 23, 0, 0, 0, 29};
+.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec3TC0[156] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 2, 3, 1, 2, 3, 2, 2, 3, 2, 2, 4, 2, 3, 4, 2, 3, 4, 3, 3, 5, 3, 4, 6, 3, 4, 6, 4, 5, 7, 4, 5, 8, 4, 6, 9, 5, 7, 10, 6, 8, 11, 6, 8, 13, 7, 10, 14, 8, 11, 16, 9, 12, 18, 10, 13, 20, 11, 15, 23, 13, 17, 25};
+.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4BETA[52] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18};
+.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4SP_A[12] = {16, 0, 0, 0, 20, 0, 0, 0, 25};
+.global .align 1 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5ALPHA[52] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 5, 6, 7, 8, 9, 10, 12, 13, 15, 17, 20, 22, 25, 28, 32, 36, 40, 45, 50, 56, 63, 71, 80, 90, 101, 113, 127, 144, 162, 182, 203, 226, 255, 255};
+.global .align 4 .b8 _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8SP_QUANT[72] = {51, 51, 0, 0, 130, 31, 0, 0, 123, 20, 0, 0, 140, 46, 0, 0, 66, 29, 0, 0, 52, 18, 0, 0, 98, 39, 0, 0, 154, 25, 0, 0, 98, 16, 0, 0, 146, 36, 0, 0, 193, 22, 0, 0, 63, 14, 0, 0, 0, 32, 0, 0, 123, 20, 0, 0, 27, 13, 0, 0, 114, 28, 0, 0, 207, 17, 0, 0, 77, 11};
 .global .align 8 .b8 switch_$_table_$_h264_residual7[8] = {8, 4, 8, 4, 8, 8, 4, 8};
                                         // @_RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind
 .visible .func _RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind(
@@ -221,17 +221,17 @@ $L__BB1_6:                              // %bb32.i.i
 	max.s32 	%r58, %r57, 0;
 	min.s32 	%r59, %r58, 51;
 	cvt.u64.u32 	%rd52, %r59;
-	mov.b64 	%rd53, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645ALPHA;
+	mov.b64 	%rd53, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5ALPHA;
 	add.s64 	%rd54, %rd53, %rd51;
 	ld.global.nc.b8 	%r60, [%rd54];
 	add.s32 	%r61, %r10, 1;
 	shr.s32 	%r62, %r61, 8;
-	mov.b64 	%rd55, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644BETA;
+	mov.b64 	%rd55, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4BETA;
 	add.s64 	%rd56, %rd55, %rd52;
 	ld.global.nc.b8 	%r63, [%rd56];
 	mul.lo.s32 	%r12, %r62, %r60;
 	mul.wide.u32 	%rd57, %r56, 3;
-	mov.b64 	%rd58, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2643TC0;
+	mov.b64 	%rd58, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec3TC0;
 	add.s64 	%rd59, %rd58, %rd57;
 	ld.global.nc.b8 	%r64, [%rd59];
 	mul.lo.s32 	%r65, %r62, %r64;
@@ -675,17 +675,17 @@ $L__BB2_6:                              // %bb32.i.i
 	max.s32 	%r55, %r54, 0;
 	min.s32 	%r56, %r55, 51;
 	cvt.u64.u32 	%rd62, %r56;
-	mov.b64 	%rd63, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645ALPHA;
+	mov.b64 	%rd63, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5ALPHA;
 	add.s64 	%rd64, %rd63, %rd61;
 	ld.global.nc.b8 	%r57, [%rd64];
 	add.s32 	%r58, %r11, 1;
 	shr.s32 	%r59, %r58, 8;
-	mov.b64 	%rd65, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644BETA;
+	mov.b64 	%rd65, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4BETA;
 	add.s64 	%rd66, %rd65, %rd62;
 	ld.global.nc.b8 	%r60, [%rd66];
 	mul.lo.s32 	%r13, %r59, %r57;
 	mul.wide.u32 	%rd67, %r53, 3;
-	mov.b64 	%rd68, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2643TC0;
+	mov.b64 	%rd68, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec3TC0;
 	add.s64 	%rd69, %rd68, %rd67;
 	ld.global.nc.b8 	%r61, [%rd69];
 	mul.lo.s32 	%r62, %r59, %r61;
@@ -966,10 +966,10 @@ $L__BB2_19:                             // %bb26.i.i.i
 	ld.global.b64 	%rd3, [%rd1+72];
 	ld.global.b64 	%rd4, [%rd1];
 	mov.b32 	%r161, 0;
-	mov.b64 	%rd32, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645ALPHA;
-	mov.b64 	%rd34, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644BETA;
+	mov.b64 	%rd32, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5ALPHA;
+	mov.b64 	%rd34, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4BETA;
 	bra.uni 	$L__BB3_3;
-$L__BB3_10:                             // %_RNvMs0_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB5_6Filter4edge.exit.i
+$L__BB3_10:                             // %_RNvMs0_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB5_6Filter4edge.exit.i
                                         //   in Loop: Header=BB3_3 Depth=1
 	add.s32 	%r161, %r161, 1;
 	setp.ne.b32 	%p23, %r161, %r3;
@@ -1015,7 +1015,7 @@ $L__BB3_3:                              // %bb3.i
 	add.s64 	%rd35, %rd34, %rd31;
 	ld.global.nc.b8 	%r45, [%rd35];
 	mul.wide.u32 	%rd36, %r37, 3;
-	mov.b64 	%rd37, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2643TC0;
+	mov.b64 	%rd37, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec3TC0;
 	add.s64 	%rd38, %rd37, %rd36;
 	ld.global.nc.b8 	%r46, [%rd38];
 	mul.lo.s32 	%r47, %r44, %r46;
@@ -1780,7 +1780,7 @@ $L__BB5_25:                             // %bb33.i
 	add.s32 	%r308, %r95, %r15;
 	and.b32 	%r307, %r35, 7;
 	bra.uni 	$L__BB5_28;
-$L__BB5_43:                             // %_RNvMNtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB2_3Src6window.exit.i.i
+$L__BB5_43:                             // %_RNvMNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB2_3Src6window.exit.i.i
                                         //   in Loop: Header=BB5_8 Depth=1
 	and.b16 	%rs10, %rs8, 3;
 	and.b16 	%rs11, %rs9, 3;
@@ -2809,7 +2809,7 @@ $L__BB6_300:                            // %bb7.i145.i
                                         //   in Loop: Header=BB6_300 Depth=1
 	ld.b16 	%r1489, [%rd596];
 	bra.uni 	$L__BB6_375;
-$L__BB6_327:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26411filter_edge.exit.i.i
+$L__BB6_327:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec11filter_edge.exit.i.i
 	mov.b64 	%rd602, 0;
 $L__BB6_328:                            // %static-memcpy-expansion-main-body
                                         // =>This Inner Loop Header: Depth=1
@@ -3562,7 +3562,7 @@ $L__BB6_14:                             // %bb2.i166.i.epil
 	add.s64 	%rd553, %rd553, 2;
 	setp.ne.b64 	%p87, %rd555, 3;
 	@%p87 bra 	$L__BB6_14;
-// %bb.15:                              // %_RNCNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2649intra_bigs1_0B5_.exit.i
+// %bb.15:                              // %_RNCNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec9intra_bigs1_0B5_.exit.i
 	add.s64 	%rd22, %rd19, -1;
 	shl.b64 	%rd292, %rd19, 1;
 	add.s64 	%rd293, %rd20, %rd292;
@@ -3768,7 +3768,7 @@ $L__BB6_56:                             // %bb61.i.i.1
 	min.s32 	%r391, %r390, %r2;
 	selp.b32 	%r1390, 0, %r391, %p92;
 	bra.uni 	$L__BB6_57;
-$L__BB6_58:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2649intra_big.exit.i
+$L__BB6_58:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec9intra_big.exit.i
 	and.b32 	%r392, %r4, 12;
 	cvt.u64.u32 	%rd334, %r392;
 	mul.lo.s64 	%rd335, %rd334, %rd14;
@@ -3887,7 +3887,7 @@ $L__BB6_72:                             // %bb12.i.i
 	add.s64 	%rd570, %rd570, 4;
 	setp.eq.b64 	%p181, %rd570, %rd59;
 	@!%p181 bra 	$L__BB6_72;
-// %bb.73:                              // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.loopexit.unr-lcssa
+// %bb.73:                              // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.loopexit.unr-lcssa
 	setp.eq.b64 	%p182, %rd591, 0;
 	@%p182 bra 	$L__BB6_287;
 $L__BB6_74:                             // %bb12.i.i.epil
@@ -4000,7 +4000,7 @@ $L__BB6_229:                            // %bb2.i.i
 // %bb.228:                             // %bb107.i.i
 	cvt.s32.s16 	%r1465, %rs2;
 	bra.uni 	$L__BB6_231;
-$L__BB6_89:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.loopexit55.unr-lcssa
+$L__BB6_89:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.loopexit55.unr-lcssa
 	add.s64 	%rd592, %rd66, 2;
 	setp.eq.b64 	%p173, %rd63, 0;
 	@%p173 bra 	$L__BB6_287;
@@ -4049,7 +4049,7 @@ $L__BB6_80:                             // %static-memset-expansion-main-body9
 	setp.eq.b32 	%p150, %r12, 0;
 	setp.eq.b32 	%p151, %r13, 0;
 	bra.uni 	$L__BB6_82;
-$L__BB6_203:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct8.exit.i.i
+$L__BB6_203:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct8.exit.i.i
                                         //   in Loop: Header=BB6_82 Depth=1
 	add.s64 	%rd391, %rd65, %rd70;
 	st.local.b32 	[%rd391+-16], %r1450;
@@ -4260,7 +4260,7 @@ $L__BB6_204:                            // %bb51.i.i.preheader
 	add.s64 	%rd72, %rd7, 128;
 	mov.b64 	%rd579, 0;
 	bra.uni 	$L__BB6_183;
-$L__BB6_193:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct8.exit411.i.i
+$L__BB6_193:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct8.exit411.i.i
                                         //   in Loop: Header=BB6_183 Depth=1
 	add.s64 	%rd393, %rd9, %rd579;
 	add.s32 	%r1163, %r1438, 32;
@@ -4619,10 +4619,10 @@ $L__BB6_237:                            // %bb162.i.i
 	cvt.u32.u16 	%r900, %rs27;
 	and.b32 	%r901, %r900, 255;
 	mul.wide.u32 	%rd367, %r901, 12;
-	mov.b64 	%rd368, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26410SP_DEQUANT;
+	mov.b64 	%rd368, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec10SP_DEQUANT;
 	add.s64 	%rd73, %rd368, %rd367;
 	add.s32 	%r76, %r75, 15;
-	mov.b64 	%rd369, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648SP_QUANT;
+	mov.b64 	%rd369, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8SP_QUANT;
 	add.s64 	%rd74, %rd369, %rd367;
 	mov.b32 	%r902, 16384;
 	shl.b32 	%r77, %r902, %r75;
@@ -4656,7 +4656,7 @@ $L__BB6_250:                            // %bb1.i237.i.i
 	neg.s32 	%r913, %r912;
 	selp.b32 	%r914, %r913, %r912, %p130;
 	add.s32 	%r1468, %r914, %r1467;
-$L__BB6_251:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit239.i.i
+$L__BB6_251:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit239.i.i
                                         //   in Loop: Header=BB6_239 Depth=1
 	add.s64 	%rd380, %rd73, %rd546;
 	ld.global.nc.b32 	%r928, [%rd380];
@@ -4695,7 +4695,7 @@ $L__BB6_248:                            // %bb165.i.i
                                         //   in Loop: Header=BB6_239 Depth=1
 	add.s64 	%rd376, %rd75, %rd546;
 	ld.global.nc.b32 	%r915, [%rd376];
-	mov.b64 	%rd377, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644SP_A;
+	mov.b64 	%rd377, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4SP_A;
 	add.s64 	%rd378, %rd377, %rd546;
 	ld.global.nc.b32 	%r916, [%rd378];
 	mul.lo.s32 	%r917, %r915, %r1467;
@@ -4868,10 +4868,10 @@ $L__BB6_244:                            // %bb76.i.i
 	cvt.u32.u16 	%r513, %rs15;
 	and.b32 	%r514, %r513, 255;
 	mul.wide.u32 	%rd348, %r514, 12;
-	mov.b64 	%rd349, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26410SP_DEQUANT;
+	mov.b64 	%rd349, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec10SP_DEQUANT;
 	add.s64 	%rd79, %rd349, %rd348;
 	ld.global.nc.b32 	%r85, [%rd79];
-	mov.b64 	%rd350, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648SP_QUANT;
+	mov.b64 	%rd350, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8SP_QUANT;
 	mov.b32 	%r515, 32768;
 	cvt.u16.u32 	%rs16, %r72;
 	and.b16 	%rs17, %rs16, 255;
@@ -5266,7 +5266,7 @@ $L__BB6_94:                             // %bb4.i.i.i.i
 // %bb.95:                              // %bb8.i.i.i.i
 	cvt.s32.s16 	%r1396, %r1396;
 	cvt.s32.s16 	%r1395, %r1395;
-$L__BB6_96:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.i
+$L__BB6_96:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.i
 	add.s32 	%r16, %r1431, %r1429;
 	sub.s32 	%r17, %r1429, %r1431;
 	shr.s32 	%r1277, %r1430, 1;
@@ -5286,7 +5286,7 @@ $L__BB6_98:                             // %bb4.i.i.i.1.i
 // %bb.99:                              // %bb8.i.i.i.1.i
 	cvt.s32.s16 	%r1416, %r1416;
 	cvt.s32.s16 	%r1415, %r1415;
-$L__BB6_100:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.1.i
+$L__BB6_100:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.1.i
 	add.s32 	%r32, %r46, %r44;
 	sub.s32 	%r33, %r44, %r46;
 	shr.s32 	%r1279, %r45, 1;
@@ -5306,7 +5306,7 @@ $L__BB6_102:                            // %bb4.i.i.i.2.i
 // %bb.103:                             // %bb8.i.i.i.2.i
 	cvt.s32.s16 	%r1420, %r1420;
 	cvt.s32.s16 	%r1419, %r1419;
-$L__BB6_104:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.2.i
+$L__BB6_104:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.2.i
 	add.s32 	%r36, %r50, %r48;
 	sub.s32 	%r37, %r48, %r50;
 	shr.s32 	%r1281, %r49, 1;
@@ -5326,7 +5326,7 @@ $L__BB6_106:                            // %bb4.i.i.i.3.i
 // %bb.107:                             // %bb8.i.i.i.3.i
 	cvt.s32.s16 	%r1424, %r1424;
 	cvt.s32.s16 	%r1423, %r1423;
-$L__BB6_108:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.3.i
+$L__BB6_108:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.3.i
 	add.s32 	%r40, %r1418, %r1394;
 	sub.s32 	%r41, %r1394, %r1418;
 	shr.s32 	%r1283, %r1414, 1;
@@ -5375,7 +5375,7 @@ $L__BB6_260:                            // %bb168.i.i
 	bra.uni 	$L__BB6_263;
 $L__BB6_111:                            // %bb12.critedge.i46.i.i.i
 	sub.s32 	%r1399, %r40, %r43;
-$L__BB6_112:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.i
+$L__BB6_112:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.i
 	st.local.b32 	[%rd8], %r1398;
 	st.local.b32 	[%rd8+16], %r1397;
 	st.local.b32 	[%rd8+32], %r1400;
@@ -5405,7 +5405,7 @@ $L__BB6_115:                            // %bb4.i43.i.i.1.i
 	bra.uni 	$L__BB6_118;
 $L__BB6_117:                            // %bb12.critedge.i46.i.i.1.i
 	sub.s32 	%r1403, %r20, %r23;
-$L__BB6_118:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.1.i
+$L__BB6_118:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.1.i
 	st.local.b32 	[%rd8+4], %r1402;
 	st.local.b32 	[%rd8+20], %r1401;
 	st.local.b32 	[%rd8+36], %r1404;
@@ -5435,7 +5435,7 @@ $L__BB6_121:                            // %bb4.i43.i.i.2.i
 	bra.uni 	$L__BB6_124;
 $L__BB6_123:                            // %bb12.critedge.i46.i.i.2.i
 	sub.s32 	%r1407, %r24, %r27;
-$L__BB6_124:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.2.i
+$L__BB6_124:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.2.i
 	st.local.b32 	[%rd8+8], %r1406;
 	st.local.b32 	[%rd8+24], %r1405;
 	st.local.b32 	[%rd8+40], %r1408;
@@ -5465,7 +5465,7 @@ $L__BB6_127:                            // %bb4.i43.i.i.3.i
 	bra.uni 	$L__BB6_130;
 $L__BB6_129:                            // %bb12.critedge.i46.i.i.3.i
 	sub.s32 	%r1411, %r28, %r31;
-$L__BB6_130:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.3.i
+$L__BB6_130:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.3.i
 	add.s64 	%rd577, %rd8, 4;
 	st.local.b32 	[%rd8+12], %r1410;
 	st.local.b32 	[%rd8+28], %r1409;
@@ -5512,7 +5512,7 @@ $L__BB6_131:                            // %bb32.i.i
 	add.s64 	%rd576, %rd576, 4;
 	setp.eq.b64 	%p166, %rd578, 16;
 	@!%p166 bra 	$L__BB6_131;
-$L__BB6_287:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i
+$L__BB6_287:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i
 	mul.lo.s64 	%rd90, %rd568, %rd568;
 	not.b64 	%rd474, %rd568;
 	add.s64 	%rd92, %rd568, -1;
@@ -5525,7 +5525,7 @@ $L__BB6_287:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_ker
 	mov.b64 	%rd593, 0;
 	cvt.u32.u64 	%r1379, %rd91;
 	@%p185 bra 	$L__BB6_291;
-// %bb.288:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.new
+// %bb.288:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.new
 	and.b64 	%rd93, %rd90, 65532;
 	mov.b64 	%rd593, 0;
 $L__BB6_289:                            // %bb3.i.i
@@ -5592,7 +5592,7 @@ $L__BB6_289:                            // %bb3.i.i
 	add.s64 	%rd593, %rd593, 4;
 	setp.eq.b64 	%p186, %rd593, %rd93;
 	@!%p186 bra 	$L__BB6_289;
-// %bb.290:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26410h264_intra.exit.unr-lcssa
+// %bb.290:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec10h264_intra.exit.unr-lcssa
 	setp.eq.b64 	%p187, %rd623, 0;
 	@%p187 bra 	$L__BB6_292;
 $L__BB6_291:                            // %bb3.i.i.epil
@@ -5633,7 +5633,7 @@ $L__BB6_261:                            // %bb3.i.i.i
 	shr.s32 	%r536, %r535, %r86;
 	neg.s32 	%r537, %r536;
 	selp.b32 	%r1473, %r537, %r536, %p102;
-$L__BB6_263:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.i
+$L__BB6_263:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.i
 	add.s32 	%r511, %r506, %r510;
 	@!%p96 bra 	$L__BB6_264;
 // %bb.265:                             // %bb170.i.1.i
@@ -5671,7 +5671,7 @@ $L__BB6_268:                            // %bb3.i.i.1.i
 	shr.s32 	%r557, %r556, %r86;
 	neg.s32 	%r558, %r557;
 	selp.b32 	%r1475, %r558, %r557, %p104;
-$L__BB6_269:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.1.i
+$L__BB6_269:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.1.i
 	@!%p96 bra 	$L__BB6_270;
 // %bb.271:                             // %bb170.i.2.i
 	ld.s16 	%r1476, [%rd54+10];
@@ -5708,7 +5708,7 @@ $L__BB6_274:                            // %bb3.i.i.2.i
 	shr.s32 	%r578, %r577, %r86;
 	neg.s32 	%r579, %r578;
 	selp.b32 	%r1477, %r579, %r578, %p106;
-$L__BB6_275:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.2.i
+$L__BB6_275:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.2.i
 	sub.s32 	%r512, %r510, %r506;
 	mul.lo.s32 	%r538, %r1473, %r85;
 	mul.lo.s32 	%r559, %r1475, %r85;
@@ -5752,7 +5752,7 @@ $L__BB6_280:                            // %bb3.i.i.3.i
 	shr.s32 	%r599, %r598, %r86;
 	neg.s32 	%r600, %r599;
 	selp.b32 	%r1479, %r600, %r599, %p108;
-$L__BB6_281:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.3.i
+$L__BB6_281:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.3.i
 	mul.lo.s32 	%r601, %r1479, %r85;
 	shl.b32 	%r602, %r601, %r84;
 	add.s32 	%r603, %r91, %r90;
@@ -6026,7 +6026,7 @@ $L__BB6_256:                            // %bb1.i201.i.i
 	neg.s32 	%r626, %r625;
 	selp.b32 	%r627, %r626, %r625, %p109;
 	add.s32 	%r1470, %r627, %r1469;
-$L__BB6_257:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit203.i.i
+$L__BB6_257:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit203.i.i
                                         //   in Loop: Header=BB6_283 Depth=2
 	add.s64 	%rd361, %rd79, %rd545;
 	ld.global.nc.b32 	%r641, [%rd361];
@@ -6065,7 +6065,7 @@ $L__BB6_254:                            // %bb171.i.i
                                         //   in Loop: Header=BB6_283 Depth=2
 	add.s64 	%rd357, %rd81, %rd545;
 	ld.global.nc.b32 	%r628, [%rd357];
-	mov.b64 	%rd358, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644SP_A;
+	mov.b64 	%rd358, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4SP_A;
 	add.s64 	%rd359, %rd358, %rd545;
 	ld.global.nc.b32 	%r629, [%rd359];
 	mul.lo.s32 	%r630, %r628, %r1469;
@@ -6659,7 +6659,7 @@ $L__BB8_17:                             // %bb12.i.i
 	add.s64 	%rd335, %rd335, 4;
 	setp.eq.b64 	%p94, %rd335, %rd20;
 	@!%p94 bra 	$L__BB8_17;
-// %bb.18:                              // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.loopexit.unr-lcssa
+// %bb.18:                              // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.loopexit.unr-lcssa
 	setp.eq.b64 	%p95, %rd356, 0;
 	@%p95 bra 	$L__BB8_232;
 $L__BB8_19:                             // %bb12.i.i.epil
@@ -6772,7 +6772,7 @@ $L__BB8_174:                            // %bb2.i.i
 // %bb.173:                             // %bb107.i.i
 	cvt.s32.s16 	%r1157, %rs2;
 	bra.uni 	$L__BB8_176;
-$L__BB8_34:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.loopexit24.unr-lcssa
+$L__BB8_34:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.loopexit24.unr-lcssa
 	add.s64 	%rd357, %rd27, 2;
 	setp.eq.b64 	%p86, %rd24, 0;
 	@%p86 bra 	$L__BB8_232;
@@ -6821,7 +6821,7 @@ $L__BB8_25:                             // %static-memset-expansion-main-body2
 	setp.eq.b32 	%p63, %r5, 0;
 	setp.eq.b32 	%p64, %r6, 0;
 	bra.uni 	$L__BB8_27;
-$L__BB8_148:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct8.exit.i.i
+$L__BB8_148:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct8.exit.i.i
                                         //   in Loop: Header=BB8_27 Depth=1
 	add.s64 	%rd176, %rd26, %rd31;
 	st.local.b32 	[%rd176+-16], %r1142;
@@ -7032,7 +7032,7 @@ $L__BB8_149:                            // %bb51.i.i.preheader
 	add.s64 	%rd33, %rd4, 128;
 	mov.b64 	%rd344, 0;
 	bra.uni 	$L__BB8_128;
-$L__BB8_138:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct8.exit411.i.i
+$L__BB8_138:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct8.exit411.i.i
                                         //   in Loop: Header=BB8_128 Depth=1
 	add.s64 	%rd178, %rd6, %rd344;
 	add.s32 	%r871, %r1130, 32;
@@ -7267,8 +7267,8 @@ $L__BB8_182:                            // %bb162.i.i
 	min.s32 	%r65, %r108, 51;
 	min.s32 	%r66, %r112, 51;
 	setp.ne.b32 	%p12, %r2, 8;
-	mov.b64 	%rd325, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26410SP_DEQUANT;
-	mov.b64 	%rd326, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648SP_QUANT;
+	mov.b64 	%rd325, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec10SP_DEQUANT;
+	mov.b64 	%rd326, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8SP_QUANT;
 	setp.ne.b32 	%p102, %r1159, 0;
 	@%p12 bra 	$L__BB8_186;
 // %bb.183:                             // %bb65.i.i
@@ -7428,7 +7428,7 @@ $L__BB8_195:                            // %bb1.i237.i.i
 	neg.s32 	%r621, %r620;
 	selp.b32 	%r622, %r621, %r620, %p43;
 	add.s32 	%r1161, %r622, %r1160;
-$L__BB8_196:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit239.i.i
+$L__BB8_196:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit239.i.i
                                         //   in Loop: Header=BB8_184 Depth=1
 	add.s64 	%rd165, %rd34, %rd327;
 	ld.global.nc.b32 	%r636, [%rd165];
@@ -7467,7 +7467,7 @@ $L__BB8_193:                            // %bb165.i.i
                                         //   in Loop: Header=BB8_184 Depth=1
 	add.s64 	%rd161, %rd36, %rd327;
 	ld.global.nc.b32 	%r623, [%rd161];
-	mov.b64 	%rd162, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644SP_A;
+	mov.b64 	%rd162, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4SP_A;
 	add.s64 	%rd163, %rd162, %rd327;
 	ld.global.nc.b32 	%r624, [%rd163];
 	mul.lo.s32 	%r625, %r623, %r1160;
@@ -8036,7 +8036,7 @@ $L__BB8_39:                             // %bb4.i.i.i.i
 // %bb.40:                              // %bb8.i.i.i.i
 	cvt.s32.s16 	%r1088, %r1088;
 	cvt.s32.s16 	%r1087, %r1087;
-$L__BB8_41:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.i
+$L__BB8_41:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.i
 	add.s32 	%r9, %r1123, %r1121;
 	sub.s32 	%r10, %r1121, %r1123;
 	shr.s32 	%r985, %r1122, 1;
@@ -8056,7 +8056,7 @@ $L__BB8_43:                             // %bb4.i.i.i.1.i
 // %bb.44:                              // %bb8.i.i.i.1.i
 	cvt.s32.s16 	%r1108, %r1108;
 	cvt.s32.s16 	%r1107, %r1107;
-$L__BB8_45:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.1.i
+$L__BB8_45:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.1.i
 	add.s32 	%r25, %r39, %r37;
 	sub.s32 	%r26, %r37, %r39;
 	shr.s32 	%r987, %r38, 1;
@@ -8076,7 +8076,7 @@ $L__BB8_47:                             // %bb4.i.i.i.2.i
 // %bb.48:                              // %bb8.i.i.i.2.i
 	cvt.s32.s16 	%r1112, %r1112;
 	cvt.s32.s16 	%r1111, %r1111;
-$L__BB8_49:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.2.i
+$L__BB8_49:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.2.i
 	add.s32 	%r29, %r43, %r41;
 	sub.s32 	%r30, %r41, %r43;
 	shr.s32 	%r989, %r42, 1;
@@ -8096,7 +8096,7 @@ $L__BB8_51:                             // %bb4.i.i.i.3.i
 // %bb.52:                              // %bb8.i.i.i.3.i
 	cvt.s32.s16 	%r1116, %r1116;
 	cvt.s32.s16 	%r1115, %r1115;
-$L__BB8_53:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit.i.i.3.i
+$L__BB8_53:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit.i.i.3.i
 	add.s32 	%r33, %r1110, %r1086;
 	sub.s32 	%r34, %r1086, %r1110;
 	shr.s32 	%r991, %r1106, 1;
@@ -8144,7 +8144,7 @@ $L__BB8_205:                            // %bb168.i.i
 	bra.uni 	$L__BB8_208;
 $L__BB8_56:                             // %bb12.critedge.i46.i.i.i
 	sub.s32 	%r1091, %r33, %r36;
-$L__BB8_57:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.i
+$L__BB8_57:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.i
 	st.local.b32 	[%rd5], %r1090;
 	st.local.b32 	[%rd5+16], %r1089;
 	st.local.b32 	[%rd5+32], %r1092;
@@ -8174,7 +8174,7 @@ $L__BB8_60:                             // %bb4.i43.i.i.1.i
 	bra.uni 	$L__BB8_63;
 $L__BB8_62:                             // %bb12.critedge.i46.i.i.1.i
 	sub.s32 	%r1095, %r13, %r16;
-$L__BB8_63:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.1.i
+$L__BB8_63:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.1.i
 	st.local.b32 	[%rd5+4], %r1094;
 	st.local.b32 	[%rd5+20], %r1093;
 	st.local.b32 	[%rd5+36], %r1096;
@@ -8204,7 +8204,7 @@ $L__BB8_66:                             // %bb4.i43.i.i.2.i
 	bra.uni 	$L__BB8_69;
 $L__BB8_68:                             // %bb12.critedge.i46.i.i.2.i
 	sub.s32 	%r1099, %r17, %r20;
-$L__BB8_69:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.2.i
+$L__BB8_69:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.2.i
 	st.local.b32 	[%rd5+8], %r1098;
 	st.local.b32 	[%rd5+24], %r1097;
 	st.local.b32 	[%rd5+40], %r1100;
@@ -8234,7 +8234,7 @@ $L__BB8_72:                             // %bb4.i43.i.i.3.i
 	bra.uni 	$L__BB8_75;
 $L__BB8_74:                             // %bb12.critedge.i46.i.i.3.i
 	sub.s32 	%r1103, %r21, %r24;
-$L__BB8_75:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2645idct4.exit55.i.i.3.i
+$L__BB8_75:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec5idct4.exit55.i.i.3.i
 	add.s64 	%rd342, %rd5, 4;
 	st.local.b32 	[%rd5+12], %r1102;
 	st.local.b32 	[%rd5+28], %r1101;
@@ -8281,7 +8281,7 @@ $L__BB8_76:                             // %bb32.i.i
 	add.s64 	%rd341, %rd341, 4;
 	setp.eq.b64 	%p79, %rd343, 16;
 	@!%p79 bra 	$L__BB8_76;
-$L__BB8_232:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i
+$L__BB8_232:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i
 	and.b64 	%rd259, %rd329, %rd330;
 	popc.b64 	%r1072, %rd259;
 	cvt.u64.u32 	%rd51, %r1072;
@@ -8291,7 +8291,7 @@ $L__BB8_232:                            // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_ker
 	mov.b64 	%rd358, 0;
 	cvt.u32.u64 	%r1082, %rd51;
 	@%p98 bra 	$L__BB8_236;
-// %bb.233:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2648residual.exit.i.new
+// %bb.233:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec8residual.exit.i.new
 	and.b64 	%rd52, %rd328, 65532;
 	mov.b64 	%rd358, 0;
 $L__BB8_234:                            // %bb3.i.i
@@ -8358,7 +8358,7 @@ $L__BB8_234:                            // %bb3.i.i
 	add.s64 	%rd358, %rd358, 4;
 	setp.eq.b64 	%p99, %rd358, %rd52;
 	@!%p99 bra 	$L__BB8_234;
-// %bb.235:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h26413h264_residual.exit.unr-lcssa
+// %bb.235:                             // %_RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec13h264_residual.exit.unr-lcssa
 	setp.eq.b64 	%p100, %rd360, 0;
 	@%p100 bra 	$L__BB8_237;
 $L__BB8_236:                            // %bb3.i.i.epil
@@ -8399,7 +8399,7 @@ $L__BB8_206:                            // %bb3.i.i.i
 	shr.s32 	%r244, %r243, %r78;
 	neg.s32 	%r245, %r244;
 	selp.b32 	%r1166, %r245, %r244, %p16;
-$L__BB8_208:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.i
+$L__BB8_208:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.i
 	add.s32 	%r219, %r214, %r218;
 	@!%p11 bra 	$L__BB8_209;
 // %bb.210:                             // %bb170.i.1.i
@@ -8437,7 +8437,7 @@ $L__BB8_213:                            // %bb3.i.i.1.i
 	shr.s32 	%r265, %r264, %r78;
 	neg.s32 	%r266, %r265;
 	selp.b32 	%r1168, %r266, %r265, %p18;
-$L__BB8_214:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.1.i
+$L__BB8_214:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.1.i
 	@!%p11 bra 	$L__BB8_215;
 // %bb.216:                             // %bb170.i.2.i
 	ld.s16 	%r1169, [%rd15+10];
@@ -8474,7 +8474,7 @@ $L__BB8_219:                            // %bb3.i.i.2.i
 	shr.s32 	%r286, %r285, %r78;
 	neg.s32 	%r287, %r286;
 	selp.b32 	%r1170, %r287, %r286, %p20;
-$L__BB8_220:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.2.i
+$L__BB8_220:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.2.i
 	sub.s32 	%r220, %r218, %r214;
 	mul.lo.s32 	%r246, %r1166, %r77;
 	mul.lo.s32 	%r267, %r1168, %r77;
@@ -8518,7 +8518,7 @@ $L__BB8_225:                            // %bb3.i.i.3.i
 	shr.s32 	%r307, %r306, %r78;
 	neg.s32 	%r308, %r307;
 	selp.b32 	%r1172, %r308, %r307, %p22;
-$L__BB8_226:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit.i.3.i
+$L__BB8_226:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit.i.3.i
 	mul.lo.s32 	%r309, %r1172, %r77;
 	shl.b32 	%r310, %r309, %r76;
 	add.s32 	%r311, %r83, %r82;
@@ -8792,7 +8792,7 @@ $L__BB8_201:                            // %bb1.i201.i.i
 	neg.s32 	%r334, %r333;
 	selp.b32 	%r335, %r334, %r333, %p23;
 	add.s32 	%r1163, %r335, %r1162;
-$L__BB8_202:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels4h264NtB4_2Sp11coefficient.exit203.i.i
+$L__BB8_202:                            // %_RNvMs_NtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_decNtB4_2Sp11coefficient.exit203.i.i
                                         //   in Loop: Header=BB8_228 Depth=2
 	add.s64 	%rd148, %rd40, %rd324;
 	ld.global.nc.b32 	%r349, [%rd148];
@@ -8831,7 +8831,7 @@ $L__BB8_199:                            // %bb171.i.i
                                         //   in Loop: Header=BB8_228 Depth=2
 	add.s64 	%rd144, %rd42, %rd324;
 	ld.global.nc.b32 	%r336, [%rd144];
-	mov.b64 	%rd145, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels4h2644SP_A;
+	mov.b64 	%rd145, _RNvNtCsjgj1hC6AXad_18rivet_cuda_kernels8h264_dec4SP_A;
 	add.s64 	%rd146, %rd145, %rd324;
 	ld.global.nc.b32 	%r337, [%rd146];
 	mul.lo.s32 	%r338, %r336, %r1162;

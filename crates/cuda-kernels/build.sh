@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compiles the kernels to PTX: build.sh [h264] [hevc] [av1] (all by default).
+# Compiles the kernels to PTX: build.sh [h264|hevc|av1][_enc]...
+# (the decoders' and the encoders' by default).
 #
 # Needs a rustup toolchain (RIVET_PTX_TOOLCHAIN, default 1.101.0) with
 #   rustup target add nvptx64-nvidia-cuda
@@ -19,7 +20,7 @@ llc=${LLC:-$(find "$("$bin/rustc" --print sysroot)/lib/rustlib" -path '*/bin/llc
 # These would change the bitcode, or keep it from being written.
 unset CARGO_PROFILE_RELEASE_LTO CARGO_PROFILE_RELEASE_CODEGEN_UNITS RUSTFLAGS
 mkdir -p "$out"
-[ $# -gt 0 ] || set -- h264 hevc av1
+[ $# -gt 0 ] || set -- h264 hevc av1 h264_enc hevc_enc av1_enc
 for codec in "$@"; do
   # cargo writes the bitcode only when it compiles, so always compile.
   touch src/lib.rs

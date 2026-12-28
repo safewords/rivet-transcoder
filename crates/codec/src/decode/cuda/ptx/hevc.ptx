@@ -7,12 +7,12 @@
 .address_size 64
 
 	// .globl	_RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind // -- Begin function _RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind
-.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc11CHROMA_TAPS[32] = {0, 64, 0, 0, 254, 58, 10, 254, 252, 54, 16, 254, 250, 46, 28, 252, 252, 36, 36, 252, 252, 28, 46, 250, 254, 16, 54, 252, 254, 10, 58, 254};
-.global .align 2 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc13INVERSE_ANGLE[30] = {0, 240, 154, 249, 114, 252, 138, 253, 30, 254, 122, 254, 197, 254, 0, 255, 197, 254, 122, 254, 30, 254, 138, 253, 114, 252, 154, 249, 0, 240};
-.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc4DST4[16] = {29, 55, 74, 84, 74, 74, 0, 182, 84, 227, 182, 55, 55, 172, 74, 227};
-.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5ANGLE[33] = {32, 26, 21, 17, 13, 9, 5, 2, 0, 254, 251, 247, 243, 239, 235, 230, 224, 230, 235, 239, 243, 247, 251, 254, 0, 2, 5, 9, 13, 17, 21, 26, 32};
-.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5DCT32[1024] = {64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 90, 90, 88, 85, 82, 78, 73, 67, 61, 54, 46, 38, 31, 22, 13, 4, 252, 243, 234, 225, 218, 210, 202, 195, 189, 183, 178, 174, 171, 168, 166, 166, 90, 87, 80, 70, 57, 43, 25, 9, 247, 231, 213, 199, 186, 176, 169, 166, 166, 169, 176, 186, 199, 213, 231, 247, 9, 25, 43, 57, 70, 80, 87, 90, 90, 82, 67, 46, 22, 252, 225, 202, 183, 171, 166, 168, 178, 195, 218, 243, 13, 38, 61, 78, 88, 90, 85, 73, 54, 31, 4, 234, 210, 189, 174, 166, 89, 75, 50, 18, 238, 206, 181, 167, 167, 181, 206, 238, 18, 50, 75, 89, 89, 75, 50, 18, 238, 206, 181, 167, 167, 181, 206, 238, 18, 50, 75, 89, 88, 67, 31, 243, 202, 174, 166, 178, 210, 252, 38, 73, 90, 85, 61, 22, 234, 195, 171, 166, 183, 218, 4, 46, 78, 90, 82, 54, 13, 225, 189, 168, 87, 57, 9, 213, 176, 166, 186, 231, 25, 70, 90, 80, 43, 247, 199, 169, 169, 199, 247, 43, 80, 90, 70, 25, 231, 186, 166, 176, 213, 9, 57, 87, 85, 46, 243, 189, 166, 183, 234, 38, 82, 88, 54, 252, 195, 166, 178, 225, 31, 78, 90, 61, 4, 202, 168, 174, 218, 22, 73, 90, 67, 13, 210, 171, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 82, 22, 202, 166, 195, 13, 78, 85, 31, 210, 166, 189, 4, 73, 88, 38, 218, 168, 183, 252, 67, 90, 46, 225, 171, 178, 243, 61, 90, 54, 234, 174, 80, 9, 186, 169, 231, 57, 90, 43, 213, 166, 199, 25, 87, 70, 247, 176, 176, 247, 70, 87, 25, 199, 166, 213, 43, 90, 57, 231, 169, 186, 9, 80, 78, 252, 174, 183, 13, 85, 67, 234, 168, 195, 31, 90, 54, 218, 166, 210, 46, 90, 38, 202, 166, 225, 61, 88, 22, 189, 171, 243, 73, 82, 4, 178, 75, 238, 167, 206, 50, 89, 18, 181, 181, 18, 89, 50, 206, 167, 238, 75, 75, 238, 167, 206, 50, 89, 18, 181, 181, 18, 89, 50, 206, 167, 238, 75, 73, 225, 166, 234, 78, 67, 218, 166, 243, 82, 61, 210, 168, 252, 85, 54, 202, 171, 4, 88, 46, 195, 174, 13, 90, 38, 189, 178, 22, 90, 31, 183, 70, 213, 169, 9, 90, 25, 176, 199, 57, 80, 231, 166, 247, 87, 43, 186, 186, 43, 87, 247, 166, 231, 80, 57, 199, 176, 25, 90, 9, 169, 213, 70, 67, 202, 178, 38, 85, 234, 166, 4, 90, 13, 168, 225, 82, 46, 183, 195, 61, 73, 210, 174, 31, 88, 243, 166, 252, 90, 22, 171, 218, 78, 54, 189, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 61, 183, 210, 82, 31, 168, 243, 90, 252, 166, 22, 85, 218, 178, 54, 67, 189, 202, 78, 38, 171, 234, 90, 4, 166, 13, 88, 225, 174, 46, 73, 195, 57, 176, 231, 90, 247, 169, 43, 70, 186, 213, 87, 9, 166, 25, 80, 199, 199, 80, 25, 166, 9, 87, 213, 186, 70, 43, 169, 247, 90, 231, 176, 57, 54, 171, 252, 88, 210, 195, 82, 13, 166, 38, 67, 178, 234, 90, 225, 183, 73, 31, 166, 22, 78, 189, 218, 90, 243, 174, 61, 46, 168, 4, 85, 202, 50, 167, 18, 75, 181, 238, 89, 206, 206, 89, 238, 181, 75, 18, 167, 50, 50, 167, 18, 75, 181, 238, 89, 206, 206, 89, 238, 181, 75, 18, 167, 50, 46, 166, 38, 54, 166, 31, 61, 168, 22, 67, 171, 13, 73, 174, 4, 78, 178, 252, 82, 183, 243, 85, 189, 234, 88, 195, 225, 90, 202, 218, 90, 210, 43, 166, 57, 25, 169, 70, 9, 176, 80, 247, 186, 87, 231, 199, 90, 213, 213, 90, 199, 231, 87, 186, 247, 80, 176, 9, 70, 169, 25, 57, 166, 43, 38, 168, 73, 252, 189, 90, 210, 225, 85, 178, 13, 61, 166, 54, 22, 174, 82, 234, 202, 90, 195, 243, 78, 171, 31, 46, 166, 67, 4, 183, 88, 218, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 31, 178, 90, 195, 4, 54, 168, 82, 218, 234, 73, 166, 67, 243, 210, 85, 171, 46, 13, 189, 90, 183, 22, 38, 174, 88, 202, 252, 61, 166, 78, 225, 25, 186, 90, 176, 43, 9, 199, 87, 169, 57, 247, 213, 80, 166, 70, 231, 231, 70, 166, 80, 213, 247, 57, 169, 87, 199, 9, 43, 176, 90, 186, 25, 22, 195, 85, 166, 73, 218, 252, 46, 178, 90, 174, 54, 243, 225, 67, 168, 88, 189, 31, 13, 202, 82, 166, 78, 210, 4, 38, 183, 90, 171, 61, 234, 18, 206, 75, 167, 89, 181, 50, 238, 238, 50, 181, 89, 167, 75, 206, 18, 18, 206, 75, 167, 89, 181, 50, 238, 238, 50, 181, 89, 167, 75, 206, 18, 13, 218, 61, 178, 88, 166, 85, 183, 54, 225, 4, 22, 210, 67, 174, 90, 166, 82, 189, 46, 234, 252, 31, 202, 73, 171, 90, 168, 78, 195, 38, 243, 9, 231, 43, 199, 70, 176, 87, 166, 90, 169, 80, 186, 57, 213, 25, 247, 247, 25, 213, 57, 186, 80, 169, 90, 166, 87, 176, 70, 199, 43, 231, 9, 4, 243, 22, 225, 38, 210, 54, 195, 67, 183, 78, 174, 85, 168, 90, 166, 90, 166, 88, 171, 82, 178, 73, 189, 61, 202, 46, 218, 31, 234, 13, 252};
-.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc9LUMA_TAPS[32] = {0, 0, 0, 64, 0, 0, 0, 0, 255, 4, 246, 58, 17, 251, 1, 0, 255, 4, 245, 40, 40, 245, 4, 255, 0, 1, 251, 17, 58, 246, 4, 255};
+.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec11CHROMA_TAPS[32] = {0, 64, 0, 0, 254, 58, 10, 254, 252, 54, 16, 254, 250, 46, 28, 252, 252, 36, 36, 252, 252, 28, 46, 250, 254, 16, 54, 252, 254, 10, 58, 254};
+.global .align 2 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec13INVERSE_ANGLE[30] = {0, 240, 154, 249, 114, 252, 138, 253, 30, 254, 122, 254, 197, 254, 0, 255, 197, 254, 122, 254, 30, 254, 138, 253, 114, 252, 154, 249, 0, 240};
+.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec4DST4[16] = {29, 55, 74, 84, 74, 74, 0, 182, 84, 227, 182, 55, 55, 172, 74, 227};
+.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5ANGLE[33] = {32, 26, 21, 17, 13, 9, 5, 2, 0, 254, 251, 247, 243, 239, 235, 230, 224, 230, 235, 239, 243, 247, 251, 254, 0, 2, 5, 9, 13, 17, 21, 26, 32};
+.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5DCT32[1024] = {64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 90, 90, 88, 85, 82, 78, 73, 67, 61, 54, 46, 38, 31, 22, 13, 4, 252, 243, 234, 225, 218, 210, 202, 195, 189, 183, 178, 174, 171, 168, 166, 166, 90, 87, 80, 70, 57, 43, 25, 9, 247, 231, 213, 199, 186, 176, 169, 166, 166, 169, 176, 186, 199, 213, 231, 247, 9, 25, 43, 57, 70, 80, 87, 90, 90, 82, 67, 46, 22, 252, 225, 202, 183, 171, 166, 168, 178, 195, 218, 243, 13, 38, 61, 78, 88, 90, 85, 73, 54, 31, 4, 234, 210, 189, 174, 166, 89, 75, 50, 18, 238, 206, 181, 167, 167, 181, 206, 238, 18, 50, 75, 89, 89, 75, 50, 18, 238, 206, 181, 167, 167, 181, 206, 238, 18, 50, 75, 89, 88, 67, 31, 243, 202, 174, 166, 178, 210, 252, 38, 73, 90, 85, 61, 22, 234, 195, 171, 166, 183, 218, 4, 46, 78, 90, 82, 54, 13, 225, 189, 168, 87, 57, 9, 213, 176, 166, 186, 231, 25, 70, 90, 80, 43, 247, 199, 169, 169, 199, 247, 43, 80, 90, 70, 25, 231, 186, 166, 176, 213, 9, 57, 87, 85, 46, 243, 189, 166, 183, 234, 38, 82, 88, 54, 252, 195, 166, 178, 225, 31, 78, 90, 61, 4, 202, 168, 174, 218, 22, 73, 90, 67, 13, 210, 171, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 83, 36, 220, 173, 173, 220, 36, 83, 82, 22, 202, 166, 195, 13, 78, 85, 31, 210, 166, 189, 4, 73, 88, 38, 218, 168, 183, 252, 67, 90, 46, 225, 171, 178, 243, 61, 90, 54, 234, 174, 80, 9, 186, 169, 231, 57, 90, 43, 213, 166, 199, 25, 87, 70, 247, 176, 176, 247, 70, 87, 25, 199, 166, 213, 43, 90, 57, 231, 169, 186, 9, 80, 78, 252, 174, 183, 13, 85, 67, 234, 168, 195, 31, 90, 54, 218, 166, 210, 46, 90, 38, 202, 166, 225, 61, 88, 22, 189, 171, 243, 73, 82, 4, 178, 75, 238, 167, 206, 50, 89, 18, 181, 181, 18, 89, 50, 206, 167, 238, 75, 75, 238, 167, 206, 50, 89, 18, 181, 181, 18, 89, 50, 206, 167, 238, 75, 73, 225, 166, 234, 78, 67, 218, 166, 243, 82, 61, 210, 168, 252, 85, 54, 202, 171, 4, 88, 46, 195, 174, 13, 90, 38, 189, 178, 22, 90, 31, 183, 70, 213, 169, 9, 90, 25, 176, 199, 57, 80, 231, 166, 247, 87, 43, 186, 186, 43, 87, 247, 166, 231, 80, 57, 199, 176, 25, 90, 9, 169, 213, 70, 67, 202, 178, 38, 85, 234, 166, 4, 90, 13, 168, 225, 82, 46, 183, 195, 61, 73, 210, 174, 31, 88, 243, 166, 252, 90, 22, 171, 218, 78, 54, 189, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 64, 192, 192, 64, 61, 183, 210, 82, 31, 168, 243, 90, 252, 166, 22, 85, 218, 178, 54, 67, 189, 202, 78, 38, 171, 234, 90, 4, 166, 13, 88, 225, 174, 46, 73, 195, 57, 176, 231, 90, 247, 169, 43, 70, 186, 213, 87, 9, 166, 25, 80, 199, 199, 80, 25, 166, 9, 87, 213, 186, 70, 43, 169, 247, 90, 231, 176, 57, 54, 171, 252, 88, 210, 195, 82, 13, 166, 38, 67, 178, 234, 90, 225, 183, 73, 31, 166, 22, 78, 189, 218, 90, 243, 174, 61, 46, 168, 4, 85, 202, 50, 167, 18, 75, 181, 238, 89, 206, 206, 89, 238, 181, 75, 18, 167, 50, 50, 167, 18, 75, 181, 238, 89, 206, 206, 89, 238, 181, 75, 18, 167, 50, 46, 166, 38, 54, 166, 31, 61, 168, 22, 67, 171, 13, 73, 174, 4, 78, 178, 252, 82, 183, 243, 85, 189, 234, 88, 195, 225, 90, 202, 218, 90, 210, 43, 166, 57, 25, 169, 70, 9, 176, 80, 247, 186, 87, 231, 199, 90, 213, 213, 90, 199, 231, 87, 186, 247, 80, 176, 9, 70, 169, 25, 57, 166, 43, 38, 168, 73, 252, 189, 90, 210, 225, 85, 178, 13, 61, 166, 54, 22, 174, 82, 234, 202, 90, 195, 243, 78, 171, 31, 46, 166, 67, 4, 183, 88, 218, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 36, 173, 83, 220, 220, 83, 173, 36, 31, 178, 90, 195, 4, 54, 168, 82, 218, 234, 73, 166, 67, 243, 210, 85, 171, 46, 13, 189, 90, 183, 22, 38, 174, 88, 202, 252, 61, 166, 78, 225, 25, 186, 90, 176, 43, 9, 199, 87, 169, 57, 247, 213, 80, 166, 70, 231, 231, 70, 166, 80, 213, 247, 57, 169, 87, 199, 9, 43, 176, 90, 186, 25, 22, 195, 85, 166, 73, 218, 252, 46, 178, 90, 174, 54, 243, 225, 67, 168, 88, 189, 31, 13, 202, 82, 166, 78, 210, 4, 38, 183, 90, 171, 61, 234, 18, 206, 75, 167, 89, 181, 50, 238, 238, 50, 181, 89, 167, 75, 206, 18, 18, 206, 75, 167, 89, 181, 50, 238, 238, 50, 181, 89, 167, 75, 206, 18, 13, 218, 61, 178, 88, 166, 85, 183, 54, 225, 4, 22, 210, 67, 174, 90, 166, 82, 189, 46, 234, 252, 31, 202, 73, 171, 90, 168, 78, 195, 38, 243, 9, 231, 43, 199, 70, 176, 87, 166, 90, 169, 80, 186, 57, 213, 25, 247, 247, 25, 213, 57, 186, 80, 169, 90, 166, 87, 176, 70, 199, 43, 231, 9, 4, 243, 22, 225, 38, 210, 54, 195, 67, 183, 78, 174, 85, 168, 90, 166, 90, 166, 88, 171, 82, 178, 73, 189, 61, 202, 46, 218, 31, 234, 13, 252};
+.global .align 1 .b8 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec9LUMA_TAPS[32] = {0, 0, 0, 64, 0, 0, 0, 0, 255, 4, 246, 58, 17, 251, 1, 0, 255, 4, 245, 40, 40, 245, 4, 255, 0, 1, 251, 17, 58, 246, 4, 255};
 .global .align 4 .b8 switch_$_table_$_hevc_sao[12] = {0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255};
 .global .align 4 .b8 switch_$_table_$_hevc_sao2[12] = {255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255};
                                         // @_RNvCs3G7pDRQHpOl_7___rustc17rust_begin_unwind
@@ -26,11 +26,11 @@
 	trap; exit;
                                         // -- End function
 }
-.func _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra(
-	.param .b64 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra_param_0,
-	.param .b32 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra_param_1
-)                                       // -- Begin function _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra
-                                        // @_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra
+.func _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra(
+	.param .b64 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra_param_0,
+	.param .b32 _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra_param_1
+)                                       // -- Begin function _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra
+                                        // @_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra
 {
 	.reg .pred 	%p<1479>;
 	.reg .b16 	%rs<83>;
@@ -38,8 +38,8 @@
 	.reg .b64 	%rd<783>;
 
 // %bb.0:                               // %start
-	ld.param.b64 	%rd19, [_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra_param_0];
-	ld.param.b32 	%r436, [_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra_param_1];
+	ld.param.b64 	%rd19, [_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra_param_0];
+	ld.param.b32 	%r436, [_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra_param_1];
 	ld.b64 	%rd20, [%rd19+80];
 	mul.wide.u32 	%rd21, %r436, 4;
 	add.s64 	%rd22, %rd20, %rd21;
@@ -210,7 +210,7 @@ $L__BB1_16:                             // %bb34.i8747
 	shl.b64 	%rd43, %rd42, 1;
 	add.s64 	%rd44, %rd6, %rd43;
 	ld.b16 	%r3937, [%rd44+-2];
-$L__BB1_17:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8785
+$L__BB1_17:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8785
 	mov.b32 	%r3941, 0;
 	@%p4 bra 	$L__BB1_20;
 // %bb.18:                              // %bb13.i8647
@@ -253,7 +253,7 @@ $L__BB1_24:                             // %bb34.i8671
 	shl.b64 	%rd52, %rd51, 1;
 	add.s64 	%rd53, %rd6, %rd52;
 	ld.b16 	%r3938, [%rd53+-2];
-$L__BB1_25:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8709
+$L__BB1_25:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8709
 	sub.s32 	%r499, 128, %r11;
 	xor.b32 	%r500, %r11, 127;
 	shr.u32 	%r501, %r500, %r3934;
@@ -339,7 +339,7 @@ $L__BB1_35:                             // %bb34.i8596
 	shl.b64 	%rd61, %rd60, 1;
 	add.s64 	%rd62, %rd6, %rd61;
 	ld.b16 	%r3939, [%rd62+-2];
-$L__BB1_36:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8633
+$L__BB1_36:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8633
 	add.s32 	%r533, %r1, 27;
 	and.b32 	%r534, %r533, 31;
 	mov.b32 	%r535, 1;
@@ -429,7 +429,7 @@ $L__BB1_46:                             // %bb34.i8521
 	shl.b64 	%rd70, %rd69, 1;
 	add.s64 	%rd71, %rd6, %rd70;
 	ld.b16 	%r3944, [%rd71+-2];
-$L__BB1_47:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8558
+$L__BB1_47:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8558
 	shl.b32 	%r569, %r3944, 1;
 	sub.s32 	%r570, %r23, %r569;
 	neg.s32 	%r571, %r570;
@@ -496,7 +496,7 @@ $L__BB1_57:                             // %bb34.i8445
 	shl.b64 	%rd79, %rd78, 1;
 	add.s64 	%rd80, %rd6, %rd79;
 	ld.b16 	%r3946, [%rd80+-2];
-$L__BB1_58:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8483
+$L__BB1_58:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8483
 	shl.b32 	%r590, %r3946, 1;
 	sub.s32 	%r591, %r26, %r590;
 	neg.s32 	%r592, %r591;
@@ -590,7 +590,7 @@ $L__BB1_1149:                           // %bb1.i8817
 	min.s32 	%r2114, %r2113, %r2;
 	cvt.u16.u32 	%rs32, %r2114;
 	selp.b16 	%rs81, 0, %rs32, %p688;
-$L__BB1_1150:                           // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit8828
+$L__BB1_1150:                           // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit8828
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s64 	%rd374, %rd6, %rd779;
 	st.b16 	[%rd374], %rs81;
@@ -1165,7 +1165,7 @@ $L__BB1_1134:                           // %bb34.i1225
 	shl.b64 	%rd315, %rd314, 1;
 	add.s64 	%rd316, %rd6, %rd315;
 	ld.b16 	%r4114, [%rd316+-2];
-$L__BB1_1135:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1263
+$L__BB1_1135:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1263
                                         //   in Loop: Header=BB1_943 Depth=1
 	shl.b32 	%r342, %r4114, 1;
 	add.s32 	%r1940, %r307, -1;
@@ -1233,13 +1233,13 @@ $L__BB1_1144:                           // %bb34.i1149
 	shl.b64 	%rd321, %rd320, 1;
 	add.s64 	%rd322, %rd6, %rd321;
 	ld.b16 	%r4116, [%rd322+-2];
-$L__BB1_1145:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1187
+$L__BB1_1145:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1187
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r1959, %r4112, %r342;
 	add.s32 	%r1960, %r1959, %r4116;
 	add.s32 	%r1961, %r1960, 2;
 	shr.s32 	%r4117, %r1961, 2;
-$L__BB1_1146:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit818
+$L__BB1_1146:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit818
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r1962, %r185, %r4117;
 	shr.s32 	%r4118, %r1962, 2;
@@ -1328,7 +1328,7 @@ $L__BB1_1036:                           // %bb34.i1529
 	shl.b64 	%rd339, %rd338, 1;
 	add.s64 	%rd340, %rd6, %rd339;
 	ld.b16 	%r4098, [%rd340+-2];
-$L__BB1_1037:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1567
+$L__BB1_1037:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1567
                                         //   in Loop: Header=BB1_943 Depth=1
 	shl.b32 	%r322, %r4098, 1;
 	mov.b32 	%r4099, 0;
@@ -1376,17 +1376,17 @@ $L__BB1_1044:                           // %bb34.i1453
 	shl.b64 	%rd345, %rd344, 1;
 	add.s64 	%rd346, %rd6, %rd345;
 	ld.b16 	%r4100, [%rd346+-2];
-$L__BB1_1045:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1491
+$L__BB1_1045:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1491
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r2012, %r4096, %r322;
 	add.s32 	%r2013, %r2012, %r4100;
 	add.s32 	%r2014, %r2013, 2;
 	shr.s32 	%r4101, %r2014, 2;
-$L__BB1_1046:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit783
+$L__BB1_1046:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit783
                                         //   in Loop: Header=BB1_943 Depth=1
 	mov.b32 	%r4109, %r190;
 	@%p1393 bra 	$L__BB1_1097;
-// %bb.1047:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit783
+// %bb.1047:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit783
                                         //   in Loop: Header=BB1_943 Depth=1
 	@!%p1391 bra 	$L__BB1_1048;
 // %bb.1050:                            // %bb2.i731
@@ -1414,10 +1414,10 @@ $L__BB1_1046:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	shl.b32 	%r2046, %r2045, %r4012;
 	not.b32 	%r4103, %r2046;
 	bra.uni 	$L__BB1_1067;
-$L__BB1_1048:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit783
+$L__BB1_1048:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit783
                                         //   in Loop: Header=BB1_943 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.1049:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit783.bb1.i714_crit_edge
+// %bb.1049:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit783.bb1.i714_crit_edge
                                         //   in Loop: Header=BB1_943 Depth=1
 	ld.b32 	%r324, [%rd1+4];
 	ld.b32 	%r323, [%rd1+8];
@@ -1551,7 +1551,7 @@ $L__BB1_1071:                           // %bb34.i1909
 	shl.b64 	%rd357, %rd356, 1;
 	add.s64 	%rd358, %rd6, %rd357;
 	ld.b16 	%r4104, [%rd358+-2];
-$L__BB1_1072:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1947
+$L__BB1_1072:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1947
                                         //   in Loop: Header=BB1_943 Depth=1
 	setp.lt.s32 	%p662, %r189, 1;
 	mov.pred 	%p1457, 0;
@@ -1646,7 +1646,7 @@ $L__BB1_977:                            // %bb34.i997
 	shl.b64 	%rd285, %rd284, 1;
 	add.s64 	%rd286, %rd6, %rd285;
 	ld.b16 	%r4086, [%rd286+-2];
-$L__BB1_978:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1035
+$L__BB1_978:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1035
                                         //   in Loop: Header=BB1_943 Depth=1
 	sub.s32 	%r315, %r308, %r11;
 	setp.lt.s32 	%p582, %r315, 1;
@@ -1748,7 +1748,7 @@ $L__BB1_990:                            // %bb34.i921
 	shl.b64 	%rd291, %rd290, 1;
 	add.s64 	%rd292, %rd6, %rd291;
 	ld.b16 	%r4088, [%rd292+-2];
-$L__BB1_991:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit959
+$L__BB1_991:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit959
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r4089, %r315, 1;
 	setp.gt.u32 	%p595, %r315, 2147483646;
@@ -1849,13 +1849,13 @@ $L__BB1_1003:                           // %bb34.i
 	shl.b64 	%rd297, %rd296, 1;
 	add.s64 	%rd298, %rd6, %rd297;
 	ld.b16 	%r4090, [%rd298+-2];
-$L__BB1_1004:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit
+$L__BB1_1004:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r1878, %r4086, %r318;
 	add.s32 	%r1879, %r1878, %r4090;
 	add.s32 	%r1880, %r1879, 2;
 	shr.s32 	%r4091, %r1880, 2;
-$L__BB1_1005:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit853
+$L__BB1_1005:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit853
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r1881, %r185, %r4091;
 	shr.s32 	%r4118, %r1881, 2;
@@ -1895,7 +1895,7 @@ $L__BB1_1084:                           // %bb34.i1833
 	shl.b64 	%rd363, %rd362, 1;
 	add.s64 	%rd364, %rd6, %rd363;
 	ld.b16 	%r4106, [%rd364+-2];
-$L__BB1_1085:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1871
+$L__BB1_1085:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1871
                                         //   in Loop: Header=BB1_943 Depth=1
 	shl.b32 	%r329, %r4106, 1;
 	and.b32 	%r2080, %r323, %r194;
@@ -1983,13 +1983,13 @@ $L__BB1_1095:                           // %bb34.i1757
 	shl.b64 	%rd369, %rd368, 1;
 	add.s64 	%rd370, %rd6, %rd369;
 	ld.b16 	%r4108, [%rd370+-2];
-$L__BB1_1096:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit1795
+$L__BB1_1096:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit1795
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r2107, %r4104, %r329;
 	add.s32 	%r2108, %r2107, %r4108;
 	add.s32 	%r2109, %r2108, 2;
 	shr.s32 	%r4109, %r2109, 2;
-$L__BB1_1097:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit748
+$L__BB1_1097:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit748
                                         //   in Loop: Header=BB1_943 Depth=1
 	add.s32 	%r2110, %r195, %r4101;
 	add.s32 	%r2111, %r2110, %r4109;
@@ -2082,7 +2082,7 @@ $L__BB1_1152:                           // %bb45.i
 	add.s32 	%r182, %r6, 62;
 	and.b32 	%r3156, %r182, 63;
 	cvt.u64.u32 	%rd623, %r3156;
-	mov.b64 	%rd624, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5ANGLE;
+	mov.b64 	%rd624, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5ANGLE;
 	add.s64 	%rd625, %rd624, %rd623;
 	ld.global.nc.s8 	%r183, [%rd625];
 	add.s32 	%r3157, %r3156, -9;
@@ -2093,7 +2093,7 @@ $L__BB1_1152:                           // %bb45.i
 	add.s32 	%r3158, %r6, 5;
 	and.b32 	%r3159, %r3158, 15;
 	mul.wide.u32 	%rd626, %r3159, 2;
-	mov.b64 	%rd627, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc13INVERSE_ANGLE;
+	mov.b64 	%rd627, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec13INVERSE_ANGLE;
 	add.s64 	%rd14, %rd627, %rd626;
 	ld.global.nc.s16 	%r4119, [%rd14];
 $L__BB1_1154:                           // %bb65.i
@@ -2385,7 +2385,7 @@ $L__BB1_1190:                           // %bb34.i6773
 	shl.b64 	%rd640, %rd639, 1;
 	add.s64 	%rd641, %rd6, %rd640;
 	ld.b16 	%r4123, [%rd641+-2];
-$L__BB1_1191:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6811
+$L__BB1_1191:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6811
                                         //   in Loop: Header=BB1_1156 Depth=1
 	sub.s32 	%r366, %r359, %r11;
 	setp.lt.s32 	%p1114, %r366, 1;
@@ -2487,7 +2487,7 @@ $L__BB1_1203:                           // %bb34.i6697
 	shl.b64 	%rd646, %rd645, 1;
 	add.s64 	%rd647, %rd6, %rd646;
 	ld.b16 	%r4125, [%rd647+-2];
-$L__BB1_1204:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6735
+$L__BB1_1204:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6735
                                         //   in Loop: Header=BB1_1156 Depth=1
 	add.s32 	%r4126, %r366, 1;
 	setp.gt.u32 	%p1127, %r366, 2147483646;
@@ -2588,13 +2588,13 @@ $L__BB1_1216:                           // %bb34.i6621
 	shl.b64 	%rd652, %rd651, 1;
 	add.s64 	%rd653, %rd6, %rd652;
 	ld.b16 	%r4127, [%rd653+-2];
-$L__BB1_1217:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6659
+$L__BB1_1217:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6659
                                         //   in Loop: Header=BB1_1156 Depth=1
 	add.s32 	%r3305, %r4123, %r369;
 	add.s32 	%r3306, %r3305, %r4127;
 	add.s32 	%r3307, %r3306, 2;
 	shr.s32 	%r383, %r3307, 2;
-$L__BB1_1218:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit188
+$L__BB1_1218:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit188
                                         //   in Loop: Header=BB1_1156 Depth=1
 	add.s32 	%r355, %r4120, 1;
 	and.b32 	%r357, %r3161, 31;
@@ -2644,7 +2644,7 @@ $L__BB1_1382:                           // %bb1.i8841
 	min.s32 	%r3933, %r3932, %r2;
 	cvt.u16.u32 	%rs75, %r3933;
 	selp.b16 	%rs82, 0, %rs75, %p1388;
-$L__BB1_1383:                           // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit8852
+$L__BB1_1383:                           // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit8852
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s64 	%rd777, %rd6, %rd778;
 	st.b16 	[%rd777], %rs82;
@@ -3284,7 +3284,7 @@ $L__BB1_1480:                           // %bb34.i7077
 	shl.b64 	%rd664, %rd663, 1;
 	add.s64 	%rd665, %rd6, %rd664;
 	ld.b16 	%r4167, [%rd665+-2];
-$L__BB1_1481:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7115
+$L__BB1_1481:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7115
                                         //   in Loop: Header=BB1_1219 Depth=2
 	sub.s32 	%r430, %r423, %r11;
 	setp.lt.s32 	%p1176, %r430, 1;
@@ -3386,7 +3386,7 @@ $L__BB1_1493:                           // %bb34.i7001
 	shl.b64 	%rd670, %rd669, 1;
 	add.s64 	%rd671, %rd6, %rd670;
 	ld.b16 	%r4169, [%rd671+-2];
-$L__BB1_1494:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7039
+$L__BB1_1494:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7039
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r4170, %r430, 1;
 	setp.gt.u32 	%p1189, %r430, 2147483646;
@@ -3487,13 +3487,13 @@ $L__BB1_1506:                           // %bb34.i6925
 	shl.b64 	%rd676, %rd675, 1;
 	add.s64 	%rd677, %rd6, %rd676;
 	ld.b16 	%r4171, [%rd677+-2];
-$L__BB1_1507:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6963
+$L__BB1_1507:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6963
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r3468, %r4167, %r433;
 	add.s32 	%r3469, %r3468, %r4171;
 	add.s32 	%r3470, %r3469, 2;
 	shr.s32 	%r4157, %r3470, 2;
-$L__BB1_1508:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit153
+$L__BB1_1508:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit153
                                         //   in Loop: Header=BB1_1219 Depth=2
 	mul.lo.s32 	%r3471, %r4157, %r357;
 	mad.lo.s32 	%r3472, %r383, %r372, %r3471;
@@ -3584,7 +3584,7 @@ $L__BB1_1258:                           // %bb34.i7989
 	shl.b64 	%rd712, %rd711, 1;
 	add.s64 	%rd713, %rd6, %rd712;
 	ld.b16 	%r4133, [%rd713+-2];
-$L__BB1_1259:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8027
+$L__BB1_1259:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8027
                                         //   in Loop: Header=BB1_1219 Depth=2
 	setp.lt.s32 	%p1288, %r374, 1;
 	mov.pred 	%p1464, 0;
@@ -3679,7 +3679,7 @@ $L__BB1_1271:                           // %bb34.i7913
 	shl.b64 	%rd718, %rd717, 1;
 	add.s64 	%rd719, %rd6, %rd718;
 	ld.b16 	%r4135, [%rd719+-2];
-$L__BB1_1272:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7951
+$L__BB1_1272:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7951
                                         //   in Loop: Header=BB1_1219 Depth=2
 	setp.lt.s32 	%p1301, %r380, 1;
 	mov.pred 	%p1465, 0;
@@ -3775,17 +3775,17 @@ $L__BB1_1284:                           // %bb34.i7837
 	shl.b64 	%rd724, %rd723, 1;
 	add.s64 	%rd725, %rd6, %rd724;
 	ld.b16 	%r4137, [%rd725+-2];
-$L__BB1_1285:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7875
+$L__BB1_1285:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7875
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r3727, %r4133, %r393;
 	add.s32 	%r3728, %r3727, %r4137;
 	add.s32 	%r3729, %r3728, 2;
 	shr.s32 	%r4138, %r3729, 2;
-$L__BB1_1286:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit48
+$L__BB1_1286:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit48
                                         //   in Loop: Header=BB1_1219 Depth=2
 	mov.b32 	%r4148, %r352;
 	@%p1393 bra 	$L__BB1_1324;
-// %bb.1287:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit48
+// %bb.1287:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit48
                                         //   in Loop: Header=BB1_1219 Depth=2
 	@!%p1391 bra 	$L__BB1_1288;
 // %bb.1290:                            // %bb2.i
@@ -3811,10 +3811,10 @@ $L__BB1_1286:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	not.b32 	%r3746, %r3745;
 	selp.b32 	%r4142, -1, %r3746, %p1318;
 	bra.uni 	$L__BB1_1301;
-$L__BB1_1288:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit48
+$L__BB1_1288:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit48
                                         //   in Loop: Header=BB1_1219 Depth=2
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.1289:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit48.bb1.i_crit_edge
+// %bb.1289:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit48.bb1.i_crit_edge
                                         //   in Loop: Header=BB1_1219 Depth=2
 	ld.b32 	%r4140, [%rd1+4];
 	ld.b32 	%r4139, [%rd1+8];
@@ -3905,7 +3905,7 @@ $L__BB1_1306:                           // %bb34.i8293
 	shl.b64 	%rd736, %rd735, 1;
 	add.s64 	%rd737, %rd6, %rd736;
 	ld.b16 	%r4143, [%rd737+-2];
-$L__BB1_1307:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8331
+$L__BB1_1307:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8331
                                         //   in Loop: Header=BB1_1219 Depth=2
 	mov.b32 	%r4144, 0;
 	@%p1466 bra 	$L__BB1_1310;
@@ -3952,7 +3952,7 @@ $L__BB1_1314:                           // %bb34.i8217
 	shl.b64 	%rd742, %rd741, 1;
 	add.s64 	%rd743, %rd6, %rd742;
 	ld.b16 	%r4145, [%rd743+-2];
-$L__BB1_1315:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8255
+$L__BB1_1315:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8255
                                         //   in Loop: Header=BB1_1219 Depth=2
 	shl.b32 	%r396, %r4145, 1;
 	and.b32 	%r4146, %r4139, 1;
@@ -4006,13 +4006,13 @@ $L__BB1_1322:                           // %bb34.i8141
 	shl.b64 	%rd748, %rd747, 1;
 	add.s64 	%rd749, %rd6, %rd748;
 	ld.b16 	%r4147, [%rd749+-2];
-$L__BB1_1323:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit8179
+$L__BB1_1323:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit8179
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r3777, %r4143, %r396;
 	add.s32 	%r3778, %r3777, %r4147;
 	add.s32 	%r3779, %r3778, 2;
 	shr.s32 	%r4148, %r3779, 2;
-$L__BB1_1324:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit
+$L__BB1_1324:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit
                                         //   in Loop: Header=BB1_1219 Depth=2
 	sub.s32 	%r3780, %r4138, %r4148;
 	shr.s32 	%r3781, %r3780, 1;
@@ -4279,7 +4279,7 @@ $L__BB1_1352:                           // %bb34.i7685
 	shl.b64 	%rd760, %rd759, 1;
 	add.s64 	%rd761, %rd6, %rd760;
 	ld.b16 	%r4151, [%rd761+-2];
-$L__BB1_1353:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7723
+$L__BB1_1353:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7723
                                         //   in Loop: Header=BB1_1219 Depth=2
 	sub.s32 	%r404, %r397, %r11;
 	setp.lt.s32 	%p1362, %r404, 1;
@@ -4381,7 +4381,7 @@ $L__BB1_1365:                           // %bb34.i7609
 	shl.b64 	%rd766, %rd765, 1;
 	add.s64 	%rd767, %rd6, %rd766;
 	ld.b16 	%r4153, [%rd767+-2];
-$L__BB1_1366:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7647
+$L__BB1_1366:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7647
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r4154, %r404, 1;
 	setp.gt.u32 	%p1375, %r404, 2147483646;
@@ -4482,7 +4482,7 @@ $L__BB1_1378:                           // %bb34.i7533
 	shl.b64 	%rd772, %rd771, 1;
 	add.s64 	%rd773, %rd6, %rd772;
 	ld.b16 	%r4155, [%rd773+-2];
-$L__BB1_1379:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7571
+$L__BB1_1379:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7571
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r3926, %r4151, %r407;
 	add.s32 	%r3927, %r3926, %r4155;
@@ -4524,7 +4524,7 @@ $L__BB1_1425:                           // %bb34.i7381
 	shl.b64 	%rd688, %rd687, 1;
 	add.s64 	%rd689, %rd6, %rd688;
 	ld.b16 	%r4160, [%rd689+-2];
-$L__BB1_1426:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7419
+$L__BB1_1426:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7419
                                         //   in Loop: Header=BB1_1219 Depth=2
 	sub.s32 	%r417, %r410, %r11;
 	setp.lt.s32 	%p1234, %r417, 1;
@@ -4626,7 +4626,7 @@ $L__BB1_1438:                           // %bb34.i7305
 	shl.b64 	%rd694, %rd693, 1;
 	add.s64 	%rd695, %rd6, %rd694;
 	ld.b16 	%r4162, [%rd695+-2];
-$L__BB1_1439:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7343
+$L__BB1_1439:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7343
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r4163, %r417, 1;
 	setp.gt.u32 	%p1247, %r417, 2147483646;
@@ -4727,7 +4727,7 @@ $L__BB1_1451:                           // %bb34.i7229
 	shl.b64 	%rd700, %rd699, 1;
 	add.s64 	%rd701, %rd6, %rd700;
 	ld.b16 	%r4164, [%rd701+-2];
-$L__BB1_1452:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit7267
+$L__BB1_1452:                           // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit7267
                                         //   in Loop: Header=BB1_1219 Depth=2
 	add.s32 	%r3616, %r4160, %r420;
 	add.s32 	%r3617, %r3616, %r4164;
@@ -4833,7 +4833,7 @@ $L__BB1_886:                            // %bb3.i436
 	mad.lo.s32 	%r1579, %r1575, %r1576, %r1578;
 	add.s32 	%r1580, %r1579, 32;
 	shr.s32 	%r4082, %r1580, 6;
-$L__BB1_941:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit468
+$L__BB1_941:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit468
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1714, %r4026, %r4017;
 	add.s32 	%r1715, %r1714, %r4034;
@@ -5085,7 +5085,7 @@ $L__BB1_500:                            // %bb34.i2213
 	shl.b64 	%rd92, %rd91, 1;
 	add.s64 	%rd93, %rd6, %rd92;
 	ld.b16 	%r4021, [%rd93+-2];
-$L__BB1_501:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2251
+$L__BB1_501:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2251
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r205, %r4016, 2;
 	setp.lt.s32 	%p124, %r205, 1;
@@ -5186,7 +5186,7 @@ $L__BB1_513:                            // %bb34.i2137
 	shl.b64 	%rd98, %rd97, 1;
 	add.s64 	%rd99, %rd6, %rd98;
 	ld.b16 	%r4023, [%rd99+-2];
-$L__BB1_514:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2175
+$L__BB1_514:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2175
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4024, %r4016, 3;
 	setp.gt.u32 	%p137, %r205, 2147483646;
@@ -5287,17 +5287,17 @@ $L__BB1_526:                            // %bb34.i2061
 	shl.b64 	%rd104, %rd103, 1;
 	add.s64 	%rd105, %rd6, %rd104;
 	ld.b16 	%r4025, [%rd105+-2];
-$L__BB1_527:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2099
+$L__BB1_527:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2099
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r731, %r4021, %r208;
 	add.s32 	%r732, %r731, %r4025;
 	add.s32 	%r733, %r732, 2;
 	shr.s32 	%r4026, %r733, 2;
-$L__BB1_528:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit713
+$L__BB1_528:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit713
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r211, %r196, 1;
 	@%p1393 bra 	$L__BB1_532;
-// %bb.529:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit713
+// %bb.529:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit713
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_530;
 // %bb.533:                             // %bb2.i661
@@ -5377,10 +5377,10 @@ $L__BB1_532:                            // %bb3.i646
 	add.s32 	%r741, %r740, 32;
 	shr.s32 	%r4034, %r741, 6;
 	bra.uni 	$L__BB1_587;
-$L__BB1_530:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit713
+$L__BB1_530:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit713
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.531:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit713.bb1.i644_crit_edge
+// %bb.531:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit713.bb1.i644_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r213, [%rd1+4];
 	ld.b32 	%r212, [%rd1+8];
@@ -5530,7 +5530,7 @@ $L__BB1_559:                            // %bb34.i2517
 	shl.b64 	%rd116, %rd115, 1;
 	add.s64 	%rd117, %rd6, %rd116;
 	ld.b16 	%r4029, [%rd117+-2];
-$L__BB1_560:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2555
+$L__BB1_560:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2555
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r218, %r4016, 1;
 	setp.lt.s32 	%p180, %r218, 1;
@@ -5631,7 +5631,7 @@ $L__BB1_572:                            // %bb34.i2441
 	shl.b64 	%rd122, %rd121, 1;
 	add.s64 	%rd123, %rd6, %rd122;
 	ld.b16 	%r4031, [%rd123+-2];
-$L__BB1_573:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2479
+$L__BB1_573:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2479
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4032, %r4016, 2;
 	setp.lt.s32 	%p193, %r4032, 1;
@@ -5732,16 +5732,16 @@ $L__BB1_585:                            // %bb34.i2365
 	shl.b64 	%rd128, %rd127, 1;
 	add.s64 	%rd129, %rd6, %rd128;
 	ld.b16 	%r4033, [%rd129+-2];
-$L__BB1_586:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2403
+$L__BB1_586:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2403
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r871, %r4029, %r221;
 	add.s32 	%r872, %r871, %r4033;
 	add.s32 	%r873, %r872, 2;
 	shr.s32 	%r4034, %r873, 2;
-$L__BB1_587:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit678
+$L__BB1_587:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit678
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1393 bra 	$L__BB1_591;
-// %bb.588:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit678
+// %bb.588:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit678
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_589;
 // %bb.592:                             // %bb2.i626
@@ -5820,10 +5820,10 @@ $L__BB1_591:                            // %bb3.i611
 	add.s32 	%r879, %r878, 32;
 	shr.s32 	%r4042, %r879, 6;
 	bra.uni 	$L__BB1_646;
-$L__BB1_589:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit678
+$L__BB1_589:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit678
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.590:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit678.bb1.i609_crit_edge
+// %bb.590:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit678.bb1.i609_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r225, [%rd1+4];
 	ld.b32 	%r224, [%rd1+8];
@@ -5974,7 +5974,7 @@ $L__BB1_618:                            // %bb34.i2821
 	shl.b64 	%rd140, %rd139, 1;
 	add.s64 	%rd141, %rd6, %rd140;
 	ld.b16 	%r4037, [%rd141+-2];
-$L__BB1_619:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2859
+$L__BB1_619:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2859
                                         //   in Loop: Header=BB1_469 Depth=1
 	setp.lt.s32 	%p236, %r4016, 1;
 	mov.pred 	%p1430, 0;
@@ -6074,7 +6074,7 @@ $L__BB1_631:                            // %bb34.i2745
 	shl.b64 	%rd146, %rd145, 1;
 	add.s64 	%rd147, %rd6, %rd146;
 	ld.b16 	%r4039, [%rd147+-2];
-$L__BB1_632:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2783
+$L__BB1_632:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2783
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4040, %r4016, 1;
 	setp.gt.u32 	%p249, %r4016, 2147483646;
@@ -6175,17 +6175,17 @@ $L__BB1_644:                            // %bb34.i2669
 	shl.b64 	%rd152, %rd151, 1;
 	add.s64 	%rd153, %rd6, %rd152;
 	ld.b16 	%r4041, [%rd153+-2];
-$L__BB1_645:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit2707
+$L__BB1_645:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit2707
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1010, %r4037, %r233;
 	add.s32 	%r1011, %r1010, %r4041;
 	add.s32 	%r1012, %r1011, 2;
 	shr.s32 	%r4042, %r1012, 2;
-$L__BB1_646:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit643
+$L__BB1_646:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit643
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r236, %r196, -1;
 	@%p1393 bra 	$L__BB1_650;
-// %bb.647:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit643
+// %bb.647:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit643
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_648;
 // %bb.651:                             // %bb2.i591
@@ -6266,10 +6266,10 @@ $L__BB1_650:                            // %bb3.i576
 	add.s32 	%r1020, %r1019, 32;
 	shr.s32 	%r4050, %r1020, 6;
 	bra.uni 	$L__BB1_705;
-$L__BB1_648:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit643
+$L__BB1_648:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit643
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.649:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit643.bb1.i574_crit_edge
+// %bb.649:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit643.bb1.i574_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r238, [%rd1+4];
 	ld.b32 	%r237, [%rd1+8];
@@ -6420,7 +6420,7 @@ $L__BB1_677:                            // %bb34.i3125
 	shl.b64 	%rd164, %rd163, 1;
 	add.s64 	%rd165, %rd6, %rd164;
 	ld.b16 	%r4045, [%rd165+-2];
-$L__BB1_678:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3163
+$L__BB1_678:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3163
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r244, %r4016, -1;
 	setp.lt.s32 	%p292, %r244, 1;
@@ -6521,7 +6521,7 @@ $L__BB1_690:                            // %bb34.i3049
 	shl.b64 	%rd170, %rd169, 1;
 	add.s64 	%rd171, %rd6, %rd170;
 	ld.b16 	%r4047, [%rd171+-2];
-$L__BB1_691:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3087
+$L__BB1_691:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3087
                                         //   in Loop: Header=BB1_469 Depth=1
 	setp.lt.s32 	%p305, %r4016, 1;
 	mov.pred 	%p1435, 0;
@@ -6622,18 +6622,18 @@ $L__BB1_703:                            // %bb34.i2973
 	shl.b64 	%rd176, %rd175, 1;
 	add.s64 	%rd177, %rd6, %rd176;
 	ld.b16 	%r4049, [%rd177+-2];
-$L__BB1_704:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3011
+$L__BB1_704:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3011
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1151, %r4045, %r247;
 	add.s32 	%r1152, %r1151, %r4049;
 	add.s32 	%r1153, %r1152, 2;
 	shr.s32 	%r4050, %r1153, 2;
-$L__BB1_705:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit608
+$L__BB1_705:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit608
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r250, %r11, %r4018;
 	add.s32 	%r251, %r250, 1;
 	@%p1393 bra 	$L__BB1_709;
-// %bb.706:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit608
+// %bb.706:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit608
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_707;
 // %bb.710:                             // %bb2.i556
@@ -6712,10 +6712,10 @@ $L__BB1_709:                            // %bb3.i541
 	add.s32 	%r1160, %r1159, 32;
 	shr.s32 	%r4058, %r1160, 6;
 	bra.uni 	$L__BB1_764;
-$L__BB1_707:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit608
+$L__BB1_707:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit608
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.708:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit608.bb1.i539_crit_edge
+// %bb.708:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit608.bb1.i539_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r253, [%rd1+4];
 	ld.b32 	%r252, [%rd1+8];
@@ -6865,7 +6865,7 @@ $L__BB1_736:                            // %bb34.i3429
 	shl.b64 	%rd188, %rd187, 1;
 	add.s64 	%rd189, %rd6, %rd188;
 	ld.b16 	%r4053, [%rd189+-2];
-$L__BB1_737:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3467
+$L__BB1_737:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3467
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r258, %r4018, 1;
 	setp.lt.s32 	%p348, %r258, 1;
@@ -6966,7 +6966,7 @@ $L__BB1_749:                            // %bb34.i3353
 	shl.b64 	%rd194, %rd193, 1;
 	add.s64 	%rd195, %rd6, %rd194;
 	ld.b16 	%r4055, [%rd195+-2];
-$L__BB1_750:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3391
+$L__BB1_750:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3391
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4056, %r4018, 2;
 	setp.gt.u32 	%p361, %r258, 2147483646;
@@ -7067,17 +7067,17 @@ $L__BB1_762:                            // %bb34.i3277
 	shl.b64 	%rd200, %rd199, 1;
 	add.s64 	%rd201, %rd6, %rd200;
 	ld.b16 	%r4057, [%rd201+-2];
-$L__BB1_763:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3315
+$L__BB1_763:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3315
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1290, %r4053, %r261;
 	add.s32 	%r1291, %r1290, %r4057;
 	add.s32 	%r1292, %r1291, 2;
 	shr.s32 	%r4058, %r1292, 2;
-$L__BB1_764:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit573
+$L__BB1_764:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit573
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r264, %r250, 2;
 	@%p1393 bra 	$L__BB1_768;
-// %bb.765:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit573
+// %bb.765:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit573
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_766;
 // %bb.769:                             // %bb2.i521
@@ -7157,10 +7157,10 @@ $L__BB1_768:                            // %bb3.i506
 	add.s32 	%r1300, %r1299, 32;
 	shr.s32 	%r4066, %r1300, 6;
 	bra.uni 	$L__BB1_823;
-$L__BB1_766:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit573
+$L__BB1_766:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit573
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.767:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit573.bb1.i504_crit_edge
+// %bb.767:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit573.bb1.i504_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r266, [%rd1+4];
 	ld.b32 	%r265, [%rd1+8];
@@ -7311,7 +7311,7 @@ $L__BB1_795:                            // %bb34.i3733
 	shl.b64 	%rd212, %rd211, 1;
 	add.s64 	%rd213, %rd6, %rd212;
 	ld.b16 	%r4061, [%rd213+-2];
-$L__BB1_796:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3771
+$L__BB1_796:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3771
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r272, %r4018, 2;
 	setp.lt.s32 	%p404, %r272, 1;
@@ -7412,7 +7412,7 @@ $L__BB1_808:                            // %bb34.i3657
 	shl.b64 	%rd218, %rd217, 1;
 	add.s64 	%rd219, %rd6, %rd218;
 	ld.b16 	%r4063, [%rd219+-2];
-$L__BB1_809:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3695
+$L__BB1_809:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3695
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4064, %r4018, 3;
 	setp.lt.s32 	%p417, %r4064, 1;
@@ -7513,17 +7513,17 @@ $L__BB1_821:                            // %bb34.i3581
 	shl.b64 	%rd224, %rd223, 1;
 	add.s64 	%rd225, %rd6, %rd224;
 	ld.b16 	%r4065, [%rd225+-2];
-$L__BB1_822:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3619
+$L__BB1_822:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3619
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1430, %r4061, %r275;
 	add.s32 	%r1431, %r1430, %r4065;
 	add.s32 	%r1432, %r1431, 2;
 	shr.s32 	%r4066, %r1432, 2;
-$L__BB1_823:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit538
+$L__BB1_823:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit538
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r278, %r250, 3;
 	@%p1393 bra 	$L__BB1_827;
-// %bb.824:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit538
+// %bb.824:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit538
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_825;
 // %bb.828:                             // %bb2.i486
@@ -7603,10 +7603,10 @@ $L__BB1_827:                            // %bb3.i471
 	add.s32 	%r1439, %r1438, 32;
 	shr.s32 	%r4074, %r1439, 6;
 	bra.uni 	$L__BB1_882;
-$L__BB1_825:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit538
+$L__BB1_825:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit538
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.826:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit538.bb1.i469_crit_edge
+// %bb.826:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit538.bb1.i469_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r280, [%rd1+4];
 	ld.b32 	%r279, [%rd1+8];
@@ -7757,7 +7757,7 @@ $L__BB1_854:                            // %bb34.i4037
 	shl.b64 	%rd236, %rd235, 1;
 	add.s64 	%rd237, %rd6, %rd236;
 	ld.b16 	%r4069, [%rd237+-2];
-$L__BB1_855:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4075
+$L__BB1_855:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4075
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r286, %r4018, 3;
 	setp.lt.s32 	%p460, %r286, 1;
@@ -7858,7 +7858,7 @@ $L__BB1_867:                            // %bb34.i3961
 	shl.b64 	%rd242, %rd241, 1;
 	add.s64 	%rd243, %rd6, %rd242;
 	ld.b16 	%r4071, [%rd243+-2];
-$L__BB1_868:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3999
+$L__BB1_868:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3999
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4072, %r4018, 4;
 	setp.gt.u32 	%p473, %r286, 2147483646;
@@ -7959,17 +7959,17 @@ $L__BB1_880:                            // %bb34.i3885
 	shl.b64 	%rd248, %rd247, 1;
 	add.s64 	%rd249, %rd6, %rd248;
 	ld.b16 	%r4073, [%rd249+-2];
-$L__BB1_881:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit3923
+$L__BB1_881:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit3923
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1570, %r4069, %r289;
 	add.s32 	%r1571, %r1570, %r4073;
 	add.s32 	%r1572, %r1571, 2;
 	shr.s32 	%r4074, %r1572, 2;
-$L__BB1_882:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit503
+$L__BB1_882:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit503
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r292, %r250, 4;
 	@%p1393 bra 	$L__BB1_886;
-// %bb.883:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit503
+// %bb.883:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit503
                                         //   in Loop: Header=BB1_469 Depth=1
 	@!%p1391 bra 	$L__BB1_884;
 // %bb.887:                             // %bb2.i451
@@ -8037,10 +8037,10 @@ $L__BB1_903:                            // %bb8.i4311
 	selp.b32 	%r1638, %r1637, %r4076, %p505;
 	selp.b32 	%r4076, %r1637, %r1638, %p512;
 	bra.uni 	$L__BB1_910;
-$L__BB1_884:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit503
+$L__BB1_884:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit503
                                         //   in Loop: Header=BB1_469 Depth=1
 	@%p1392 bra 	$L__BB1_1514;
-// %bb.885:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit503.bb1.i434_crit_edge
+// %bb.885:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit503.bb1.i434_crit_edge
                                         //   in Loop: Header=BB1_469 Depth=1
 	ld.b32 	%r294, [%rd1+4];
 	ld.b32 	%r293, [%rd1+8];
@@ -8191,7 +8191,7 @@ $L__BB1_913:                            // %bb34.i4341
 	shl.b64 	%rd260, %rd259, 1;
 	add.s64 	%rd261, %rd6, %rd260;
 	ld.b16 	%r4077, [%rd261+-2];
-$L__BB1_914:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4379
+$L__BB1_914:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4379
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r300, %r4018, 4;
 	setp.lt.s32 	%p516, %r300, 1;
@@ -8292,7 +8292,7 @@ $L__BB1_926:                            // %bb34.i4265
 	shl.b64 	%rd266, %rd265, 1;
 	add.s64 	%rd267, %rd6, %rd266;
 	ld.b16 	%r4079, [%rd267+-2];
-$L__BB1_927:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4303
+$L__BB1_927:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4303
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r4080, %r4018, 5;
 	setp.lt.s32 	%p529, %r4080, 1;
@@ -8393,7 +8393,7 @@ $L__BB1_939:                            // %bb34.i4189
 	shl.b64 	%rd272, %rd271, 1;
 	add.s64 	%rd273, %rd6, %rd272;
 	ld.b16 	%r4081, [%rd273+-2];
-$L__BB1_940:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4227
+$L__BB1_940:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4227
                                         //   in Loop: Header=BB1_469 Depth=1
 	add.s32 	%r1711, %r4077, %r303;
 	add.s32 	%r1712, %r1711, %r4081;
@@ -8498,7 +8498,7 @@ $L__BB1_90:                             // %bb34.i4645
 	shl.b64 	%rd391, %rd390, 1;
 	add.s64 	%rd392, %rd6, %rd391;
 	ld.b16 	%r3949, [%rd392+-2];
-$L__BB1_91:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4683
+$L__BB1_91:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4683
 	sub.s32 	%r41, %r30, %r11;
 	setp.lt.s32 	%p723, %r41, 1;
 	mov.pred 	%p1398, 0;
@@ -8593,7 +8593,7 @@ $L__BB1_103:                            // %bb34.i4569
 	shl.b64 	%rd400, %rd399, 1;
 	add.s64 	%rd401, %rd6, %rd400;
 	ld.b16 	%r3951, [%rd401+-2];
-$L__BB1_104:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4607
+$L__BB1_104:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4607
 	add.s32 	%r3952, %r41, 1;
 	setp.gt.u32 	%p736, %r41, 2147483646;
 	mov.pred 	%p1399, 0;
@@ -8687,16 +8687,16 @@ $L__BB1_116:                            // %bb34.i4493
 	shl.b64 	%rd409, %rd408, 1;
 	add.s64 	%rd410, %rd6, %rd409;
 	ld.b16 	%r3953, [%rd410+-2];
-$L__BB1_117:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4531
+$L__BB1_117:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4531
 	add.s32 	%r2265, %r3949, %r45;
 	add.s32 	%r2266, %r2265, %r3953;
 	add.s32 	%r2267, %r2266, 2;
 	shr.s32 	%r3954, %r2267, 2;
-$L__BB1_118:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit433
+$L__BB1_118:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit433
 	not.b32 	%r2268, %r5;
 	add.s32 	%r49, %r2268, %r11;
 	@%p690 bra 	$L__BB1_122;
-// %bb.119:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit433
+// %bb.119:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit433
 	setp.eq.b32 	%p749, %r3936, 2;
 	@!%p749 bra 	$L__BB1_120;
 // %bb.1509:                            // %bb3.i366
@@ -8711,7 +8711,7 @@ $L__BB1_118:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	add.s32 	%r2276, %r2275, 32;
 	shr.s32 	%r3962, %r2276, 6;
 	bra.uni 	$L__BB1_175;
-$L__BB1_120:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit433
+$L__BB1_120:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit433
 	setp.ne.b32 	%p750, %r3936, 1;
 	@%p750 bra 	$L__BB1_1514;
 // %bb.121:                             // %bb2.i381
@@ -8919,7 +8919,7 @@ $L__BB1_147:                            // %bb34.i4949
 	shl.b64 	%rd427, %rd426, 1;
 	add.s64 	%rd428, %rd6, %rd427;
 	ld.b16 	%r3957, [%rd428+-2];
-$L__BB1_148:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4987
+$L__BB1_148:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4987
 	sub.s32 	%r60, %r49, %r11;
 	setp.lt.s32 	%p781, %r60, 1;
 	mov.pred 	%p1402, 0;
@@ -9014,7 +9014,7 @@ $L__BB1_160:                            // %bb34.i4873
 	shl.b64 	%rd436, %rd435, 1;
 	add.s64 	%rd437, %rd6, %rd436;
 	ld.b16 	%r3959, [%rd437+-2];
-$L__BB1_161:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4911
+$L__BB1_161:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4911
 	add.s32 	%r3960, %r60, 1;
 	setp.gt.u32 	%p794, %r60, 2147483646;
 	mov.pred 	%p1403, 0;
@@ -9108,15 +9108,15 @@ $L__BB1_173:                            // %bb34.i4797
 	shl.b64 	%rd445, %rd444, 1;
 	add.s64 	%rd446, %rd6, %rd445;
 	ld.b16 	%r3961, [%rd446+-2];
-$L__BB1_174:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit4835
+$L__BB1_174:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit4835
 	add.s32 	%r2419, %r3957, %r64;
 	add.s32 	%r2420, %r2419, %r3961;
 	add.s32 	%r2421, %r2420, 2;
 	shr.s32 	%r3962, %r2421, 2;
-$L__BB1_175:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit398
+$L__BB1_175:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit398
 	add.s32 	%r68, %r8, %r29;
 	@%p690 bra 	$L__BB1_179;
-// %bb.176:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit398
+// %bb.176:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit398
 	setp.eq.b32 	%p807, %r3936, 2;
 	@!%p807 bra 	$L__BB1_177;
 // %bb.1510:                            // %bb3.i331
@@ -9130,7 +9130,7 @@ $L__BB1_175:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	add.s32 	%r2428, %r2427, 32;
 	shr.s32 	%r3970, %r2428, 6;
 	bra.uni 	$L__BB1_232;
-$L__BB1_177:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit398
+$L__BB1_177:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit398
 	setp.ne.b32 	%p808, %r3936, 1;
 	@%p808 bra 	$L__BB1_1514;
 // %bb.178:                             // %bb2.i346
@@ -9338,7 +9338,7 @@ $L__BB1_204:                            // %bb34.i5253
 	shl.b64 	%rd463, %rd462, 1;
 	add.s64 	%rd464, %rd6, %rd463;
 	ld.b16 	%r3965, [%rd464+-2];
-$L__BB1_205:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5291
+$L__BB1_205:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5291
 	sub.s32 	%r79, %r68, %r11;
 	setp.lt.s32 	%p839, %r79, 1;
 	mov.pred 	%p1406, 0;
@@ -9433,7 +9433,7 @@ $L__BB1_217:                            // %bb34.i5177
 	shl.b64 	%rd472, %rd471, 1;
 	add.s64 	%rd473, %rd6, %rd472;
 	ld.b16 	%r3967, [%rd473+-2];
-$L__BB1_218:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5215
+$L__BB1_218:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5215
 	add.s32 	%r3968, %r79, 1;
 	setp.gt.u32 	%p852, %r79, 2147483646;
 	mov.pred 	%p1407, 0;
@@ -9527,16 +9527,16 @@ $L__BB1_230:                            // %bb34.i5101
 	shl.b64 	%rd481, %rd480, 1;
 	add.s64 	%rd482, %rd6, %rd481;
 	ld.b16 	%r3969, [%rd482+-2];
-$L__BB1_231:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5139
+$L__BB1_231:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5139
 	add.s32 	%r2571, %r3965, %r83;
 	add.s32 	%r2572, %r2571, %r3969;
 	add.s32 	%r2573, %r2572, 2;
 	shr.s32 	%r3970, %r2573, 2;
-$L__BB1_232:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit363
+$L__BB1_232:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit363
 	add.s32 	%r2574, %r29, %r8;
 	add.s32 	%r87, %r2574, 1;
 	@%p690 bra 	$L__BB1_236;
-// %bb.233:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit363
+// %bb.233:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit363
 	setp.eq.b32 	%p865, %r3936, 2;
 	@!%p865 bra 	$L__BB1_234;
 // %bb.1511:                            // %bb3.i296
@@ -9551,7 +9551,7 @@ $L__BB1_232:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	add.s32 	%r2582, %r2581, 32;
 	shr.s32 	%r3978, %r2582, 6;
 	bra.uni 	$L__BB1_289;
-$L__BB1_234:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit363
+$L__BB1_234:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit363
 	setp.ne.b32 	%p866, %r3936, 1;
 	@%p866 bra 	$L__BB1_1514;
 // %bb.235:                             // %bb2.i311
@@ -9759,7 +9759,7 @@ $L__BB1_261:                            // %bb34.i5557
 	shl.b64 	%rd499, %rd498, 1;
 	add.s64 	%rd500, %rd6, %rd499;
 	ld.b16 	%r3973, [%rd500+-2];
-$L__BB1_262:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5595
+$L__BB1_262:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5595
 	sub.s32 	%r3974, %r87, %r11;
 	setp.lt.s32 	%p897, %r3974, 1;
 	mov.pred 	%p1410, 0;
@@ -9853,7 +9853,7 @@ $L__BB1_274:                            // %bb34.i5481
 	shl.b64 	%rd508, %rd507, 1;
 	add.s64 	%rd509, %rd6, %rd508;
 	ld.b16 	%r3975, [%rd509+-2];
-$L__BB1_275:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5519
+$L__BB1_275:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5519
 	or.b32 	%r2691, %r87, 1;
 	sub.s32 	%r3976, %r2691, %r11;
 	setp.lt.s32 	%p910, %r3976, 1;
@@ -9949,15 +9949,15 @@ $L__BB1_287:                            // %bb34.i5405
 	shl.b64 	%rd517, %rd516, 1;
 	add.s64 	%rd518, %rd6, %rd517;
 	ld.b16 	%r3977, [%rd518+-2];
-$L__BB1_288:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5443
+$L__BB1_288:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5443
 	add.s32 	%r2727, %r3973, %r101;
 	add.s32 	%r2728, %r2727, %r3977;
 	add.s32 	%r2729, %r2728, 2;
 	shr.s32 	%r3978, %r2729, 2;
-$L__BB1_289:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit328
+$L__BB1_289:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit328
 	add.s32 	%r105, %r2574, 2;
 	@%p690 bra 	$L__BB1_293;
-// %bb.290:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit328
+// %bb.290:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit328
 	setp.eq.b32 	%p923, %r3936, 2;
 	@!%p923 bra 	$L__BB1_291;
 // %bb.1512:                            // %bb3.i261
@@ -9971,7 +9971,7 @@ $L__BB1_289:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	add.s32 	%r2736, %r2735, 32;
 	shr.s32 	%r3986, %r2736, 6;
 	bra.uni 	$L__BB1_346;
-$L__BB1_291:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit328
+$L__BB1_291:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit328
 	setp.ne.b32 	%p924, %r3936, 1;
 	@%p924 bra 	$L__BB1_1514;
 // %bb.292:                             // %bb2.i276
@@ -10179,7 +10179,7 @@ $L__BB1_318:                            // %bb34.i5861
 	shl.b64 	%rd535, %rd534, 1;
 	add.s64 	%rd536, %rd6, %rd535;
 	ld.b16 	%r3981, [%rd536+-2];
-$L__BB1_319:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5899
+$L__BB1_319:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5899
 	sub.s32 	%r116, %r105, %r11;
 	setp.lt.s32 	%p955, %r116, 1;
 	mov.pred 	%p1414, 0;
@@ -10274,7 +10274,7 @@ $L__BB1_331:                            // %bb34.i5785
 	shl.b64 	%rd544, %rd543, 1;
 	add.s64 	%rd545, %rd6, %rd544;
 	ld.b16 	%r3983, [%rd545+-2];
-$L__BB1_332:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5823
+$L__BB1_332:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5823
 	add.s32 	%r3984, %r116, 1;
 	setp.gt.u32 	%p968, %r116, 2147483646;
 	mov.pred 	%p1415, 0;
@@ -10368,15 +10368,15 @@ $L__BB1_344:                            // %bb34.i5709
 	shl.b64 	%rd553, %rd552, 1;
 	add.s64 	%rd554, %rd6, %rd553;
 	ld.b16 	%r3985, [%rd554+-2];
-$L__BB1_345:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit5747
+$L__BB1_345:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit5747
 	add.s32 	%r2879, %r3981, %r120;
 	add.s32 	%r2880, %r2879, %r3985;
 	add.s32 	%r2881, %r2880, 2;
 	shr.s32 	%r3986, %r2881, 2;
-$L__BB1_346:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit293
+$L__BB1_346:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit293
 	add.s32 	%r124, %r2574, 3;
 	@%p690 bra 	$L__BB1_350;
-// %bb.347:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit293
+// %bb.347:                             // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit293
 	setp.eq.b32 	%p981, %r3936, 2;
 	@!%p981 bra 	$L__BB1_348;
 // %bb.1513:                            // %bb3.i226
@@ -10391,7 +10391,7 @@ $L__BB1_346:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	add.s32 	%r2889, %r2888, 32;
 	shr.s32 	%r3994, %r2889, 6;
 	bra.uni 	$L__BB1_403;
-$L__BB1_348:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit293
+$L__BB1_348:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit293
 	setp.ne.b32 	%p982, %r3936, 1;
 	@%p982 bra 	$L__BB1_1514;
 // %bb.349:                             // %bb2.i241
@@ -10599,7 +10599,7 @@ $L__BB1_375:                            // %bb34.i6165
 	shl.b64 	%rd571, %rd570, 1;
 	add.s64 	%rd572, %rd6, %rd571;
 	ld.b16 	%r3989, [%rd572+-2];
-$L__BB1_376:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6203
+$L__BB1_376:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6203
 	sub.s32 	%r3990, %r124, %r11;
 	setp.lt.s32 	%p1013, %r3990, 1;
 	mov.pred 	%p1418, 0;
@@ -10693,7 +10693,7 @@ $L__BB1_388:                            // %bb34.i6089
 	shl.b64 	%rd580, %rd579, 1;
 	add.s64 	%rd581, %rd6, %rd580;
 	ld.b16 	%r3991, [%rd581+-2];
-$L__BB1_389:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6127
+$L__BB1_389:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6127
 	or.b32 	%r2998, %r124, 1;
 	sub.s32 	%r3992, %r2998, %r11;
 	setp.lt.s32 	%p1026, %r3992, 1;
@@ -10789,12 +10789,12 @@ $L__BB1_401:                            // %bb34.i6013
 	shl.b64 	%rd589, %rd588, 1;
 	add.s64 	%rd590, %rd6, %rd589;
 	ld.b16 	%r3993, [%rd590+-2];
-$L__BB1_402:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6051
+$L__BB1_402:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6051
 	add.s32 	%r3034, %r3989, %r138;
 	add.s32 	%r3035, %r3034, %r3993;
 	add.s32 	%r3036, %r3035, 2;
 	shr.s32 	%r3994, %r3036, 2;
-$L__BB1_403:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit258
+$L__BB1_403:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit258
 	cvt.u64.u16 	%rd2, %rs4;
 	cvt.u64.u16 	%rd3, %rs5;
 	mov.b32 	%r4001, 4;
@@ -10858,7 +10858,7 @@ $L__BB1_466:                            // %bb1.i8795.3
 	min.s32 	%r3155, %r3154, %r2;
 	cvt.u16.u32 	%rs50, %r3155;
 	selp.b16 	%rs80, 0, %rs50, %p1077;
-$L__BB1_467:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit.3
+$L__BB1_467:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit.3
                                         //   in Loop: Header=BB1_404 Depth=1
 	st.b16 	[%rd13+6], %rs80;
 	add.s32 	%r4001, %r4001, -1;
@@ -11060,7 +11060,7 @@ $L__BB1_431:                            // %bb34.i6469
 	shl.b64 	%rd609, %rd608, 1;
 	add.s64 	%rd610, %rd6, %rd609;
 	ld.b16 	%r4004, [%rd610+-2];
-$L__BB1_432:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6507
+$L__BB1_432:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6507
                                         //   in Loop: Header=BB1_404 Depth=1
 	add.s32 	%r171, %r162, -5;
 	setp.eq.b32 	%p1059, %r162, 5;
@@ -11134,7 +11134,7 @@ $L__BB1_442:                            // %bb34.i6393
 	shl.b64 	%rd615, %rd614, 1;
 	add.s64 	%rd616, %rd6, %rd615;
 	ld.b16 	%r4006, [%rd616+-2];
-$L__BB1_443:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6431
+$L__BB1_443:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6431
                                         //   in Loop: Header=BB1_404 Depth=1
 	shl.b32 	%r174, %r4006, 1;
 	setp.eq.b32 	%p1066, %r162, 4;
@@ -11209,13 +11209,13 @@ $L__BB1_453:                            // %bb34.i6317
 	shl.b64 	%rd621, %rd620, 1;
 	add.s64 	%rd622, %rd6, %rd621;
 	ld.b16 	%r4008, [%rd622+-2];
-$L__BB1_454:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3raw.exit6355
+$L__BB1_454:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3raw.exit6355
                                         //   in Loop: Header=BB1_404 Depth=1
 	add.s32 	%r3133, %r4004, %r174;
 	add.s32 	%r3134, %r3133, %r4008;
 	add.s32 	%r3135, %r3134, 2;
 	shr.s32 	%r4009, %r3135, 2;
-$L__BB1_455:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevcNtB2_6Around3get.exit223
+$L__BB1_455:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_decNtB2_6Around3get.exit223
                                         //   in Loop: Header=BB1_404 Depth=1
 	add.s32 	%r3136, %r159, %r3995;
 	mad.lo.s32 	%r3137, %r146, %r4009, %r3136;
@@ -11234,7 +11234,7 @@ $L__BB1_455:                            // %_RNvMNtCs6k4lb8qDcQe_18rivet_cuda_ke
 $L__BB1_456:                            // %bb2.i8790
                                         //   in Loop: Header=BB1_404 Depth=1
 	cvt.u16.u32 	%rs77, %r178;
-$L__BB1_458:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit
+$L__BB1_458:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit
                                         //   in Loop: Header=BB1_404 Depth=1
 	add.s64 	%rd13, %rd5, %rd781;
 	st.b16 	[%rd13], %rs77;
@@ -11254,7 +11254,7 @@ $L__BB1_458:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_k
 $L__BB1_459:                            // %bb2.i8790.1
                                         //   in Loop: Header=BB1_404 Depth=1
 	cvt.u16.u32 	%rs78, %r179;
-$L__BB1_461:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit.1
+$L__BB1_461:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit.1
                                         //   in Loop: Header=BB1_404 Depth=1
 	st.b16 	[%rd13+2], %rs78;
 	add.s32 	%r3146, %r154, %r3997;
@@ -11273,7 +11273,7 @@ $L__BB1_461:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_k
 $L__BB1_462:                            // %bb2.i8790.2
                                         //   in Loop: Header=BB1_404 Depth=1
 	cvt.u16.u32 	%rs79, %r180;
-$L__BB1_464:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra0B5_.exit.2
+$L__BB1_464:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra0B5_.exit.2
                                         //   in Loop: Header=BB1_404 Depth=1
 	st.b16 	[%rd13+4], %rs79;
 	add.s32 	%r3151, %r151, %r3998;
@@ -11284,7 +11284,7 @@ $L__BB1_464:                            // %_RNCNvNtCs6k4lb8qDcQe_18rivet_cuda_k
                                         //   in Loop: Header=BB1_404 Depth=1
 	cvt.u16.u32 	%rs80, %r181;
 	bra.uni 	$L__BB1_467;
-$L__BB1_1151:                           // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10intra_tileNCNvB2_10hevc_intra0EB4_.exit
+$L__BB1_1151:                           // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10intra_tileNCNvB2_10hevc_intra0EB4_.exit
 	ret;
 $L__BB1_1514:                           // %default.unreachable
 	// begin inline asm
@@ -11771,15 +11771,15 @@ $L__BB3_3:                              // %bb4.preheader.i
 	add.s64 	%rd16, %rd10, %rd44;
 	add.s64 	%rd17, %rd8, %rd44;
 	mov.b64 	%rd19, 0;
-	mov.b64 	%rd18, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc4DST4;
+	mov.b64 	%rd18, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec4DST4;
 	bra.uni 	$L__BB3_4;
 $L__BB3_14:                             // %bb1.i.i.epil
                                         //   in Loop: Header=BB3_4 Depth=2
-	mov.b64 	%rd46, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc4DST4;
+	mov.b64 	%rd46, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec4DST4;
 	add.s64 	%rd21, %rd46, %rd19;
 	shl.b64 	%rd54, %rd64, 2;
 	add.s64 	%rd65, %rd21, %rd54;
-$L__BB3_15:                             // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i.epil
+$L__BB3_15:                             // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i.epil
                                         //   in Loop: Header=BB3_4 Depth=2
 	ld.global.nc.s8 	%rs25, [%rd65];
 	mul.lo.s64 	%rd55, %rd64, %rd4;
@@ -11815,7 +11815,7 @@ $L__BB3_4:                              // %bb6.preheader.i
 // %bb.5:                               // %bb7.lr.ph.i
                                         //   in Loop: Header=BB3_4 Depth=2
 	ld.b8 	%rs2, [%rd2+14];
-	mov.b64 	%rd45, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5DCT32;
+	mov.b64 	%rd45, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5DCT32;
 	add.s64 	%rd20, %rd45, %rd19;
 	mov.b64 	%rd64, 0;
 	mov.b32 	%r29, 0;
@@ -11831,7 +11831,7 @@ $L__BB3_4:                              // %bb6.preheader.i
 $L__BB3_20:                             // %bb1.i.i.1
                                         //   in Loop: Header=BB3_7 Depth=3
 	add.s64 	%rd70, %rd67, 4;
-$L__BB3_21:                             // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i.1
+$L__BB3_21:                             // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i.1
                                         //   in Loop: Header=BB3_7 Depth=3
 	ld.b16 	%rs16, [%rd66];
 	mul.wide.s16 	%r19, %rs16, %rs15;
@@ -11861,7 +11861,7 @@ $L__BB3_7:                              // %bb7.i
 	shl.b64 	%rd47, %rd68, %r18;
 	shl.b64 	%rd48, %rd47, 5;
 	add.s64 	%rd69, %rd20, %rd48;
-$L__BB3_9:                              // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i
+$L__BB3_9:                              // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i
                                         //   in Loop: Header=BB3_7 Depth=3
 	ld.global.nc.s8 	%rs15, [%rd69];
 	@%p10 bra 	$L__BB3_20;
@@ -12763,7 +12763,7 @@ $L__BB7_2:                              // %bb2.i101.i
 	ld.b8 	%rd19, [%rd18+6];
 	setp.eq.b64 	%p10, %rd19, 255;
 	setp.eq.b64 	%p79, %rd78, 1;
-	mov.b64 	%rd192, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc11CHROMA_TAPS;
+	mov.b64 	%rd192, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec11CHROMA_TAPS;
 	@%p10 bra 	$L__BB7_3;
 // %bb.30:                              // %bb3.i105.i
                                         //   in Loop: Header=BB7_2 Depth=1
@@ -13273,7 +13273,7 @@ $L__BB7_17:                             // %bb28.i73.i.epil.preheader
 	ld.local.s16 	%r183, [%rd30+512];
 	mad.lo.s32 	%r339, %r336, %r183, %r339;
 	bra.uni 	$L__BB7_19;
-$L__BB7_21:                             // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc15inter_componentKj4_EB4_.exit266.loopexit.i
+$L__BB7_21:                             // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec15inter_componentKj4_EB4_.exit266.loopexit.i
 	ld.v2.b16 	{%rs19, %rs20}, [%rd6];
 	ld.v2.b8 	{%rs21, %rs22}, [%rd6+4];
 	cvt.u64.u16 	%rd134, %rs19;
@@ -13289,7 +13289,7 @@ $L__BB7_21:                             // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_ke
 	cvt.u32.u64 	%r344, %rd222;
 	cvt.u32.u64 	%r343, %rd221;
 	add.s64 	%rd218, %rd219, 3;
-$L__BB7_22:                             // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc15inter_componentKj4_EB4_.exit266.i
+$L__BB7_22:                             // %_RINvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec15inter_componentKj4_EB4_.exit266.i
 	ld.global.b32 	%r190, [%rd1+160];
 	ld.global.b32 	%r191, [%rd1+172];
 	ld.global.b32 	%r20, [%rd1+184];
@@ -13929,7 +13929,7 @@ $L__BB8_2:                              // %bb2.i.i
 	and.b32 	%r36, %r33, 3;
 	and.b16 	%rs5, %rs6, 3;
 	mul.wide.u32 	%rd47, %r36, 8;
-	mov.b64 	%rd48, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc9LUMA_TAPS;
+	mov.b64 	%rd48, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec9LUMA_TAPS;
 	add.s64 	%rd30, %rd48, %rd47;
 	and.b16 	%rs8, %rs7, 3;
 	setp.ne.b16 	%p8, %rs8, 0;
@@ -14568,7 +14568,7 @@ $L__BB8_21:                             // %bb4
 	.param .b32 	param1;
 	st.param.b32 	[param1], %r1;
 	st.param.b64 	[param0], %rd1;
-	call.uni _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc10hevc_intra, (param0, param1);
+	call.uni _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec10hevc_intra, (param0, param1);
 	} // callseq 0
 $L__BB9_2:                              // %bb4
 	ret;
@@ -14996,7 +14996,7 @@ $L__BB11_10:                            // %bb8.preheader.i.preheader
 	add.s64 	%rd20, %rd10, %rd42;
 	add.s64 	%rd21, %rd11, %rd42;
 	mov.b64 	%rd23, 0;
-	mov.b64 	%rd22, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc4DST4;
+	mov.b64 	%rd22, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec4DST4;
 	bra.uni 	$L__BB11_11;
 $L__BB11_24:                            // %bb13.i
                                         //   in Loop: Header=BB11_11 Depth=2
@@ -15015,7 +15015,7 @@ $L__BB11_11:                            // %bb8.preheader.i
 // %bb.12:                              // %bb9.lr.ph.i
                                         //   in Loop: Header=BB11_11 Depth=2
 	ld.b8 	%rs2, [%rd3+14];
-	mov.b64 	%rd46, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5DCT32;
+	mov.b64 	%rd46, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5DCT32;
 	add.s64 	%rd24, %rd46, %rd23;
 	mov.b64 	%rd68, 0;
 	mov.b32 	%r51, 0;
@@ -15031,7 +15031,7 @@ $L__BB11_11:                            // %bb8.preheader.i
 $L__BB11_27:                            // %bb1.i.i.1
                                         //   in Loop: Header=BB11_14 Depth=3
 	add.s64 	%rd74, %rd70, 4;
-$L__BB11_28:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i.1
+$L__BB11_28:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i.1
                                         //   in Loop: Header=BB11_14 Depth=3
 	ld.local.b32 	%r37, [%rd71+-4];
 	mad.lo.s32 	%r8, %r37, %r36, %r51;
@@ -15058,7 +15058,7 @@ $L__BB11_14:                            // %bb9.i
 	shl.b64 	%rd48, %rd72, %r35;
 	shl.b64 	%rd49, %rd48, 5;
 	add.s64 	%rd73, %rd24, %rd49;
-$L__BB11_16:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i
+$L__BB11_16:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i
                                         //   in Loop: Header=BB11_14 Depth=3
 	ld.global.nc.s8 	%r36, [%rd73];
 	@%p16 bra 	$L__BB11_27;
@@ -15084,7 +15084,7 @@ $L__BB11_19:                            // %bb9.i.epil.preheader
 	@!%p16 bra 	$L__BB11_20;
 // %bb.21:                              // %bb1.i.i.epil
                                         //   in Loop: Header=BB11_11 Depth=2
-	mov.b64 	%rd47, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc4DST4;
+	mov.b64 	%rd47, _RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec4DST4;
 	add.s64 	%rd25, %rd47, %rd23;
 	add.s64 	%rd69, %rd25, %rd59;
 	bra.uni 	$L__BB11_22;
@@ -15097,7 +15097,7 @@ $L__BB11_20:                            // %bb2.i.i.epil
 	shl.b64 	%rd52, %rd68, %r41;
 	shl.b64 	%rd53, %rd52, 5;
 	add.s64 	%rd69, %rd24, %rd53;
-$L__BB11_22:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc5basis.exit.i.epil
+$L__BB11_22:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec5basis.exit.i.epil
                                         //   in Loop: Header=BB11_11 Depth=2
 	ld.global.nc.s8 	%r42, [%rd69];
 	add.s64 	%rd54, %rd2, %rd59;
@@ -15183,7 +15183,7 @@ $L__BB11_26:                            // %bb4
 	mov.b64 	%rd51, 0;
 	setp.eq.b64 	%p9, %rd6, 0;
 	bra.uni 	$L__BB12_3;
-$L__BB12_23:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels4hevc13sao_component.exit.i
+$L__BB12_23:                            // %_RNvNtCs6k4lb8qDcQe_18rivet_cuda_kernels8hevc_dec13sao_component.exit.i
                                         //   in Loop: Header=BB12_3 Depth=1
 	add.s64 	%rd51, %rd51, 1;
 	setp.ne.b64 	%p39, %rd51, %rd4;

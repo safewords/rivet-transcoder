@@ -236,7 +236,7 @@ pub trait Decoder: Send {
 /// / `y` / `t` (case-insensitive) all resolve true; anything else is
 /// false. Mirrors the encode-side helper for symmetry.
 #[cfg(feature = "nvidia")]
-fn env_flag_truthy(name: &str) -> bool {
+pub(crate) fn env_flag_truthy(name: &str) -> bool {
     match std::env::var(name) {
         Ok(v) => {
             let v = v.to_ascii_lowercase();

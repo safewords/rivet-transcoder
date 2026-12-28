@@ -20,10 +20,11 @@ use super::{BitDepth, ColorPolicy};
 /// Every encode backend rivet has, in dispatch-preference order — hardware
 /// first, then software; the order `codec::encode::encode_backends` lists the
 /// compiled ones in.
-pub const ENCODE_BACKENDS: [EncoderBackend; 10] = [
+pub const ENCODE_BACKENDS: [EncoderBackend; 11] = [
     EncoderBackend::Nvenc,
     EncoderBackend::Amf,
     EncoderBackend::Qsv,
+    EncoderBackend::Cuda,
     EncoderBackend::Av1,
     EncoderBackend::H26x,
     EncoderBackend::ProRes,
@@ -47,7 +48,7 @@ pub const OUTPUT_CODECS: [VideoCodec; 8] = [
 ];
 
 /// The environment variable that pins the encode backend by name on the
-/// serial encode path (`nvenc`, `amf`, `qsv`, `h26x`, `av1`, and the
+/// serial encode path (`nvenc`, `amf`, `qsv`, `cuda`, `h26x`, `av1`, and the
 /// workspace's own `prores`, `vp8`, `vp9`, `mpeg2`, `mpeg4`; `rav1e` is read
 /// as `av1`, its name until 2026-10-03).
 ///
@@ -69,6 +70,7 @@ pub fn encode_backend_name(backend: EncoderBackend) -> &'static str {
         EncoderBackend::Nvenc => "nvenc",
         EncoderBackend::Amf => "amf",
         EncoderBackend::Qsv => "qsv",
+        EncoderBackend::Cuda => "cuda",
         EncoderBackend::H26x => "h26x",
         EncoderBackend::Av1 => "av1",
         EncoderBackend::ProRes => "prores",
@@ -104,7 +106,7 @@ pub fn pinned_encoder_backend() -> Option<EncoderBackend> {
 /// The cargo feature that puts `backend` in the dispatch chain.
 pub fn encode_backend_feature(backend: EncoderBackend) -> &'static str {
     match backend {
-        EncoderBackend::Nvenc => "nvidia",
+        EncoderBackend::Nvenc | EncoderBackend::Cuda => "nvidia",
         EncoderBackend::Amf => "amd",
         EncoderBackend::Qsv => "qsv",
         EncoderBackend::H26x => "h26x-fallback",
@@ -134,6 +136,7 @@ pub fn encode_backend_serves(backend: EncoderBackend, codec: VideoCodec) -> bool
         EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv => {
             codec::encode::hardware_encodes(backend, codec)
         }
+        EncoderBackend::Cuda => codec.is_web_set(),
         EncoderBackend::Av1 => codec == VideoCodec::Av1,
         EncoderBackend::H26x => matches!(codec, VideoCodec::H264 | VideoCodec::H265),
         native => codec::encode::native_backend_for(codec) == Some(native),
@@ -430,6 +433,9 @@ fn refusal(
         .iter()
         .copied()
         .filter(|&b| encode_backend_serves(b, have.codec))
+        // Not a feature to rebuild with: an `nvidia` build has it, and it is
+        // off until asked for (`RIVET_CUDA_ENCODE`).
+        .filter(|&b| b != EncoderBackend::Cuda)
         .collect();
     let (able, short): (Vec<EncoderBackend>, Vec<EncoderBackend>) = serving
         .iter()

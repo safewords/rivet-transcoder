@@ -1,4 +1,4 @@
-# The CUDA entry points of the GPU decoders, compiled to PTX by build.sh.
+# The CUDA entry points of the GPU decoders and encoders, compiled to PTX by build.sh.
 # A workspace of its own: it builds for nvptx64-nvidia-cuda only, with
 # unstable features, and nothing depends on it. What rivet uses is the PTX it
 # makes, committed under crates/codec/src/decode/cuda/ptx.
@@ -16,6 +16,9 @@ crate-type = ["cdylib"]
 h264 = []
 hevc = []
 av1 = []
+h264_enc = []
+hevc_enc = ["hevc"]
+av1_enc = ["av1"]
 
 [profile.release]
 panic = "abort"
