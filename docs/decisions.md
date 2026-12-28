@@ -1783,7 +1783,8 @@ spreads over every card.
 **Decision.** H.264, HEVC and AV1 have a tier between NVDEC and the software
 decoders (`decode/cuda`, `nvidia` builds): the codec crates decode the syntax on
 the CPU and record the reconstruction, which runs as kernels on the card. It is
-**off unless `RIVET_CUDA_DECODE=1`**, because it has not yet run on a card.
+**off unless `RIVET_CUDA_DECODE=1`**: on real cards it saves CPU time for AV1
+and H.265 but none for H.264, and a strong CPU decodes H.264 faster by itself.
 
 **Why split it there.** Entropy decoding has no parallelism to give a GPU
 inside a slice or tile. Everything after it does, block by block, and none of

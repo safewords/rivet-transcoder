@@ -920,7 +920,7 @@ rivet ndi sources --json --wait 5
 | `RIVET_FILE_ROOT` | `rivet serve`: confine the JSON body's server-side `input.path` / `output.path` to this directory. |
 | `LIBVA_MESSAGING_LEVEL` | rivet sets it to `0` (libva errors only) unless it is already set; set it yourself (e.g. `2`) to see libva's driver messages. |
 | `DISABLE_NVDEC` | Skip NVDEC for every codec (fall through to the next decode tier). |
-| `RIVET_CUDA_DECODE` | `1`: decode the H.264, HEVC and AV1 that NVDEC refuses, or is disabled for, on the card's CUDA cores (`nvidia` builds). Off by default: not yet run on a card. |
+| `RIVET_CUDA_DECODE` | `1`: decode the H.264, HEVC and AV1 that NVDEC refuses, or is disabled for, on the card's CUDA cores (`nvidia` builds). Off by default: it saves CPU time for AV1 and HEVC, not for H.264. See [codec-decode.md](codec-decode.md#cuda-cores--decodecuda). |
 | `DISABLE_NVDEC_<CODEC>` | Skip NVDEC for one family, e.g. `DISABLE_NVDEC_AV1=1`. |
 | `RIVET_AV1_DECODE_THREAD` | `0` makes the software AV1 decoder decode on the caller's thread instead of its own worker, which otherwise runs a few frames ahead so the rest of the pipeline overlaps the decode. |
 | `RIVET_AV1_DECODE_THREADS` | Threads each software AV1 decoder uses for its tiles and post-filters (default: up to four). |

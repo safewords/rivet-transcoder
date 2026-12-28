@@ -946,7 +946,7 @@ impl HardwareThenSoftware {
             decoder = label,
             error = %format!("{why:#}"),
             replayed_samples = self.replay.len(),
-            "the {label} decoder refused this stream; falling back to software"
+            "the {label} decoder refused this stream; decoding it on the next backend"
         );
         for sample in std::mem::take(&mut self.replay) {
             replacement.push_sample(&sample)?;

@@ -16,11 +16,10 @@
 //!
 //! Only with `RIVET_CUDA_DECODE=1`, and then behind NVDEC and ahead of the
 //! software decoders: for a stream NVDEC refuses, or for a codec it has been
-//! kept from (`DISABLE_NVDEC`). It is off by default because no build of it
-//! has run on a card yet. The kernels are checked bit-exact on the CPU, and
-//! the calls to the driver against a stand-in (`tests.rs`); neither shows
-//! what a card makes of the PTX, nor whether it beats the software decoders.
-//! `tests/cuda_decode.rs` is the check to run on one.
+//! kept from (`DISABLE_NVDEC`). It is off by default because what it saves
+//! depends on the codec and the host: `docs/codec-decode.md` has figures from
+//! real cards. `tests/cuda_decode.rs` is the check to run on one after a kernel
+//! changes, since the CPU cannot show what NVIDIA's compiler makes of the PTX.
 
 mod api;
 mod device;

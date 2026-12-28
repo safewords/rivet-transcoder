@@ -685,8 +685,8 @@ FFmpeg](#no-ffmpeg).
 - **CUDA cores `nvidia`, `RIVET_CUDA_DECODE=1`** (`decode/cuda`) — H.264,
   HEVC and AV1 for what a card's NVDEC refuses (AV1 before Ampere, 10-bit and
   4:2:2 H.264 before Blackwell): entropy decoding on the CPU, the rest on the
-  card. Behind NVDEC, ahead of the software decoders. **Off by default: it
-  has not run on a card yet.** See
+  card. Behind NVDEC, ahead of the software decoders. Off by default: it saves
+  CPU time for AV1 and HEVC, not for H.264. See
   [codec-decode.md](docs/codec-decode.md#cuda-cores--decodecuda).
 - **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /

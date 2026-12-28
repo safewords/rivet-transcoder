@@ -428,6 +428,34 @@ fn memory_from_the_driver_is_cleared() {
 }
 
 #[test]
+fn a_read_waits_for_nothing_after_it() {
+    let mut d = device();
+    let a = d.alloc(100).unwrap();
+    d.fill(a, 100, 0, 100, 7).unwrap();
+    let first = d.read(a, 100, 10, 50).unwrap();
+    d.fill(a, 100, 0, 100, 8).unwrap();
+    let second = d.read(a, 100, 0, 100).unwrap();
+    // Asking whether one is there does not wait for it either.
+    assert!(!d.arrived(first).unwrap());
+    assert!(with(|s| !s.stream.is_empty()), "nothing waited yet");
+    // Freed with a copy from it under way: the memory is the stream's still.
+    d.free(a);
+    let mut got = [0; 100];
+    d.take(second, &mut got).unwrap();
+    assert_eq!(got, [8; 100]);
+    assert!(d.arrived(first).unwrap());
+    d.take(first, &mut got[..50]).unwrap();
+    assert_eq!(got[..50], [7; 50]);
+    assert!(d.take(first, &mut got[..50]).is_err());
+    assert!(d.arrived(first).is_err());
+    // One never taken goes with the device.
+    let b = d.alloc(100).unwrap();
+    d.read(b, 100, 0, 100).unwrap();
+    drop(d);
+    clean();
+}
+
+#[test]
 fn failures_say_what_failed() {
     let ctx = Context::create(API, None, 0).unwrap();
     let bad = Ptx {

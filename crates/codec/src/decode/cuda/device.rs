@@ -19,6 +19,11 @@ use anyhow::{Context as _, Result, bail};
 
 use super::api::*;
 
+/// Launches from one event to the next, and how many events may be queued
+/// before a launch waits for the oldest (see [`CudaDevice::pace`]).
+const LAUNCHES_PER_MARK: u32 = 64;
+const MARKS_QUEUED: usize = 10;
+
 /// Threads in a block. Items do not talk to each other, so this only
 /// decides how a launch is divided among the card's processors.
 const BLOCK: u32 = 128;
@@ -28,6 +33,8 @@ const STAGING_BLOCK: usize = 4 << 20;
 const STAGING_BLOCKS: usize = 16;
 /// Freed device memory kept for reuse; beyond it, it goes back to the driver.
 const POOL_LIMIT: usize = 512 << 20;
+/// Page-locked memory a context keeps from closed streams for the next ones.
+const BLOCKS_LIMIT: usize = 512 << 20;
 
 /// A module's PTX, and the name it is known by.
 #[derive(Clone, Copy)]
@@ -43,6 +50,10 @@ pub struct Context {
     api: Api,
     raw: CUcontext,
     modules: Mutex<HashMap<&'static str, usize>>,
+    /// Page-locked blocks of streams that have closed. Page-locking memory
+    /// takes the driver long enough that a job which opens an encoder for
+    /// every chunk would spend more on it than on the chunk.
+    blocks: Mutex<Vec<Block>>,
     // Last: the table above points into it.
     _lib: Option<libloading::Library>,
 }
@@ -107,8 +118,40 @@ impl Context {
             api,
             raw,
             modules: Mutex::new(HashMap::new()),
+            blocks: Mutex::new(Vec::new()),
             _lib: lib,
         }))
+    }
+
+    /// The smallest kept block of at least `len` bytes, unless it is far
+    /// larger: a small read should not hold a frame's block.
+    fn kept_block(&self, len: usize) -> Option<Block> {
+        let mut blocks = self.blocks.lock().unwrap_or_else(|p| p.into_inner());
+        let fits = |b: &Block| b.len >= len && b.len / 4 <= len;
+        let candidates = blocks.iter().enumerate().filter(|(_, b)| fits(b));
+        let i = candidates.min_by_key(|(_, b)| b.len)?.0;
+        Some(blocks.swap_remove(i))
+    }
+
+    /// Keeps a block no stream uses any more, or gives it back to the driver
+    /// if enough are kept.
+    ///
+    /// The context must be current.
+    unsafe fn keep_block(&self, b: Block) {
+        let mut blocks = self.blocks.lock().unwrap_or_else(|p| p.into_inner());
+        let kept: usize = blocks.iter().map(|b| b.len).sum();
+        if kept + b.len <= BLOCKS_LIMIT {
+            blocks.push(Block { used: 0, ..b });
+        } else {
+            unsafe { self.drop_block(b) };
+        }
+    }
+
+    unsafe fn drop_block(&self, b: Block) {
+        unsafe {
+            (self.api.host_free)(b.ptr.cast());
+            (self.api.event_destroy)(b.done);
+        }
     }
 
     fn current(&self) -> Result<Current<'_>> {
@@ -161,6 +204,13 @@ impl Context {
 
 impl Drop for Context {
     fn drop(&mut self) {
+        let blocks = std::mem::take(self.blocks.get_mut().unwrap_or_else(|p| p.into_inner()));
+        if let Ok(_current) = self.current() {
+            for b in blocks {
+                // SAFETY: the context is current, and no stream is left.
+                unsafe { self.drop_block(b) };
+            }
+        }
         let _init = crate::cuda_lock::lock_for_cuda_init();
         // SAFETY: nothing else holds it; its modules go with it.
         unsafe { (self.api.ctx_destroy)(self.raw) };
@@ -213,6 +263,15 @@ pub struct CudaDevice {
     staging: Staging,
     /// Where downloads land before they are copied out.
     landing: Option<Block>,
+    /// Copies begun and not taken, by number; and blocks for the next ones.
+    reads: HashMap<u64, Block>,
+    spare: Vec<Block>,
+    next_read: u64,
+    /// Events among the launches still queued, oldest first; the launches
+    /// since the last of them; and events for the next ones.
+    marks: VecDeque<CUevent>,
+    unmarked: u32,
+    idle: Vec<CUevent>,
     counts: Counts,
 }
 
@@ -252,6 +311,12 @@ impl CudaDevice {
             pooled: 0,
             staging: Staging::default(),
             landing: None,
+            reads: HashMap::new(),
+            spare: Vec::new(),
+            next_read: 0,
+            marks: VecDeque::new(),
+            unmarked: 0,
+            idle: Vec::new(),
             counts: Counts::default(),
         })
     }
@@ -267,6 +332,9 @@ impl CudaDevice {
     unsafe fn new_block(&self, len: usize) -> Result<Block> {
         let api = &self.ctx.api;
         let len = len.max(STAGING_BLOCK);
+        if let Some(b) = self.ctx.kept_block(len) {
+            return Ok(b);
+        }
         let (mut ptr, mut done) = (null_mut(), null_mut());
         unsafe {
             api.check("cuEventCreate", (api.event_create)(&mut done, EVENT_FLAGS))?;
@@ -282,13 +350,6 @@ impl CudaDevice {
             used: 0,
             done,
         })
-    }
-
-    unsafe fn drop_block(&self, b: Block) {
-        unsafe {
-            (self.ctx.api.host_free)(b.ptr.cast());
-            (self.ctx.api.event_destroy)(b.done);
-        }
     }
 
     /// Room for `len` bytes that the stream is not reading.
@@ -325,7 +386,7 @@ impl CudaDevice {
                 Some(b) if b.len >= len => Block { used: 0, ..b },
                 other => {
                     if let Some(small) = other {
-                        unsafe { self.drop_block(small) };
+                        unsafe { self.ctx.keep_block(small) };
                     }
                     unsafe { self.new_block(len)? }
                 }
@@ -467,7 +528,7 @@ impl CudaDevice {
         if self.landing.as_ref().is_none_or(|b| b.len < out.len()) {
             if let Some(old) = self.landing.take() {
                 // SAFETY: the download it was for has been waited for.
-                unsafe { self.drop_block(old) };
+                unsafe { self.ctx.keep_block(old) };
             }
             // SAFETY: the context is current.
             self.landing = Some(unsafe { self.new_block(out.len())? });
@@ -483,6 +544,78 @@ impl CudaDevice {
             std::ptr::copy_nonoverlapping(landing, out.as_mut_ptr(), out.len());
         }
         self.counts.downloaded += out.len() as u64;
+        Ok(())
+    }
+
+    /// Begins a copy of `len` bytes out of a buffer: its number, for
+    /// [`Self::take`].
+    pub fn read(
+        &mut self,
+        ptr: CUdeviceptr,
+        size: usize,
+        offset: usize,
+        len: usize,
+    ) -> Result<u64> {
+        let src = self.range(ptr, size, offset, len)?;
+        let ctx = self.ctx.clone();
+        let _current = ctx.current()?;
+        // The smallest spare block that will do.
+        let fits = self.spare.iter().enumerate().filter(|(_, b)| b.len >= len);
+        let block = match fits.min_by_key(|(_, b)| b.len).map(|(i, _)| i) {
+            Some(i) => self.spare.swap_remove(i),
+            // SAFETY: the context is current.
+            None => unsafe { self.new_block(len)? },
+        };
+        let api = &ctx.api;
+        // SAFETY: the block holds `len` bytes, and stays until the stream is
+        // through with it: `take` waits for its event, a drop for the stream.
+        let rc = unsafe {
+            let rc = match len {
+                0 => 0,
+                _ => (api.copy_dtoh)(block.ptr.cast(), src, len, self.stream),
+            };
+            match rc {
+                0 => (api.event_record)(block.done, self.stream),
+                rc => rc,
+            }
+        };
+        let id = self.next_read;
+        self.next_read += 1;
+        self.reads.insert(id, Block { used: len, ..block });
+        api.check("cuMemcpyDtoHAsync", rc)?;
+        Ok(id)
+    }
+
+    /// Whether a copy [`Self::read`] began has been made.
+    pub fn arrived(&mut self, id: u64) -> Result<bool> {
+        let block = self.reads.get(&id).context("no such copy")?;
+        let _current = self.ctx.current()?;
+        // SAFETY: the context is current, and the event was recorded.
+        match unsafe { (self.ctx.api.event_query)(block.done) } {
+            NOT_READY => Ok(false),
+            rc => self.ctx.api.check("cuEventQuery", rc).map(|()| true),
+        }
+    }
+
+    /// Waits for a copy [`Self::read`] began, and not for what came after it.
+    pub fn take(&mut self, id: u64, out: &mut [u8]) -> Result<()> {
+        let block = self.reads.remove(&id).context("no such copy")?;
+        let ctx = self.ctx.clone();
+        let _current = ctx.current()?;
+        // SAFETY: the context is current.
+        let rc = unsafe { (ctx.api.event_sync)(block.done) };
+        let (ptr, len) = (block.ptr, block.used);
+        // (If the wait failed the stream is dead, and nothing writes there.)
+        self.spare.push(block);
+        ctx.api.check("cuEventSynchronize", rc)?;
+        anyhow::ensure!(
+            len == out.len(),
+            "{} bytes for a copy of {len} bytes",
+            out.len()
+        );
+        // SAFETY: the stream has written the `len` bytes.
+        unsafe { std::ptr::copy_nonoverlapping(ptr, out.as_mut_ptr(), len) };
+        self.counts.downloaded += len as u64;
         Ok(())
     }
 
@@ -550,7 +683,41 @@ impl CudaDevice {
         self.counts.launches += 1;
         ctx.api
             .check("cuLaunchKernel", rc)
-            .with_context(|| format!("kernel {name}, {count} items"))
+            .with_context(|| format!("kernel {name}, {count} items"))?;
+        self.pace()
+    }
+
+    /// Counts a launch, and waits while too many are queued. The driver's
+    /// own queue holds about a thousand, and a launch into a full one spins:
+    /// this keeps short of that, and sleeps.
+    fn pace(&mut self) -> Result<()> {
+        self.unmarked += 1;
+        if self.unmarked < LAUNCHES_PER_MARK {
+            return Ok(());
+        }
+        self.unmarked = 0;
+        let api = &self.ctx.api;
+        // SAFETY: the caller has the context current; the events are this
+        // decoder's.
+        unsafe {
+            let mark = match self.idle.pop() {
+                Some(e) => e,
+                None => {
+                    let mut e = null_mut();
+                    api.check("cuEventCreate", (api.event_create)(&mut e, EVENT_FLAGS))?;
+                    e
+                }
+            };
+            self.marks.push_back(mark);
+            api.check("cuEventRecord", (api.event_record)(mark, self.stream))?;
+            if self.marks.len() > MARKS_QUEUED
+                && let Some(oldest) = self.marks.pop_front()
+            {
+                self.idle.push(oldest);
+                api.check("cuEventSynchronize", (api.event_sync)(oldest))?;
+            }
+        }
+        Ok(())
     }
 
     pub fn finish(&mut self) -> Result<()> {
@@ -570,19 +737,28 @@ impl Drop for CudaDevice {
         // SAFETY: after the wait nothing uses what is freed. (A stream whose
         // kernel failed is over too: the wait returns the failure.)
         unsafe {
-            (ctx.api.stream_sync)(self.stream);
+            let died = (ctx.api.stream_sync)(self.stream) != 0;
             let pooled = self.pool.drain().flat_map(|(_, v)| v);
             for ptr in pooled.chain(self.live.drain().map(|(p, _)| p)) {
                 (ctx.api.mem_free)(ptr);
             }
             let staging = std::mem::take(&mut self.staging);
             let blocks = staging.in_flight.into_iter().chain(staging.filling);
-            for b in blocks.chain(self.landing.take()) {
-                self.drop_block(b);
+            let reads = std::mem::take(&mut self.reads).into_values();
+            let spare = std::mem::take(&mut self.spare);
+            for b in blocks.chain(self.landing.take()).chain(reads).chain(spare) {
+                if died {
+                    ctx.drop_block(b);
+                } else {
+                    ctx.keep_block(b);
+                }
+            }
+            for e in self.marks.drain(..).chain(self.idle.drain(..)) {
+                (ctx.api.event_destroy)(e);
             }
             (ctx.api.stream_destroy)(self.stream);
         }
-        tracing::debug!(counts = ?self.counts, "CUDA decode stream closed");
+        tracing::debug!(counts = ?self.counts, "CUDA stream closed");
     }
 }
 
@@ -609,6 +785,17 @@ macro_rules! device_for {
             fn download(&mut self, src: $($device)::+::Buf, offset: usize, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
                 CudaDevice::download(self, src.ptr, src.len, offset, out)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
+            }
+            fn read(&mut self, src: $($device)::+::Buf, offset: usize, len: usize) -> $($device)::+::DeviceResult<$($device)::+::Read> {
+                let id = CudaDevice::read(self, src.ptr, src.len, offset, len)
+                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
+                Ok($($device)::+::Read { id, len })
+            }
+            fn arrived(&mut self, read: &$($device)::+::Read) -> $($device)::+::DeviceResult<bool> {
+                CudaDevice::arrived(self, read.id).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
+            }
+            fn take(&mut self, read: $($device)::+::Read, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
+                CudaDevice::take(self, read.id, out).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn run(&mut self, kernel: &$($device)::+::Kernel, params: $($device)::+::Buf, first: u32, count: u32) -> $($device)::+::DeviceResult<()> {
                 CudaDevice::run(self, kernel.name, params.ptr, first, count)
