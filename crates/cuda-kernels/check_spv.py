@@ -39,6 +39,8 @@ def define(r, t=None):
         of[r] = t
 for op, a in ins:
     used[op] += 1
+    if op == 251: die('a switch, which Intel\'s translator gets wrong (see build-intel.sh)')
+    if op == 250 and a[1] == a[2]: die('both ways of a branch go to one block, likewise')
     if op == 17: caps.append(CAPS.get(a[0], f'?{a[0]}'))
     elif op == 10: exts.append(text(a)[0])
     elif op == 11:

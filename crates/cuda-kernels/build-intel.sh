@@ -33,8 +33,11 @@ for c in "$@"; do
     --target nvptx64-nvidia-cuda --features "$c,spirv" -- \
     -A warnings --emit=llvm-ir="$tmp/$c.nv.ll" -C lto=off -C linker=true
   python3 retarget.py "$tmp/$c.nv.ll" "$tmp/$c.ll"
-  "$llvm/opt" -passes=verify -disable-output "$tmp/$c.ll"
-  llc -print-before=spirv-prelegalizer -filetype=obj "$tmp/$c.ll" -o "$tmp/$c.spv" 2> "$tmp/$c.mir" \
+  # No switches: SPIR-V names a block that several cases go to once in a phi,
+  # LLVM wants it once per case, and Intel's translator between the two does not
+  # make up for it: its compiler then crashes. check_spv.py refuses them.
+  "$llvm/opt" -S -passes=lower-switch,verify "$tmp/$c.ll" -o "$tmp/$c.low.ll"
+  llc -print-before=spirv-prelegalizer -filetype=obj "$tmp/$c.low.ll" -o "$tmp/$c.spv" 2> "$tmp/$c.mir" \
     || { grep -m5 -E 'ERROR|^\*\*\*' "$tmp/$c.mir" >&2; exit 1; }
   if sed -E 's/"[^"]*"//g; s/[%@][-a-zA-Z$._0-9]+//g' "$tmp/$c.mir" \
     | grep -wE -m3 's(2|3|4|5|6|7|9|1[0-57-9]|2[0-9]|3[013-9]|[45][0-9]|6[0-35-9]|[7-9][0-9]|[1-9][0-9]{2,})' >&2; then
