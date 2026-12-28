@@ -93,14 +93,20 @@ group_codec_tests() {
   # The same through OpenCL and the kernels' SPIR-V, on Intel's OpenCL for
   # CPUs. It compiles the kernels first, which takes it a while.
   if [ "$NO_RUN" != 1 ]; then
-    .github/ci/deps.sh ocl-icd-libopencl1 clinfo strace
+    .github/ci/deps.sh ocl-icd-libopencl1 clinfo strace gdb
     OPENCL=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
     OCL_ICD_VENDORS=$OPENCL/vendors
     LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
     export OCL_ICD_VENDORS LD_LIBRARY_PATH
   fi
   RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
-    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
+    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture || {
+    for exe in $(find target/release -name 'cuda_encode-*' -perm -u+x -type f -newer .github/ci/tests.sh); do
+      RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 gdb -batch -ex run -ex 'bt 40' -ex 'info registers rsp rip' \
+        -ex 'x/3i $rip' --args "$exe" --nocapture --test-threads 1 2>&1 | tail -90
+    done
+    return 1
+  }
   # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
   # kernels, run on the CPU: decoded one by one, and with the device ahead.
   [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh

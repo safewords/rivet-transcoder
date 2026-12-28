@@ -31,6 +31,7 @@ type Event = *mut c_void;
 
 const NOT_FOUND: c_int = -1;
 const COMPILER_NOT_AVAILABLE: c_int = -3;
+const OUT_OF_HOST_MEMORY: c_int = -6;
 const INVALID_VALUE: c_int = -30;
 
 const DEVICE_TYPE_GPU: u64 = 1 << 2;
@@ -381,6 +382,29 @@ unsafe extern "C" fn ctx_pop(_: *mut CUcontext) -> CUresult {
     0
 }
 
+/// Runs `f` with a stack that is deep enough for a compiler. LLVM recurses over
+/// the code it compiles, inside our call, and a worker thread's 2 MiB are little
+/// for the encoders' kernels.
+fn on_a_deep_stack(f: impl FnOnce() -> c_int) -> c_int {
+    /// The handles in `f` are pointers, which OpenCL lets any thread use.
+    struct Any<F>(F);
+    // SAFETY: as above, and the caller waits for the thread.
+    unsafe impl<F> Send for Any<F> {}
+    let f = Any(f);
+    std::thread::scope(|scope| {
+        let run = std::thread::Builder::new()
+            .name("opencl-build".into())
+            .stack_size(256 << 20)
+            .spawn_scoped(scope, move || {
+                let f = f;
+                (f.0)()
+            });
+        run.map_or(OUT_OF_HOST_MEMORY, |t| {
+            t.join().unwrap_or(OUT_OF_HOST_MEMORY)
+        })
+    })
+}
+
 /// `image` is the length of the SPIR-V, eight bytes, and then the SPIR-V. The
 /// options are the two of CUDA's that `Context::module` gives: a buffer for
 /// the log, and its size.
@@ -412,7 +436,9 @@ unsafe extern "C" fn module_load(
             tracing::debug!("this card does not round division exactly");
             c""
         };
-        let rc = (cl.build)(program, 1, &device, options.as_ptr(), null(), null_mut());
+        let rc = on_a_deep_stack(|| {
+            (cl.build)(program, 1, &device, options.as_ptr(), null(), null_mut())
+        });
         if rc != 0 {
             let (log, size) = (*values, *values.add(1) as usize);
             (cl.build_info)(program, device, PROGRAM_BUILD_LOG, size, log, null_mut());
