@@ -2,3 +2,4 @@
 # must not hand them CRLF line endings.
 *.sh text eol=lf
 Dockerfile* text eol=lf
+*.bundle.z binary

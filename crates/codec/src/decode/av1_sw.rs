@@ -71,7 +71,7 @@ const IN_FLIGHT: usize = 3;
 
 /// How many temporal units may be on a device at once: while it reconstructs
 /// one, the worker parses the next.
-#[cfg(feature = "nvidia")]
+#[cfg(any(feature = "nvidia", feature = "amd"))]
 const ON_DEVICE: usize = 3;
 
 /// What the worker sends back for each temporal unit.
@@ -193,7 +193,7 @@ impl Av1Decoder {
 
     /// The same decoder with the reconstruction on `device`; what is left
     /// here is the entropy decoding (and film grain).
-    #[cfg(feature = "nvidia")]
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
     pub fn on_device(
         info: StreamInfo,
         share: usize,

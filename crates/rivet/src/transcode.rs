@@ -152,7 +152,7 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
     };
 
     // GPU-first encoders. Dev override: set
-    // `TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|h26x|av1` to force a backend;
+    // `TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|h26x|av1` to force a backend;
     // otherwise the auto-select chain (NVENC → AMF → QSV → software, if the
     // build allows it) runs.
     let backend_override = std::env::var("TRANSCODE_ENCODER_BACKEND")
@@ -162,6 +162,7 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
             "amf" => Some(EncoderBackend::Amf),
             "qsv" => Some(EncoderBackend::Qsv),
             "cuda" => Some(EncoderBackend::Cuda),
+            "hip" => Some(EncoderBackend::Hip),
             "h26x" => Some(EncoderBackend::H26x),
             "av1" | "rav1e" => Some(EncoderBackend::Av1),
             _ => None,

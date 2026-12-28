@@ -627,6 +627,7 @@ pub(super) fn encoder_backend_override() -> Option<EncoderBackend> {
             "amf" => Some(EncoderBackend::Amf),
             "qsv" => Some(EncoderBackend::Qsv),
             "cuda" => Some(EncoderBackend::Cuda),
+            "hip" => Some(EncoderBackend::Hip),
             "h26x" => Some(EncoderBackend::H26x),
             "av1" | "rav1e" => Some(EncoderBackend::Av1),
             other => crate::spec::encoder_backend_from_name(other),

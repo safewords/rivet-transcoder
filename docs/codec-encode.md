@@ -48,7 +48,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode/nvenc/`](../crates/codec/src/encode/nvenc/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
 | [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
 | [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
-| [`encode/cuda.rs`](../crates/codec/src/encode/cuda.rs) | H.264, H.265 and AV1 on an NVIDIA card's CUDA cores, for what its NVENC refuses (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name): the software tier's adapters with the crates' encoders on a device. Only in `nvidia` builds. See [CUDA cores](#cuda-cores--encodecudars). |
+| [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`): the software tier's adapters with the crates' encoders on a device. Only in `nvidia` builds. See [General cores](#general-cores-cuda-and-hip). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
 | [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs), [`vp8_sw.rs`](../crates/codec/src/encode/vp8_sw.rs), [`mpeg2_sw.rs`](../crates/codec/src/encode/mpeg2_sw.rs), [`mpeg4_sw.rs`](../crates/codec/src/encode/mpeg4_sw.rs), [`prores_sw.rs`](../crates/codec/src/encode/prores_sw.rs) + [`native.rs`](../crates/codec/src/encode/native.rs) | The workspace's own VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes encoders (`crates/{vp9,vp8,mpeg2,mpeg4,prores}`) behind `Encoder`, and what they share (frame checks, the frame rate as a ratio, the quantiser a rung asks for, reference-first picture timestamps). The only encoders of their codecs: built directly, in every build. See [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores). |
@@ -542,10 +542,11 @@ detects GPUs at runtime and tries backends **in tier order**:
    still no CPU fallback on this path.
 2. **Auto-select chain** — NVENC (Ada+) → AMF (RDNA3+) → QSV (Arc / Meteor
    Lake+) ([mod.rs:757-841](../crates/codec/src/encode/mod.rs#L757)).
-   With `RIVET_CUDA_ENCODE=1`, an NVIDIA card's CUDA cores come next, after
+   With `RIVET_CUDA_ENCODE=1`, an NVIDIA card's CUDA cores (with
+   `RIVET_HIP_ENCODE=1`, an AMD card's compute units) come next, after
    every card's encode silicon has refused; on the pinned path, right after
-   the leased card's own NVENC and ahead of its siblings', which have leases of
-   their own. See [CUDA cores](#cuda-cores--encodecudars).
+   the leased card's own encode block and ahead of its siblings', which have leases of
+   their own. See [General cores](#general-cores-cuda-and-hip).
 3. **Software** (opt-in) — the last tier, so a build with it on never quietly
    prefers CPU over silicon that was merely busy: the workspace's own `av1`
    encoder for AV1 (`av1-sw-fallback`), its own `h26x` encoders for H.264 / H.265
@@ -553,7 +554,7 @@ detects GPUs at runtime and tries backends **in tier order**:
 4. **Hard fail** — no encode silicon for the codec, no software fallback
    compiled in; the error names the feature that would have caught it.
 
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|h26x|av1|prores|vp8|vp9|mpeg2|mpeg4` (the README CLI note; `rav1e` is still accepted for `av1`) maps
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|h26x|av1|prores|vp8|vp9|mpeg2|mpeg4` (the README CLI note; `rav1e` is still accepted for `av1`) maps
 to the `preferred: Option<EncoderBackend>` argument, which routes through
 [`create_backend`](../crates/codec/src/encode/mod.rs#L955) and bypasses the
 chain entirely — including the fallback features, which gate only the *unasked*
@@ -819,13 +820,16 @@ averaged 1.517 Mbit/s.
 
 ---
 
-### CUDA cores — `encode/cuda.rs`
+### General cores (CUDA and HIP)
 
 NVENC writes no AV1 before Ada and no 10-bit H.264 in rivet, and a host may
 have it disabled or out of sessions; the card still has CUDA cores. This tier
 encodes H.264, H.265 and AV1 with them. It is on
 only with `RIVET_CUDA_ENCODE=1` (what NVENC refuses, ahead of the software
-encoders) or by name (`TRANSCODE_ENCODER_BACKEND=cuda`).
+encoders) or by name (`TRANSCODE_ENCODER_BACKEND=cuda`). An AMD card's compute
+units do the same behind AMF, with `RIVET_HIP_ENCODE=1` or by the name `hip`.
+**That has not run on an AMD card**: see
+[AMD cards](codec-decode.md#amd-cards). The measurements here are NVIDIA's.
 
 **The split.** Everything that touches a sample is a kernel: motion search
 against reconstructed pictures, the decisions, transforms, quantisation,
@@ -836,8 +840,8 @@ settings and measurements are with each encoder:
 [H.264](../crates/h26x/docs/gpu-h264-encode.md),
 [H.265](../crates/h26x/docs/gpu-hevc-encode.md),
 [AV1](../crates/av1/docs/gpu-encode.md). The kernels are built and loaded as the
-[decoders'](codec-decode.md#cuda-cores--decodecuda) are, on the same
-`CudaDevice`.
+[decoders'](codec-decode.md#general-cores-cuda-and-hip--compute) are, on the same
+`ComputeDevice`.
 
 **The adapters** are the software tier's (`Av1Encoder::on_device`,
 `H26xEncoder::on_device`), so colour, HDR metadata, timestamps, quantisers and
@@ -881,7 +885,7 @@ many times larger than the software encoder's.
 **Several cards, several encoders.** One encoder leaves the card waiting for the
 CPU, so where the [encode plan](cli.md) spreads (`all`, `per-rung`,
 `family:nvidia`) a card runs up to three at once under its one lease, bounded by
-the host's threads and memory and the card's; `RIVET_CUDA_ENCODERS` changes the
+the host's threads and memory and the card's; `RIVET_COMPUTE_ENCODERS` changes the
 three. Each worker serves every rung, or with `per-rung` its card's own. `single`
 and `gpu:N` stay one card, one after another. A card's NVENC is asked once a
 process, and the context, the compiled kernels and the page-locked memory are

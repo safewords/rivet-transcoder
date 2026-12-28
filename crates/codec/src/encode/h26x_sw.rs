@@ -453,11 +453,11 @@ fn fit_to_device(
 }
 
 /// Makes the device an encoder runs on: once, and again for every reset.
-#[cfg(feature = "nvidia")]
+#[cfg(any(feature = "nvidia", feature = "amd"))]
 pub type MakeDevice =
     std::sync::Arc<dyn Fn() -> Result<Box<dyn h26x::gpu::device::Device>> + Send + Sync>;
 /// No device, in a build without them.
-#[cfg(not(feature = "nvidia"))]
+#[cfg(not(any(feature = "nvidia", feature = "amd")))]
 type MakeDevice = std::convert::Infallible;
 
 impl H26xEncoder {
@@ -479,7 +479,7 @@ impl H26xEncoder {
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
-    #[cfg(feature = "nvidia")]
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }
@@ -730,7 +730,7 @@ impl H26xEncoder {
         cfg: &h26x::encode::Config,
         device: Option<&MakeDevice>,
     ) -> Result<Inner> {
-        #[cfg(feature = "nvidia")]
+        #[cfg(any(feature = "nvidia", feature = "amd"))]
         if let Some(make) = device {
             let device = make()?;
             return Ok(match codec {
@@ -744,7 +744,7 @@ impl H26xEncoder {
                 )),
             });
         }
-        #[cfg(not(feature = "nvidia"))]
+        #[cfg(not(any(feature = "nvidia", feature = "amd")))]
         let _ = device;
         // Nothing here reads the reconstructions, and the encoder would hold
         // every picture of the file.

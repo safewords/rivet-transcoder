@@ -51,7 +51,7 @@ fn health_by_codec_schema() -> Value {
         "codec": { "type": "string", "enum": ["av1", "h264", "h265", "vp9", "vp8", "mpeg2", "mpeg4", "prores"] },
         "max_bit_depth": { "type": "integer" }, "hdr": { "type": "boolean" },
         "backends": { "type": "array", "items": { "type": "object", "properties": {
-            "backend": { "type": "string", "enum": ["nvenc", "amf", "qsv", "cuda", "rav1e", "h26x"] },
+            "backend": { "type": "string", "enum": ["nvenc", "amf", "qsv", "cuda", "hip", "rav1e", "h26x"] },
             "max_bit_depth": { "type": "integer" }, "hdr": { "type": "boolean" }
         } } }
     } } })

@@ -1,15 +1,23 @@
-//! The part of the CUDA driver API the decoder uses, resolved from libcuda.
+//! The part of the CUDA driver API the device uses, resolved from libcuda.
 //!
-//! Only the driver: no CUDA toolkit, no NVRTC. The kernels are PTX, which
-//! the driver compiles for the card when the module is loaded. The entry
-//! points are a table of function pointers rather than linked symbols, as
-//! for every GPU runtime here, and so that a test can stand in for the
-//! driver (`tests.rs`).
+//! Only the driver: no CUDA toolkit, no NVRTC. The entry points are a table
+//! of function pointers rather than linked symbols, as for every GPU runtime
+//! here, so that a test can stand in for the driver (`tests.rs`), and so that
+//! AMD's HIP, which has the same calls, can fill the same table (`hip.rs`).
 
 use std::ffi::{CStr, c_char, c_void};
 use std::os::raw::{c_int, c_uchar, c_uint};
 
 use anyhow::{Context, Result, bail};
+
+/// Whose driver: which cards it runs, and which kernels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Runtime {
+    /// NVIDIA's.
+    Cuda,
+    /// AMD's.
+    Hip,
+}
 
 pub type CUresult = c_int;
 pub type CUdevice = c_int;
@@ -44,6 +52,7 @@ macro_rules! api {
         /// The driver's entry points.
         #[derive(Clone, Copy)]
         pub struct Api {
+            pub runtime: Runtime,
             $(pub $field: unsafe extern "C" fn($($arg),*) -> CUresult,)*
         }
 
@@ -54,6 +63,7 @@ macro_rules! api {
             /// `lib` is libcuda and outlives the table.
             unsafe fn resolve(lib: &libloading::Library) -> Result<Self> {
                 Ok(Api {
+                    runtime: Runtime::Cuda,
                     $($field: *unsafe {
                         lib.get::<unsafe extern "C" fn($($arg),*) -> CUresult>($symbol.as_bytes())
                     }
@@ -72,6 +82,7 @@ api! {
     ctx_push = "cuCtxPushCurrent_v2": fn(CUcontext);
     ctx_pop = "cuCtxPopCurrent_v2": fn(*mut CUcontext);
     module_load = "cuModuleLoadDataEx": fn(*mut CUmodule, *const c_void, c_uint, *mut c_int, *mut *mut c_void);
+    module_unload = "cuModuleUnload": fn(CUmodule);
     module_function = "cuModuleGetFunction": fn(*mut CUfunction, CUmodule, *const c_char);
     func_attribute = "cuFuncGetAttribute": fn(*mut c_int, c_int, CUfunction);
     stream_create = "cuStreamCreate": fn(*mut CUstream, c_uint);
@@ -94,7 +105,7 @@ api! {
 }
 
 impl Api {
-    /// Loads the driver. The library is returned with the table, which is
+    /// Loads the CUDA driver. The library is returned with the table, which is
     /// only good while it is loaded.
     pub fn load() -> Result<(Self, libloading::Library)> {
         // SAFETY: libcuda's initialisers are the driver's own.
@@ -121,6 +132,9 @@ impl Api {
                 "unknown error".into()
             }
         };
-        bail!("{what} failed: {name} ({rc})")
+        match (self.runtime, what.strip_prefix("cu")) {
+            (Runtime::Hip, Some(call)) => bail!("hip{call} failed: {name} ({rc})"),
+            _ => bail!("{what} failed: {name} ({rc})"),
+        }
     }
 }

@@ -16,8 +16,11 @@ pub mod audio;
 pub mod bench;
 pub mod codec_strings;
 pub mod colorspace;
-// CUDA init serialization — used only by the hand-rolled NVENC/NVDEC FFI.
-#[cfg(feature = "nvidia")]
+/// The codecs on a card's general cores.
+#[cfg(any(feature = "nvidia", feature = "amd"))]
+pub mod compute;
+// CUDA init serialization — used by the hand-rolled NVENC/NVDEC FFI and `compute`.
+#[cfg(any(feature = "nvidia", feature = "amd"))]
 pub(crate) mod cuda_lock;
 pub mod decode;
 pub mod encode;

@@ -759,7 +759,7 @@ pub enum EncodePolicy {
     /// back to single-GPU serial encode when only one GPU is present or the
     /// frame count is unknown. The default; measured faster than the pinned
     /// shape. (An NVIDIA card encoding on its CUDA cores has up to three such
-    /// workers under any spreading variant: `RIVET_CUDA_ENCODERS`.)
+    /// workers under any spreading variant: `RIVET_COMPUTE_ENCODERS`.)
     #[default]
     AllGpus,
     /// Every capable card, each worker **pinned to its own rungs** (rung `i`

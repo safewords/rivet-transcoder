@@ -14,7 +14,9 @@ use std::collections::HashSet;
 use std::ffi::{CStr, c_char, c_void};
 
 use super::api::*;
-use super::device::{Context, CudaDevice, Ptx};
+use crate::frame::VideoCodec;
+
+use super::device::{ComputeDevice, Context, Image, Kernels};
 
 type Work = Box<dyn FnOnce()>;
 
@@ -107,6 +109,15 @@ unsafe extern "C" fn module_load(
             return 218;
         }
     }
+    0
+}
+unsafe extern "C" fn module_unload(m: CUmodule) -> CUresult {
+    assert_eq!(m as usize, 0x2000);
+    with(|d| {
+        if d.current.is_empty() {
+            d.misuse.push("cuModuleUnload without a context".into());
+        }
+    });
     0
 }
 unsafe extern "C" fn module_function(
@@ -282,6 +293,7 @@ unsafe extern "C" fn error_name(rc: CUresult, name: *mut *const c_char) -> CUres
 }
 
 const API: Api = Api {
+    runtime: Runtime::Cuda,
     init: ok_init,
     device_get,
     ctx_create,
@@ -289,6 +301,7 @@ const API: Api = Api {
     ctx_push,
     ctx_pop,
     module_load,
+    module_unload,
     module_function,
     func_attribute,
     stream_create,
@@ -310,13 +323,13 @@ const API: Api = Api {
     error_name,
 };
 
-const PTX: Ptx = Ptx {
+const PTX: Kernels = Kernels {
     name: "test",
-    text: "good",
+    image: Image::Ptx("good"),
 };
 
-fn device() -> CudaDevice {
-    CudaDevice::in_context(Context::create(API, None, 0).unwrap(), PTX).unwrap()
+fn device() -> ComputeDevice {
+    ComputeDevice::in_context(Context::create(API, None, 0).unwrap(), PTX).unwrap()
 }
 
 /// After a device is gone: nothing leaked, nothing misused.
@@ -328,7 +341,7 @@ fn clean() {
     });
 }
 
-fn words(d: &mut CudaDevice, ptr: u64, n: usize) -> Vec<u32> {
+fn words(d: &mut ComputeDevice, ptr: u64, n: usize) -> Vec<u32> {
     let mut out = vec![0u8; 4 * n];
     d.download(ptr, 4 * n, 0, &mut out).unwrap();
     out.as_chunks::<4>()
@@ -458,17 +471,17 @@ fn a_read_waits_for_nothing_after_it() {
 #[test]
 fn failures_say_what_failed() {
     let ctx = Context::create(API, None, 0).unwrap();
-    let bad = Ptx {
+    let bad = Kernels {
         name: "broken",
-        text: "bad",
+        image: Image::Ptx("bad"),
     };
-    let e = format!("{:#}", CudaDevice::in_context(ctx, bad).err().unwrap());
+    let e = format!("{:#}", ComputeDevice::in_context(ctx, bad).err().unwrap());
     assert!(
         e.contains("line 1: nonsense") && e.contains("CUDA_ERROR_INVALID_PTX"),
         "{e}"
     );
     let e = format!("{:#}", Context::create(API, None, 3).err().unwrap());
-    assert!(e.contains("NVIDIA GPU 3"), "{e}");
+    assert!(e.contains("GPU 3"), "{e}");
     let mut d = device();
     let p = d.alloc(16).unwrap();
     let e = format!("{:#}", d.run("nothing", p, 0, 1).unwrap_err());
@@ -495,40 +508,111 @@ fn cksum(data: &[u8]) -> u32 {
     !crc
 }
 
+/// `sources` (from `crates/cuda-kernels/sources.sh`) lists the kernels as they
+/// are.
+fn made_from_these_sources(sources: &str, codec: &str, script: &str) {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    assert!(sources.lines().count() >= 2, "{codec}");
+    for line in sources.lines() {
+        let mut parts = line.split(' ');
+        let mut next = || parts.next().expect("sum, size, path");
+        let (sum, _size, path) = (next(), next(), next());
+        let text = std::fs::read_to_string(crates.join(path)).expect(path);
+        assert_eq!(
+            cksum(text.replace("\r\n", "\n").as_bytes()).to_string(),
+            sum,
+            "{path} changed: run crates/cuda-kernels/{script} {codec}"
+        );
+    }
+}
+
+/// The kernels of every codec, by the name they are built under.
+fn every_kernels(runtime: Runtime) -> Vec<Kernels> {
+    let decode = ["h264", "hevc", "av1"].map(|c| super::decode_kernels(runtime, c));
+    let encode = [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1]
+        .map(|c| super::encode_kernels(runtime, c));
+    decode
+        .into_iter()
+        .chain(encode)
+        .map(Option::unwrap)
+        .collect()
+}
+
 /// The committed PTX was made from the kernels as they are, and has an entry
 /// point for each of them.
+#[cfg(feature = "nvidia")]
 #[test]
 fn the_ptx_is_up_to_date() {
-    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for (codec, sources) in [
-        ("h264", include_str!("ptx/h264.sources")),
-        ("hevc", include_str!("ptx/hevc.sources")),
-        ("av1", include_str!("ptx/av1.sources")),
-        ("h264_enc", include_str!("ptx/h264_enc.sources")),
-        ("hevc_enc", include_str!("ptx/hevc_enc.sources")),
-        ("av1_enc", include_str!("ptx/av1_enc.sources")),
-    ] {
-        assert!(sources.lines().count() >= 2, "{codec}");
-        for line in sources.lines() {
-            let mut parts = line.split(' ');
-            let mut next = || parts.next().expect("sum, size, path");
-            let (sum, _size, path) = (next(), next(), next());
-            let text = std::fs::read_to_string(crates.join(path)).expect(path);
-            assert_eq!(
-                cksum(text.replace("\r\n", "\n").as_bytes()).to_string(),
-                sum,
-                "{path} changed: run crates/cuda-kernels/build.sh {codec}"
-            );
-        }
-        use crate::{encode::cuda::kernels, frame::VideoCodec};
-        let ptx = match codec {
-            "h264_enc" => kernels(VideoCodec::H264),
-            "hevc_enc" => kernels(VideoCodec::H265),
-            "av1_enc" => kernels(VideoCodec::Av1),
-            _ => super::kernels(codec),
+    let sources = [
+        include_str!("ptx/h264.sources"),
+        include_str!("ptx/hevc.sources"),
+        include_str!("ptx/av1.sources"),
+        include_str!("ptx/h264_enc.sources"),
+        include_str!("ptx/hevc_enc.sources"),
+        include_str!("ptx/av1_enc.sources"),
+    ];
+    for (kernels, sources) in every_kernels(Runtime::Cuda).into_iter().zip(sources) {
+        let codec = kernels.name;
+        made_from_these_sources(sources, codec, "build.sh");
+        let Image::Ptx(ptx) = kernels.image else {
+            panic!("{codec}: not PTX")
         };
-        let ptx = ptx.unwrap().text;
         assert!(ptx.contains(&format!(".entry {codec}_")), "{codec}");
         assert!(!ptx.contains(".extern"), "{codec}: an unresolved symbol");
+    }
+}
+
+/// So was AMD's machine code, for every family of chips.
+#[cfg(feature = "amd")]
+#[test]
+fn the_amd_objects_are_up_to_date() {
+    let sources = [
+        include_str!("hip/h264.sources"),
+        include_str!("hip/hevc.sources"),
+        include_str!("hip/av1.sources"),
+        include_str!("hip/h264_enc.sources"),
+        include_str!("hip/hevc_enc.sources"),
+        include_str!("hip/av1_enc.sources"),
+    ];
+    for (kernels, sources) in every_kernels(Runtime::Hip).into_iter().zip(sources) {
+        let codec = kernels.name;
+        made_from_these_sources(sources, codec, "build-amd.sh");
+        let Image::Bundle(z) = kernels.image else {
+            panic!("{codec}: not a bundle")
+        };
+        let raw = rpng::deflate::zlib_decompress(z).unwrap();
+        let word = |at: usize| u64::from_le_bytes(raw[at..at + 8].try_into().unwrap()) as usize;
+        assert!(raw.starts_with(b"__CLANG_OFFLOAD_BUNDLE__"), "{codec}");
+        let (mut at, mut chips) = (32, Vec::new());
+        for _ in 0..word(24) {
+            let (offset, size, name) = (word(at), word(at + 8), word(at + 16));
+            let name = std::str::from_utf8(&raw[at + 24..at + 24 + name]).unwrap();
+            at += 24 + name.len();
+            if let Some(chip) = name.strip_prefix("hipv4-amdgcn-amd-amdhsa--") {
+                let object = &raw[offset..offset + size];
+                assert!(object.starts_with(b"\x7fELF"), "{codec} {chip}");
+                // In the notes, which are MessagePack: true is 0xc3. Such a
+                // kernel's stack is a guess of HIP's.
+                let unbounded = b".uses_dynamic_stack\xc3";
+                assert!(
+                    !object.windows(unbounded.len()).any(|w| w == unbounded),
+                    "{codec} {chip}: a kernel makes a call"
+                );
+                chips.push(chip);
+            }
+        }
+        assert_eq!(
+            chips,
+            [
+                "gfx9-generic",
+                "gfx90a",
+                "gfx9-4-generic",
+                "gfx10-1-generic",
+                "gfx10-3-generic",
+                "gfx11-generic",
+                "gfx12-generic"
+            ],
+            "{codec}"
+        );
     }
 }

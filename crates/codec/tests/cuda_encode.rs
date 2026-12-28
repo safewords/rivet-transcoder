@@ -11,7 +11,9 @@
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
 //! cuda_encode -- --nocapture` also prints how fast each path was, beside the
 //! software encoder.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -19,7 +21,7 @@ use std::time::Instant;
 use bytes::Bytes;
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{
-    EncodedPacket, Encoder, EncoderConfig, av1_sw::Av1Encoder, cuda, h26x_sw::H26xEncoder,
+    EncodedPacket, Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder,
 };
 use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
@@ -188,7 +190,7 @@ fn check(codec: VideoCodec) {
         assert!(again[0].is_keyframe, "{name}");
         assert_eq!(decode(codec, format, &again).len(), 3, "{name}");
 
-        let on_card = match cuda::encoder(config.clone(), 0) {
+        let on_card = match card::encoder(config.clone(), 0) {
             Ok(mut e) => {
                 let start = Instant::now();
                 let got = encode(e.as_mut(), &frames).unwrap_or_else(|e| panic!("{name}: {e:#}"));
@@ -196,7 +198,7 @@ fn check(codec: VideoCodec) {
             }
             Err(e) if required => panic!("{name}: no CUDA encoder: {e:#}"),
             Err(e) => {
-                println!("{name}: no NVIDIA card, so nothing was run on one: {e:#}");
+                println!("{name}: no card, so nothing was run on one: {e:#}");
                 None
             }
         };
@@ -218,7 +220,7 @@ fn speed_on_a_card() {
             codec,
             ..Default::default()
         };
-        let Ok(mut card) = cuda::encoder(config.clone(), 0) else {
+        let Ok(mut card) = card::encoder(config.clone(), 0) else {
             return;
         };
         let frames = clip(24, 1920, 1080, PixelFormat::Yuv420p);

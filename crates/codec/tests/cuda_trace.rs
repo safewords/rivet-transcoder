@@ -10,15 +10,16 @@
 //! and `TRACE_FRAMES=3` say what is encoded, and `TRACE_SKIP=av1_enc_pack`
 //! names kernels whose output may differ in its order. New memory is zeroed on both, so
 //! a kernel that reads what nothing wrote is not what this finds.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::collections::{BTreeMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
-use codec::decode::cuda::CudaDevice;
-use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, cuda, h26x_sw::H26xEncoder};
+use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
 use codec::frame::{ColorSpace, PixelFormat, VideoCodec, VideoFrame};
 
 /// What one launch left: its kernel, and each buffer's hash by the number of
@@ -181,13 +182,12 @@ fn trace(codec: VideoCodec, on_card: bool, want: Option<(usize, usize)>) -> Arc<
         ..Default::default()
     };
     let l = log.clone();
-    let ptx = cuda::kernels(codec).unwrap();
     let encoder: anyhow::Result<Box<dyn Encoder>> = if codec == VideoCodec::Av1 {
         Av1Encoder::on_device(
             config,
             Arc::new(move || {
                 let d: Box<dyn av1::gpu::device::Device> = if on_card {
-                    Box::new(CudaDevice::new(0, ptx)?)
+                    Box::new(card::encode_device(0, codec)?)
                 } else {
                     Box::new(av1::gpu::device::HostDevice::new(8))
                 };
@@ -200,7 +200,7 @@ fn trace(codec: VideoCodec, on_card: bool, want: Option<(usize, usize)>) -> Arc<
             config,
             Arc::new(move || {
                 let d: Box<dyn h26x::gpu::device::Device> = if on_card {
-                    Box::new(CudaDevice::new(0, ptx)?)
+                    Box::new(card::encode_device(0, codec)?)
                 } else {
                     Box::new(h26x::gpu::device::HostDevice::new(8))
                 };
