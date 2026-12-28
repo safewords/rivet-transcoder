@@ -746,15 +746,21 @@ impl H26xEncoder {
         }
         #[cfg(not(feature = "nvidia"))]
         let _ = device;
+        // Nothing here reads the reconstructions, and the encoder would hold
+        // every picture of the file.
         Ok(match codec {
-            VideoCodec::H264 => Inner::H264(Box::new(
-                h26x::encode::h264::H264Encoder::new(cfg.clone())
-                    .context("the native H.264 encoder rejected the configuration")?,
-            )),
-            VideoCodec::H265 => Inner::Hevc(Box::new(
-                h26x::encode::h265::H265Encoder::new(cfg.clone())
-                    .context("the native H.265 encoder rejected the configuration")?,
-            )),
+            VideoCodec::H264 => {
+                let mut e = h26x::encode::h264::H264Encoder::new(cfg.clone())
+                    .context("the native H.264 encoder rejected the configuration")?;
+                e.keep_reconstructions(false)?;
+                Inner::H264(Box::new(e))
+            }
+            VideoCodec::H265 => {
+                let mut e = h26x::encode::h265::H265Encoder::new(cfg.clone())
+                    .context("the native H.265 encoder rejected the configuration")?;
+                e.keep_reconstructions(false);
+                Inner::Hevc(Box::new(e))
+            }
             _ => unreachable!("checked by supports()"),
         })
     }

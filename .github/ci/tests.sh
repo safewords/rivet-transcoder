@@ -90,6 +90,13 @@ group_codec_tests() {
   # The CUDA decoders and encoders against the software decoders, their
   # kernels run on the CPU (no runner has an NVIDIA card).
   t -p rivet-codec --release --features serde,nvidia --locked --test cuda_decode --test cuda_encode
+  # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
+  # kernels, run on the CPU: decoded one by one, and with the device ahead.
+  [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh
+  AV1_GPU=1 AV1_REQUIRE_VECTORS=1 \
+    t -p rivet-av1 --release --features gpu --locked --test vectors -- --nocapture
+  AV1_GPU=1 AV1_REQUIRE_VECTORS=1 AV1_FRAMES_IN_FLIGHT=4 \
+    t -p rivet-av1 --release --features gpu --locked --test vectors -- --nocapture
 }
 
 # rivet-transcoder's unit tests. Still images included: every format
