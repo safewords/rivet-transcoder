@@ -89,6 +89,19 @@ pub struct H26xDecoder {
     produced: bool,
 }
 
+/// Threads for one of `share` decoders running at once.
+fn threads(share: usize) -> usize {
+    super::shared_decode_threads(
+        std::env::var("H26X_THREADS")
+            .ok()
+            .and_then(|v| v.trim().parse().ok()),
+        std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .clamp(1, 32),
+        share,
+    )
+}
+
 /// Whether the native tier serves `codec_lower`.
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
@@ -109,15 +122,7 @@ impl H26xDecoder {
     /// ([`shared_decode_threads`](super::shared_decode_threads)).
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
-        let threads = super::shared_decode_threads(
-            std::env::var("H26X_THREADS")
-                .ok()
-                .and_then(|v| v.trim().parse().ok()),
-            std::thread::available_parallelism()
-                .map_or(1, |n| n.get())
-                .clamp(1, 32),
-            share,
-        );
+        let threads = threads(share);
         let inner = match codec.as_str() {
             "h264" | "avc1" | "avc" => Inner::H264(h26x::h264::H264Decoder::with_threads(threads)),
             "h265" | "hevc" | "hvc1" | "hev1" | "hvc2" | "hev2" => {
@@ -125,13 +130,38 @@ impl H26xDecoder {
             }
             other => bail!("h26x decodes H.264 and HEVC, not '{other}'"),
         };
-        Ok(Self {
+        Ok(Self::with_inner(inner, info))
+    }
+
+    /// The same decoders with the reconstruction on `device`; what is left
+    /// here is the entropy decoding.
+    #[cfg(feature = "nvidia")]
+    pub fn on_device(
+        info: StreamInfo,
+        share: usize,
+        device: Box<dyn h26x::gpu::device::Device>,
+    ) -> Result<Self> {
+        let threads = threads(share);
+        let inner = match info.codec.to_ascii_lowercase().as_str() {
+            "h264" | "avc1" | "avc" => {
+                Inner::H264(h26x::h264::H264Decoder::with_device(threads, device))
+            }
+            "h265" | "hevc" | "hvc1" | "hev1" | "hvc2" | "hev2" => {
+                Inner::Hevc(h26x::hevc::HevcDecoder::with_device(threads, device))
+            }
+            other => bail!("h26x decodes H.264 and HEVC, not '{other}'"),
+        };
+        Ok(Self::with_inner(inner, info))
+    }
+
+    fn with_inner(inner: Inner, info: StreamInfo) -> Self {
+        Self {
             inner,
             info,
             ready: VecDeque::new(),
             next_pts: 0,
             produced: false,
-        })
+        }
     }
 
     /// Turn a decoded picture into a [`VideoFrame`], or say why the format has
@@ -255,6 +285,11 @@ impl Decoder for H26xDecoder {
                     return Err(anyhow::Error::new(e))
                         .context("the native H.264/HEVC decoder does not support this stream");
                 }
+                // The card, not the stream: nothing after it decodes either.
+                #[cfg(feature = "nvidia")]
+                Err(e @ h26x::Error::Device(_)) => {
+                    return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
+                }
                 // Malformed data. Not fatal once the decoder is running: a
                 // stream that starts mid-GOP, or carries a damaged NAL, errors
                 // until its next keyframe, and failing the job there would
@@ -275,6 +310,10 @@ impl Decoder for H26xDecoder {
 
     fn finish(&mut self) -> Result<()> {
         if let Err(e) = self.inner.flush() {
+            #[cfg(feature = "nvidia")]
+            if matches!(e, h26x::Error::Device(_)) {
+                return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
+            }
             tracing::warn!(error = %e, "h26x flush reported an error; the tail may be short");
         }
         while let Some(pic) = self.inner.next_picture() {

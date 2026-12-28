@@ -1,0 +1,25 @@
+# The CUDA entry points of the GPU decoders, compiled to PTX by build.sh.
+# A workspace of its own: it builds for nvptx64-nvidia-cuda only, with
+# unstable features, and nothing depends on it. What rivet uses is the PTX it
+# makes, committed under crates/codec/src/decode/cuda/ptx.
+[package]
+name = "rivet-cuda-kernels"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE.md"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+h264 = []
+hevc = []
+av1 = []
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+codegen-units = 1
+
+[workspace]

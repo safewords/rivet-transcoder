@@ -4,6 +4,8 @@
 //! that accepts the stream:
 //!
 //!   1. NVDEC (NVIDIA, hand-rolled CUVID FFI; `nvidia` feature)
+//!      then, with `RIVET_CUDA_DECODE=1`, the same card's CUDA cores for the
+//!      H.264, HEVC and AV1 that its NVDEC refuses ([`cuda`])
 //!   2. AMF   (AMD, hand-rolled AMF FFI; `amd` feature)
 //!   3. QSV   (Intel, hand-rolled oneVPL FFI; `qsv` feature)
 //!   4. rivet's own pure-Rust decoders, always compiled: `h26x` for H.264 /
@@ -20,6 +22,8 @@
 
 #[cfg(feature = "amd")]
 pub mod amf_dec;
+#[cfg(feature = "nvidia")]
+pub mod cuda;
 #[cfg(feature = "nvidia")]
 pub mod nvdec;
 #[cfg(feature = "qsv")]
@@ -307,6 +311,10 @@ pub fn decode_backends() -> Vec<&'static str> {
     if cfg!(feature = "nvidia") {
         v.push("nvdec");
     }
+    #[cfg(feature = "nvidia")]
+    if cuda::enabled() {
+        v.push("cuda");
+    }
     if cfg!(feature = "amd") {
         v.push("amf");
     }
@@ -346,6 +354,10 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             #[cfg(feature = "nvidia")]
             if nvdec_supports(codec) {
                 backends.push("nvdec");
+            }
+            #[cfg(feature = "nvidia")]
+            if cuda::enabled() && cuda::supports(codec) {
+                backends.push("cuda");
             }
             // AMF: what this host's AMD GPU actually has a decoder component
             // for (`CreateComponent` per codec, probed once), not just what
@@ -522,7 +534,23 @@ pub fn create_decoder_shared(
             vp9_hw_guard::NVDEC_POLICY,
             Box::new(move |i| Ok(nvdec::NvdecDecoder::new(i.clone(), vendor_index))),
         );
-        return Ok(guarded(decoder, &codec_lower, info, share));
+        // What NVDEC refuses goes to the card's CUDA cores, when that tier is
+        // on, before the CPU.
+        let codec = codec_lower.clone();
+        return Ok(Box::new(HardwareThenSoftware::new(
+            "hardware",
+            decoder,
+            Box::new(move || create_cuda_decoder(&codec, info, share, vendor_index)),
+        )));
+    }
+
+    // NVDEC is kept from this codec (`DISABLE_NVDEC`): its CUDA cores.
+    #[cfg(feature = "nvidia")]
+    if let Some(dev) = nvidia
+        && cuda::enabled()
+        && cuda::supports(&codec_lower)
+    {
+        return create_cuda_decoder(&codec_lower, info, share, dev.vendor_index);
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
@@ -630,6 +658,42 @@ pub fn create_decoder_shared(
     }
 
     create_software_decoder(&codec_lower, info, share)
+}
+
+/// The tiers behind NVDEC: the card's CUDA cores when `RIVET_CUDA_DECODE` is
+/// on and they take the codec, guarded like any hardware tier, else the
+/// software decoders.
+#[cfg(feature = "nvidia")]
+fn create_cuda_decoder(
+    codec_lower: &str,
+    info: StreamInfo,
+    share: usize,
+    vendor_index: u32,
+) -> Result<Box<dyn Decoder>> {
+    if cuda::enabled() && cuda::supports(codec_lower) {
+        match cuda::decoder(codec_lower, info.clone(), share, vendor_index) {
+            Ok(decoder) => {
+                tracing::info!(
+                    backend = "cuda",
+                    codec = %codec_lower,
+                    vendor_index,
+                    "decoding on the CUDA cores (entropy decoding on the CPU)"
+                );
+                let codec = codec_lower.to_string();
+                return Ok(Box::new(HardwareThenSoftware::new(
+                    "CUDA",
+                    decoder,
+                    Box::new(move || create_software_decoder(&codec, info, share)),
+                )));
+            }
+            Err(e) => tracing::warn!(
+                error = %format!("{e:#}"),
+                codec = %codec_lower,
+                "CUDA decode could not start; decoding in software"
+            ),
+        }
+    }
+    create_software_decoder(codec_lower, info, share)
 }
 
 /// The tiers that need no hardware.
@@ -811,7 +875,7 @@ fn vp9_guarded(
 /// and the fallback is dropped — a decoder that fails on sample nine thousand
 /// is a real failure, not a capability question, and pretending otherwise
 /// would silently re-decode a whole video.
-#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+#[cfg(any(feature = "amd", feature = "qsv"))]
 fn guarded(
     primary: Box<dyn Decoder>,
     codec_lower: &str,
@@ -987,7 +1051,7 @@ pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
 
 #[cfg(feature = "nvidia")]
 fn nvidia_can_decode(c: &str) -> bool {
-    nvdec_supports(c) && !nvdec_disabled_for(c)
+    (nvdec_supports(c) && !nvdec_disabled_for(c)) || (cuda::enabled() && cuda::supports(c))
 }
 #[cfg(not(feature = "nvidia"))]
 fn nvidia_can_decode(_c: &str) -> bool {
