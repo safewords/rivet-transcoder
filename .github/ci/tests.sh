@@ -90,9 +90,16 @@ group_codec_tests() {
   # The CUDA decoders and encoders against the software decoders, their
   # kernels run on the CPU (no runner has an NVIDIA card).
   t -p rivet-codec --release --features serde,nvidia,amd --locked --test cuda_decode --test cuda_encode
-  # The same through OpenCL and the kernels' SPIR-V, on pocl, an OpenCL for
+  # The same through OpenCL and the kernels' SPIR-V, on Intel's OpenCL for
   # CPUs. It compiles the kernels first, which takes it a while.
-  [ "$NO_RUN" = 1 ] || .github/ci/deps.sh pocl-opencl-icd ocl-icd-libopencl1
+  if [ "$NO_RUN" != 1 ]; then
+    .github/ci/deps.sh intel-oneapi-runtime-opencl ocl-icd-libopencl1
+    # The loader takes this variable for a library too.
+    OCL_ICD_VENDORS=$(find /opt/intel -name 'libintelocl.so*' | sort | head -1)
+    [ -n "$OCL_ICD_VENDORS" ] || { echo "Intel's OpenCL is not where it was" >&2; return 1; }
+    export OCL_ICD_VENDORS LD_LIBRARY_PATH="$(dirname "$OCL_ICD_VENDORS"):${LD_LIBRARY_PATH:-}"
+    ls -l "$(dirname "$OCL_ICD_VENDORS")" /etc/OpenCL/vendors || true
+  fi
   RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
     t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
   # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA

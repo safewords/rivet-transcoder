@@ -616,8 +616,7 @@ QSV refuses: 4:2:2 H.264, for one.
 **It has not run on an Intel card.** What has been checked: the SPIR-V, turned
 back into C and run on a CPU, passes the codec crates' own tests of the kernels
 and changes the same memory as they do, launch by launch; and CI runs the decoders
-and encoders through `ocl.rs` on [pocl](https://portablecl.org), an OpenCL for
-CPUs that shares no code with Intel's. On a card:
+and encoders through `ocl.rs` on Intel's OpenCL for CPUs. On a card:
 
 ```bash
 RIVET_COMPUTE=opencl RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features qsv \

@@ -1738,6 +1738,19 @@ mod gpu_selection_tests {
                 .all(|a| a.1 == Silicon)
         );
         assert!(pinned_attempts(&[], on, false).is_empty());
+        // An Arc and an NVIDIA card in one host, only CUDA turned on: a lease
+        // of the Arc is QSV's, one of the NVIDIA card NVENC's and then CUDA's.
+        let cuda = |v| v == GpuVendor::Nvidia;
+        let (nv, arc) = (synth(0, GpuVendor::Nvidia), synth(1, GpuVendor::Intel));
+        let first = |cards: &[&GpuDevice], refused| -> Vec<(u32, PinnedTier)> {
+            pinned_attempts(cards, cuda, refused)
+                .into_iter()
+                .map(|(d, tier)| (d.index, tier))
+                .collect()
+        };
+        assert_eq!(first(&[&arc], false), [(1, Silicon)]);
+        assert_eq!(first(&[&nv], false), [(0, Silicon), (0, Compute)]);
+        assert_eq!(first(&[&nv], true)[0], (0, Compute));
         // Its silicon has been asked, and refuses.
         let known = pinned_attempts(&[&gpus[1], &gpus[0]], on, true);
         assert_eq!((known[0].0.index, known[0].1), (1, Compute));

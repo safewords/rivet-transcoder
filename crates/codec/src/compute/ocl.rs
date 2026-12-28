@@ -30,6 +30,7 @@ type Cl = *mut c_void;
 type Event = *mut c_void;
 
 const NOT_FOUND: c_int = -1;
+const COMPILER_NOT_AVAILABLE: c_int = -3;
 const INVALID_VALUE: c_int = -30;
 
 const DEVICE_TYPE_GPU: u64 = 1 << 2;
@@ -37,6 +38,7 @@ const DEVICE_TYPE_ALL: u64 = 0xFFFF_FFFF;
 const DEVICE_VENDOR_ID: c_uint = 0x1001;
 const DEVICE_SINGLE_FP_CONFIG: c_uint = 0x101B;
 const DEVICE_NAME: c_uint = 0x102B;
+const DEVICE_IL_VERSION: c_uint = 0x105B;
 /// `CL_DEVICE_PCI_BUS_INFO_KHR`: domain, bus, device, function.
 const DEVICE_PCI_BUS_INFO: c_uint = 0x410F;
 const FP_CORRECTLY_ROUNDED_DIVIDE_SQRT: u64 = 1 << 7;
@@ -355,7 +357,11 @@ unsafe extern "C" fn ctx_create(ctx: *mut CUcontext, _: c_uint, d: CUdevice) -> 
             let made = Box::into_raw(Box::new(ClContext { card, raw, shared }));
             CURRENT.with_borrow_mut(|c| c.push(made));
             *ctx = made.cast();
-            tracing::debug!(card = %name(cl, card), "OpenCL context");
+            tracing::debug!(
+                card = %text(cl, card, DEVICE_NAME),
+                takes = %text(cl, card, DEVICE_IL_VERSION),
+                "OpenCL context"
+            );
         }
         rc
     })
@@ -388,6 +394,10 @@ unsafe extern "C" fn module_load(
     with(|cl, ctx| unsafe {
         let device = ctx.card.device;
         let len = image.cast::<u64>().read_unaligned() as usize;
+        if text(cl, ctx.card, DEVICE_IL_VERSION).is_empty() {
+            tracing::warn!("this OpenCL takes no SPIR-V");
+            return COMPILER_NOT_AVAILABLE;
+        }
         let mut rc = 0;
         let program = (cl.program_il)(ctx.raw, image.cast::<u8>().add(8).cast(), len, &mut rc);
         if rc != 0 {
@@ -674,11 +684,11 @@ unsafe extern "C" fn error_name(rc: CUresult, name: *mut *const c_char) -> CUres
     0
 }
 
-unsafe fn name(cl: &OpenCl, card: Card) -> String {
+unsafe fn text(cl: &OpenCl, card: Card, what: c_uint) -> String {
     let mut text = [0u8; 256];
     let at = text.as_mut_ptr().cast();
     // One byte short of the buffer, so that it ends in a 0.
-    unsafe { (cl.device_info)(card.device, DEVICE_NAME, text.len() - 1, at, null_mut()) };
+    unsafe { (cl.device_info)(card.device, what, text.len() - 1, at, null_mut()) };
     let text = CStr::from_bytes_until_nul(&text).unwrap_or_default();
     text.to_string_lossy().trim().to_string()
 }
