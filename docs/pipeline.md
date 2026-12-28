@@ -283,11 +283,13 @@ flowchart LR
   shares the same codec-config contract (`av1C` for AV1, `avcC`/`hvcC` for
   H.264/H.265), so an NVENC + QSV mix on one rendition still decodes cleanly; a
   card that mismatches hands the chunk back and leaves that rung to the others.
-  A chunk may ask for a lower level than the rung's first one did, not a higher
-  one. On an Arc A310, QSV and rivet's own encoders (the CPU's and the ones on a
-  card's general cores, which write the same headers) agree in every field for
-  AV1 and H.264; for H.265 the Arc writes a higher level at some sizes (4.0 for
-  720p, against 3.1), so it leaves such a rung if a chunk of ours came first.
+  The level has to be equal too. Only with encoding on general cores turned on
+  for some vendor may a chunk ask for a lower level than the rung's first one
+  did (never a higher one). The encoders on general cores write the headers
+  QSV does on an Arc A310: every field for AV1 and H.264; for H.265 the level is
+  at least the Arc's, which at some sizes is more than the stream needs (4.0 for
+  720p). So a rung takes the chunks of both, whichever comes first
+  (`tests/cbr_rates.rs`). The software encoders keep their own levels.
 
 Each unit of work is one chunk of one rung. For HLS the worker encodes its K
 frames and writes one CMAF segment (a fresh `CmafVideoMuxer` per segment,

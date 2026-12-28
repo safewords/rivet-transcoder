@@ -798,6 +798,17 @@ fn compute_enabled(vendor: gpu::GpuVendor) -> bool {
     }
 }
 
+/// Whether encoding on general cores is turned on for the cards of any vendor.
+pub fn compute_encoders_on() -> bool {
+    [
+        gpu::GpuVendor::Nvidia,
+        gpu::GpuVendor::Amd,
+        gpu::GpuVendor::Intel,
+    ]
+    .into_iter()
+    .any(compute_enabled)
+}
+
 /// Construct the encoder on `dev`'s general cores.
 fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]

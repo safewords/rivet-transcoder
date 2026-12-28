@@ -446,10 +446,24 @@ fn fit_to_device(
     if codec == VideoCodec::H265 && cfg.aq_strength > 0.0 {
         bail!("the CUDA H.265 encoder has no adaptive quantisation (`aq=`)");
     }
+    cfg.h265_level_at_least = arc_h265_level(cfg.width, cfg.height, cfg.bit_depth > 8);
     cfg.weighted_pred = false;
     cfg.tree_lookahead = 0;
     cfg.lookahead = 0;
     Ok(())
+}
+
+/// The H.265 level an Arc claims at the sizes where it claims more than a
+/// stream needs. Chunks of one rung may come from both encoders, and a rung
+/// takes no chunk of a higher level than its first one's: with the same level
+/// here it does not matter which comes first. (Measured on an A310;
+/// `crates/rivet/tests/cbr_rates.rs` compares them.)
+fn arc_h265_level(width: u32, height: u32, ten_bit: bool) -> u8 {
+    match (u64::from(width) * u64::from(height), ten_bit) {
+        (552_961.., _) => 120,
+        (_, true) => 90,
+        _ => 0,
+    }
 }
 
 /// Makes the device an encoder runs on: once, and again for every reset.
@@ -667,6 +681,8 @@ impl H26xEncoder {
             pyramid: structure.pyramid,
             tree_lookahead: structure.tree_lookahead,
             legacy_decisions: false,
+            // `fit_to_device` may ask for one.
+            h265_level_at_least: 0,
         };
 
         if device.is_some() {
@@ -675,7 +691,7 @@ impl H26xEncoder {
         let inner = Self::build_inner(config.codec, &cfg, device.as_ref())?;
 
         macro_rules! say {
-            ($level:ident, $what:literal) => {
+            ($level:ident, $($what:tt)*) => {
                 tracing::$level!(
                 codec = ?config.codec,
                 width = config.width,
@@ -698,7 +714,7 @@ impl H26xEncoder {
                 threads,
                 colour = ?cfg.colour,
                 hdr10_static_metadata = cfg.mastering_display.is_some() || cfg.content_light.is_some(),
-                    $what
+                    $($what)*
                 )
             };
         }
@@ -707,8 +723,9 @@ impl H26xEncoder {
         } else {
             say!(
                 warn,
-                "no encode silicon available: falling back to the native software encoder, which is \
-                 far slower than any hardware backend"
+                "no {:?} encode silicon available — falling back to the native software encoder, \
+                 which is far slower than any hardware backend",
+                config.codec
             );
         }
 

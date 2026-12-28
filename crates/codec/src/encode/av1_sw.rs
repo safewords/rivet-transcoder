@@ -302,9 +302,11 @@ impl Av1Encoder {
             cfg.target_bits_per_frame = Some(((f64::from(bps) / fps).round() as u64).max(1));
         }
 
-        // The level the hardware encoders write too: chunks of one rung may come
-        // from both, and have to describe themselves alike.
-        cfg.level = cfg.lowest_level(fps);
+        if device.is_some() {
+            // The level the hardware encoders write too: chunks of one rung may
+            // come from both, and have to describe themselves alike.
+            cfg.level = cfg.lowest_level(fps);
+        }
 
         let inner = build_inner(&cfg, device.as_ref())?;
         if device.is_some() {

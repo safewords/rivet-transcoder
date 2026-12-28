@@ -28,7 +28,8 @@ pub use chunk_worker::{
 pub use cmaf_worker::{UnitOutcome, encode_segment_unit, run_encoder_worker_blocking};
 pub use config::{EncoderWorkerConfig, WorkerOutput};
 pub use invariant::{
-    Av1Invariant, H26xInvariant, InvariantCheck, RungCodecInvariant, validate_or_set_rung_invariant,
+    Av1Invariant, H26xInvariant, InvariantCheck, RungCodecInvariant, check_rung_invariant,
+    validate_or_set_rung_invariant,
 };
 pub use session_pool::{EncoderBuilder, EncoderSessionPool, PoolStats};
 

@@ -52,11 +52,14 @@ pub enum RungCodecInvariant {
 
 impl RungCodecInvariant {
     /// Whether a player set up for this rung decodes a chunk that says
-    /// `chunk`: all alike, except that the chunk's level may be lower. A level
+    /// `chunk`: all alike, except that with `lower_level` the chunk's level may be lower. A level
     /// is what a decoder must be able to do at least, and encoders do not
     /// choose it alike: an Arc calls 720p H.265 level 4.0, rivet's own encoder
     /// level 3.1.
-    fn admits(&self, chunk: &Self) -> bool {
+    fn admits(&self, chunk: &Self, lower_level: bool) -> bool {
+        if !lower_level {
+            return self == chunk;
+        }
         let mut like = chunk.clone();
         match (self, &mut like) {
             (Self::Av1(a), Self::Av1(b)) if b.seq_level_idx_0 < a.seq_level_idx_0 => {
@@ -212,8 +215,8 @@ impl Av1Invariant {
 pub enum InvariantCheck {
     /// First worker on the rung. Invariant has been recorded.
     SetByThisWorker,
-    /// Matches the rung's invariant, or asks for a lower level only.
-    /// Proceed to publish.
+    /// Matches the rung's invariant (see [`check_rung_invariant`] for the
+    /// level). Proceed to publish.
     Matched,
     /// Mandatory fields mismatch. Worker should requeue its chunk and
     /// exit cleanly; the rung continues with workers whose vendors
@@ -235,6 +238,22 @@ pub fn validate_or_set_rung_invariant(
     slot: &RwLock<Option<RungCodecInvariant>>,
     first_packet: &[u8],
     codec: VideoCodec,
+) -> Result<InvariantCheck> {
+    let lower = codec::encode::compute_encoders_on();
+    check_rung_invariant(rung_idx, gpu_vendor, slot, first_packet, codec, lower)
+}
+
+/// [`validate_or_set_rung_invariant`]; with `lower_level`, a chunk of a lower
+/// level than the rung's first one is no mismatch. That is so when cards encode
+/// on their general cores, beside cards whose silicon picks its own level;
+/// otherwise the levels have to be equal.
+pub fn check_rung_invariant(
+    rung_idx: usize,
+    gpu_vendor: Option<codec::gpu::GpuVendor>,
+    slot: &RwLock<Option<RungCodecInvariant>>,
+    first_packet: &[u8],
+    codec: VideoCodec,
+    lower_level: bool,
 ) -> Result<InvariantCheck> {
     // Derive the codec invariant from the worker's first encoded packet: AV1
     // from the OBU sequence header, H.264/H.265 from the SPS in the Annex-B AU.
@@ -294,7 +313,7 @@ pub fn validate_or_set_rung_invariant(
 
     // Fast path: read lock, check if set + matches.
     if let Some(existing) = &*slot.read().unwrap() {
-        if existing.admits(&observed) {
+        if existing.admits(&observed, lower_level) {
             return Ok(InvariantCheck::Matched);
         }
         return Ok(InvariantCheck::Mismatched {
@@ -305,9 +324,11 @@ pub fn validate_or_set_rung_invariant(
     // against another worker setting the slot between read and write).
     let mut w = slot.write().unwrap();
     match &*w {
-        Some(existing) if !existing.admits(&observed) => Ok(InvariantCheck::Mismatched {
-            diff: existing.describe_diff(&observed),
-        }),
+        Some(existing) if !existing.admits(&observed, lower_level) => {
+            Ok(InvariantCheck::Mismatched {
+                diff: existing.describe_diff(&observed),
+            })
+        }
         Some(_) => Ok(InvariantCheck::Matched),
         None => {
             tracing::info!(

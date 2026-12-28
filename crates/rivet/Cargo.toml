@@ -83,6 +83,7 @@ glob = { version = "0.3", optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 
 [dev-dependencies]
+av1.workspace = true
 tempfile.workspace = true
 # The crate's own HRD checker (`h26x::encode::hrd::verify`), for the HLS
 # bitrate test: each segment must keep to the buffer it declares.

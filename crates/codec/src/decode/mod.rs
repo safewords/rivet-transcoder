@@ -542,12 +542,14 @@ pub fn create_decoder_shared(
             vp9_hw_guard::NVDEC_POLICY,
             Box::new(move |i| Ok(nvdec::NvdecDecoder::new(i.clone(), vendor_index))),
         );
-        // What NVDEC refuses goes to another vendor's decode block if no card
-        // was asked for and there is one, else to this card's CUDA cores when
-        // that tier is on, else to the CPU.
+        // What NVDEC refuses goes to the CPU. With the CUDA tier on: to another
+        // vendor's decode block if there is one and no card was asked for, else
+        // to this card's CUDA cores, else to the CPU.
         let codec = codec_lower.clone();
         let card = dev.clone();
-        let other = other_silicon(&gpus, gpu_index, &codec_lower);
+        let other = compute_decodes(dev.vendor)
+            .then(|| other_silicon(&gpus, gpu_index, &codec_lower))
+            .flatten();
         return Ok(Box::new(HardwareThenSoftware::new(
             "hardware",
             decoder,

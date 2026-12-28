@@ -18,9 +18,6 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use rivet::codec::encode::tuning::{EncodeOverrides, RateMode};
-use rivet::codec::encode::{EncoderBackend, EncoderConfig, select_encoder};
-use rivet::codec::frame::{PixelFormat, VideoCodec, VideoFrame};
-use rivet::codec::pixel_format::{parse_av1_sequence_header, parse_h264_sps, parse_hevc_sps};
 use rivet::{
     EncodePolicy, GpuFamily, OutputSpec, Quality, Rung, RungArtifact, RungStatus, VideoCodecPolicy,
     fn_sink, run_job_blocking,
@@ -251,133 +248,278 @@ fn an_hls_constant_rate_rendition_declares_its_rate_plus_the_audio() {
     );
 }
 
-/// What a player is set up from, of the first packet `backend` codes: the
-/// fields that every card of a rung has to agree on
-/// (`encoder_worker::RungCodecInvariant`), with the level last.
-fn header(
-    codec: VideoCodec,
-    backend: EncoderBackend,
-    (width, height): (u32, u32),
-    pixel_format: PixelFormat,
-) -> Option<(String, String)> {
-    let cfg = EncoderConfig {
-        width,
-        height,
-        frame_rate: f64::from(FPS),
-        codec,
-        keyframe_interval: 30,
-        pixel_format,
-        ..Default::default()
+/// What two encoders put into one rung. In a module, for the encoders on
+/// general cores, which a build without a vendor's feature does not have.
+#[cfg(feature = "qsv")]
+mod shared_rung {
+    use super::{Arc, skip, wanted};
+    use rivet::codec::decode::{Decoder, av1_sw::Av1Decoder, create_decoder, h26x_sw::H26xDecoder};
+    use rivet::codec::encode::{
+        EncodedPacket, Encoder, EncoderBackend, EncoderConfig, select_encoder,
     };
-    let mut enc = select_encoder(cfg, Some(backend))
-        .map_err(|e| eprintln!("{codec:?} {backend:?}: {e:#}"))
-        .ok()?;
-    let deep = pixel_format == PixelFormat::Yuv420p10le;
-    let samples = (width * height * 3 / 2) as usize;
-    let mut first = None;
-    for t in 0..12usize {
-        let at = |i: usize| (40 + (i / 7 + i / width as usize * 3 + t * 5) % 160) as u16;
-        let data: Vec<u8> = if deep {
-            (0..samples)
-                .flat_map(|i| (at(i) << 2).to_le_bytes())
-                .collect()
-        } else {
-            (0..samples).map(|i| at(i) as u8).collect()
-        };
-        let color = rivet::codec::frame::ColorSpace::Bt709;
-        let frame = VideoFrame::new(data.into(), width, height, pixel_format, color, t as u64);
-        enc.send_frame(&frame).expect("send_frame");
-        first = first.or(enc.receive_packet().expect("packet"));
-    }
-    enc.flush().expect("flush");
-    let first = first
-        .or_else(|| enc.receive_packet().expect("packet"))
-        .expect("a first packet");
-    Some(match codec {
-        VideoCodec::Av1 => {
-            let h = parse_av1_sequence_header(&first.data).expect("a sequence header");
-            let level = format!("level {} tier {}", h.seq_level_idx_0, h.seq_tier_0);
-            let rest = format!(
-                "profile {} depth {} mono {} ss {}{} colour {}/{}/{} full {} size {}x{} still {}",
-                h.seq_profile,
-                h.bit_depth,
-                h.monochrome,
-                u8::from(h.chroma_subsampling_x),
-                u8::from(h.chroma_subsampling_y),
-                h.color_primaries,
-                h.transfer_characteristics,
-                h.matrix_coefficients,
-                h.color_range,
-                h.max_frame_width_minus1 + 1,
-                h.max_frame_height_minus1 + 1,
-                h.still_picture
-            );
-            (rest, level)
-        }
-        VideoCodec::H264 => {
-            let s = parse_h264_sps(&first.data).expect("an SPS");
-            let rest = format!(
-                "profile {} chroma {} depth {}/{} size {:?}x{:?}",
-                s.profile_idc,
-                s.chroma_format_idc,
-                s.bit_depth_luma,
-                s.bit_depth_chroma,
-                s.width,
-                s.height
-            );
-            (rest, format!("level {}", s.level_idc))
-        }
-        _ => {
-            let s = parse_hevc_sps(&first.data).expect("an SPS");
-            let rest = format!(
-                "profile {} chroma {} depth {}/{} size {:?}x{:?}",
-                s.profile_idc,
-                s.chroma_format_idc,
-                s.bit_depth_luma,
-                s.bit_depth_chroma,
-                s.width,
-                s.height
-            );
-            (rest, format!("level {}", s.level_idc))
-        }
-    })
-}
+    use rivet::codec::encode::{av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
+    use rivet::codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+    use rivet::codec::pixel_format::{parse_av1_sequence_header, parse_h264_sps, parse_hevc_sps};
+    use rivet::encoder_worker::{InvariantCheck, check_rung_invariant};
+    use std::sync::RwLock;
+    const CHUNK: usize = 12;
 
-/// An Intel card shares a rung with a card that encodes on its general cores,
-/// or with the CPU, only if both describe the stream alike. Our encoders write
-/// the same headers wherever they run, so the CPU stands for any such card.
-#[test]
-fn a_card_and_our_own_encoder_describe_a_rung_alike() {
-    let mut differ = Vec::new();
-    for (codec, key, ours) in [
-        (VideoCodec::Av1, "av1", EncoderBackend::Av1),
-        (VideoCodec::H264, "h264", EncoderBackend::H26x),
-        (VideoCodec::H265, "h265", EncoderBackend::H26x),
-    ] {
-        if !wanted(key) {
-            continue;
+    /// Who codes a chunk: the card's encode block, or the encoder that runs on
+    /// general cores, its kernels here on the CPU.
+    #[derive(Clone, Copy, Debug)]
+    enum By {
+        Qsv,
+        Cores,
+    }
+
+    fn encoder(cfg: EncoderConfig, by: By) -> anyhow::Result<Box<dyn Encoder>> {
+        Ok(match (by, cfg.codec) {
+            (By::Qsv, _) => select_encoder(cfg, Some(EncoderBackend::Qsv))?,
+            (_, VideoCodec::Av1) => Box::new(Av1Encoder::on_device(
+                cfg,
+                Arc::new(|| Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _)),
+            )?),
+            _ => Box::new(H26xEncoder::on_device(
+                cfg,
+                Arc::new(|| Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _)),
+            )?),
+        })
+    }
+
+    /// A chunk of `frames` frames.
+    fn chunk(
+        codec: VideoCodec,
+        by: By,
+        (width, height, fps): (u32, u32, u32),
+        pixel_format: PixelFormat,
+        frames: usize,
+    ) -> Option<Vec<EncodedPacket>> {
+        let cfg = EncoderConfig {
+            width,
+            height,
+            frame_rate: f64::from(fps),
+            codec,
+            keyframe_interval: 30,
+            pixel_format,
+            ..Default::default()
+        };
+        let mut enc = encoder(cfg, by)
+            .map_err(|e| eprintln!("{codec:?} {by:?}: {e:#}"))
+            .ok()?;
+        let deep = pixel_format == PixelFormat::Yuv420p10le;
+        let samples = (width * height * 3 / 2) as usize;
+        let mut out = Vec::new();
+        for t in 0..frames {
+            let at = |i: usize| (40 + (i / 7 + i / width as usize * 3 + t * 5) % 160) as u16;
+            let data: Vec<u8> = if deep {
+                (0..samples)
+                    .flat_map(|i| (at(i) << 2).to_le_bytes())
+                    .collect()
+            } else {
+                (0..samples).map(|i| at(i) as u8).collect()
+            };
+            let frame = VideoFrame::new(
+                data.into(),
+                width,
+                height,
+                pixel_format,
+                ColorSpace::Bt709,
+                t as u64,
+            );
+            enc.send_frame(&frame).expect("send_frame");
+            while let Some(p) = enc.receive_packet().expect("packet") {
+                out.push(p);
+            }
         }
-        for size in [(1920, 1080), (1280, 720), (854, 480), (640, 360)] {
-            for format in [PixelFormat::Yuv420p, PixelFormat::Yuv420p10le] {
-                if codec == VideoCodec::H264 && format != PixelFormat::Yuv420p {
-                    continue; // Not a format the card encodes.
-                }
-                let Some(card) = header(codec, EncoderBackend::Qsv, size, format) else {
-                    skip("no Intel encoder");
-                    return;
+        enc.flush().expect("flush");
+        while let Some(p) = enc.receive_packet().expect("packet") {
+            out.push(p);
+        }
+        assert_eq!(out.len(), frames, "{codec:?} {by:?}: packets");
+        Some(out)
+    }
+
+    /// The level in a chunk's header, for the log.
+    fn level(codec: VideoCodec, chunk: &[EncodedPacket]) -> u8 {
+        let first = &chunk[0].data;
+        match codec {
+            VideoCodec::Av1 => parse_av1_sequence_header(first).unwrap().seq_level_idx_0,
+            VideoCodec::H264 => parse_h264_sps(first).unwrap().level_idc,
+            _ => parse_hevc_sps(first).unwrap().level_idc,
+        }
+    }
+
+    /// Whether a rung that `first` opens takes `second`, and what differs if not.
+    fn shares(
+        codec: VideoCodec,
+        first: &[EncodedPacket],
+        second: &[EncodedPacket],
+    ) -> Option<String> {
+        let rung = RwLock::new(None);
+        let check = |c: &[EncodedPacket]| {
+            check_rung_invariant(0, None, &rung, &c[0].data, codec, true).expect("a header")
+        };
+        check(first);
+        match check(second) {
+            InvariantCheck::Mismatched { diff } => Some(diff),
+            _ => None,
+        }
+    }
+
+    /// The luma of every picture of `packets`, a mean for each.
+    fn pictures(mut decoder: Box<dyn Decoder>, packets: &[&EncodedPacket]) -> Vec<f64> {
+        let mut out = Vec::new();
+        let mut take = |d: &mut dyn Decoder| {
+            while let Some(f) = d.decode_next().expect("decode") {
+                let n = (f.width * f.height) as usize;
+                let sum: u64 = if f.format == PixelFormat::Yuv420p10le {
+                    let samples = f.data[..2 * n].as_chunks().0.iter();
+                    samples.map(|b| u64::from(u16::from_le_bytes(*b))).sum()
+                } else {
+                    f.data[..n].iter().map(|&b| u64::from(b)).sum()
                 };
-                let own = header(codec, ours, size, format).expect("our own encoder");
-                eprintln!(
-                    "{codec:?} {size:?} {format:?}:\n  QSV  {} | {}\n  ours {} | {}",
-                    card.0, card.1, own.0, own.1
-                );
-                // For H.265 the card writes a higher level than it needs to at
-                // some sizes.
-                if card.0 != own.0 || codec != VideoCodec::H265 && card.1 != own.1 {
-                    differ.push(format!("{codec:?} {size:?} {format:?}: {card:?} / {own:?}"));
-                }
+                out.push(sum as f64 / n as f64);
+            }
+        };
+        for p in packets {
+            decoder.push_sample(&p.data).expect("push");
+            take(decoder.as_mut());
+        }
+        decoder.finish().expect("finish");
+        take(decoder.as_mut());
+        out
+    }
+
+    /// `first` and then `second` as one stream: every picture comes back, on the
+    /// CPU and, with `card`, the same from the card.
+    fn joined(
+        codec: VideoCodec,
+        (width, height): (u32, u32),
+        pixel_format: PixelFormat,
+        first: &[EncodedPacket],
+        second: &[EncodedPacket],
+        card: bool,
+    ) {
+        let name = format!("{codec:?} {pixel_format:?}");
+        let key = match codec {
+            VideoCodec::Av1 => "av1",
+            VideoCodec::H264 => "h264",
+            _ => "h265",
+        };
+        let info = StreamInfo {
+            codec: key.into(),
+            width,
+            height,
+            frame_rate: 30.0,
+            duration: 0.0,
+            pixel_format,
+            color_space: ColorSpace::Bt709,
+            total_frames: 0,
+            bitrate: 0,
+            color_metadata: Default::default(),
+        };
+        let stream: Vec<_> = first.iter().chain(second).collect();
+        let cpu: Box<dyn Decoder> = match codec {
+            VideoCodec::Av1 => Box::new(Av1Decoder::new(info.clone()).unwrap()),
+            _ => Box::new(H26xDecoder::new(info.clone()).unwrap()),
+        };
+        let cpu = pictures(cpu, &stream);
+        assert_eq!(cpu.len(), 2 * CHUNK, "{name}: pictures");
+        for (i, mean) in cpu.iter().enumerate() {
+            let other = cpu[i % CHUNK];
+            assert!((mean - other).abs() < 4.0, "{name} {i}: {mean}, {other}");
+        }
+        if card {
+            let on_card = pictures(create_decoder(key, info).unwrap(), &stream);
+            assert_eq!(on_card.len(), 2 * CHUNK, "{name}: pictures from the card");
+            for (i, (a, b)) in cpu.iter().zip(&on_card).enumerate() {
+                assert!((a - b).abs() < 0.01, "{name} {i}: {a} and {b}");
             }
         }
     }
-    assert!(differ.is_empty(), "QSV / ours:\n{}", differ.join("\n"));
+
+    /// An Intel card shares a rung with a card that encodes on its general cores:
+    /// a rung takes the chunks of both, whichever is first, and the stream they
+    /// make decodes. The kernels write the same stream wherever they run, so the
+    /// CPU stands for any such card.
+    #[test]
+    fn a_card_and_our_own_encoder_share_a_rung() {
+        let mut refused = Vec::new();
+        for (codec, key) in [
+            (VideoCodec::Av1, "av1"),
+            (VideoCodec::H264, "h264"),
+            (VideoCodec::H265, "h265"),
+        ] {
+            if !wanted(key) {
+                continue;
+            }
+            for shape in [
+                (1920, 1080, 30),
+                (1920, 1080, 60),
+                (1280, 720, 30),
+                (1280, 720, 60),
+                (720, 1280, 30),
+                (1024, 576, 30),
+                (960, 540, 30),
+                (854, 480, 30),
+                (854, 480, 60),
+                (640, 360, 30),
+                (426, 240, 30),
+                (2560, 1440, 30),
+                (3840, 2160, 30),
+            ] {
+                for format in [PixelFormat::Yuv420p, PixelFormat::Yuv420p10le] {
+                    if codec == VideoCodec::H264 && format != PixelFormat::Yuv420p {
+                        continue; // Not a format the card encodes.
+                    }
+                    let whole = shape == (1280, 720, 30);
+                    let frames = if whole { CHUNK } else { 2 };
+                    let Some(card) = chunk(codec, By::Qsv, shape, format, frames) else {
+                        skip("no Intel encoder");
+                        return;
+                    };
+                    let own =
+                        chunk(codec, By::Cores, shape, format, frames).expect("our own encoder");
+                    let name = format!("{codec:?} {shape:?} {format:?}");
+                    eprintln!(
+                        "{name}: level {} on the card, {} ours",
+                        level(codec, &card),
+                        level(codec, &own)
+                    );
+                    for (first, second, order) in
+                        [(&card, &own, "card first"), (&own, &card, "ours first")]
+                    {
+                        if let Some(diff) = shares(codec, first, second) {
+                            refused.push(format!("{name}, {order}: {diff}"));
+                        }
+                    }
+                    if !whole {
+                        continue;
+                    }
+                    joined(codec, (1280, 720), format, &card, &own, true);
+                    joined(codec, (1280, 720), format, &own, &card, true);
+                    eprintln!("{name}: joined in both orders, decodes on the CPU and the card");
+                }
+            }
+        }
+        assert!(refused.is_empty(), "refused:\n{}", refused.join("\n"));
+    }
+
+    /// The same of two chunks of our own, which needs no card: the join and the
+    /// decoding, as the test above has them.
+    #[test]
+    fn two_chunks_of_our_own_make_one_stream() {
+        for codec in [VideoCodec::Av1, VideoCodec::H264, VideoCodec::H265] {
+            let one = chunk(
+                codec,
+                By::Cores,
+                (640, 360, 30),
+                PixelFormat::Yuv420p,
+                CHUNK,
+            )
+            .unwrap();
+            assert_eq!(shares(codec, &one, &one), None);
+            joined(codec, (640, 360), PixelFormat::Yuv420p, &one, &one, false);
+        }
+    }
 }
