@@ -136,7 +136,7 @@ impl ProgressPrinter {
     /// Frames per second over the whole run, for the closing line.
     fn average_fps(&self, frames_done: u64) -> Option<f64> {
         let secs = self.started.elapsed().as_secs_f64();
-        (secs > 0.0 && frames_done > 0).then(|| frames_done as f64 / secs)
+        (secs > 0.0 && frames_done > 0).then_some(frames_done as f64 / secs)
     }
 
     fn render(&self, p: &RungProgress, fps: Option<f64>) -> String {

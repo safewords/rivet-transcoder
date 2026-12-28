@@ -126,7 +126,7 @@ pub struct DecodePumpConfig {
 /// source's rate, else `None`. An unknown source rate (0) is not decimated.
 pub fn decimation(source_fps: f64, max_fps: Option<f64>) -> Option<f64> {
     let cap = max_fps?;
-    (source_fps > 0.0 && cap > 0.0 && cap < source_fps * (1.0 - 1e-6)).then(|| cap / source_fps)
+    (source_fps > 0.0 && cap > 0.0 && cap < source_fps * (1.0 - 1e-6)).then_some(cap / source_fps)
 }
 
 /// Output frames that start before source frame period `k` at `ratio`:
