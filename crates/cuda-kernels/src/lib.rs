@@ -1,5 +1,5 @@
 //! GPU entry points for the kernels of rivet-h26x and rivet-av1: CUDA's
-//! (`build.sh`), and AMD's (`build-amd.sh`).
+//! (`build.sh`), AMD's (`build-amd.sh`) and Intel's (`build-intel.sh`).
 //!
 //! The kernels are those crates' own source files, included by path, so the
 //! card runs what the host tests ran. An entry point takes the address of
@@ -46,8 +46,21 @@ fn thread() -> u32 {
     workgroup_id_x() as u32 * BLOCK + workitem_id_x() as u32
 }
 
+/// `build-intel.sh` starts from the IR for NVIDIA, and `retarget.py` makes
+/// this `get_global_id(0)`.
+#[cfg(feature = "spirv")]
+unsafe extern "C" {
+    safe fn rivet_item() -> u32;
+}
+
+#[cfg(feature = "spirv")]
+#[inline(always)]
+fn thread() -> u32 {
+    rivet_item()
+}
+
 /// This thread's index in a one-dimensional launch.
-#[cfg(target_arch = "nvptx64")]
+#[cfg(all(target_arch = "nvptx64", not(feature = "spirv")))]
 #[inline(always)]
 fn thread() -> u32 {
     // SAFETY: special registers, always readable.

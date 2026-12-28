@@ -3,7 +3,8 @@
 //! Only the driver: no CUDA toolkit, no NVRTC. The entry points are a table
 //! of function pointers rather than linked symbols, as for every GPU runtime
 //! here, so that a test can stand in for the driver (`tests.rs`), and so that
-//! AMD's HIP, which has the same calls, can fill the same table (`hip.rs`).
+//! AMD's HIP, which has the same calls, and Intel's OpenCL, which has like ones,
+//! can fill the same table (`hip.rs`, `ocl.rs`).
 
 use std::ffi::{CStr, c_char, c_void};
 use std::os::raw::{c_int, c_uchar, c_uint};
@@ -17,6 +18,8 @@ pub enum Runtime {
     Cuda,
     /// AMD's.
     Hip,
+    /// Intel's.
+    OpenCl,
 }
 
 pub type CUresult = c_int;
@@ -134,6 +137,9 @@ impl Api {
         };
         match (self.runtime, what.strip_prefix("cu")) {
             (Runtime::Hip, Some(call)) => bail!("hip{call} failed: {name} ({rc})"),
+            (Runtime::OpenCl, Some(call)) => {
+                bail!("OpenCL, for {call}, failed: {name} ({rc})")
+            }
             _ => bail!("{what} failed: {name} ({rc})"),
         }
     }

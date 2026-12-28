@@ -1803,7 +1803,7 @@ falls through to them with the samples replayed, as from any hardware tier.
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
 [`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
-[codec-decode.md](codec-decode.md#general-cores-cuda-and-hip--compute).
+[codec-decode.md](codec-decode.md#general-cores-cuda-hip-and-opencl--compute).
 
 ### 47. What NVENC refuses can be encoded on the card's CUDA cores, decisions and all
 **Decision.** H.264, H.265 and AV1 have a tier between NVENC and the software
@@ -1839,15 +1839,16 @@ silently would make the playlist wrong; the software tier keeps it.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
-[codec-encode.md](codec-encode.md#general-cores-cuda-and-hip).
+[codec-encode.md](codec-encode.md#general-cores-cuda-hip-and-opencl).
 
 ### 48. One driver for each vendor, and nothing of a vendor's above it
 **Decision.** Decoding and encoding on a card's general cores is in three layers.
 The codecs and their kernels are in rivet-h26x and rivet-av1 and name no vendor.
 They work on a `Device`, a trait of a dozen calls. A vendor is an implementation
 of that: CUDA and HIP share one (`compute`), since AMD made HIP to be CUDA's
-twin. AMD's is **off unless `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`** or
-asked for by name (`hip`), behind AMF.
+twin, and Intel's OpenCL has a counterpart for each call. Each is **off unless
+turned on** (`RIVET_HIP_DECODE=1`, `RIVET_OPENCL_ENCODE=1` and so on) or asked
+for by name (`hip`, `opencl`), behind the vendor's fixed function.
 
 **Why not a kernel language that every vendor takes.** The kernels are the same
 Rust the CPU runs, which is what lets the conformance streams, thousands of
@@ -1859,8 +1860,12 @@ nothing by itself. A compiler at run time would be a dependency of hundreds of
 megabytes; an object for each of seven families of chips is a few megabytes in
 the binary, compressed.
 
-**What is not proven.** HIP has only met a stand-in. The machine code has not
-run on a card.
+**Why OpenCL for Intel, not Level Zero.** Both take the same SPIR-V. OpenCL has a
+standard way to ask for exact division, and there is one for CPUs, so CI runs the
+whole path without a card.
+
+**What is not proven.** HIP has only met a stand-in, and OpenCL only a CPU. The
+machine code and the SPIR-V have not run on a card.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
 [`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs),

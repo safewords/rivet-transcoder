@@ -13,7 +13,7 @@
 //!
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
 //! cuda_decode -- --nocapture` also prints how fast each path was.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 

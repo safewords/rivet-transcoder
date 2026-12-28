@@ -1,4 +1,4 @@
-//! An NVIDIA or AMD card as the `Device` rivet-h26x and rivet-av1 work on.
+//! An NVIDIA, AMD or Intel card as the `Device` rivet-h26x and rivet-av1 work on.
 //!
 //! Everything a decoder asks for goes to one stream of the driver's, which runs it in
 //! order while the CPU goes on to the next picture's entropy decoding. That
@@ -51,6 +51,8 @@ pub enum Image {
     /// Machine code for each family of AMD chips: a clang offload bundle,
     /// compressed with zlib. HIP picks the card's from it.
     Bundle(&'static [u8]),
+    /// SPIR-V, compressed with zlib, which Intel's driver compiles.
+    SpirV(&'static [u8]),
 }
 
 /// A context on one card and the modules loaded in it, shared by the
@@ -110,6 +112,7 @@ impl Context {
         let (api, lib) = match runtime {
             Runtime::Cuda => Api::load().map(|(api, lib)| (api, Some(lib)))?,
             Runtime::Hip => (super::hip::api()?, None),
+            Runtime::OpenCl => (super::ocl::api()?, None),
         };
         let ctx = Self::create(api, lib, ordinal.1)?;
         open.push((ordinal, Arc::downgrade(&ctx)));
@@ -194,8 +197,14 @@ impl Context {
             Image::Ptx(text) => CString::new(text)
                 .context("PTX with a NUL in it")?
                 .into_bytes_with_nul(),
-            Image::Bundle(z) => rpng::deflate::zlib_decompress(z)
-                .map_err(|e| anyhow::anyhow!("the {} kernels: {e}", kernels.name))?,
+            Image::Bundle(z) => unpack(z, &kernels)?,
+            Image::SpirV(z) => {
+                // It does not say how long it is.
+                let words = unpack(z, &kernels)?;
+                let mut image = (words.len() as u64).to_ne_bytes().to_vec();
+                image.extend_from_slice(&words);
+                image
+            }
         };
         let mut log = vec![0u8; 8192];
         let mut options = [JIT_ERROR_LOG_BUFFER, JIT_ERROR_LOG_BUFFER_SIZE];
@@ -233,6 +242,11 @@ impl Context {
         modules.insert(kernels.name, loaded);
         Ok(module)
     }
+}
+
+fn unpack(z: &[u8], kernels: &Kernels) -> Result<Vec<u8>> {
+    rpng::deflate::zlib_decompress(z)
+        .map_err(|e| anyhow::anyhow!("the {} kernels: {e}", kernels.name))
 }
 
 impl Drop for Context {

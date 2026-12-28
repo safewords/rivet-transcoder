@@ -183,17 +183,17 @@ pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront:
 const DEVICE_SPEED: u32 = 4;
 
 /// Makes the device an encoder runs on: once, and again for every reset.
-#[cfg(any(feature = "nvidia", feature = "amd"))]
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub type MakeDevice =
     std::sync::Arc<dyn Fn() -> Result<Box<dyn av1::gpu::device::Device>> + Send + Sync>;
 /// No device, in a build without them.
-#[cfg(not(any(feature = "nvidia", feature = "amd")))]
+#[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
 type MakeDevice = std::convert::Infallible;
 
 fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::Encoder> {
     match device {
         None => Ok(av1::Encoder::new(cfg.clone())),
-        #[cfg(any(feature = "nvidia", feature = "amd"))]
+        #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
         Some(make) => {
             let mut e = av1::Encoder::with_device(cfg.clone(), make()?)
                 .context("the CUDA AV1 encoder refused the configuration")?;
@@ -201,7 +201,7 @@ fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::En
             e.keep_reconstruction(false);
             Ok(e)
         }
-        #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+        #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
         Some(never) => match *never {},
     }
 }
@@ -214,7 +214,7 @@ impl Av1Encoder {
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
-    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }

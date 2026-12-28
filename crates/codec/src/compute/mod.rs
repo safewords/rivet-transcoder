@@ -1,5 +1,6 @@
 //! H.264, HEVC and AV1 decode and encode on a graphics card's general cores:
-//! an NVIDIA card's through CUDA, an AMD card's through HIP.
+//! an NVIDIA card's through CUDA, an AMD card's through HIP, an Intel card's
+//! through OpenCL.
 //!
 //! A card's fixed-function decoder and encoder take what its generation takes:
 //! no AV1 encode before Ada or RDNA 3, no 10-bit H.264 on most. This is for
@@ -13,20 +14,21 @@
 //!   with nothing of a vendor's in it, which also runs on the CPU, in tests.
 //!   `crates/cuda-kernels` compiles them: `build.sh` to PTX (`ptx/`), which
 //!   NVIDIA's driver compiles for the card, `build-amd.sh` to machine code
-//!   for each family of AMD chips (`hip/`).
+//!   for each family of AMD chips (`hip/`), `build-intel.sh` to SPIR-V
+//!   (`spv/`), which Intel's driver compiles.
 //! - [`ComputeDevice`] is the `Device` the codecs work on. It calls the
-//!   driver through a table that either runtime fills ([`Runtime`]).
+//!   driver through a table that each runtime fills ([`Runtime`]).
 //! - [`decoder`] and [`encoder`] put a codec and a device together.
 //!
 //! # When it is used
 //!
 //! Only when asked for: `RIVET_CUDA_DECODE`, `RIVET_CUDA_ENCODE`,
-//! `RIVET_HIP_DECODE` and `RIVET_HIP_ENCODE` put it behind the vendor's fixed
+//! the same with `HIP` and with `OPENCL`, put it behind the vendor's fixed
 //! function and ahead of the software codecs; `TRANSCODE_ENCODER_BACKEND`
-//! `cuda` or `hip` asks for the encoder by name. `docs/codec-decode.md` and
-//! `docs/codec-encode.md` have what it is worth on real cards. **HIP has not
-//! run on a card yet.** `tests/cuda_*.rs` are the checks to run on a card
-//! after a kernel changes (`RIVET_COMPUTE=hip` for an AMD one): the CPU cannot
+//! `cuda`, `hip` or `opencl` asks for the encoder by name. `docs/codec-decode.md` and
+//! `docs/codec-encode.md` have what it is worth on real cards. **HIP and
+//! OpenCL have not run on a card yet.** `tests/cuda_*.rs` are the checks to run on a card
+//! after a kernel changes (`RIVET_COMPUTE=hip` for an AMD one, `opencl` for an Intel one): the CPU cannot
 //! show what the vendor's compiler makes of it.
 
 mod api;
@@ -34,6 +36,7 @@ mod device;
 mod hip;
 #[cfg(all(test, feature = "amd"))]
 mod hip_tests;
+mod ocl;
 #[cfg(test)]
 mod tests;
 
@@ -58,6 +61,8 @@ macro_rules! kernels {
                 Runtime::Cuda => Image::Ptx(include_str!(concat!("ptx/", $name, ".ptx"))),
                 #[cfg(feature = "amd")]
                 Runtime::Hip => Image::Bundle(include_bytes!(concat!("hip/", $name, ".bundle.z"))),
+                #[cfg(feature = "qsv")]
+                Runtime::OpenCl => Image::SpirV(include_bytes!(concat!("spv/", $name, ".spv.z"))),
                 #[allow(unreachable_patterns)]
                 _ => return None,
             },
@@ -80,6 +85,7 @@ impl Runtime {
         match vendor {
             GpuVendor::Nvidia if cfg!(feature = "nvidia") => Some(Runtime::Cuda),
             GpuVendor::Amd if cfg!(feature = "amd") => Some(Runtime::Hip),
+            GpuVendor::Intel if cfg!(feature = "qsv") => Some(Runtime::OpenCl),
             _ => None,
         }
     }
@@ -89,6 +95,7 @@ impl Runtime {
         match self {
             Runtime::Cuda => "cuda",
             Runtime::Hip => "hip",
+            Runtime::OpenCl => "opencl",
         }
     }
 
@@ -97,6 +104,7 @@ impl Runtime {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_DECODE",
             Runtime::Hip => "RIVET_HIP_DECODE",
+            Runtime::OpenCl => "RIVET_OPENCL_DECODE",
         })
     }
 
@@ -108,6 +116,7 @@ impl Runtime {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_ENCODE",
             Runtime::Hip => "RIVET_HIP_ENCODE",
+            Runtime::OpenCl => "RIVET_OPENCL_ENCODE",
         }) || std::env::var("TRANSCODE_ENCODER_BACKEND")
             .is_ok_and(|v| v.trim().eq_ignore_ascii_case(self.name()))
     }
@@ -116,8 +125,9 @@ impl Runtime {
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
         match self {
             Runtime::Cuda => Ok(card.vendor_index),
-            Runtime::Hip if card.host_pci_address.is_empty() => Ok(card.vendor_index),
+            _ if card.host_pci_address.is_empty() => Ok(card.vendor_index),
             Runtime::Hip => hip::ordinal(&card.host_pci_address),
+            Runtime::OpenCl => ocl::ordinal(&card.host_pci_address),
         }
     }
 }
@@ -188,4 +198,32 @@ pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<
             Arc::new(move || Ok(Box::new(ComputeDevice::new(runtime, ordinal, kernels)?) as _)),
         )?)
     })
+}
+
+/// Whether two PCI addresses are one slot. The drivers write the domain,
+/// and HIP has been known to leave the function out.
+fn same_slot(driver: &str, pci: &str) -> bool {
+    let slot = |s: &str| {
+        let s = s.trim().to_ascii_lowercase();
+        let s = s.split_once('.').map_or(s.clone(), |(slot, _)| slot.into());
+        match s.matches(':').count() {
+            2 => s,
+            _ => format!("0000:{s}"),
+        }
+    };
+    !pci.is_empty() && slot(driver) == slot(pci)
+}
+
+#[cfg(test)]
+mod slot_tests {
+    use super::same_slot;
+
+    #[test]
+    fn cards_are_matched_by_slot() {
+        assert!(same_slot("0000:04:00.0", "04:00.0"));
+        assert!(same_slot("0000:0A:00", "0a:00.0"));
+        assert!(!same_slot("0000:04:00.0", "05:00.0"));
+        assert!(!same_slot("0001:04:00.0", "04:00.0"));
+        assert!(!same_slot("0000:04:00.0", ""));
+    }
 }

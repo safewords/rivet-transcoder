@@ -10,7 +10,8 @@
 # a black box the AAC encoder is checked against (AAC_REQUIRE_FAAD).
 # libdca-utils: libdca's `dcadec`, the same for the DTS encoder
 # (DTS_REQUIRE_DCADEC). mediainfo: MediaArea's MediaInfo, an independent
-# reader of rivet's MP4s (RIVET_REQUIRE_MEDIAINFO). alacconvert: Apple's
+# reader of rivet's MP4s (RIVET_REQUIRE_MEDIAINFO). pocl-opencl-icd: an OpenCL that
+# runs on the CPU, for the kernels Intel cards get. alacconvert: Apple's
 # open-source ALAC release, pinned, built without reading it (exported as
 # ALACCONVERT). No FFmpeg, in any form.
 #

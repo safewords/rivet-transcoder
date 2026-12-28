@@ -420,7 +420,7 @@ caller can name every setting and get the same job — see
 [Stating the defaults](docs/output-spec.md#stating-the-defaults).
 
 Set `RUST_LOG=debug` for verbose logging. Force an encoder backend with
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|h26x|av1` (`rav1e` is still accepted
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|h26x|av1` (`rav1e` is still accepted
 for `av1`).
 
 ### HTTP API (`server` feature)
@@ -687,18 +687,22 @@ FFmpeg](#no-ffmpeg).
   4:2:2 H.264 before Blackwell): entropy decoding on the CPU, the rest on the
   card. Behind NVDEC, ahead of the software decoders. Off by default: it saves
   CPU time for AV1 and HEVC, not for H.264. See
-  [codec-decode.md](docs/codec-decode.md#general-cores-cuda-and-hip--compute).
+  [codec-decode.md](docs/codec-decode.md#general-cores-cuda-hip-and-opencl--compute).
 - **CUDA cores for encode, `nvidia`, `RIVET_CUDA_ENCODE=1`** (`compute`)
   — H.264, H.265 and AV1 for what a card's NVENC refuses (AV1 before Ada,
   10-bit H.264): rate control and entropy coding on the CPU, the rest on the
   card. Behind NVENC, ahead of the software encoders; `cuda` by name. **Off by
   default**; checked on four generations of card, byte for byte as on the CPU.
   Such a card runs several encoders at once. See
-  [codec-encode.md](docs/codec-encode.md#general-cores-cuda-and-hip).
+  [codec-encode.md](docs/codec-encode.md#general-cores-cuda-hip-and-opencl).
 - **Compute units of AMD cards, `amd`, `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`**
   (`compute`) — the same decoders and encoders through HIP, behind AMF; `hip` by
   name. Off by default and **not yet run on an AMD card**. See
   [codec-decode.md](docs/codec-decode.md#amd-cards).
+- **General cores of Intel cards, `qsv`, `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`**
+  (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
+  default and **not yet run on an Intel card**. See
+  [codec-decode.md](docs/codec-decode.md#intel-cards).
 - **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +

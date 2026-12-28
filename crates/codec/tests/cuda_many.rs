@@ -10,7 +10,7 @@
 //!
 //! `RIVET_CUDA_NOISE=dir` adds streams of random bits, which reach what no
 //! encoder writes: the files that rivet-h26x's tests leave with `H26X_KEEP`.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 
