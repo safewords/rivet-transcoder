@@ -11,11 +11,12 @@
 set -euo pipefail
 dir=$1
 from=https://apt.repos.intel.com/oneapi/pool/main
-mkdir -p "$dir"
+mkdir -p "$dir/control"
 while read -r sum deb; do
   curl -fsSL --retry 3 -o "$dir/$deb" "$from/$deb"
   echo "$sum  $dir/$deb" | sha256sum --check --quiet >&2
   dpkg -x "$dir/$deb" "$dir"
+  dpkg -e "$dir/$deb" "$dir/control/$deb"
   rm "$dir/$deb"
 done <<'PACKAGES'
 7cfb8f2a1ba3d7c30d518f3ccf451e0d036d33fd0b4b5c562263a47bbaef3c5e intel-oneapi-runtime-dpcpp-sycl-opencl-cpu-2024-2024.2.3-35_amd64.deb
@@ -34,16 +35,18 @@ found=$(find "$lib" -name 'libintelocl.so*' | sort | head -1)
 # Said here, since the loader only skips a driver that does not load.
 if LD_LIBRARY_PATH=$lib ldd "$found" | grep 'not found' >&2; then ls "$lib" >&2; exit 1; fi
 mkdir -p "$lib/vendors"
+# Its settings, which these packages leave out: without them it has no device.
+echo 'CL_CONFIG_DEVICES = cpu' > "$lib/cl.cfg"
 echo "$found" > "$lib/vendors/intel-cpu.icd"
 # Nor does it say when a driver loads and lists no device.
 export OCL_ICD_VENDORS=$lib/vendors LD_LIBRARY_PATH=$lib
 if ! clinfo -l | tee /dev/stderr | grep -q Device; then
   {
-    find "$dir" -not -type d
-    for f in "$lib"/*.so*; do ldd "$f" 2>/dev/null | grep 'not found' | sed "s|^|$(basename "$f"): |" || true; done
-    OCL_ICD_DEBUG=15 clinfo -l || true
-    command -v strace >/dev/null && strace -f -e trace=openat,readlink clinfo -l 2>&1 | grep -v ENOENT.*locale | tail -150
-    grep -m1 'model name' /proc/cpuinfo
+    OCL_ICD_DEBUG=15 clinfo | head -60 || true
+    grep -aoE 'CL_CONFIG_[A-Z_]+' "$found" | sort -u
+    tail -n +1 "$dir"/control/*/{post,pre}inst 2>/dev/null
+    CL_CONFIG_DEVICES=cpu clinfo -l || true
+    strace -f clinfo -l 2>&1 | grep -v ENOENT | tail -60
   } >&2
   exit 1
 fi
