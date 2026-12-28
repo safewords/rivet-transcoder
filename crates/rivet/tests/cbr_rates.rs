@@ -523,3 +523,21 @@ mod shared_rung {
         }
     }
 }
+
+/// `rivet-codec`'s tests of the decoders and encoders on a card's general
+/// cores, here on an Intel card through OpenCL: every picture and every packet
+/// is compared with what the software makes. They are in this program because
+/// it is the one the Intel GPU CI job runs for AV1, H.264 and H.265, and there
+/// a card without OpenCL is a failure.
+#[cfg(feature = "qsv")]
+#[allow(clippy::duplicate_mod)] // `card`, which all three have
+#[path = "../../codec/tests/cuda_decode.rs"]
+mod general_cores_decode;
+#[cfg(feature = "qsv")]
+#[allow(clippy::duplicate_mod)] // `card`, which all three have
+#[path = "../../codec/tests/cuda_encode.rs"]
+mod general_cores_encode;
+#[cfg(feature = "qsv")]
+#[allow(clippy::duplicate_mod)] // `card`, which all three have
+#[path = "../../codec/tests/cuda_many.rs"]
+mod general_cores_many;

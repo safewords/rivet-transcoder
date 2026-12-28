@@ -252,11 +252,17 @@ fn h26x_streams(hevc: bool) {
 
 #[test]
 fn h264_streams() {
+    if !card::wanted("h264") {
+        return;
+    }
     h26x_streams(false);
 }
 
 #[test]
 fn hevc_streams() {
+    if !card::wanted("h265") {
+        return;
+    }
     h26x_streams(true);
 }
 
@@ -329,6 +335,9 @@ fn streams_of_noise() {
 
 #[test]
 fn av1_streams() {
+    if !card::wanted("av1") {
+        return;
+    }
     use ::av1::ChromaFormat::*;
     for case in cases() {
         let mut r = Random::new(case);
@@ -474,15 +483,24 @@ fn encodes(codec: VideoCodec) {
 
 #[test]
 fn h264_encodes() {
+    if !card::wanted("h264") {
+        return;
+    }
     encodes(VideoCodec::H264);
 }
 
 #[test]
 fn hevc_encodes() {
+    if !card::wanted("h265") {
+        return;
+    }
     encodes(VideoCodec::H265);
 }
 
 #[test]
 fn av1_encodes() {
+    if !card::wanted("av1") {
+        return;
+    }
     encodes(VideoCodec::Av1);
 }

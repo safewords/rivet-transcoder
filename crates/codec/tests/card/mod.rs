@@ -24,6 +24,18 @@ pub fn runtime() -> Runtime {
 pub fn required() -> bool {
     std::env::var_os("RIVET_REQUIRE_CUDA").is_some()
         || std::env::var_os("RIVET_REQUIRE_CARD").is_some()
+        // CI's job on an Arc.
+        || (runtime() == Runtime::OpenCl
+            && std::env::var("RIVET_REQUIRE_QSV").is_ok_and(|v| v == "1"))
+}
+
+/// Whether this run covers `codec` (`av1`, `h264`, `h265`): all of them, or
+/// those in the comma-separated `RIVET_TEST_CODECS`.
+pub fn wanted(codec: &str) -> bool {
+    std::env::var("RIVET_TEST_CODECS").map_or(true, |list| {
+        list.split(',')
+            .any(|c| c.trim().eq_ignore_ascii_case(codec))
+    })
 }
 
 /// A device with the kernels that decode `codec`.

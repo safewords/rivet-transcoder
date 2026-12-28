@@ -216,6 +216,9 @@ fn check(codec: VideoCodec) {
 #[test]
 fn speed_on_a_card() {
     for codec in [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1] {
+        if !card::wanted(codec.label()) {
+            continue;
+        }
         let config = EncoderConfig {
             codec,
             ..Default::default()
@@ -245,15 +248,24 @@ fn speed_on_a_card() {
 
 #[test]
 fn h264() {
+    if !card::wanted("h264") {
+        return;
+    }
     check(VideoCodec::H264);
 }
 
 #[test]
 fn h265() {
+    if !card::wanted("h265") {
+        return;
+    }
     check(VideoCodec::H265);
 }
 
 #[test]
 fn av1() {
+    if !card::wanted("av1") {
+        return;
+    }
     check(VideoCodec::Av1);
 }
