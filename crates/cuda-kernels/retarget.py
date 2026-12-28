@@ -166,7 +166,9 @@ def main(src, dst):
     if not calls_item: sys.exit('retarget: no item index')
     for op in sorted(atomics):
         out += [f'define internal spir_func i32 @rt.atomic.{op}({G} %p, i32 %v) {{',
-                f'  %r = atomicrmw {op} {G} %p, i32 %v syncscope("device") monotonic, align 4', '  ret i32 %r', '}', '']
+                # They are all on global memory, and OpenCL C 1.2 has no other.
+                f'  %g = addrspacecast {G} %p to ptr addrspace(1)',
+                f'  %r = atomicrmw {op} ptr addrspace(1) %g, i32 %v syncscope("device") monotonic, align 4', '  ret i32 %r', '}', '']
     out += sorted(decls) + ['declare spir_func i64 @_Z13get_global_idj(i32)', '',
             '!opencl.ocl.version = !{!0}', '!opencl.spir.version = !{!0}', '!0 = !{i32 2, i32 0}', '']
     open(dst, 'w').write('\n'.join(out))

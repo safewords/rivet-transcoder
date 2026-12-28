@@ -153,7 +153,7 @@ fn on_host(config: EncoderConfig) -> anyhow::Result<Box<dyn Encoder>> {
 }
 
 fn check(codec: VideoCodec) {
-    let required = std::env::var("RIVET_REQUIRE_CUDA").is_ok_and(|v| v == "1");
+    let required = card::required();
     for (format, w, h) in [
         (PixelFormat::Yuv420p, 322, 182),
         (PixelFormat::Yuv420p10le, 176, 144),
@@ -196,7 +196,7 @@ fn check(codec: VideoCodec) {
                 let got = encode(e.as_mut(), &frames).unwrap_or_else(|e| panic!("{name}: {e:#}"));
                 Some((got, start.elapsed()))
             }
-            Err(e) if required => panic!("{name}: no CUDA encoder: {e:#}"),
+            Err(e) if required => panic!("{name}: no encoder on the card: {e:#}"),
             Err(e) => {
                 println!("{name}: no card, so nothing was run on one: {e:#}");
                 None

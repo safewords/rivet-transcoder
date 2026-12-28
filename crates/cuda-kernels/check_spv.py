@@ -268,6 +268,10 @@ def function(f):
                 p, q = ty[of[a[2]]], ty[t]
                 if q[1] != 8 or p[1] not in (5, 7) or p[2] != q[2]: die('cast to generic', p, q)
                 L(f'v{r}={use(a[2])};')
+            elif op == 122:
+                p, q = ty[of[a[2]]], ty[t]
+                if p[1] != 8 or q[1] != 5 or p[2] != q[2]: die('cast from generic', p, q)
+                L(f'v{r}={use(a[2])};')
             elif op == 124:
                 p, q = ty[of[a[2]]], ty[t]
                 if p[0] == 'ptr' and (q[0] != 'ptr' or p[1] != q[1]): die('bitcast', p, q)
@@ -288,6 +292,7 @@ def function(f):
                 L((f'v{r}=' if k[0] != 'void' else '') + f'f{a[2]}({",".join(use(x) for x in a[3:])});')
                 if k[0] == 'void': locs.pop()
             elif op in (229, 234, 235, 239):
+                if ty[of[a[2]]][1] != 5: die('atomic on memory that is not global')
                 if const[a[3]][-1] not in (1, '1') : die('atomic scope', const[a[3]])
                 if op == 229 or op == 234 or op == 235: L(f'v{r}={ {229:"__atomic_exchange_n",234:"__atomic_fetch_add",235:"__atomic_fetch_sub"}[op]}((u32*){use(a[2])},{use(a[5])},0);')
                 else: L(f'{{u32*q=(u32*){use(a[2])}; u32 n={use(a[5])}, o=__atomic_load_n(q,0); while(!__atomic_compare_exchange_n(q,&o,o>n?o:n,1,0,0)); v{r}=o;}}')
@@ -301,7 +306,7 @@ def function(f):
     head = f'static {ct(f["ret"])} f{f["id"]}({ps or "void"})'
     body = [f'{ct(of[r])} v{r};' if m is None else f'{ct(m)} s{r}; char*v{r}=(char*)&s{r}; memset(v{r},0x5a,sizeof s{r});' for r, m in locs]
     return head, body + [f'goto L{bl[0]["id"]};'] + lines
-KNOWN = set(BIN) | set(FBIN) | set(CMP) | set(FCMP) | {59,61,205,245,135,127,194,195,196,401,402,164,165,166,167,168,169,109,110,111,112,113,114,117,120,121,124,67,70,81,82,79,57,229,234,235,239,12}
+KNOWN = set(BIN) | set(FBIN) | set(CMP) | set(FCMP) | {59,61,205,245,135,127,194,195,196,401,402,164,165,166,167,168,169,109,110,111,112,113,114,117,120,121,122,124,67,70,81,82,79,57,229,234,235,239,12}
 mm = lambda o, s: (lambda w, T, x, y: f'(({s}{w}){x}{o}({s}{w}){y}?{x}:{y})')
 X = {141: lambda w, T, x: f'(({T})((i{w}){x}<0?-(u64){x}:(u64){x}))',
      151: lambda w, T, x: f'({T})({x}?__builtin_clzll((u64){x})-{64-w}:{w})', 152: lambda w, T, x: f'({T})({x}?__builtin_ctzll((u64){x}):{w})',
