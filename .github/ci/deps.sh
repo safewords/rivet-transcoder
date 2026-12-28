@@ -10,9 +10,8 @@
 # a black box the AAC encoder is checked against (AAC_REQUIRE_FAAD).
 # libdca-utils: libdca's `dcadec`, the same for the DTS encoder
 # (DTS_REQUIRE_DCADEC). mediainfo: MediaArea's MediaInfo, an independent
-# reader of rivet's MP4s (RIVET_REQUIRE_MEDIAINFO). intel-oneapi-runtime-opencl:
-# Intel's OpenCL for CPUs, for the kernels its cards get (the distribution's
-# pocl takes no SPIR-V), from Intel's own repository. alacconvert: Apple's
+# reader of rivet's MP4s (RIVET_REQUIRE_MEDIAINFO). ocl-icd-libopencl1: the
+# OpenCL loader (intel-opencl.sh has what it loads). alacconvert: Apple's
 # open-source ALAC release, pinned, built without reading it (exported as
 # ALACCONVERT). No FFmpeg, in any form.
 #
@@ -46,12 +45,6 @@ if [ "${#pkgs[@]}" -gt 0 ]; then
     sudo curl -fsSLo /etc/apt/keyrings/gpg-pub-moritzbunkus.gpg https://mkvtoolnix.download/gpg-pub-moritzbunkus.gpg
     echo "deb [signed-by=/etc/apt/keyrings/gpg-pub-moritzbunkus.gpg] https://mkvtoolnix.download/ubuntu/ $(lsb_release -cs) main" \
       | sudo tee /etc/apt/sources.list.d/mkvtoolnix.list >/dev/null
-  fi
-  if printf '%s\n' "${pkgs[@]}" | grep -qx intel-oneapi-runtime-opencl; then
-    sudo install -d /etc/apt/keyrings
-    sudo curl -fsSLo /etc/apt/keyrings/intel-oneapi.asc https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
-    echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/intel-oneapi.asc] https://apt.repos.intel.com/oneapi all main" \
-      | sudo tee /etc/apt/sources.list.d/intel-oneapi.list >/dev/null
   fi
   sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${pkgs[@]}" >/dev/null
