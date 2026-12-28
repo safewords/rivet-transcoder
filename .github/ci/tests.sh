@@ -94,9 +94,9 @@ group_codec_tests() {
   # CPUs. It compiles the kernels first, which takes it a while.
   if [ "$NO_RUN" != 1 ]; then
     .github/ci/deps.sh ocl-icd-libopencl1
-    # The loader takes this variable for a library too.
-    OCL_ICD_VENDORS=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
-    LD_LIBRARY_PATH="$(dirname "$OCL_ICD_VENDORS"):${LD_LIBRARY_PATH:-}"
+    OPENCL=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
+    OCL_ICD_VENDORS=$OPENCL/vendors
+    LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
     export OCL_ICD_VENDORS LD_LIBRARY_PATH
   fi
   RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
