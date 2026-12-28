@@ -11,12 +11,11 @@
 set -euo pipefail
 dir=$1
 from=https://apt.repos.intel.com/oneapi/pool/main
-mkdir -p "$dir/control"
+mkdir -p "$dir"
 while read -r sum deb; do
   curl -fsSL --retry 3 -o "$dir/$deb" "$from/$deb"
   echo "$sum  $dir/$deb" | sha256sum --check --quiet >&2
   dpkg -x "$dir/$deb" "$dir"
-  dpkg -e "$dir/$deb" "$dir/control/$deb"
   rm "$dir/$deb"
 done <<'PACKAGES'
 7cfb8f2a1ba3d7c30d518f3ccf451e0d036d33fd0b4b5c562263a47bbaef3c5e intel-oneapi-runtime-dpcpp-sycl-opencl-cpu-2024-2024.2.3-35_amd64.deb
@@ -41,13 +40,7 @@ echo "$found" > "$lib/vendors/intel-cpu.icd"
 # Nor does it say when a driver loads and lists no device.
 export OCL_ICD_VENDORS=$lib/vendors LD_LIBRARY_PATH=$lib
 if ! clinfo -l | tee /dev/stderr | grep -q Device; then
-  {
-    OCL_ICD_DEBUG=15 clinfo | head -60 || true
-    grep -aoE 'CL_CONFIG_[A-Z_]+' "$found" | sort -u
-    tail -n +1 "$dir"/control/*/{post,pre}inst 2>/dev/null
-    CL_CONFIG_DEVICES=cpu clinfo -l || true
-    strace -f clinfo -l 2>&1 | grep -v ENOENT | tail -60
-  } >&2
+  OCL_ICD_DEBUG=15 clinfo >&2 || true
   exit 1
 fi
 echo "$lib"

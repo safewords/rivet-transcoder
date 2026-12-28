@@ -18,6 +18,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use rivet::codec::encode::tuning::{EncodeOverrides, RateMode};
+use rivet::codec::encode::{EncoderBackend, EncoderConfig, select_encoder};
+use rivet::codec::frame::{PixelFormat, VideoCodec, VideoFrame};
+use rivet::codec::pixel_format::{parse_av1_sequence_header, parse_h264_sps, parse_hevc_sps};
 use rivet::{
     EncodePolicy, GpuFamily, OutputSpec, Quality, Rung, RungArtifact, RungStatus, VideoCodecPolicy,
     fn_sink, run_job_blocking,
@@ -246,4 +249,136 @@ fn an_hls_constant_rate_rendition_declares_its_rate_plus_the_audio() {
         bandwidth >= floor - 3.0 && bandwidth <= ceiling,
         "BANDWIDTH {bandwidth} is not the declared {TARGET} (or the {video_avg:.0} average) plus the audio's {audio_peak:.0}: {inf}"
     );
+}
+
+/// What a player is set up from, of the first packet `backend` codes: the
+/// fields that every card of a rung has to agree on
+/// (`encoder_worker::RungCodecInvariant`), with the level last.
+fn header(
+    codec: VideoCodec,
+    backend: EncoderBackend,
+    (width, height): (u32, u32),
+    pixel_format: PixelFormat,
+) -> Option<(String, String)> {
+    let cfg = EncoderConfig {
+        width,
+        height,
+        frame_rate: f64::from(FPS),
+        codec,
+        keyframe_interval: 30,
+        pixel_format,
+        ..Default::default()
+    };
+    let mut enc = select_encoder(cfg, Some(backend))
+        .map_err(|e| eprintln!("{codec:?} {backend:?}: {e:#}"))
+        .ok()?;
+    let deep = pixel_format == PixelFormat::Yuv420p10le;
+    let samples = (width * height * 3 / 2) as usize;
+    let mut first = None;
+    for t in 0..12usize {
+        let at = |i: usize| (40 + (i / 7 + i / width as usize * 3 + t * 5) % 160) as u16;
+        let data: Vec<u8> = if deep {
+            (0..samples)
+                .flat_map(|i| (at(i) << 2).to_le_bytes())
+                .collect()
+        } else {
+            (0..samples).map(|i| at(i) as u8).collect()
+        };
+        let color = rivet::codec::frame::ColorSpace::Bt709;
+        let frame = VideoFrame::new(data.into(), width, height, pixel_format, color, t as u64);
+        enc.send_frame(&frame).expect("send_frame");
+        first = first.or(enc.receive_packet().expect("packet"));
+    }
+    enc.flush().expect("flush");
+    let first = first
+        .or_else(|| enc.receive_packet().expect("packet"))
+        .expect("a first packet");
+    Some(match codec {
+        VideoCodec::Av1 => {
+            let h = parse_av1_sequence_header(&first.data).expect("a sequence header");
+            let level = format!("level {} tier {}", h.seq_level_idx_0, h.seq_tier_0);
+            let rest = format!(
+                "profile {} depth {} mono {} ss {}{} colour {}/{}/{} full {} size {}x{} still {}",
+                h.seq_profile,
+                h.bit_depth,
+                h.monochrome,
+                u8::from(h.chroma_subsampling_x),
+                u8::from(h.chroma_subsampling_y),
+                h.color_primaries,
+                h.transfer_characteristics,
+                h.matrix_coefficients,
+                h.color_range,
+                h.max_frame_width_minus1 + 1,
+                h.max_frame_height_minus1 + 1,
+                h.still_picture
+            );
+            (rest, level)
+        }
+        VideoCodec::H264 => {
+            let s = parse_h264_sps(&first.data).expect("an SPS");
+            let rest = format!(
+                "profile {} chroma {} depth {}/{} size {:?}x{:?}",
+                s.profile_idc,
+                s.chroma_format_idc,
+                s.bit_depth_luma,
+                s.bit_depth_chroma,
+                s.width,
+                s.height
+            );
+            (rest, format!("level {}", s.level_idc))
+        }
+        _ => {
+            let s = parse_hevc_sps(&first.data).expect("an SPS");
+            let rest = format!(
+                "profile {} chroma {} depth {}/{} size {:?}x{:?}",
+                s.profile_idc,
+                s.chroma_format_idc,
+                s.bit_depth_luma,
+                s.bit_depth_chroma,
+                s.width,
+                s.height
+            );
+            (rest, format!("level {}", s.level_idc))
+        }
+    })
+}
+
+/// An Intel card shares a rung with a card that encodes on its general cores,
+/// or with the CPU, only if both describe the stream alike. Our encoders write
+/// the same headers wherever they run, so the CPU stands for any such card.
+#[test]
+fn a_card_and_our_own_encoder_describe_a_rung_alike() {
+    let mut differ = Vec::new();
+    for (codec, key, ours) in [
+        (VideoCodec::Av1, "av1", EncoderBackend::Av1),
+        (VideoCodec::H264, "h264", EncoderBackend::H26x),
+        (VideoCodec::H265, "h265", EncoderBackend::H26x),
+    ] {
+        if !wanted(key) {
+            continue;
+        }
+        for size in [(1920, 1080), (1280, 720), (854, 480), (640, 360)] {
+            for format in [PixelFormat::Yuv420p, PixelFormat::Yuv420p10le] {
+                if codec == VideoCodec::H264 && format != PixelFormat::Yuv420p {
+                    continue; // Not a format the card encodes.
+                }
+                let Some(card) = header(codec, EncoderBackend::Qsv, size, format) else {
+                    skip("no Intel encoder");
+                    return;
+                };
+                let own = header(codec, ours, size, format).expect("our own encoder");
+                eprintln!(
+                    "{codec:?} {size:?} {format:?}:\n  QSV  {} | {}\n  ours {} | {}",
+                    card.0, card.1, own.0, own.1
+                );
+                if card.0 != own.0 {
+                    differ.push(format!(
+                        "{codec:?} {size:?} {format:?}: {} / {}",
+                        card.0, own.0
+                    ));
+                }
+            }
+        }
+    }
+    assert!(differ.is_empty(), "QSV / ours:\n{}", differ.join("\n"));
 }

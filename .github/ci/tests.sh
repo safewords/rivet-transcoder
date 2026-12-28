@@ -86,30 +86,6 @@ group_codec_lib() {
 # FLAC / ALAC bit-exact both ways against the flac CLI and Apple's
 # alacconvert through rivet's MP4 and Matroska code (mkvmerge) — required.
 group_codec_tests() {
-  # DEBUG-SETUP
-  if [ "$NO_RUN" != 1 ]; then
-    .github/ci/deps.sh ocl-icd-libopencl1 clinfo strace gdb
-    OPENCL=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
-    OCL_ICD_VENDORS=$OPENCL/vendors
-    LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
-    export OCL_ICD_VENDORS LD_LIBRARY_PATH
-  fi
-  # DEBUG-SETUP-END
-  # DEBUG-BEGIN
-  if [ "$NO_RUN" != 1 ]; then
-    cargo test -p rivet-codec --release --features serde,qsv --locked --test cuda_encode --no-run 2>&1 | tee /tmp/exe | tail -2
-    exe=$(grep -o 'target/release/[^)]*cuda_encode-[0-9a-f]*' /tmp/exe | tail -1)
-    export RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1
-    set +e
-    for one in h264 h265 av1; do
-      echo "=== $one"; (cd crates/codec && timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
-      echo "=== $one, one item at a time"; (cd crates/codec && CL_CONFIG_CPU_VECTORIZER_MODE=1 timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
-      echo "=== $one, more private memory"; (cd crates/codec && CL_CONFIG_CPU_FORCE_PRIVATE_MEM_SIZE=16MB timeout 200 "../../$exe" --exact $one --nocapture 2>&1 | tail -12)
-      (cd crates/codec && timeout 300 gdb -batch -ex 'handle SIGPIPE nostop' -ex run -ex 'bt 30' -ex 'info registers' -ex 'x/6i $rip' -ex 'info threads' --args "../../$exe" --exact $one --nocapture 2>&1 | grep -v 'New Thread\|exited\]' | tail -100)
-    done
-    exit 1
-  fi
-  # DEBUG-END
   RIVET_REQUIRE_LOSSLESS_ORACLES=1 t -p rivet-codec --release --features serde --locked --tests
   # The CUDA decoders and encoders against the software decoders, their
   # kernels run on the CPU (no runner has an NVIDIA card).
@@ -117,14 +93,15 @@ group_codec_tests() {
   # The same through OpenCL and the kernels' SPIR-V, on Intel's OpenCL for
   # CPUs. It compiles the kernels first, which takes it a while.
   if [ "$NO_RUN" != 1 ]; then
-    .github/ci/deps.sh ocl-icd-libopencl1 clinfo strace gdb
+    .github/ci/deps.sh ocl-icd-libopencl1 clinfo
     OPENCL=$(.github/ci/intel-opencl.sh "${RUNNER_TEMP:-/tmp}/intel-opencl")
     OCL_ICD_VENDORS=$OPENCL/vendors
     LD_LIBRARY_PATH="$OPENCL:${LD_LIBRARY_PATH:-}"
     export OCL_ICD_VENDORS LD_LIBRARY_PATH
   fi
-  RUST_LOG=codec=debug RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
-    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
+  # Its vectorizer is the CPU's own, and most of the time it takes to compile.
+  CL_CONFIG_CPU_VECTORIZER_MODE=1 RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
+    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode --test cuda_many -- --nocapture
   # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
   # kernels, run on the CPU: decoded one by one, and with the device ahead.
   [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh
