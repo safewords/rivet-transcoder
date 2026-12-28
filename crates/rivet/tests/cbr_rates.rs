@@ -371,11 +371,10 @@ fn a_card_and_our_own_encoder_describe_a_rung_alike() {
                     "{codec:?} {size:?} {format:?}:\n  QSV  {} | {}\n  ours {} | {}",
                     card.0, card.1, own.0, own.1
                 );
-                if card.0 != own.0 {
-                    differ.push(format!(
-                        "{codec:?} {size:?} {format:?}: {} / {}",
-                        card.0, own.0
-                    ));
+                // For H.265 the card writes a higher level than it needs to at
+                // some sizes.
+                if card.0 != own.0 || codec != VideoCodec::H265 && card.1 != own.1 {
+                    differ.push(format!("{codec:?} {size:?} {format:?}: {card:?} / {own:?}"));
                 }
             }
         }

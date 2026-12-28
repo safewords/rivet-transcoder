@@ -185,3 +185,65 @@ fn h26x_invariant_equality_and_diff() {
     });
     assert_ne!(a, av1);
 }
+
+/// A rung takes a chunk that asks for a lower level than its first one did, and
+/// none that asks for a higher one or is otherwise different.
+#[test]
+fn a_rung_takes_a_chunk_of_a_lower_level_only() {
+    let av1 = |fps: f64, depth10: bool| {
+        let cfg = codec::encode::EncoderConfig {
+            width: 640,
+            height: 360,
+            frame_rate: fps,
+            pixel_format: if depth10 {
+                PixelFormat::Yuv420p10le
+            } else {
+                PixelFormat::Yuv420p
+            },
+            overrides: codec::encode::tuning::EncodeOverrides {
+                bframes: Some(0),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut enc =
+            codec::encode::select_encoder(cfg, Some(codec::encode::EncoderBackend::Av1)).unwrap();
+        let data = vec![128u8; 640 * 360 * 3 / 2 * (1 + usize::from(depth10))];
+        let data = if depth10 {
+            data.chunks(2).flat_map(|_| 512u16.to_le_bytes()).collect()
+        } else {
+            data
+        };
+        let format = if depth10 {
+            PixelFormat::Yuv420p10le
+        } else {
+            PixelFormat::Yuv420p
+        };
+        let color = codec::frame::ColorSpace::Bt709;
+        let frame = codec::frame::VideoFrame::new(data.into(), 640, 360, format, color, 0);
+        enc.send_frame(&frame).unwrap();
+        enc.flush().unwrap();
+        enc.receive_packet().unwrap().unwrap().data
+    };
+    let check = |slot: &RwLock<Option<RungCodecInvariant>>, packet: &[u8]| {
+        validate_or_set_rung_invariant(0, None, slot, packet, VideoCodec::Av1).unwrap()
+    };
+    let (slow, fast) = (av1(30.0, false), av1(120.0, false));
+    let slot = RwLock::new(None);
+    assert!(matches!(
+        check(&slot, &fast),
+        InvariantCheck::SetByThisWorker
+    ));
+    assert!(matches!(check(&slot, &slow), InvariantCheck::Matched));
+    assert!(matches!(check(&slot, &fast), InvariantCheck::Matched));
+    assert!(matches!(
+        check(&slot, &av1(30.0, true)),
+        InvariantCheck::Mismatched { .. }
+    ));
+    let slot = RwLock::new(None);
+    check(&slot, &slow);
+    match check(&slot, &fast) {
+        InvariantCheck::Mismatched { diff } => assert!(diff.contains("seq_level_idx_0"), "{diff}"),
+        other => panic!("{other:?}"),
+    }
+}

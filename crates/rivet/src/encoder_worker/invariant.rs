@@ -51,6 +51,25 @@ pub enum RungCodecInvariant {
 }
 
 impl RungCodecInvariant {
+    /// Whether a player set up for this rung decodes a chunk that says
+    /// `chunk`: all alike, except that the chunk's level may be lower. A level
+    /// is what a decoder must be able to do at least, and encoders do not
+    /// choose it alike: an Arc calls 720p H.265 level 4.0, rivet's own encoder
+    /// level 3.1.
+    fn admits(&self, chunk: &Self) -> bool {
+        let mut like = chunk.clone();
+        match (self, &mut like) {
+            (Self::Av1(a), Self::Av1(b)) if b.seq_level_idx_0 < a.seq_level_idx_0 => {
+                b.seq_level_idx_0 = a.seq_level_idx_0;
+            }
+            (Self::H26x(a), Self::H26x(b)) if b.level_idc < a.level_idc => {
+                b.level_idc = a.level_idc;
+            }
+            _ => {}
+        }
+        *self == like
+    }
+
     /// Human-readable diff for error messages. Empty when the two agree.
     pub(super) fn describe_diff(&self, other: &Self) -> String {
         if self == other {
@@ -193,7 +212,8 @@ impl Av1Invariant {
 pub enum InvariantCheck {
     /// First worker on the rung. Invariant has been recorded.
     SetByThisWorker,
-    /// Matches the rung's invariant. Proceed to publish.
+    /// Matches the rung's invariant, or asks for a lower level only.
+    /// Proceed to publish.
     Matched,
     /// Mandatory fields mismatch. Worker should requeue its chunk and
     /// exit cleanly; the rung continues with workers whose vendors
@@ -274,7 +294,7 @@ pub fn validate_or_set_rung_invariant(
 
     // Fast path: read lock, check if set + matches.
     if let Some(existing) = &*slot.read().unwrap() {
-        if existing == &observed {
+        if existing.admits(&observed) {
             return Ok(InvariantCheck::Matched);
         }
         return Ok(InvariantCheck::Mismatched {
@@ -285,7 +305,7 @@ pub fn validate_or_set_rung_invariant(
     // against another worker setting the slot between read and write).
     let mut w = slot.write().unwrap();
     match &*w {
-        Some(existing) if existing != &observed => Ok(InvariantCheck::Mismatched {
+        Some(existing) if !existing.admits(&observed) => Ok(InvariantCheck::Mismatched {
             diff: existing.describe_diff(&observed),
         }),
         Some(_) => Ok(InvariantCheck::Matched),

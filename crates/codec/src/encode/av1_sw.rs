@@ -293,14 +293,18 @@ impl Av1Encoder {
         cfg.tile_cols_log2 = tile_cols_log2(config.width, threads, p.tile_columns, one);
         cfg.color = color_info(&config.color_metadata);
         cfg.hdr = hdr_metadata(&config.color_metadata);
+        let fps = if config.frame_rate.is_finite() && config.frame_rate > 0.0 {
+            config.frame_rate
+        } else {
+            30.0
+        };
         if let Some(bps) = rate {
-            let fps = if config.frame_rate.is_finite() && config.frame_rate > 0.0 {
-                config.frame_rate
-            } else {
-                30.0
-            };
             cfg.target_bits_per_frame = Some(((f64::from(bps) / fps).round() as u64).max(1));
         }
+
+        // The level the hardware encoders write too: chunks of one rung may come
+        // from both, and have to describe themselves alike.
+        cfg.level = cfg.lowest_level(fps);
 
         let inner = build_inner(&cfg, device.as_ref())?;
         if device.is_some() {
