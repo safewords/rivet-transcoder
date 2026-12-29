@@ -461,9 +461,6 @@ impl TranscodeSettings {
         self.into_spec(width, height)
     }
 
-    /// The audio-only spec (`mode=audio`): the audio knobs, and — when
-    /// `strict`, the mode asked for by name — a refusal for every video one
-    /// given, since no video is written.
     /// The image knobs outside `mode=image`, where they have nothing to apply
     /// to. `image-decode-deny` is not one: like `audio-decode-deny`, it is a
     /// deployment's standing restriction and rides along on every job.
@@ -593,6 +590,9 @@ impl TranscodeSettings {
         Ok(spec)
     }
 
+    /// The audio-only spec (`mode=audio`): the audio knobs, and — when
+    /// `strict`, the mode asked for by name — a refusal for every video one
+    /// given, since no video is written.
     fn into_audio_only_spec(self, strict: bool) -> Result<OutputSpec> {
         let video_knobs = [
             ("rung", !self.rungs.is_empty()),

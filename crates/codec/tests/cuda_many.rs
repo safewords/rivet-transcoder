@@ -176,7 +176,7 @@ fn compare(name: &str, codec: &str, samples: &[Vec<u8>]) {
 }
 
 fn h26x_streams(hevc: bool) {
-    use h26x::ChromaFormat::*;
+    use h26x::ChromaFormat::{Yuv420, Yuv422, Yuv444};
     use h26x::encode::{Config, Entropy, RateControl, h264::H264Encoder, h265::H265Encoder};
     for case in cases() {
         let mut r = Random::new(case);
@@ -335,7 +335,7 @@ fn streams_of_noise() {
 
 #[test]
 fn av1_streams() {
-    use ::av1::ChromaFormat::*;
+    use ::av1::ChromaFormat::{Mono, Yuv420, Yuv422, Yuv444};
 
     if !card::wanted("av1") {
         return;

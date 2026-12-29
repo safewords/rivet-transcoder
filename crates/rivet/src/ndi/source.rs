@@ -174,7 +174,8 @@ fn color_space(color: &ColorMetadata) -> ColorSpace {
 ///
 /// # Errors
 ///
-/// The picture is too small to crop to even dimensions.
+/// The picture is too small to crop to even dimensions, or has odd ones and
+/// less data than they need.
 pub fn picture_to_frame(picture: ndi::Picture, color: &ColorMetadata) -> Result<VideoFrame> {
     let format = match picture.layout {
         ndi::Layout::Yuv420p => PixelFormat::Yuv420p,
@@ -204,6 +205,12 @@ fn crop_even(picture: ndi::Picture) -> Result<ndi::Picture> {
         return Ok(picture);
     }
     anyhow::ensure!(ew > 0 && eh > 0, "a {w}x{h} picture is too small to code");
+    let need = picture.layout.len(w, h);
+    anyhow::ensure!(
+        picture.data.len() >= need,
+        "a {w}x{h} picture of {} bytes, not {need}",
+        picture.data.len()
+    );
     // (bytes per sample, chroma width divisor, chroma height divisor, planes)
     let (bps, cw_div, ch_div) = match picture.layout {
         Yuv420p | Nv12 => (1, 2, 2),
@@ -243,6 +250,20 @@ fn crop_even(picture: ndi::Picture) -> Result<ndi::Picture> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_odd_picture_with_too_little_data_is_an_error() {
+        let whole = ndi::Layout::Yuv420p.len(5, 3);
+        for (len, ok) in [(whole, true), (whole - 1, false), (0, false)] {
+            let picture = ndi::Picture {
+                layout: ndi::Layout::Yuv420p,
+                width: 5,
+                height: 3,
+                data: vec![0; len],
+            };
+            assert_eq!(crop_even(picture).is_ok(), ok, "{len} bytes");
+        }
+    }
 
     #[test]
     fn ndi_colour_follows_the_line_count_unless_the_frame_says() {

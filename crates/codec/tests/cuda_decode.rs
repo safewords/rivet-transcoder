@@ -270,7 +270,7 @@ fn check(streams: Vec<Stream>) {
 
 #[test]
 fn h264() {
-    use h26x::ChromaFormat::*;
+    use h26x::ChromaFormat::{Yuv420, Yuv422, Yuv444};
 
     if !card::wanted("h264") {
         return;
@@ -285,7 +285,7 @@ fn h264() {
 
 #[test]
 fn hevc() {
-    use h26x::ChromaFormat::*;
+    use h26x::ChromaFormat::{Yuv420, Yuv422, Yuv444};
 
     if !card::wanted("h265") {
         return;
@@ -300,7 +300,7 @@ fn hevc() {
 
 #[test]
 fn av1() {
-    use ::av1::ChromaFormat::*;
+    use ::av1::ChromaFormat::{Yuv420, Yuv444};
 
     if !card::wanted("av1") {
         return;
