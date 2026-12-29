@@ -18,9 +18,9 @@ name = "color"
 
 [dependencies]
 # `VideoFrame` and the colour types.
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # The SIMD level and the thread budget.
-cpu = { path = "../cpu", version = "0.1.0", package = "rivet-cpu" }
+cpu = { git = "https://github.com/safewords/rivet-cpu", branch = "develop", version = "0.1.0", package = "rivet-cpu" }
 anyhow = "1"
 bytes = "1"
 tracing = "0.1"

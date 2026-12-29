@@ -13,7 +13,7 @@
 //! **Hardware-verified on a 3× Intel Arc box** (A310 / A380 / A750, oneVPL 2.16
 //! / iHD): H.264, HEVC, VP9, and AV1 all decode end-to-end (transcode each to
 //! AV1, qsv-only build — QSV is the only decoder). The mfx struct layouts in
-//! [`crate::ffi`] are `offsetof`-verified against the installed headers.
+//! `crate::ffi` are `offsetof`-verified against the installed headers.
 //!
 //! [`probe_decode_caps`] is the **decode-capability query** that feeds
 //! `decode_capabilities` in `rivet-codec` (→ `rivet capabilities`): it opens one HW

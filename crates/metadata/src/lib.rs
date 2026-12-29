@@ -8,10 +8,10 @@
 //! and `Tags`; EXIF and XMP in JPEG, PNG, WebP, TIFF and HEIF / AVIF items;
 //! FLAC Vorbis comments, ID3 and RIFF `INFO`. It never fails: what it cannot
 //! parse it skips, and an item it finds but cannot place in a category is
-//! listed in [`Metadata::unclassified`] rather than dropped, so a check that
+//! listed in `Metadata::unclassified` rather than dropped, so a check that
 //! an output is clean can refuse what it does not understand.
 //!
-//! [`write`] carries a kept subset into an output: MP4 `meta` keys and
+//! [`write`](mod@write) carries a kept subset into an output: MP4 `meta` keys and
 //! `udta`, FLAC Vorbis comments, an `ID3v2` tag, or an EXIF block for a still.
 //!
 //! Orientation, colour and the codec's own headers are not metadata here:

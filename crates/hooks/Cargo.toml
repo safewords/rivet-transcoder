@@ -18,9 +18,9 @@ name = "hooks"
 
 [dependencies]
 # `VideoFrame`, which the frame hooks are handed.
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # Decoded audio and the resampler, for the decoded-audio hooks.
-audio = { path = "../audio", version = "0.1.0", package = "rivet-audio" }
+audio = { git = "https://github.com/safewords/rivet-audio", branch = "develop", version = "0.1.0", package = "rivet-audio" }
 anyhow = "1"
 bytes = "1"
 tracing = "0.1"

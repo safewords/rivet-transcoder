@@ -40,7 +40,7 @@
 //! # Determinism
 //!
 //! Each output sample is a dot product of the history with a kernel phase,
-//! summed in one fixed order ([`dot`]): sixteen running partial sums, tap
+//! summed in one fixed order (`dot`): sixteen running partial sums, tap
 //! `i` into sum `i % 16`, folded pairwise at the end, the remainder added
 //! after — a plain IEEE multiply and add each, no fused multiply-add. The
 //! AVX2 and NEON forms keep exactly those sixteen sums in their lanes, and
@@ -56,7 +56,7 @@ const PASS_EDGE: f64 = 0.90;
 /// Stop-band edge, likewise.
 const STOP_EDGE: f64 = 1.0;
 /// The most phases tabulated exactly (the reduced ratio's denominator);
-/// above it, [`INTERPOLATED_PHASES`] interpolated linearly.
+/// above it, `INTERPOLATED_PHASES` interpolated linearly.
 pub const MAX_EXACT_PHASES: u64 = 4096;
 /// Phases tabulated for a ratio with more than [`MAX_EXACT_PHASES`].
 const INTERPOLATED_PHASES: usize = 1024;

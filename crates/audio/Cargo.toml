@@ -23,14 +23,14 @@ serde = ["dep:serde"]
 
 [dependencies]
 # The resampler's SIMD level.
-cpu = { path = "../cpu", version = "0.1.0", package = "rivet-cpu" }
-aac = { path = "../aac", version = "0.1.0", package = "rivet-aac" }
-ac3 = { path = "../ac3", version = "0.1.0", package = "rivet-ac3", features = ["tracing"] }
-dts = { path = "../dts", version = "0.1.0", package = "rivet-dts" }
-opus = { path = "../opus", version = "0.1.0", package = "rivet-opus" }
-mp3 = { path = "../mp3", version = "0.1.0", package = "rivet-mp3" }
-vorbis = { path = "../vorbis", version = "0.1.0", package = "rivet-vorbis" }
-lossless = { path = "../lossless", version = "0.1.0", package = "rivet-lossless" }
+cpu = { git = "https://github.com/safewords/rivet-cpu", branch = "develop", version = "0.1.0", package = "rivet-cpu" }
+aac = { git = "https://github.com/safewords/rivet-aac", branch = "develop", version = "0.1.0", package = "rivet-aac" }
+ac3 = { git = "https://github.com/safewords/rivet-ac3", branch = "develop", version = "0.1.0", package = "rivet-ac3", features = ["tracing"] }
+dts = { git = "https://github.com/safewords/rivet-dts", branch = "develop", version = "0.1.0", package = "rivet-dts" }
+opus = { git = "https://github.com/safewords/rivet-opus", branch = "develop", version = "0.1.0", package = "rivet-opus" }
+mp3 = { git = "https://github.com/safewords/rivet-mp3", branch = "develop", version = "0.1.0", package = "rivet-mp3" }
+vorbis = { git = "https://github.com/safewords/rivet-vorbis", branch = "develop", version = "0.1.0", package = "rivet-vorbis" }
+lossless = { git = "https://github.com/safewords/rivet-lossless", branch = "develop", version = "0.1.0", package = "rivet-lossless" }
 anyhow = "1"
 thiserror = "2"
 tracing = "0.1"

@@ -202,3 +202,27 @@ opt-level = 2
 rivet-gpu = { path = "crates/gpu" }
 [patch."https://github.com/safewords/rivet-kernels"]
 rivet-kernels = { path = "crates/kernels" }
+[patch."https://github.com/safewords/rivet-frame"]
+rivet-frame = { path = "crates/frame" }
+[patch."https://github.com/safewords/rivet-cpu"]
+rivet-cpu = { path = "crates/cpu" }
+[patch."https://github.com/safewords/rivet-audio"]
+rivet-audio = { path = "crates/audio" }
+[patch."https://github.com/safewords/rivet-backend"]
+rivet-backend = { path = "crates/backend" }
+[patch."https://github.com/safewords/rivet-aac"]
+rivet-aac = { path = "crates/aac" }
+[patch."https://github.com/safewords/rivet-ac3"]
+rivet-ac3 = { path = "crates/ac3" }
+[patch."https://github.com/safewords/rivet-dts"]
+rivet-dts = { path = "crates/dts" }
+[patch."https://github.com/safewords/rivet-opus"]
+rivet-opus = { path = "crates/opus" }
+[patch."https://github.com/safewords/rivet-mp3"]
+rivet-mp3 = { path = "crates/mp3" }
+[patch."https://github.com/safewords/rivet-vorbis"]
+rivet-vorbis = { path = "crates/vorbis" }
+[patch."https://github.com/safewords/rivet-lossless"]
+rivet-lossless = { path = "crates/lossless" }
+[patch."https://github.com/safewords/rivet-vp9"]
+rivet-vp9 = { path = "crates/vp9" }

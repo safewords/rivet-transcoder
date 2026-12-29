@@ -423,7 +423,7 @@ fn h26x_qp_for_target(target: QualityTarget) -> u16 {
 /// overrides' target and quality delta applied.
 ///
 /// One anchor for all four: the H.26x QP of the target
-/// ([`h26x_qp_for_target`], the table the QSV and native H.26x paths share),
+/// (`h26x_qp_for_target`, the table the QSV and native H.26x paths share),
 /// shifted by the delta in its own steps, then carried onto each codec's
 /// scale by its quantiser step:
 ///

@@ -46,7 +46,7 @@ pub(super) const fn pixel_bit_depth_minus8_for(fmt: PixelFormat) -> u32 {
 /// Translate `TransferFn` → ITU-T H.273 numeric code for the AV1 OBU
 /// sequence header `transfer_characteristics` field.
 ///
-/// The mux side (`crates/container/src/mux.rs::transfer_to_h273`)
+/// The mux side (rivet-container's `transfer_to_h273`)
 /// uses the same mapping — keeping a sibling helper here lets the
 /// in-bitstream code match what gets written into `colr nclx` so a
 /// downstream player sees consistent metadata between container and

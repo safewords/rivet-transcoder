@@ -17,10 +17,10 @@ exclude = [".github/"]
 name = "qsv"
 
 [dependencies]
-backend = { path = "../backend", version = "0.1.0", package = "rivet-backend" }
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+backend = { git = "https://github.com/safewords/rivet-backend", branch = "develop", version = "0.1.0", package = "rivet-backend" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # Which of Intel's cards a card's number means.
-gpu = { path = "../gpu", version = "0.1.0", package = "rivet-gpu", default-features = false, features = ["cards"] }
+gpu = { git = "https://github.com/safewords/rivet-gpu", branch = "develop", version = "0.1.0", package = "rivet-gpu", default-features = false, features = ["cards"] }
 anyhow = "1"
 bytes = "1"
 libloading = "0.8"
@@ -28,7 +28,7 @@ tracing = "0.1"
 
 [dev-dependencies]
 # Codes the frames that a hidden one is folded into.
-vp9 = { path = "../vp9", version = "0.1.0", package = "rivet-vp9" }
+vp9 = { git = "https://github.com/safewords/rivet-vp9", branch = "develop", version = "0.1.0", package = "rivet-vp9" }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

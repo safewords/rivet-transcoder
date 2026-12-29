@@ -9,7 +9,7 @@
 
 /// Concrete parameters for rivet's own software AV1 encoder (`av1::Config`).
 ///
-/// Consumed in `crates/codec/src/encode/av1_sw.rs`.
+/// Consumed in rivet-codec's `encode/av1_sw.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Av1SwParams {
     /// `base_q_idx`: 1–255, lower = higher quality (four times libaom's
@@ -32,7 +32,7 @@ pub struct Av1SwParams {
 /// Concrete parameters for the native software H.264 / H.265 encoders
 /// (`h26x::encode::Config`).
 ///
-/// Consumed in `crates/codec/src/encode/h26x_sw.rs`. The quantiser is the
+/// Consumed in rivet-codec's `encode/h26x_sw.rs`. The quantiser is the
 /// ordinary H.26x 0..51 QP — the same currency as an x264 / x265 CRF and as
 /// the QSV H.26x table, so the anchors are shared with it rather than
 /// re-derived.
@@ -89,7 +89,7 @@ pub struct H26xSwParams {
 
 /// Concrete parameters for NVENC AV1 (`NV_ENC_CONFIG` + `NV_ENC_RC_PARAMS`).
 ///
-/// Consumed in `crates/codec/src/encode/nvenc.rs` when populating
+/// Consumed in `rivet-nvenc` when populating
 /// `NV_ENC_INITIALIZE_PARAMS.encode_config` (currently null — see
 /// `reviews/codec-review-3.md` issues 1-3).
 ///
@@ -156,7 +156,7 @@ pub enum NvencRateControl {
 /// ranges that exactly match the property-value ranges the AMF runtime
 /// accepts — out-of-range values return `AMF_INVALID_ARG`.
 ///
-/// Consumed in `crates/codec/src/encode/amf.rs::AmfEncoder::new`.
+/// Consumed in `AmfEncoder::new` of `rivet-amf`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AmfAv1Params {
     /// `AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD`. CQP for archive,
@@ -222,7 +222,7 @@ pub enum AmfRateControl {
 /// The quantiser is the ordinary H.26x 0..51 QP, the same currency as the
 /// QSV H.26x table and the native `h26x` software encoders, so the anchors
 /// are shared with them rather than re-derived. Consumed in
-/// `crates/codec/src/encode/amf/h26x.rs`.
+/// `rivet-amf`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AmfH26xParams {
     /// `RateControlMethod` / `HevcRateControlMethod`. CQP for archive, QVBR
@@ -246,7 +246,7 @@ pub struct AmfH26xParams {
 ///
 /// oneVPL is struct-driven: `mfxVideoParam` carries every knob in fixed
 /// fields (no property bag). The adapter produces the exact values we
-/// splat into the struct in `crates/codec/src/encode/qsv.rs`.
+/// splat into the struct in `rivet-qsv`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QsvAv1Params {
     /// `mfxVideoParam.mfx.RateControlMethod`. ICQ for the common

@@ -17,10 +17,10 @@ exclude = [".github/"]
 name = "nvenc"
 
 [dependencies]
-backend = { path = "../backend", version = "0.1.0", package = "rivet-backend" }
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+backend = { git = "https://github.com/safewords/rivet-backend", branch = "develop", version = "0.1.0", package = "rivet-backend" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # One initialisation of the CUDA driver at a time, `rivet-cuda`'s included.
-gpu = { path = "../gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
+gpu = { git = "https://github.com/safewords/rivet-gpu", branch = "develop", version = "0.1.0", package = "rivet-gpu", default-features = false }
 anyhow = "1"
 bytes = "1"
 libloading = "0.8"

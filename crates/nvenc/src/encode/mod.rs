@@ -174,7 +174,7 @@ impl NvencEncoder {
         // which does its own cuInit/cuCtxCreate concurrently and was
         // causing the FIRST encoder's NvEncOpenEncodeSessionEx to
         // segfault on Ada silicon even with 1-encoder parallelism.
-        // See crates/codec/src/cuda_lock.rs for the full root-cause
+        // See gpu::cuda_lock for the full root-cause
         // narrative (prod 2026-05-01 PT 03:12:43 trace).
         let _init_guard = gpu::cuda_lock::lock_for_cuda_init();
 

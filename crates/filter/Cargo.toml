@@ -32,11 +32,11 @@ dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 
 [dependencies]
 # `VideoFrame`.
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # The thread budget.
-cpu = { path = "../cpu", version = "0.1.0", package = "rivet-cpu" }
+cpu = { git = "https://github.com/safewords/rivet-cpu", branch = "develop", version = "0.1.0", package = "rivet-cpu" }
 # The logo of the `overlay` filter.
-rpng = { path = "../png", version = "0.1.0", package = "rivet-png" }
+rpng = { git = "https://github.com/safewords/rivet-png", branch = "develop", version = "0.1.0", package = "rivet-png" }
 anyhow = "1"
 bytes = "1"
 tracing = "0.1"

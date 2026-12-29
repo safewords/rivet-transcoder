@@ -3,7 +3,7 @@
 //! `crate::runtime` (both shared with the AMF encoder). Decodes H.264 /
 //! HEVC / VP9 / AV1 on AMD GPUs whose VCN the AMF runtime drives.
 //!
-//! Flow: [`AmfRuntime::open`] (dlopen → `AMFInit` → `CreateContext` →
+//! Flow: `AmfRuntime::open` (dlopen → `AMFInit` → `CreateContext` →
 //! `InitDX11` on the chosen AMD adapter, or `AMFContext1::InitVulkan`) →
 //! `CreateComponent(<decoder id>)` → `Init(NV12 | P010, w, h)` → per
 //! sample: `AllocBuffer(HOST)` → copy the Annex-B access unit → `SetPts` →

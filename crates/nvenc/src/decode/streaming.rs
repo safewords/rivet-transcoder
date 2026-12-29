@@ -163,7 +163,7 @@ impl NvdecStreamingDecoder {
         // cuInit + cuCtxCreate) — concurrent CUDA inits from those
         // two backends were the precise root cause of the prod
         // SIGSEGV captured 2026-05-01 PT 03:12:43. See
-        // crates/codec/src/cuda_lock.rs for the trace + reasoning.
+        // gpu::cuda_lock for the trace + reasoning.
         // Released when the variable goes out of scope at function
         // exit; per-frame parse + decode work that follows runs
         // concurrently as before.

@@ -17,15 +17,15 @@ exclude = [".github/"]
 name = "backend"
 
 [dependencies]
-frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
 # The vendors' names, which are part of its `cards`; no driver is called here.
-gpu = { path = "../gpu", version = "0.1.0", package = "rivet-gpu", default-features = false, features = ["cards"] }
+gpu = { git = "https://github.com/safewords/rivet-gpu", branch = "develop", version = "0.1.0", package = "rivet-gpu", default-features = false, features = ["cards"] }
 anyhow = "1"
 tracing = "0.1"
 
 [dev-dependencies]
 # Codes the frames whose headers are read back.
-vp9 = { path = "../vp9", version = "0.1.0", package = "rivet-vp9" }
+vp9 = { git = "https://github.com/safewords/rivet-vp9", branch = "develop", version = "0.1.0", package = "rivet-vp9" }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

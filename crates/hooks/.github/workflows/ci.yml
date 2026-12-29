@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Every job runs on the safewords org's self-hosted runners, x86-64 Linux.
+# id-token: a push to develop or main shows the compile cache's broker its
+# OIDC token to be allowed to write the cache (ci-cache-setup).
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    name: tests, and the MSRV (1.99) build
+    runs-on: safewords-runners
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile cache
+        run: if command -v ci-cache-setup >/dev/null; then ci-cache-setup; else echo "no compile cache on this runner"; fi
+      - run: cargo test
+      - run: cargo +1.99 build
+
+  lint:
+    name: rustfmt, clippy and rustdoc
+    runs-on: safewords-runners
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Compile cache
+        run: if command -v ci-cache-setup >/dev/null; then ci-cache-setup; else echo "no compile cache on this runner"; fi
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings

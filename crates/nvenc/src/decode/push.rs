@@ -5,7 +5,7 @@
 //!
 //! Memory cost: O(total bitstream bytes) until `finish()` — unchanged from
 //! the pre-Squad-36 steady state, since the eager constructor also took
-//! Vec<Vec<u8>> up front. Task #55's goal was to reduce *frame* memory
+//! `Vec<Vec<u8>>` up front. Task #55's goal was to reduce *frame* memory
 //! (decoded frame bytes × variant count) not *bitstream* memory, so this
 //! tradeoff is aligned with the intent.
 
