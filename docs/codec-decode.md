@@ -501,7 +501,10 @@ CPU core. Decoders on the same card share a context and its compiled modules.
 **Several cards.** Each card has its own context, compiled kernels and streams,
 and nothing is shared between cards. A card with CUDA cores counts as able to
 decode H.264, HEVC and AV1 when the tier is on, so a job's decode ranges are
-dealt to all of them, as they are for NVDEC.
+dealt to all of them, as they are for NVDEC. On a host with two RTX 2060 SUPERs,
+a decoder and an encoder of every codec on each card at once did 1.6 to 1.75
+times the work of the same on one card, every byte as from the CPU
+(`tests/cuda_cards.rs`); the host's 19 cores were the limit.
 
 **What to expect.** The card takes the sample work; reading the symbols stays on
 the CPU and sets the pace. Against rivet's own software decoders, on a host with
@@ -521,21 +524,28 @@ the work is the symbols. A picture's intra blocks wait for each other, which
 costs the card hundreds of short launches; a stream of intra pictures gains
 least. That is why the tier stays off unless asked for.
 
-**What has been checked.** On a GTX 1080 (Pascal), an RTX 2060 SUPER (Turing)
-and an RTX 5060 (Blackwell), every frame is compared with the software
-decoders', in thousands of random streams and in films. The check in this crate:
+**What has been checked.** On a GTX 1080 (Pascal), an RTX 2060 SUPER (Turing),
+an RTX 3070 (Ampere) and an RTX 5060 (Blackwell), every frame is compared with the software
+decoders':
 
 - `tests/cuda_decode.rs`: a stream of each format NVDEC tends to refuse, and any
   files in `RIVET_CUDA_STREAMS`. It prints both speeds.
+- `tests/cuda_many.rs`: random sizes, formats, depths and encoder settings, by
+  number (`RIVET_CUDA_CASES`, `RIVET_CUDA_FROM`). With `RIVET_CUDA_NOISE`, also
+  the streams of random bits that rivet-h26x's tests keep (`H26X_KEEP`), which
+  reach what no encoder writes.
+- `tests/cuda_cards.rs`: every card of the machine at once.
+- `tests/cuda_quality.rs` (ignored by default) times whole clips.
 
-Without a card it runs the kernels on the CPU. `cuda/tests.rs` checks the
+Without a card they run the kernels on the CPU. `cuda/tests.rs` checks the
 device against a stand-in driver that does no work until something waits.
 
 ```bash
-RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia --test cuda_decode -- --nocapture
+RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia \
+    --test cuda_decode --test cuda_many --test cuda_cards -- --nocapture
 ```
 
-The conformance suites have not been run through this tier. **Run this on a
+The conformance suites have not been run through this tier. **Run these on a
 card after changing a kernel**: two faults of NVIDIA's compiler only
 showed there. One read back wrongly a byte that a 16-bit store had written to
 the stack; the other lost a value shared by all threads once they parted. The

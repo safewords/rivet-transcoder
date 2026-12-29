@@ -536,6 +536,7 @@ fn backend_label(backend: codec::encode::EncoderBackend, codec: VideoCodec) -> S
         EncoderBackend::Qsv => "QSV".into(),
         EncoderBackend::Nvenc => "NVENC".into(),
         EncoderBackend::Amf => "AMF".into(),
+        EncoderBackend::Cuda => "the CUDA-core encoder (`cuda`)".into(),
         EncoderBackend::H26x => {
             format!("the native software {} encoder (`h26x`)", codec_name(codec))
         }
@@ -805,7 +806,7 @@ fn serial_probe_is_ten_bit(policy: EncodePolicy, output_pixel_format: PixelForma
 }
 
 /// Whether an encoder configured for `pixel_format` encodes more than 8 bits.
-fn is_ten_bit(pixel_format: PixelFormat) -> bool {
+pub(super) fn is_ten_bit(pixel_format: PixelFormat) -> bool {
     codec::colorspace::planar_bit_depth(pixel_format).is_some_and(|bits| bits > 8)
         || pixel_format == PixelFormat::Yuv420p10le
 }

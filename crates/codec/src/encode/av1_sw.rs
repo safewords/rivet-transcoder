@@ -106,6 +106,8 @@ use crate::frame::{ColorMetadata, PixelFormat, TransferFn, VideoCodec, VideoFram
 /// rivet's software AV1 encoder.
 pub struct Av1Encoder {
     inner: av1::Encoder,
+    /// What makes the device `inner` runs on, if it runs on one.
+    device: Option<MakeDevice>,
     cfg: av1::Config,
     ready: std::collections::VecDeque<EncodedPacket>,
     /// The timestamps of the frames sent whose temporal units the encoder
@@ -176,9 +178,48 @@ pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront:
     31 - n.leading_zeros()
 }
 
+/// The preset whose tools a device's encoder is given: one with alt-ref
+/// groups.
+const DEVICE_SPEED: u32 = 4;
+
+/// Makes the device an encoder runs on: once, and again for every reset.
+#[cfg(feature = "nvidia")]
+pub type MakeDevice =
+    std::sync::Arc<dyn Fn() -> Result<Box<dyn av1::gpu::device::Device>> + Send + Sync>;
+/// No device, in a build without them.
+#[cfg(not(feature = "nvidia"))]
+type MakeDevice = std::convert::Infallible;
+
+fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::Encoder> {
+    match device {
+        None => Ok(av1::Encoder::new(cfg.clone())),
+        #[cfg(feature = "nvidia")]
+        Some(make) => {
+            let mut e = av1::Encoder::with_device(cfg.clone(), make()?)
+                .context("the CUDA AV1 encoder refused the configuration")?;
+            // Nobody here looks at it, and it is 6 MB a 1080p frame.
+            e.keep_reconstruction(false);
+            Ok(e)
+        }
+        #[cfg(not(feature = "nvidia"))]
+        Some(never) => match *never {},
+    }
+}
+
 impl Av1Encoder {
     /// Build an encoder for `config` (codec AV1, `yuv420p` or `yuv420p10le`).
     pub fn new(config: EncoderConfig) -> Result<Self> {
+        Self::build(config, None)
+    }
+
+    /// The same encoder with its sample work on a device: what is left here is
+    /// the rate control and the entropy coding.
+    #[cfg(feature = "nvidia")]
+    pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
+        Self::build(config, Some(device))
+    }
+
+    fn build(config: EncoderConfig, device: Option<MakeDevice>) -> Result<Self> {
         if config.codec != VideoCodec::Av1 {
             bail!("the AV1 encoder encodes AV1, not {}", config.codec.label());
         }
@@ -228,6 +269,15 @@ impl Av1Encoder {
         cfg.search_range = p.search_range;
         cfg.speed = p.speed;
         cfg.tools = av1::Tools::for_speed(p.speed);
+        if device.is_some() {
+            // How hard to search is the device's own affair, and what the
+            // preset would still turn off is the alt-ref groups: a larger
+            // stream, and a device that waits for every frame to be written.
+            cfg.speed = DEVICE_SPEED;
+            cfg.tools = av1::Tools::for_speed(DEVICE_SPEED);
+            cfg.tools.aq = false;
+            cfg.tools.wavefront = false;
+        }
         // Alt-ref groups (see the module docs) unless the rung asks for no
         // B-frames: those are what a caller that needs frame in, packet out
         // (a live job) sets, and an alt-ref group is AV1's B-frame pyramid.
@@ -237,8 +287,10 @@ impl Av1Encoder {
             av1::encoder::DEFAULT_ALTREF
         };
         cfg.threads = threads;
-        cfg.tile_cols_log2 =
-            tile_cols_log2(config.width, threads, p.tile_columns, cfg.tools.wavefront);
+        // A device's decisions are written on one thread: tiles would only
+        // cost their bits.
+        let one = cfg.tools.wavefront || device.is_some();
+        cfg.tile_cols_log2 = tile_cols_log2(config.width, threads, p.tile_columns, one);
         cfg.color = color_info(&config.color_metadata);
         cfg.hdr = hdr_metadata(&config.color_metadata);
         if let Some(bps) = rate {
@@ -250,7 +302,20 @@ impl Av1Encoder {
             cfg.target_bits_per_frame = Some(((f64::from(bps) / fps).round() as u64).max(1));
         }
 
-        tracing::warn!(
+        let inner = build_inner(&cfg, device.as_ref())?;
+        if device.is_some() {
+            tracing::info!(
+                width = config.width,
+                height = config.height,
+                quantizer,
+                bit_depth,
+                altref = cfg.altref,
+                threads,
+                bitrate = ?rate,
+                "encoding AV1 on the CUDA cores"
+            );
+        } else {
+            tracing::warn!(
             width = config.width,
             height = config.height,
             quantizer,
@@ -262,9 +327,11 @@ impl Av1Encoder {
             bitrate = ?rate,
             "no AV1 encode silicon available or asked for — encoding with rivet's own software AV1 encoder, \
              which is far slower than any hardware backend"
-        );
+            );
+        }
         Ok(Self {
-            inner: av1::Encoder::new(cfg.clone()),
+            inner,
+            device,
             cfg,
             ready: Default::default(),
             pending_pts: Default::default(),
@@ -309,15 +376,8 @@ impl Encoder for Av1Encoder {
             self.cfg.height,
             &[format],
         )?;
-        let mut picture = av1::Frame::new(
-            self.cfg.width,
-            self.cfg.height,
-            self.cfg.bit_depth,
-            av1::ChromaFormat::Yuv420,
-        );
-        picture.data.copy_from_slice(&frame.data[..want]);
         self.pending_pts.push_back(frame.pts);
-        let data = match self.inner.encode(&picture) {
+        let data = match self.inner.encode_samples(&frame.data[..want]) {
             Ok(data) => data,
             Err(e) => {
                 // Refused, so not held: no unit will come for it.
@@ -361,7 +421,7 @@ impl Encoder for Av1Encoder {
 
     /// Rebuild the encoder: no references, the next frame a key frame.
     fn reset(&mut self) -> Result<()> {
-        self.inner = av1::Encoder::new(self.cfg.clone());
+        self.inner = build_inner(&self.cfg, self.device.as_ref())?;
         self.ready.clear();
         self.pending_pts.clear();
         Ok(())

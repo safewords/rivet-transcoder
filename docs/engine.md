@@ -339,7 +339,7 @@ decode→encode→mux loop without the orchestration noise.
   ([`transcode.rs:332`](../crates/rivet/src/transcode.rs)) with the same
   passthrough/transcode/drop routing as the job engine's `Auto`.
 - Both `transcode_bytes` and the job engine honor
-  `TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|h26x|av1` (`rav1e` still accepted) as a backend override
+  `TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|h26x|av1` (`rav1e` still accepted) as a backend override
   ([`transcode.rs:151`](../crates/rivet/src/transcode.rs),
   [`job/run.rs:526`](../crates/rivet/src/job/run.rs)).
 

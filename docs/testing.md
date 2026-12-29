@@ -102,6 +102,9 @@ every target after it goes unreported.
 | `av1-sw-fallback,h26x-fallback` | **The only set in which the software round-trip tests actually round-trip**: the AV1 tests encode with rivet's own software AV1 encoder (and skip without it; the AV1 decoder is in every build). `new_codecs_e2e`'s `av1_in_software_8_and_10_bit` runs here. |
 | `nvidia` | Compiles and runs `nvdec_smoke`, `nvenc_caps`, `nvenc_reset`, and the NVENC / NVDEC arms of dispatch. |
 | `nvidia`, `--test cuda_decode` | The CUDA decoders frame by frame against the software ones, their kernels run on the CPU; on a card too when there is one (`RIVET_REQUIRE_CUDA=1` insists). `RIVET_CUDA_STREAMS=dir` adds a directory of streams. |
+| `nvidia`, `--test cuda_encode` | The CUDA encoders through rivet, their kernels run on the CPU and the packets read back by the software decoders; on a card too when there is one, where the packets must be the same bytes (`RIVET_REQUIRE_CUDA=1` insists). |
+| `nvidia`, `--test cuda_many` | Random sizes, formats, depths and settings through the CUDA decoders and encoders, each case drawn from its number: `RIVET_CUDA_CASES` of them from `RIVET_CUDA_FROM`. `RIVET_CUDA_NOISE=dir` adds rivet-h26x's streams of random bits. `RIVET_CUDA_CARD` picks the card. |
+| `nvidia`, `--test cuda_cards` | Needs a card. Every NVIDIA card at once, each with a decoder and an encoder of every codec, against the CPU's bytes; prints how the cards scale. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
 | `serde` (rivet-codec) | The structured (serde) forms of the filter types. |

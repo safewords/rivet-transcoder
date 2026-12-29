@@ -314,7 +314,7 @@ rather than a shortcut. On a build without the software tier for the codec, if
 no hardware can encode it, encoder construction is a hard error.
 `build_output_caps()` / `build_output_caps_for(codec)` are the runtime
 capability queries `OutputSpec::validate` consults;
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|h26x|av1` forces a backend
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|h26x|av1` forces a backend
 (`rav1e` is still accepted for `av1`). See
 [codec-encode.md](codec-encode.md).
 

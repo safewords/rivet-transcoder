@@ -1777,7 +1777,7 @@ spreads over every card.
 
 ---
 
-## Decode on CUDA cores
+## CUDA cores
 
 ### 46. What NVDEC refuses can be decoded on the card's CUDA cores, with the CPU reading the symbols
 **Decision.** H.264, HEVC and AV1 have a tier between NVDEC and the software
@@ -1804,3 +1804,39 @@ falls through to them with the samples replayed, as from any hardware tier.
 [`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
 [codec-decode.md](codec-decode.md#cuda-cores--decodecuda).
+
+### 47. What NVENC refuses can be encoded on the card's CUDA cores, decisions and all
+**Decision.** H.264, H.265 and AV1 have a tier between NVENC and the software
+encoders (`encode/cuda.rs`, `nvidia` builds). The card searches, decides,
+reconstructs and filters; the CPU plans, controls the rate and writes the
+symbols. It is **off unless `RIVET_CUDA_ENCODE=1`** or asked for by name:
+it is several times as fast as the software encoders and its files are larger,
+and which of the two matters is the operator's to say.
+
+**Why the decisions are the card's too.** Offloading the motion search alone
+leaves the CPU transforming, reconstructing and filtering, and a round trip for
+every picture. With the whole sample path on the card, reconstruction never
+waits for entropy coding, so the card starts the next picture while CPU threads
+write the last ones.
+
+**Why the CPU may not change a decision.** What the card decided it has already
+reconstructed, and the next picture predicts from that. The CPU only looks for
+the cheapest legal way to say it.
+
+**Why such a card runs several encoders at once.** Everywhere else a card has
+one encoder at a time: an encode block has few sessions and is kept busy by one.
+On the CUDA cores one encoder leaves the card waiting for the CPU, and nothing
+runs out. So the ladder gives such a card up to three workers under its one
+lease, every one serving every rung as always. Cards with an encode block (Arc,
+AMD, NVENC) keep one worker each. The job's encode plan still decides which
+cards and rungs: `per-rung` keeps a card to its rungs, and `single` or `gpu:N`
+stays one encoder at a time, one after another.
+
+**Why a rung with a buffer is refused.** A buffer bounds the peak bitrate that
+an HLS playlist declares. Holding to it means coding a picture again when it
+came out too big, and by then the card is pictures ahead. Dropping the bound
+silently would make the playlist wrong; the software tier keeps it.
+
+**Where.** [`encode/cuda.rs`](../crates/codec/src/encode/cuda.rs), `src/gpu` in
+rivet-h26x and rivet-av1,
+[codec-encode.md](codec-encode.md#cuda-cores--encodecudars).

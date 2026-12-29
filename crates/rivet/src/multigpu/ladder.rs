@@ -69,6 +69,7 @@ use crate::decode_pump::DecodeRange;
 use crate::encoder_worker::{EncoderSessionPool, EncoderWorkerConfig, RungCodecInvariant};
 use crate::frame_queue::{SegmentChunk, SegmentChunkQueue};
 use crate::gpu_pool::GpuLease;
+use crate::spec::EncodePolicy;
 use crate::spec::Rung;
 
 use super::{FANOUT_CHANNEL_CAPACITY, MultiGpuParams, WorkerCtx, queue_capacity_for};
@@ -1132,21 +1133,55 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
             None => break,
         }
     }
-    let workers = leases.len();
+    let cards = leases.len();
     let software = leases.iter().filter(|l| l.is_software()).count();
     // Which rungs each worker may take from, and so how many workers each
     // rung has — the count a refusal draws down (see `serving_workers`).
-    let serves_by_slot: Vec<Vec<usize>> = (0..workers)
-        .map(|slot| {
+    let serves_by_card: Vec<Vec<usize>> = (0..cards)
+        .map(|card| {
             if params.encode.pins_rungs() {
-                (0..rungs.len())
-                    .filter(|idx| idx % workers == slot)
-                    .collect()
+                (0..rungs.len()).filter(|idx| idx % cards == card).collect()
             } else {
                 (0..rungs.len()).collect()
             }
         })
         .collect();
+    // A card gets one worker, and so one encoder at a time, except where it
+    // encodes on its CUDA cores: see `cuda_workers`.
+    let ten_bit = super::gpu_policy::is_ten_bit(params.output_pixel_format);
+    let largest = rungs
+        .iter()
+        .map(|r| (r.width, r.height))
+        .max_by_key(|&(w, h)| w as u64 * h as u64);
+    let (leases, serves_by_slot): (Vec<Arc<GpuLease>>, Vec<Vec<usize>>) = leases
+        .into_iter()
+        .zip(serves_by_card)
+        .flat_map(|(lease, serves)| {
+            let on_cuda = lease
+                .gpu_index()
+                .filter(|&i| codec::encode::encodes_on_cuda_cores(i, params.codec, ten_bit));
+            let each = on_cuda.map_or(1, |index| {
+                cuda_workers(&CudaCard {
+                    plan: params.encode,
+                    asked: std::env::var("RIVET_CUDA_ENCODERS")
+                        .ok()
+                        .and_then(|v| v.trim().parse().ok()),
+                    cores: std::thread::available_parallelism().map_or(1, usize::from),
+                    cards,
+                    vram_mib: codec::gpu::detect_gpus_cached()
+                        .iter()
+                        .find(|d| d.index == index)
+                        .map_or(0, |d| d.vram_mib),
+                    frame: largest.unwrap_or((0, 0)),
+                    ten_bit,
+                    frames_per_chunk: shape.frames_per_chunk,
+                })
+            });
+            let lease = Arc::new(lease);
+            (0..each).map(move |_| (Arc::clone(&lease), serves.clone()))
+        })
+        .unzip();
+    let workers = leases.len();
     for (idx, count) in ladder.serving_workers.iter().enumerate() {
         count.store(
             serves_by_slot.iter().filter(|s| s.contains(&idx)).count(),
@@ -1193,6 +1228,7 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
     } else {
         tracing::info!(
             ladder_workers = workers,
+            cards,
             rungs = rungs.len(),
             encode = ?params.encode,
             "ladder workers started — each serves every rung it is scheduled for, so a card idles only when that work is done",
@@ -1200,6 +1236,56 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
     }
     Ok((worker_tasks, workers))
 }
+
+/// What bears on how many encoders a card runs at once on its CUDA cores.
+struct CudaCard {
+    /// The job's own word on how the work is laid out.
+    plan: EncodePolicy,
+    /// `RIVET_CUDA_ENCODERS`.
+    asked: Option<usize>,
+    /// Threads the host runs at once, and the cards that share them.
+    cores: usize,
+    cards: usize,
+    vram_mib: u64,
+    /// The largest rung.
+    frame: (u32, u32),
+    ten_bit: bool,
+    frames_per_chunk: u32,
+}
+
+/// How many workers a card that encodes on its CUDA cores gets.
+///
+/// The job's encode plan comes first. One that names a single card
+/// ([`EncodePolicy::SingleGpu`]) asks for one encoder after another, and gets
+/// one worker. Where the plan spreads, the workers of a card share what the
+/// plan gives that card: every rung, or with `PerRung` its own.
+///
+/// One encoder does not keep such a card busy: entropy coding is the CPU's,
+/// and the card waits for it. Several share the card's lease, which stays the
+/// only one of that card, so no other job lands on it. NVENC's sessions are
+/// what the one-encoder-per-card rule counts, and there are none here.
+///
+/// Bounded by the CPU (an encoder keeps about three threads going), by the
+/// card's memory, and by the host's: each worker holds a chunk of frames.
+fn cuda_workers(card: &CudaCard) -> usize {
+    if !card.plan.spreads() {
+        return 1;
+    }
+    let pixels = u64::from(card.frame.0) * u64::from(card.frame.1);
+    let sample = if card.ten_bit { 2 } else { 1 };
+    let chunk = (pixels * 3 / 2 * sample * u64::from(card.frames_per_chunk)).max(1);
+    let by_host = super::QUEUE_BYTE_BUDGET / chunk / card.cards.max(1) as u64;
+    let by_card = (card.vram_mib << 20) / 2 / (CUDA_FIXED_BYTES + pixels * CUDA_BYTES_PER_PIXEL);
+    let by_cpu = card.cores / (card.cards.max(1) * 3);
+    let most = card.asked.unwrap_or(by_cpu.min(CUDA_WORKERS));
+    most.min(by_host.min(by_card) as usize).max(1)
+}
+
+/// The most encoders a card runs at once unless told otherwise.
+const CUDA_WORKERS: usize = 3;
+/// Device memory of one encoder, to be on the safe side.
+const CUDA_FIXED_BYTES: u64 = 64 << 20;
+const CUDA_BYTES_PER_PIXEL: u64 = 512;
 
 /// One worker, every rung it serves.
 ///
@@ -1247,7 +1333,7 @@ fn spawn_ladder_worker<T: Send + 'static>(
     slot: usize,
     rungs: &[Rung],
     serves: Vec<usize>,
-    lease: GpuLease,
+    lease: Arc<GpuLease>,
     ladder: Arc<Ladder<T>>,
     encode: Arc<dyn EncodeUnit<T>>,
     gate: Option<Arc<EncodeGate>>,
@@ -1292,6 +1378,17 @@ fn spawn_ladder_worker<T: Send + 'static>(
             // per worker, so one live session per lease — the
             // one-encoder-per-GPU invariant is exactly as true as before.
             let mut sessions = EncoderSessionPool::new();
+            // The kernels stay loaded from one chunk's encoder to the next.
+            let _open = gpu_index
+                .filter(|&i| {
+                    let ten_bit = configs
+                        .first()
+                        .is_some_and(|c| super::gpu_policy::is_ten_bit(c.output_pixel_format));
+                    configs
+                        .first()
+                        .is_some_and(|c| codec::encode::encodes_on_cuda_cores(i, c.codec, ten_bit))
+                })
+                .and_then(codec::encode::hold_cuda_open);
             loop {
                 // Stopped from outside — cancelled, or another part of the run
                 // failed. Return the lease now rather than after draining what
@@ -1846,7 +1943,7 @@ mod tests {
             0,
             &two_rungs(),
             vec![0, 1],
-            lease,
+            Arc::new(lease),
             Arc::clone(ladder),
             unit,
             None,
@@ -2070,6 +2167,110 @@ mod tests {
                 }
             },
         );
+    }
+
+    /// Arc, AMD and NVENC cards: one worker each, and every worker on every
+    /// rung. Only a card encoding on its CUDA cores gets more.
+    #[test]
+    fn a_card_with_an_encode_block_gets_one_worker_that_serves_every_rung() {
+        use codec::gpu::{GpuDevice, GpuVendor};
+        for vendor in [GpuVendor::Intel, GpuVendor::Amd, GpuVendor::Nvidia] {
+            within(
+                Duration::from_secs(10),
+                "starting and stopping three workers did not finish",
+                move || async move {
+                    let cards: Vec<GpuDevice> = (0..3)
+                        .map(|index| GpuDevice {
+                            index,
+                            vendor_index: index,
+                            vendor,
+                            name: format!("synth-{index}"),
+                            generation: "Synth".into(),
+                            pci_id: String::new(),
+                            vram_mib: 16384,
+                            serial: None,
+                            host_pci_address: String::new(),
+                            vendor_id_hex: String::new(),
+                        })
+                        .collect();
+                    let rungs = two_rungs();
+                    let params = params_with_pool(
+                        &rungs,
+                        Arc::new(GpuPool::new(&cards)),
+                        EncodePolicy::AllGpus,
+                        VideoCodec::Av1,
+                    );
+                    let ladder: Arc<Ladder<()>> = Arc::new(Ladder::new(&rungs, 2));
+                    let (mut workers, started) = spawn_workers(
+                        &params,
+                        &ctx(),
+                        &rungs,
+                        SHAPE,
+                        &ladder,
+                        unit(|_| Ok(UnitOutcome::Done(()))),
+                    )
+                    .await
+                    .unwrap();
+                    assert_eq!(started, 3, "{vendor:?}");
+                    for count in ladder.serving_workers.iter() {
+                        assert_eq!(count.load(Ordering::Acquire), 3, "{vendor:?}");
+                    }
+                    ladder.abort.abort();
+                    while workers.join_next().await.is_some() {}
+                },
+            );
+        }
+    }
+
+    #[test]
+    fn a_card_encoding_on_its_cuda_cores_gets_the_workers_there_is_room_for() {
+        let workers = |change: fn(&mut CudaCard)| {
+            let mut card = CudaCard {
+                plan: EncodePolicy::AllGpus,
+                asked: None,
+                cores: 32,
+                cards: 2,
+                vram_mib: 8192,
+                frame: (1280, 720),
+                ten_bit: false,
+                frames_per_chunk: 60,
+            };
+            change(&mut card);
+            cuda_workers(&card)
+        };
+        assert_eq!(workers(|_| ()), CUDA_WORKERS);
+        // The plan's word goes first: a single card is one after another,
+        // whatever the environment asks for.
+        assert_eq!(workers(|c| c.plan = EncodePolicy::PerRung), CUDA_WORKERS);
+        for on in [None, Some(0)] {
+            let mut card = CudaCard {
+                plan: EncodePolicy::SingleGpu(on),
+                asked: None,
+                cores: 32,
+                cards: 1,
+                vram_mib: 8192,
+                frame: (1280, 720),
+                ten_bit: false,
+                frames_per_chunk: 60,
+            };
+            assert_eq!(cuda_workers(&card), 1, "{on:?}");
+            card.asked = Some(5);
+            assert_eq!(cuda_workers(&card), 1, "{on:?}");
+        }
+        assert_eq!(workers(|c| c.asked = Some(1)), 1);
+        assert_eq!(workers(|c| c.asked = Some(5)), 5);
+        // Few threads, a small card, frames that would fill the host.
+        assert_eq!(workers(|c| c.cores = 8), 1);
+        assert_eq!(workers(|c| c.vram_mib = 1024), 1);
+        assert_eq!(workers(|c| c.frame = (3840, 2160)), 1);
+        // Asking does not get past what there is room for.
+        let greedy = |c: &mut CudaCard| (c.asked, c.vram_mib) = (Some(9), 1024);
+        assert_eq!(workers(greedy), 1);
+        // A host that says nothing about itself still gets a worker.
+        let silent = |c: &mut CudaCard| {
+            (c.cores, c.cards, c.vram_mib, c.frames_per_chunk) = (0, 0, 0, 0);
+        };
+        assert_eq!(workers(silent), 1);
     }
 
     // ---- the decode: many ranges, several workers, one output ----
