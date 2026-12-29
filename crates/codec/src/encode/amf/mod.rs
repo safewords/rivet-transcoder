@@ -232,68 +232,32 @@ impl AmfEncoder {
         let context = runtime.context;
 
         unsafe {
-            // 4. Encoder component.
-            let encoder = match runtime.create_component(plan.component_id) {
-                Ok(c) => c,
-                Err(e) => {
-                    return Err(e.context(format!(
-                        "this GPU has no {:?} encode block the AMF runtime drives",
-                        config.codec
-                    )));
+            // 4-6. The component, its properties, and `Init`.
+            let encoder = match start_component(&runtime, &plan, &config, surface_fmt) {
+                Ok(encoder) => encoder,
+                // The quality-driven rate control came after the first chips
+                // that AMF drives. One without it still codes at a constant
+                // quantiser, and the target's is known.
+                Err(e) if uses_quality_vbr(&config) => {
+                    let constant = EncoderConfig {
+                        constant_qp: true,
+                        ..config.clone()
+                    };
+                    match start_component(&runtime, &plan, &constant, surface_fmt) {
+                        Ok(encoder) => {
+                            tracing::warn!(
+                                codec = ?config.codec,
+                                error = %format!("{e:#}"),
+                                "this AMD chip refused quality VBR; encoding at a constant QP"
+                            );
+                            encoder
+                        }
+                        // It was not the rate control.
+                        Err(_) => return Err(e),
+                    }
                 }
+                Err(e) => return Err(e),
             };
-            let encoder_vt = &*(*(encoder as *mut AmfComponentObj)).vtbl;
-
-            // 5. The codec's property sequence.
-            let applied = match config.codec {
-                VideoCodec::Av1 => apply_av1_properties(encoder, &config),
-                VideoCodec::H264 => apply_avc_properties(encoder, &config),
-                VideoCodec::H265 => apply_hevc_properties(encoder, &config),
-                codec => unreachable!(
-                    "{} is refused by the constructor (refuse_unencoded_codec)",
-                    codec.label()
-                ),
-            };
-            let summary = match applied {
-                Ok(s) => s,
-                Err(e) => {
-                    let _ = (encoder_vt.ps.release)(encoder);
-                    return Err(
-                        e.context(format!("configuring the AMF {:?} encoder", config.codec))
-                    );
-                }
-            };
-
-            tracing::info!(
-                codec = ?config.codec,
-                width = config.width,
-                height = config.height,
-                target = ?config.target,
-                tier = ?config.tier,
-                %summary,
-                ring_size = RING_SIZE,
-                "AMF tuning applied"
-            );
-
-            // 6. Init on the dispatched input format.
-            let rc = (encoder_vt.init)(
-                encoder,
-                surface_fmt,
-                config.width as i32,
-                config.height as i32,
-            );
-            if rc != AMF_OK {
-                release_component(encoder);
-                bail!(
-                    "AMFComponent::Init({:?}, fmt={surface_fmt}, {}x{}) failed: {rc} ({}) (surface \
-                     format dispatched for {:?})",
-                    config.codec,
-                    config.width,
-                    config.height,
-                    result_name(rc),
-                    config.pixel_format,
-                );
-            }
 
             let session = AmfSession {
                 encoder,
@@ -440,6 +404,84 @@ impl AmfEncoder {
                 bail!("panic in AMF flush path - aborting rather than unwinding across FFI")
             }
         }
+    }
+}
+
+/// Whether a session of `config` is driven by a quality level (QVBR).
+fn uses_quality_vbr(config: &EncoderConfig) -> bool {
+    use super::tuning::{self, AmfRateControl};
+    if config.constant_qp || tuning::ConstantRate::from_overrides(&config.overrides).is_some() {
+        return false;
+    }
+    let rc = match config.codec {
+        VideoCodec::Av1 => {
+            tuning::amf_av1_params_with(
+                config.target,
+                config.tier,
+                &tuning::RungContext::standalone(config.width, config.height),
+                &config.overrides,
+            )
+            .rc_mode
+        }
+        _ => h26x_quant(config).rc,
+    };
+    rc == AmfRateControl::QualityVbr
+}
+
+/// Create the plan's component, set the codec's properties and `Init` it.
+unsafe fn start_component(
+    runtime: &AmfRuntime,
+    plan: &CodecPlan,
+    config: &EncoderConfig,
+    surface_fmt: i32,
+) -> Result<*mut c_void> {
+    unsafe {
+        let encoder = runtime.create_component(plan.component_id).map_err(|e| {
+            e.context(format!(
+                "this GPU has no {:?} encode block the AMF runtime drives",
+                config.codec
+            ))
+        })?;
+        let applied = match config.codec {
+            VideoCodec::Av1 => apply_av1_properties(encoder, config),
+            VideoCodec::H264 => apply_avc_properties(encoder, config),
+            VideoCodec::H265 => apply_hevc_properties(encoder, config),
+            codec => unreachable!(
+                "{} is refused by the constructor (refuse_unencoded_codec)",
+                codec.label()
+            ),
+        };
+        let summary = match applied {
+            Ok(s) => s,
+            Err(e) => {
+                release_component(encoder);
+                return Err(e.context(format!("configuring the AMF {:?} encoder", config.codec)));
+            }
+        };
+        tracing::info!(
+            codec = ?config.codec,
+            width = config.width,
+            height = config.height,
+            target = ?config.target,
+            tier = ?config.tier,
+            %summary,
+            ring_size = RING_SIZE,
+            "AMF tuning applied"
+        );
+        let encoder_vt = &*(*(encoder as *mut AmfComponentObj)).vtbl;
+        let (w, h) = (config.width as i32, config.height as i32);
+        let rc = (encoder_vt.init)(encoder, surface_fmt, w, h);
+        if rc != AMF_OK {
+            release_component(encoder);
+            bail!(
+                "AMFComponent::Init({:?}, fmt={surface_fmt}, {w}x{h}) failed: {rc} ({}) (surface \
+                 format dispatched for {:?})",
+                config.codec,
+                result_name(rc),
+                config.pixel_format,
+            );
+        }
+        Ok(encoder)
     }
 }
 

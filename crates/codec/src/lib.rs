@@ -12,6 +12,9 @@ pub mod amf_hwtest;
 /// AMF runtime / context lifecycle and property helpers, shared likewise.
 #[cfg(feature = "amd")]
 pub(crate) mod amf_runtime;
+/// A Vulkan device on a named AMD card, for hosts with several.
+#[cfg(all(feature = "amd", not(windows)))]
+pub(crate) mod amf_vulkan;
 pub mod audio;
 pub mod bench;
 pub mod codec_strings;

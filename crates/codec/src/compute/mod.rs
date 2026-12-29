@@ -61,8 +61,14 @@ macro_rules! kernels {
                 Runtime::Cuda => Image::Ptx(include_str!(concat!("ptx/", $name, ".ptx"))),
                 #[cfg(feature = "amd")]
                 Runtime::Hip => Image::Bundle(include_bytes!(concat!("hip/", $name, ".bundle.z"))),
-                #[cfg(feature = "qsv")]
-                Runtime::OpenCl => Image::SpirV(include_bytes!(concat!("spv/", $name, ".spv.z"))),
+                #[cfg(any(feature = "qsv", feature = "amd"))]
+                Runtime::OpenCl => Image::OpenCl {
+                    spirv: include_bytes!(concat!("spv/", $name, ".spv.z")),
+                    #[cfg(feature = "amd")]
+                    bundle: include_bytes!(concat!("hip/", $name, ".bundle.z")),
+                    #[cfg(not(feature = "amd"))]
+                    bundle: &[],
+                },
                 #[allow(unreachable_patterns)]
                 _ => return None,
             },
@@ -80,13 +86,15 @@ fn env_is_on(name: &str) -> bool {
 }
 
 impl Runtime {
-    /// The runtime of a vendor's cards, if this build has it.
-    pub fn of(vendor: GpuVendor) -> Option<Self> {
+    /// The runtimes of a vendor's cards that this build has, in the order they
+    /// are tried. AMD's cards have two: HIP is AMD's own, but runs few of the
+    /// cards that people have; OpenCL runs more, through ROCm or Mesa.
+    pub fn of(vendor: GpuVendor) -> &'static [Self] {
         match vendor {
-            GpuVendor::Nvidia if cfg!(feature = "nvidia") => Some(Runtime::Cuda),
-            GpuVendor::Amd if cfg!(feature = "amd") => Some(Runtime::Hip),
-            GpuVendor::Intel if cfg!(feature = "qsv") => Some(Runtime::OpenCl),
-            _ => None,
+            GpuVendor::Nvidia if cfg!(feature = "nvidia") => &[Runtime::Cuda],
+            GpuVendor::Amd if cfg!(feature = "amd") => &[Runtime::Hip, Runtime::OpenCl],
+            GpuVendor::Intel if cfg!(feature = "qsv") => &[Runtime::OpenCl],
+            _ => &[],
         }
     }
 
@@ -125,9 +133,9 @@ impl Runtime {
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
         match self {
             Runtime::Cuda => Ok(card.vendor_index),
-            _ if card.host_pci_address.is_empty() => Ok(card.vendor_index),
+            Runtime::Hip if card.host_pci_address.is_empty() => Ok(card.vendor_index),
             Runtime::Hip => hip::ordinal(&card.host_pci_address),
-            Runtime::OpenCl => ocl::ordinal(&card.host_pci_address),
+            Runtime::OpenCl => ocl::ordinal(card),
         }
     }
 }
@@ -202,7 +210,7 @@ pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<
 
 /// Whether two PCI addresses are one slot. The drivers write the domain,
 /// and HIP has been known to leave the function out.
-fn same_slot(driver: &str, pci: &str) -> bool {
+pub(crate) fn same_slot(driver: &str, pci: &str) -> bool {
     let slot = |s: &str| {
         let s = s.trim().to_ascii_lowercase();
         let s = s.split_once('.').map_or(s.clone(), |(slot, _)| slot.into());

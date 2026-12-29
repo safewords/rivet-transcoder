@@ -184,7 +184,7 @@ fn all_at_once(cards: &[u32], rounds: usize, frames: &[VideoFrame], wants: &[Wan
 fn every_card_works_at_once() {
     let cards: Vec<u32> = codec::gpu::detect_gpus()
         .iter()
-        .filter(|g| codec::compute::Runtime::of(g.vendor) == Some(card::runtime()))
+        .filter(|g| codec::compute::Runtime::of(g.vendor).contains(&card::runtime()))
         .map(|g| card::runtime().ordinal(g).expect("a card the driver runs"))
         .collect();
     if cards.is_empty() {

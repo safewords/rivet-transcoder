@@ -684,7 +684,7 @@ fn amf_vp9_decode_is_bit_exact_against_rivets_decoder() {
     let caps = if present {
         codec::decode::amf_dec::probe_decode_caps()
     } else {
-        &[]
+        Vec::new()
     };
     if !caps.contains(&"vp9") {
         assert!(

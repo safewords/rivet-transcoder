@@ -1,9 +1,10 @@
-//! Decoding and encoding through HIP, with `hip_standin.rs` for AMD's runtime.
+//! Decoding and encoding on AMD's cards through HIP and through OpenCL, with
+//! `hip_standin.rs` and `ocl_standin.rs` for the drivers.
 //!
 //! All but AMD's own parts is as on a card: the library is found and loaded by
-//! name, the card by its PCI address, the kernels in the committed bundle. The
+//! name, the card by its PCI address, the kernels in what is committed. The
 //! kernels' bodies then run on the CPU. What it cannot show is that the
-//! machine code in the bundle does as they do; that needs a card.
+//! machine code and the SPIR-V do as they do; that needs a card.
 
 use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
@@ -35,41 +36,42 @@ unsafe extern "C" fn run(name: *const c_char, params: usize, first: u32, count: 
     }
 }
 
-/// Compiles the stand-in and runs [`through_the_stand_in`] in a process whose
-/// loader finds it.
-#[test]
+/// Compiles the stand-ins (source under `src`, name of the library), and runs
+/// the ignored test `name` in a process whose loader finds them. Rivet's own
+/// switches and the cards of this machine are not the test's.
 #[cfg(unix)]
-fn hip_decodes_and_encodes_through_a_stand_in() {
-    let dir = std::env::temp_dir().join(format!("rivet-hip-standin-{}", std::process::id()));
+pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&str, &str)]) {
+    static NTH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let nth = NTH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("rivet-standin-{}-{nth}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let rustc = std::env::var_os("CARGO")
         .map(|c| std::path::PathBuf::from(c).with_file_name("rustc"))
         .filter(|r| r.exists())
         .unwrap_or_else(|| "rustc".into());
-    let built = Command::new(rustc)
-        .args([
-            "--edition",
-            "2024",
-            "--crate-type",
-            "cdylib",
-            "-Copt-level=2",
-        ])
-        .args(["-A", "nonstandard_style", "-o"])
-        .arg(dir.join("libamdhip64.so.7"))
-        .arg(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/src/compute/hip_standin.rs"
-        ))
-        .output()
-        .expect("rustc");
-    let err = String::from_utf8_lossy(&built.stderr);
-    assert!(built.status.success(), "{err}");
-    let ran = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "--ignored", "--nocapture"])
-        .arg("compute::hip_tests::through_the_stand_in")
+    for (source, library) in libraries {
+        let built = Command::new(&rustc)
+            .args(["--edition", "2024", "--crate-type", "cdylib"])
+            .args(["-Copt-level=2", "-A", "nonstandard_style", "-o"])
+            .arg(dir.join(library))
+            .arg(format!("{}/src/{source}", env!("CARGO_MANIFEST_DIR")))
+            .output()
+            .expect("rustc");
+        let err = String::from_utf8_lossy(&built.stderr);
+        assert!(built.status.success(), "{source}: {err}");
+    }
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    for (key, _) in std::env::vars_os() {
+        let key_text = key.to_string_lossy();
+        if key_text.starts_with("RIVET_") || key_text.starts_with("TRANSCODE_") {
+            child.env_remove(&key);
+        }
+    }
+    let ran = child
+        .args(["--exact", "--ignored", "--nocapture", name])
         .env("LD_LIBRARY_PATH", &dir)
         .env("DYLD_LIBRARY_PATH", &dir)
-        .env("RIVET_HIP_DECODE", "1")
+        .envs(env.iter().copied())
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&dir);
@@ -77,7 +79,55 @@ fn hip_decodes_and_encodes_through_a_stand_in() {
     let err = String::from_utf8_lossy(&ran.stderr);
     assert!(
         ran.status.success() && out.contains("1 passed"),
-        "{out}\n{err}"
+        "{name} {env:?}\n{out}\n{err}"
+    );
+}
+
+/// Runs [`through_the_stand_in`] with HIP's.
+#[test]
+#[cfg(unix)]
+fn hip_decodes_and_encodes_through_a_stand_in() {
+    with_stand_ins(
+        &[("compute/hip_standin.rs", "libamdhip64.so.7")],
+        "compute::hip_tests::through_the_stand_in",
+        &[("RIVET_HIP_DECODE", "1")],
+    );
+}
+
+/// ROCm's OpenCL and Mesa's, on the chips they are for.
+#[test]
+#[cfg(unix)]
+fn opencl_decodes_and_encodes_on_amd_through_a_stand_in() {
+    std::thread::scope(|s| {
+        for (driver, chip) in [
+            ("rocm", "gfx1100"),
+            ("rocm", "gfx803"),
+            ("rusticl", "polaris12"),
+        ] {
+            s.spawn(move || {
+                with_stand_ins(
+                    &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+                    "compute::hip_tests::opencl_through_the_stand_in",
+                    &[
+                        ("STANDIN_OPENCL", driver),
+                        ("STANDIN_CHIP", chip),
+                        ("RIVET_OPENCL_DECODE", "1"),
+                    ],
+                )
+            });
+        }
+    });
+}
+
+/// An RX 550 with both drivers installed, where ROCm's has no code for the
+/// chip; and a driver that gives no shared memory.
+#[test]
+#[cfg(unix)]
+fn opencl_uses_the_driver_that_can_run_the_card() {
+    with_stand_ins(
+        &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+        "compute::hip_tests::opencl_picks_a_driver",
+        &[("STANDIN_OPENCL", "both"), ("STANDIN_CHIP", "gfx801")],
     );
 }
 
@@ -138,25 +188,8 @@ fn decoded(mut d: Box<dyn Decoder>, packets: &[Bytes]) -> Vec<Bytes> {
     out
 }
 
-#[test]
-#[ignore = "run by hip_decodes_and_encodes_through_a_stand_in, with a stand-in for ROCm"]
-fn through_the_stand_in() {
-    // SAFETY: the stand-in's own functions; `hip.rs` keeps it loaded.
-    let lib = unsafe { libloading::Library::new("libamdhip64.so.7") }.unwrap();
-    let (launches, kept) = unsafe {
-        type Launch = unsafe extern "C" fn(*const c_char, usize, u32, u32);
-        (*lib.get::<extern "C" fn(Launch)>(b"standin_launch").unwrap())(run);
-        (
-            *lib.get::<extern "C" fn() -> i64>(b"standin_launches")
-                .unwrap(),
-            *lib.get::<extern "C" fn() -> usize>(b"standin_kept")
-                .unwrap(),
-        )
-    };
-    assert!(Runtime::Hip.decodes() && !Runtime::Hip.encodes());
-
-    // The card is found by its slot, not by the order of the system's list.
-    let card = |pci: &str| GpuDevice {
+fn card(pci: &str) -> GpuDevice {
+    GpuDevice {
         vendor: GpuVendor::Amd,
         name: "stand-in".into(),
         index: 0,
@@ -167,7 +200,31 @@ fn through_the_stand_in() {
         serial: None,
         host_pci_address: pci.into(),
         vendor_id_hex: String::new(),
-    };
+    }
+}
+
+/// Hands the stand-in what runs a kernel, and takes its counters: launches so
+/// far, and what was not given back. The library stays loaded.
+fn hook(library: &str) -> (extern "C" fn() -> i64, extern "C" fn() -> usize) {
+    // SAFETY: the stand-in's own functions, with these signatures.
+    unsafe {
+        type Launch = unsafe extern "C" fn(*const c_char, usize, u32, u32);
+        let lib = libloading::Library::new(library).unwrap();
+        (*lib.get::<extern "C" fn(Launch)>(b"standin_launch").unwrap())(run);
+        let launches = *lib.get(b"standin_launches").unwrap();
+        let kept = *lib.get(b"standin_kept").unwrap();
+        std::mem::forget(lib);
+        (launches, kept)
+    }
+}
+
+#[test]
+#[ignore = "run by hip_decodes_and_encodes_through_a_stand_in, with a stand-in for ROCm"]
+fn through_the_stand_in() {
+    let (launches, kept) = hook("libamdhip64.so.7");
+    assert!(Runtime::Hip.decodes() && !Runtime::Hip.encodes());
+
+    // The card is found by its slot, not by the order of the system's list.
     assert_eq!(Runtime::Hip.ordinal(&card("04:00.0")).unwrap(), 1);
     assert_eq!(Runtime::Hip.ordinal(&card("43:00.0")).unwrap(), 0);
     let e = Runtime::Hip.ordinal(&card("05:00.0")).unwrap_err();
@@ -176,6 +233,53 @@ fn through_the_stand_in() {
     assert!(format!("{e:#}").contains("hipDeviceGet"), "{e:#}");
     assert!(format!("{e:#}").contains("hipErrorInvalidDevice"), "{e:#}");
 
+    // Card 1: HIP's threads start out on card 0.
+    every_codec(Runtime::Hip, 1, launches);
+    assert_eq!(kept(), 0, "left on the card");
+}
+
+#[test]
+#[ignore = "run by opencl_decodes_and_encodes_on_amd_through_a_stand_in"]
+fn opencl_through_the_stand_in() {
+    let (launches, kept) = hook("libOpenCL.so.1");
+    assert!(Runtime::OpenCl.decodes() && !Runtime::OpenCl.encodes());
+    assert!(!Runtime::Hip.decodes());
+    let at = |pci| Runtime::OpenCl.ordinal(&card(pci));
+    let (first, second) = (at("43:00.0").unwrap(), at("04:00.0").unwrap());
+    assert_ne!(first, second);
+    assert!(at("05:00.0").unwrap_err().to_string().contains("05:00.0"));
+    // Windows does not say where a card is: by its place among AMD's.
+    assert_eq!(at("").unwrap(), first);
+
+    // Two at once on one card, whose buffers come and go in one context.
+    std::thread::scope(|s| {
+        for _ in 0..2 {
+            s.spawn(|| every_codec(Runtime::OpenCl, second, launches));
+        }
+    });
+    assert_eq!(kept(), 0, "left on the card");
+}
+
+#[test]
+#[ignore = "run by opencl_uses_the_driver_that_can_run_the_card"]
+fn opencl_picks_a_driver() {
+    let _ = hook("libOpenCL.so.1");
+    // ROCm's are cards 0 and 1, Mesa's 2 and 3.
+    assert_eq!(Runtime::OpenCl.ordinal(&card("43:00.0")).unwrap(), 2);
+    assert_eq!(Runtime::OpenCl.ordinal(&card("04:00.0")).unwrap(), 3);
+    assert_eq!(Runtime::OpenCl.ordinal(&card("")).unwrap(), 2);
+    // Without Mesa's there is none, and the error says what is wrong.
+    unsafe { std::env::set_var("STANDIN_OPENCL", "rocm") };
+    let e = Runtime::OpenCl.ordinal(&card("04:00.0")).unwrap_err();
+    assert!(e.to_string().contains("gfx801"), "{e:#}");
+    unsafe { std::env::set_var("STANDIN_OPENCL", "nosvm") };
+    let e = Runtime::OpenCl.ordinal(&card("04:00.0")).unwrap_err();
+    assert!(e.to_string().contains("shared virtual memory"), "{e:#}");
+}
+
+/// Every codec at both depths on a card against the same on the CPU: packets
+/// when encoding, pictures when decoding.
+fn every_codec(runtime: Runtime, ordinal: u32, launches: extern "C" fn() -> i64) {
     for (codec, label) in [
         (VideoCodec::H264, "h264"),
         (VideoCodec::H265, "hevc"),
@@ -211,8 +315,7 @@ fn through_the_stand_in() {
             };
             let want = encoded(host, &frames);
             let before = launches();
-            // Card 1: HIP's threads start out on card 0.
-            let got = encoded(encoder(Runtime::Hip, config, 1).unwrap(), &frames);
+            let got = encoded(encoder(runtime, config, ordinal).unwrap(), &frames);
             assert!(launches() > before, "{what}: nothing encoded on the card");
             assert!(got == want, "{what}: packets");
 
@@ -235,10 +338,9 @@ fn through_the_stand_in() {
             let want = decoded(software, &got);
             assert_eq!(want.len(), frames.len(), "{what}");
             let before = launches();
-            let shown = decoded(decoder(Runtime::Hip, label, info, 1, 1).unwrap(), &got);
+            let shown = decoded(decoder(runtime, label, info, 1, ordinal).unwrap(), &got);
             assert!(launches() > before, "{what}: nothing decoded on the card");
             assert!(shown == want, "{what}: pictures");
         }
     }
-    assert_eq!(kept(), 0, "left on the card");
 }

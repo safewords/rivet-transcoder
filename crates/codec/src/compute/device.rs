@@ -51,8 +51,13 @@ pub enum Image {
     /// Machine code for each family of AMD chips: a clang offload bundle,
     /// compressed with zlib. HIP picks the card's from it.
     Bundle(&'static [u8]),
-    /// SPIR-V, compressed with zlib, which Intel's driver compiles.
-    SpirV(&'static [u8]),
+    /// For OpenCL: SPIR-V, which the driver compiles, and for an AMD driver
+    /// that takes none the bundle (empty in a build without AMD's cards). Both
+    /// are compressed with zlib.
+    OpenCl {
+        spirv: &'static [u8],
+        bundle: &'static [u8],
+    },
 }
 
 /// A context on one card and the modules loaded in it, shared by the
@@ -198,9 +203,10 @@ impl Context {
                 .context("PTX with a NUL in it")?
                 .into_bytes_with_nul(),
             Image::Bundle(z) => unpack(z, &kernels)?,
-            Image::SpirV(z) => {
-                // It does not say how long it is.
-                let words = unpack(z, &kernels)?;
+            Image::OpenCl { spirv, bundle } => {
+                let native = !super::ocl::takes_spirv(self.raw) && !bundle.is_empty();
+                // Neither says how long it is.
+                let words = unpack(if native { bundle } else { spirv }, &kernels)?;
                 let mut image = (words.len() as u64).to_ne_bytes().to_vec();
                 image.extend_from_slice(&words);
                 image

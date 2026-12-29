@@ -538,7 +538,7 @@ fn backend_label(backend: codec::encode::EncoderBackend, codec: VideoCodec) -> S
         EncoderBackend::Amf => "AMF".into(),
         EncoderBackend::Cuda => "the CUDA-core encoder (`cuda`)".into(),
         EncoderBackend::Hip => "the encoder on AMD compute units (`hip`)".into(),
-        EncoderBackend::OpenCl => "the encoder on an Intel card's general cores (`opencl`)".into(),
+        EncoderBackend::OpenCl => "the encoder on a card's general cores through OpenCL (`opencl`)".into(),
         EncoderBackend::H26x => {
             format!("the native software {} encoder (`h26x`)", codec_name(codec))
         }

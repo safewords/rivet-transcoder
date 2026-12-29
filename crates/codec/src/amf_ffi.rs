@@ -36,7 +36,7 @@
 //! width) but keep their header name so the offset table reads 1:1 against
 //! the header.
 
-use std::ffi::c_void;
+use std::ffi::{c_char, c_void};
 use std::os::raw::c_long;
 
 // ─── Scalar typedefs (core/Platform.h) ───────────────────────────────
@@ -595,8 +595,9 @@ pub(crate) struct AmfContext1Vtbl {
     pub(crate) create_surface_from_vulkan_native: Slot,
     /// `core/Context.h:377`
     pub(crate) create_buffer_from_vulkan_native: Slot,
-    /// `core/Context.h:378`
-    pub(crate) get_vulkan_device_extensions: Slot,
+    /// `core/Context.h:378`: `GetVulkanDeviceExtensions(pThis, amf_size* pCount, const char** ppExtensions)`
+    pub(crate) get_vulkan_device_extensions:
+        unsafe extern "system" fn(*mut c_void, *mut usize, *mut *const c_char) -> AmfResult,
 }
 
 #[repr(C)]
