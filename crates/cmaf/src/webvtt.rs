@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
-use crate::cmaf::{CmafTrackManifest, SegmentInfo};
-use crate::demux::subtitle::SubtitleTrack;
+use crate::{CmafTrackManifest, SegmentInfo};
+use bitstream::subtitle::SubtitleTrack;
 
 /// What [`write_webvtt_rendition`] produced: the segment list the media
 /// playlist is written from. `duration_ticks` is on `timescale`, which is the
@@ -180,7 +180,7 @@ pub fn write_webvtt_rendition_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demux::subtitle::SubtitleCue;
+    use bitstream::subtitle::SubtitleCue;
 
     fn cue(start: u64, duration: u32, text: &str) -> SubtitleCue {
         SubtitleCue {

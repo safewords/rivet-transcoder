@@ -1,4 +1,7 @@
-//! Fragmented MP4 / CMAF box writers.
+//! Segmented output for streaming: CMAF segments, [HLS playlists](hls),
+//! [`WebVTT` renditions](webvtt), and [where the files go](output_fs).
+//!
+//! # Fragmented MP4 / CMAF box writers
 //!
 //! Produces ISO/IEC 14496-12 §8.8 movie-fragment boxes (`moof` / `mfhd` /
 //! `traf` / `tfhd` / `tfdt` / `trun`) and the corresponding `mvex` /
@@ -7,7 +10,7 @@
 //! exactly one track per fragment (one `traf` per `moof`), exactly one
 //! track per init segment, and a small set of mandatory boxes.
 //!
-//! This module is the box-level primitive layer. Higher-level callers
+//! The crate root is the box-level primitive layer. Higher-level callers
 //! (`init_segment_video`, `media_segment_video`, etc. in subsequent
 //! commits) compose these into init + media segments. The split lets us
 //! unit-test each box's byte layout against the spec without having to
@@ -49,6 +52,9 @@
 //! [`SampleFlags::pack`] handles this; callers shouldn't compose the
 //! u32 by hand.
 
+// Box and track writers take the box's fields one by one, as the spec lays them out.
+#![allow(clippy::too_many_arguments)]
+
 use anyhow::{Context, Result};
 use frame::{ColorMetadata, VideoCodec};
 use std::fs;
@@ -56,17 +62,21 @@ use std::fs;
 use crate::output_fs::{SharedOutputFs, std_fs};
 use std::path::{Path, PathBuf};
 
-use crate::AudioInfo;
-use crate::nal_mux::{NalMuxCodec, NalSampleWriter};
-use crate::reorder::{composition_offsets, is_reordered};
+use bitstream::AudioInfo;
+use bitstream::nal_mux::{NalMuxCodec, NalSampleWriter};
 use bitstream::obu::extract_sequence_header;
+use bitstream::reorder::{composition_offsets, is_reordered};
 use bitstream::sample_entry::{build_avc1, build_avcc, build_hvc1, build_hvcc};
 
+pub mod atomic;
 mod fragment;
+pub mod hls;
 mod init;
+pub mod output_fs;
 mod settle;
 #[cfg(test)]
 mod tests;
+pub mod webvtt;
 
 pub use fragment::*;
 pub use init::*;
@@ -154,7 +164,7 @@ pub struct CmafSample {
     /// non-zero offset the `trun` is written as version 1 with the signed
     /// `sample_composition_time_offset` column; otherwise the column is
     /// absent and the box is byte-identical to one written before offsets
-    /// existed. See `crate::reorder`.
+    /// existed. See `bitstream::reorder`.
     pub composition_offset: i32,
 }
 
@@ -220,7 +230,7 @@ struct PendingVideoSample {
     duration: u32,
     is_keyframe: bool,
     /// Presentation timestamp, on whatever clock the encoder was fed. Read
-    /// for its rank within the segment at flush time — see `crate::reorder`.
+    /// for its rank within the segment at flush time — see `bitstream::reorder`.
     pts: u64,
 }
 
@@ -478,7 +488,7 @@ impl CmafVideoMuxer {
     /// timestamp of the picture this packet codes, on any monotone clock
     /// (frame numbers do). With B pictures the two orders differ, and at
     /// flush the segment's `trun` carries each sample's composition offset
-    /// from the rank of its `pts` within the segment — see `crate::reorder`.
+    /// from the rank of its `pts` within the segment — see `bitstream::reorder`.
     ///
     /// # Errors
     ///
@@ -815,7 +825,7 @@ impl CmafVideoMuxer {
                 } else {
                     30.0
                 };
-                let config = crate::vpx::VpxConfig::from_stream(
+                let config = bitstream::vpx::VpxConfig::from_stream(
                     true,
                     first,
                     self.width,
@@ -889,7 +899,7 @@ pub struct CmafAudioMuxer {
     pending: Vec<PendingAudioSample>,
     segments: Vec<SegmentInfo>,
     /// The track's presentation edit ([`Self::set_edit`]); identity by default.
-    edit: crate::edit::TrackEdit,
+    edit: bitstream::edit::TrackEdit,
     /// Where init and segment files are stored — see [`crate::output_fs`].
     output_fs: SharedOutputFs,
 }
@@ -924,7 +934,7 @@ impl CmafAudioMuxer {
             base_decode_time: 0,
             pending: Vec::new(),
             segments: Vec::new(),
-            edit: crate::edit::TrackEdit::default(),
+            edit: bitstream::edit::TrackEdit::default(),
             output_fs: std_fs(),
         })
     }
@@ -938,7 +948,7 @@ impl CmafAudioMuxer {
     /// # Errors
     ///
     /// When a segment, or the init segment, has already been written.
-    pub fn set_edit(&mut self, edit: crate::edit::TrackEdit) -> Result<()> {
+    pub fn set_edit(&mut self, edit: bitstream::edit::TrackEdit) -> Result<()> {
         if self.init_written || self.sequence_number > 0 {
             anyhow::bail!(
                 "CMAF audio: set_edit after segment {} was written — the edit places the first segment",

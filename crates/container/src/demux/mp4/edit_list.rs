@@ -762,6 +762,24 @@ mod tests {
     }
 
     #[test]
+    fn a_cmaf_init_segments_edit_list_reads_back_through_the_parser() {
+        let info = crate::AudioInfo::aac_lc(48_000, 2, vec![0x12, 0x10]);
+        let edit = crate::edit::TrackEdit {
+            delay: 24_000,
+            media_time: 1024,
+            duration: None,
+        };
+        let init = crate::cmaf::build_init_segment_audio_with_edit(&info, &edit);
+        let elst = init.windows(4).position(|w| w == b"elst").expect("elst") + 4;
+        let entries = parse_elst(&init[elst..]).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            (entries[0].media_time, entries[0].segment_duration),
+            (1024, 0)
+        );
+    }
+
+    #[test]
     fn written_edit_lists_read_back_through_the_parser() {
         let edts = crate::mux::build_edts(45_000, 1024, 900_000);
         assert_eq!((&edts[4..8], &edts[12..16]), (&b"edts"[..], &b"elst"[..]));

@@ -105,7 +105,7 @@ speaks its own format does not.**
 |---|:---:|---|
 | `rivet-codec` | yes | Its traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
-| `rivet-bitstream` | yes | A sample entry states the colour, as `ColorMetadata` |
+| `rivet-bitstream`, `rivet-cmaf` | yes | A sample entry states the colour, as `ColorMetadata` |
 | `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
 | `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
@@ -140,6 +140,7 @@ features.
 | `rivet-quality` | PSNR and SSIM between two pictures | `codec::quality` |
 | `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
 | `rivet-bitstream` | Coded streams as MP4 carries them: parameter sets, sync headers, sample entries, edit lists | `container::{aac_asc, ac3_sync, dts_sync, edit, language, mpeg_es, nal_mux, reorder, vpx}`, `container::AudioInfo` |
+| `rivet-cmaf` | Segments, HLS playlists, segmented WebVTT, where the files go | `container::{cmaf, hls, webvtt, output_fs, atomic}` |
 | `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
 
 ```mermaid
@@ -156,6 +157,9 @@ flowchart TD
     Q --> F
     K --> M["rivet-metadata"]
     K --> B["rivet-bitstream"]
+    K --> CM["rivet-cmaf"]
+    CM --> B
+    CM --> F
     B --> F
     CO --> CPU["rivet-cpu"]
     FI --> CPU
@@ -280,6 +284,7 @@ or there would be two copies.
 | How a picture is scored (PSNR, SSIM) | `crates/quality` |
 | How an audio codec is called, resampling | `crates/audio` |
 | A file format | `crates/container` |
+| Segments and playlists | `crates/cmaf` |
 | What an MP4 says of a codec, parameter sets | `crates/bitstream` |
 | Tags, EXIF, dates | `crates/metadata` |
 | What a hook is given or may answer | `crates/hooks` |

@@ -4,7 +4,7 @@
 //! Every file of an HLS package — each rendition's `init.mp4` and
 //! `seg-NNNNN.m4s`, a subtitle rendition's `seg-NNNNN.vtt`, the playlists
 //! (a live package's included), and the init rewrite
-//! [`crate::cmaf::settle_video_sample_entry`] makes — is written whole,
+//! [`crate::settle_video_sample_entry`] makes — is written whole,
 //! through an [`OutputFs`], and read back through the same one. The default,
 //! [`StdFs`], is the plain filesystem, each file appearing whole or not at
 //! all ([`crate::atomic`]), and changes nothing. A service that

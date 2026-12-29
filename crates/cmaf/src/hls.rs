@@ -32,7 +32,7 @@ use crate::output_fs::{OutputFs, StdFs};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::cmaf::CmafTrackManifest;
+use crate::CmafTrackManifest;
 use crate::webvtt::WebVttManifest;
 
 /// Description of one video rendition for the master playlist.
@@ -125,7 +125,7 @@ pub struct AudioVariantSpec {
 #[derive(Debug, Clone)]
 pub struct SubtitleVariantSpec {
     /// BCP-47 language tag for `LANGUAGE=` — `"en"`, `"de"`, `"und"`. See
-    /// [`crate::language::bcp47_tag`].
+    /// [`bitstream::language::bcp47_tag`].
     pub language: String,
     /// Human-readable `NAME=`. Must be unique within the group (RFC 8216
     /// §4.3.4.1); the caller disambiguates two tracks of one language.
@@ -568,7 +568,7 @@ fn escape_attr(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmaf::SegmentInfo;
+    use crate::SegmentInfo;
 
     fn synth_manifest(timescale: u32, durations_ticks: &[u64]) -> CmafTrackManifest {
         let segments: Vec<SegmentInfo> = durations_ticks

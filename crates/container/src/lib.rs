@@ -1,23 +1,18 @@
 // Box and track writers take the box's fields one by one, as the spec lays them out.
 #![allow(clippy::too_many_arguments)]
-pub mod atomic;
 pub mod avi;
-pub mod cmaf;
 pub mod demux;
 pub mod es;
-pub mod hls;
 pub mod mp3;
 pub mod mp4_sanitize;
 pub mod mux;
 pub mod ogg;
-pub mod output_fs;
 pub mod ps;
 pub mod raw_audio;
 pub mod sniff;
 pub mod streaming;
 pub mod ts;
 pub mod webm;
-pub mod webvtt;
 
 /// The coded audio and video a container carries; a crate of its own, at the
 /// paths its parts have always had.
@@ -25,6 +20,9 @@ pub(crate) use ::bitstream::annexb;
 pub use ::bitstream::{
     AudioInfo, aac_asc, ac3_sync, dts_sync, edit, language, mpeg_es, nal_mux, reorder, vpx,
 };
+/// Segments, playlists and segmented subtitles; a crate of its own, at the paths
+/// its parts have always had.
+pub use ::cmaf::{self, atomic, hls, output_fs, webvtt};
 /// Identifying metadata; a crate of its own, at the path it has always had.
 pub use ::metadata;
 pub use sniff::{ContainerKind, sniff_container};

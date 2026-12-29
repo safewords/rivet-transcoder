@@ -22,8 +22,8 @@
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 
-use crate::nal_mux::{NalMuxCodec, ParamSetLedger};
 use crate::output_fs::{OutputFs, StdFs};
+use bitstream::nal_mux::{NalMuxCodec, ParamSetLedger};
 
 /// Settle the video sample entry of the rendition whose init segment is at
 /// `init_path`, given its media segments in order.
@@ -278,7 +278,7 @@ impl<'a> Iterator for LengthPrefixed<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmaf::{CmafVideoMuxer, CmafVideoMuxerOptions};
+    use crate::{CmafVideoMuxer, CmafVideoMuxerOptions};
     use frame::{ColorMetadata, VideoCodec};
 
     fn au(nals: &[&[u8]]) -> Vec<u8> {

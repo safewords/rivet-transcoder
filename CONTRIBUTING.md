@@ -137,7 +137,7 @@ See [README → Building](README.md#building) and [`docs/`](docs/) for the full 
   feature set it lists. The quick subset is the lib suites:
   ```sh
   cargo test -p rivet-codec      --lib --features serde
-  cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio -p rivet-metadata -p rivet-hooks -p rivet-quality -p rivet-bitstream --lib
+  cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio -p rivet-metadata -p rivet-hooks -p rivet-quality -p rivet-bitstream -p rivet-cmaf --lib
   cargo test -p rivet-container  --lib
   cargo test -p rivet-transcoder --lib --features server,batch,ipc,thumbnail,image
   ```

@@ -1,6 +1,6 @@
 use frame::{ColorMetadata, VideoCodec};
 
-use crate::AudioInfo;
+use bitstream::AudioInfo;
 
 use super::*;
 
@@ -829,7 +829,7 @@ fn cmaf_audio_muxer_emits_init_and_segments_with_correct_durations() {
 
 #[test]
 fn cmaf_audio_muxer_places_its_edit_in_tfdt_and_the_init_elst() {
-    use crate::edit::TrackEdit;
+    use bitstream::edit::TrackEdit;
     let info = AudioInfo {
         codec: "aac".into(),
         sample_rate: 48000,
@@ -878,19 +878,17 @@ fn cmaf_audio_muxer_places_its_edit_in_tfdt_and_the_init_elst() {
     let tfdt = find_box(&traf[8..], *b"tfdt").expect("traf has tfdt");
     assert_eq!(read_be_u64(tfdt, 12), 24_000);
 
-    // init.mp4: moov > trak > edts > elst, one media edit from 1024 to the end,
-    // read back through the demuxer's own parser.
+    // init.mp4: moov > trak > edts > elst, one media edit from 1024 to the end.
+    // (rivet-container reads it back through the demuxer's own parser.)
     let init = std::fs::read(dir.path().join("init.mp4")).unwrap();
     let moov = find_box(&init, *b"moov").expect("moov");
     let trak = find_box(&moov[8..], *b"trak").expect("trak");
     let edts = find_box(&trak[8..], *b"edts").expect("the track carries an edit list");
     let elst = find_box(&edts[8..], *b"elst").expect("elst");
-    let entries = crate::demux::mp4::edit_list::parse_elst(&elst[8..]).unwrap();
-    assert_eq!(entries.len(), 1);
-    assert_eq!(
-        (entries[0].media_time, entries[0].segment_duration),
-        (1024, 0)
-    );
+    assert_eq!(elst[8], 0, "version 0: 32-bit fields");
+    assert_eq!(read_be_u32(elst, 12), 1, "one entry");
+    assert_eq!(read_be_u32(elst, 16), 0, "segment_duration: to the end");
+    assert_eq!(read_be_u32(elst, 20), 1024, "media_time");
 }
 
 #[test]

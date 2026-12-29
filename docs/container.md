@@ -48,13 +48,13 @@ container-crate companion — what each file does and *why*.
 | [`mux/`](../crates/container/src/mux/mod.rs) | The `Av1Mp4Muxer`: ISOBMFF box writers (`boxes.rs`, `video_track.rs`, `audio_track.rs`, `sample_table.rs`), faststart, audio interleave, co64/largesize auto-upgrade, Apple-compat `ftyp` brands, `colr`/`mdcv`/`clli` HDR atoms, `esds`/`mp4a`, Opus `dOps`, AC-3 `dac3` / E-AC-3 `dec3`, DTS `ddts`; FLAC / ALAC entries and the `.m4a` / native `.flac` writers (`lossless.rs`). |
 | [`nal_mux.rs`](../crates/bitstream/src/nal_mux.rs) | H.264 / H.265 sample writing: parameter sets in or out of band, and whether a stream's sets stay fixed (`parameter_sets_fixed`). |
 | [`reorder.rs`](../crates/bitstream/src/reorder.rs) | Composition offsets (`ctts` / `trun`) from presentation timestamps. |
-| [`cmaf/`](../crates/container/src/cmaf/mod.rs) | Fragmented-MP4 / CMAF segment writers (`moof`/`mfhd`/`tfhd`/`tfdt`/`trun`), init segments, the stateful `CmafVideoMuxer` / `CmafAudioMuxer`, and `settle_video_sample_entry`. |
-| [`hls.rs`](../crates/container/src/hls.rs) | HLS playlist generation: `master.m3u8` + per-variant media playlist + shared audio rendition group. |
-| [`webvtt.rs`](../crates/container/src/webvtt.rs) | Segmented WebVTT for HLS subtitle renditions. |
-| [`output_fs.rs`](../crates/container/src/output_fs.rs) | `OutputFs`: how the files of a CMAF / HLS package are stored. Every segment, init segment, WebVTT segment and playlist is written whole through one and read back through the same one (`with_output_fs` on the muxers, the `_with` forms of `write_hls_package`, the live playlist writers, `settle_video_sample_entry` and `write_webvtt_rendition`). The default, `StdFs`, is the filesystem by way of `atomic.rs`; a caller that must not leave a package readable on its disk supplies its own. |
+| [`cmaf/`](../crates/cmaf/src/lib.rs) | Fragmented-MP4 / CMAF segment writers (`moof`/`mfhd`/`tfhd`/`tfdt`/`trun`), init segments, the stateful `CmafVideoMuxer` / `CmafAudioMuxer`, and `settle_video_sample_entry`. |
+| [`hls.rs`](../crates/cmaf/src/hls.rs) | HLS playlist generation: `master.m3u8` + per-variant media playlist + shared audio rendition group. |
+| [`webvtt.rs`](../crates/cmaf/src/webvtt.rs) | Segmented WebVTT for HLS subtitle renditions. |
+| [`output_fs.rs`](../crates/cmaf/src/output_fs.rs) | `OutputFs`: how the files of a CMAF / HLS package are stored. Every segment, init segment, WebVTT segment and playlist is written whole through one and read back through the same one (`with_output_fs` on the muxers, the `_with` forms of `write_hls_package`, the live playlist writers, `settle_video_sample_entry` and `write_webvtt_rendition`). The default, `StdFs`, is the filesystem by way of `atomic.rs`; a caller that must not leave a package readable on its disk supplies its own. |
 | [`sample_entry/`](../crates/bitstream/src/sample_entry/mod.rs) | The sample entry of every codec and the configuration boxes inside it (`avcC`, `hvcC`, `av1C`, `esds`, `dac3`, `dec3`, `ddts`, `dfLa`, ...), the colour boxes; `boxes.rs` beside it is the box writer. |
 | [`audio_info.rs`](../crates/bitstream/src/audio_info.rs), [`subtitle.rs`](../crates/bitstream/src/subtitle.rs) | `AudioInfo`, what a muxer is told about a sound track; `SubtitleTrack`, text cues on a timeline. |
-| [`atomic.rs`](../crates/container/src/atomic.rs) | Output files that appear whole or not at all: a temporary file beside the target, renamed over it once complete. |
+| [`atomic.rs`](../crates/cmaf/src/atomic.rs) | Output files that appear whole or not at all: a temporary file beside the target, renamed over it once complete. |
 | [`aac_asc.rs`](../crates/bitstream/src/aac_asc.rs) | AAC `AudioSpecificConfig` parse + implicit→explicit HE-AAC signaling rewrite. |
 | [`ac3_sync.rs`](../crates/bitstream/src/ac3_sync.rs) | AC-3 / E-AC-3 sync-frame / BSI parse → `dac3` / `dec3` config fields. |
 | [`dts_sync.rs`](../crates/bitstream/src/dts_sync.rs) | DTS core frame header parse → the `ddts` body. |
@@ -902,34 +902,34 @@ drives it.
 
 ### Fragmented-MP4 / CMAF writers
 
-**What.** [`cmaf/`](../crates/container/src/cmaf/mod.rs) writes the ISO 14496-12
+**What.** [`cmaf/`](../crates/cmaf/src/lib.rs) writes the ISO 14496-12
 §8.8 movie-fragment boxes (`moof`/`mfhd`/`traf`/`tfhd`/`tfdt`/`trun`) plus the
 `mvex`/`mehd`/`trex` declarations that go in a CMAF init segment's `moov`. The
 stateful segmenters are
-[`CmafVideoMuxer`](../crates/container/src/cmaf/mod.rs#L283) and
-[`CmafAudioMuxer`](../crates/container/src/cmaf/mod.rs#L734); each emits an `init.mp4`
-plus `seg-NNNNN.m4s` files and a [`CmafTrackManifest`](../crates/container/src/cmaf/mod.rs#L180)
+[`CmafVideoMuxer`](../crates/cmaf/src/lib.rs#L283) and
+[`CmafAudioMuxer`](../crates/cmaf/src/lib.rs#L734); each emits an `init.mp4`
+plus `seg-NNNNN.m4s` files and a [`CmafTrackManifest`](../crates/cmaf/src/lib.rs#L180)
 describing them.
 
 **Why CMAF specifically.** CMAF (ISO 23000-19) constrains the general fragmented
 model — exactly one track per fragment, one track per init segment, a small
-mandatory box set ([`cmaf/mod.rs:6`](../crates/container/src/cmaf/mod.rs#L6)). That
+mandatory box set ([`cmaf/mod.rs:6`](../crates/cmaf/src/lib.rs#L6)). That
 constraint is what lets hls.js / Safari do clean ABR: the renditions are
 segment-aligned, so a player can switch bitrate at any segment boundary. Init
 segments declare the CMAF brand (`cmfc` video / `cmfa` audio) alongside `iso6` /
 `iso2` / `mp42` and, for video, the codec's brand (`av01` / `avc1` / `hvc1`), so
 non-CMAF tools can still demux the boxes
-([`cmaf/init.rs`](../crates/container/src/cmaf/init.rs)).
+([`cmaf/init.rs`](../crates/cmaf/src/init.rs)).
 
 **Decisions / gotchas.**
-- **`SampleFlags` packing** ([`cmaf/mod.rs:105`](../crates/container/src/cmaf/mod.rs#L105))
+- **`SampleFlags` packing** ([`cmaf/mod.rs:105`](../crates/cmaf/src/lib.rs#L105))
   encodes per-sample sync/dependency bits per §8.8.3.1: a sync sample is
   `depends_on=2, non_sync=0`; a non-key sample is `depends_on=1, non_sync=1`. A
   helper packs the u32 so callers don't compose it by hand — getting it wrong
   makes a player treat every frame as a keyframe or vice-versa.
 - The split into a **box-primitive layer** + higher-level segment composers
   exists so each box's byte layout can be unit-tested against the spec without
-  driving a full encode ([`cmaf/mod.rs:10`](../crates/container/src/cmaf/mod.rs#L10)); the
+  driving a full encode ([`cmaf/mod.rs:10`](../crates/cmaf/src/lib.rs#L10)); the
   fragment boxes are in `cmaf/fragment.rs`, the init segment's in `cmaf/init.rs`.
 - **B pictures.** The `trun` becomes version 1 with the signed
   `sample_composition_time_offset` column exactly when a segment holds a
@@ -941,21 +941,21 @@ non-CMAF tools can still demux the boxes
   before the IDR was coded after it (open GOP, or a reorder leaking across the
   boundary), and `flush_segment` refuses to write it.
 - **Multi-GPU helper support.**
-  [`CmafVideoMuxerOptions`](../crates/container/src/cmaf/mod.rs#L239) lets a helper
+  [`CmafVideoMuxerOptions`](../crates/cmaf/src/lib.rs#L239) lets a helper
   muxer start at a non-1 `first_segment_index` with the matching
   `first_segment_base_decode_time`, and skip writing `init.mp4`
   (`write_init_segment=false`), so segments produced on *different GPUs* for the
   same rung have byte-identical `tfdt` and filenames to a single-encoder run
-  ([`cmaf/mod.rs:239`](../crates/container/src/cmaf/mod.rs#L239)). This is what makes the
+  ([`cmaf/mod.rs:239`](../crates/cmaf/src/lib.rs#L239)). This is what makes the
   reactive lease engine's cross-vendor helper dispatch safe at the container
   layer.
 - The first AV1 packet's OBU stream MUST contain a sequence header; the muxer
   extracts it for `av1C` in the init segment, written lazily on first
-  `flush_segment` ([`cmaf/mod.rs:272`](../crates/container/src/cmaf/mod.rs#L272)).
+  `flush_segment` ([`cmaf/mod.rs:272`](../crates/cmaf/src/lib.rs#L272)).
 - **H.264 / H.265 sample entry.** The init segment is written as `avc1` /
   `hvc1` with the sets seen so far in `avcC` / `hvcC`, and every segment keeps
   identical copies in band too. Once a rendition's segments are all written,
-  [`settle_video_sample_entry`](../crates/container/src/cmaf/settle.rs#L34)
+  [`settle_video_sample_entry`](../crates/cmaf/src/settle.rs#L34)
   reads their in-band sets against the config box and rewrites the entry, in
   place, as `avc3` / `hev1` only when a segment carries a set the box does not
   (segments from encoders that disagree, e.g. multi-GPU helpers); HLS reads
@@ -964,15 +964,15 @@ non-CMAF tools can still demux the boxes
 
 ### HLS playlists
 
-**What.** [`write_hls_package`](../crates/container/src/hls.rs#L167) emits a
+**What.** [`write_hls_package`](../crates/cmaf/src/hls.rs#L167) emits a
 `master.m3u8` (one `#EXT-X-STREAM-INF` per video rendition + one
 `#EXT-X-MEDIA:TYPE=AUDIO` rendition-group entry), a per-rendition
 `playlist.m3u8` (with `#EXT-X-MAP` → `init.mp4` and `#EXTINF` → `seg-*.m4s`), and
 the shared `audio.m3u8`. Targets HLS protocol version 7 — the minimum that
 supports `EXT-X-MAP` (fMP4 init) and `EXT-X-INDEPENDENT-SEGMENTS`
-([`hls.rs:19`](../crates/container/src/hls.rs#L19)). Text subtitles add a
+([`hls.rs:19`](../crates/cmaf/src/hls.rs#L19)). Text subtitles add a
 `SUBTITLES` group of segmented WebVTT renditions
-([`webvtt.rs`](../crates/container/src/webvtt.rs)).
+([`webvtt.rs`](../crates/cmaf/src/webvtt.rs)).
 
 **Why a shared audio rendition group.** Separating audio into its own rendition
 group lets video variants switch bitrate *without re-downloading audio* — the ABR
@@ -984,15 +984,15 @@ in every variant's `CODECS`. The audio codec string comes from the track
 `mp4a.40.{AOT}` from the AAC config (`.2` LC, `.5` HE-AAC, `.29` HE-AAC v2),
 `opus`, `ac-3`, `ec-3`, `dtsc`, and `fLaC` / `alac` for lossless audio (the
 HLS authoring specification's values). The video variants are described by
-[`VideoVariantSpec`](../crates/container/src/hls.rs#L38).
+[`VideoVariantSpec`](../crates/cmaf/src/hls.rs#L38).
 
 **Gotcha — codec strings are load-bearing.** The `CODECS=` attribute MUST be
 parsed from the *actual encoded bitstream* (via
 `codec::codec_strings::av1_codec_string`), not composed from config — "a wrong
 string causes hls.js / Safari to silently skip the variant"
-([`hls.rs:21`](../crates/container/src/hls.rs#L21)). `VIDEO-RANGE` is `PQ`/`HLG`
+([`hls.rs:21`](../crates/cmaf/src/hls.rs#L21)). `VIDEO-RANGE` is `PQ`/`HLG`
 for HDR and omitted (not `=SDR`) for SDR, per HLS authoring guidance
-([`hls.rs:77`](../crates/container/src/hls.rs#L77)).
+([`hls.rs:77`](../crates/cmaf/src/hls.rs#L77)).
 
 **Gotcha — `ffmpeg -i master.m3u8` on a ladder prints `Invalid NAL unit size`.**
 Reading a master playlist with two or more video variants, ffmpeg (8.1.1)

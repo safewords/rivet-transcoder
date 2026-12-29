@@ -8,9 +8,9 @@
 
 use frame::ColorMetadata;
 
-use crate::AudioInfo;
-use crate::edit::TrackEdit;
+use bitstream::AudioInfo;
 use bitstream::boxes::{BoxBuilder, build_edts, write_unity_matrix};
+use bitstream::edit::TrackEdit;
 use bitstream::sample_entry::{build_audio_stsd, build_av01};
 
 use super::{SampleFlags, brand};
@@ -171,7 +171,7 @@ pub fn build_init_segment_video_with_entry(
 ///
 /// `audio_info` carries codec / `sample_rate` / channels / `asc_bytes` (or
 /// `codec_private` for Opus / AC-3 / E-AC-3). Same struct the existing
-/// non-fragmented muxer's `with_audio` accepts — see `crate::AudioInfo`.
+/// non-fragmented muxer's `with_audio` accepts — see `bitstream::AudioInfo`.
 #[must_use]
 pub fn build_init_segment_audio(audio_info: &AudioInfo) -> Vec<u8> {
     build_init_segment_audio_with_edit(audio_info, &TrackEdit::default())
