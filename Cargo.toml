@@ -102,18 +102,17 @@ container = { path = "crates/container", version = "0.2.0", package = "rivet-con
 # codegen unit, abort on panic (drops unwind tables). `strip =
 # "debuginfo"` keeps symbol names so production panics resolve to
 # function names.
+# Quick to rebuild: no link-time optimisation, and as many codegen units as
+# there is work for. The binary that ships is built with
+# CARGO_PROFILE_RELEASE_LTO=fat and CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1,
+# which CI sets (`gpu-build` in .github/workflows/ci.yml). Measure speed with
+# those, never with a plain release build.
 [profile.release]
-lto = "fat"
-codegen-units = 1
+lto = false
+codegen-units = 256
 panic = "abort"
 strip = "debuginfo"
 opt-level = 3
-
-# Faster iteration build: release-class binary without the fat-LTO cost.
-[profile.release-fast]
-inherits = "release"
-lto = "thin"
-codegen-units = 16
 
 # rivet-tiff names rivet-png by its repository (it inflates and deflates with
 # rpng's codec); this makes that the submodule here, so one copy is built.

@@ -1048,6 +1048,11 @@ cargo build --release --features qsv
 cargo build --release --features av1-sw-fallback
 ```
 
+A release build here is quick to make, not the fastest to run: it has no
+link-time optimisation. For the binary you deploy or measure, use `make dist`,
+or set `CARGO_PROFILE_RELEASE_LTO=fat` and
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, as CI does.
+
 ### Optional features
 
 | Feature     | Adds |

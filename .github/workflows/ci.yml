@@ -137,6 +137,11 @@ jobs:
       - name: Compile cache
         run: if command -v ci-cache-setup >/dev/null; then ci-cache-setup; else echo "no compile cache on this runner"; fi
       - name: Build the CLI, the tools and the hardware tests with QSV
+        # As the binary that ships: Cargo.toml's release profile is the quick
+        # one for local work.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: fat
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
         run: |
           cargo build --release -p rivet-transcoder --features qsv --locked \
             --bin rivet --example synth_clip --example check_decode
@@ -144,6 +149,7 @@ jobs:
             -p rivet-transcoder --test cbr_rates > tests.json
           cargo test --release --features qsv --locked --no-run --message-format=json \
             -p rivet-codec --test qsv_vp9_encode --test hw_vpx_decode >> tests.json
+          .github/ci/linked-with-mold.sh target/release/rivet
           mkdir -p dist/tests
           cp target/release/rivet target/release/examples/synth_clip target/release/examples/check_decode dist/
           python3 - <<'PY'
