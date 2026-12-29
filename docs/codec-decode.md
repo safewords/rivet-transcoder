@@ -613,10 +613,22 @@ QSV refuses: 4:2:2 H.264, for one.
 - Division is asked to be exact, which OpenCL's is not by default: an encoder's
   decisions rest on it.
 
-**It has not run on an Intel card.** What has been checked: the SPIR-V, turned
-back into C and run on a CPU, passes the codec crates' own tests of the kernels
-and changes the same memory as they do, launch by launch; and CI runs the decoders
-and encoders through `ocl.rs` on Intel's OpenCL for CPUs. On a card:
+**What has been checked.** The Intel job of CI (`gpu-codec`) runs the decoders
+and encoders of all three codecs on an Arc A310's general cores, inside
+`cbr_rates`, and compares every decoded picture with the
+software decoders' and every packet with what the same kernels write on a CPU. Every
+pull request runs them on Intel's OpenCL for CPUs. The SPIR-V, turned back into C
+and run on a CPU, passes the codec crates' own tests of the kernels and changes
+the same memory as they do, launch by launch.
+
+**Speed on that A310.** Encoding 24 frames of 1920x1080, with the encoder already
+made (its kernels' compiling is not counted): H.264 1.0 s (software 4.2 s), H.265 1.6 s (11.2 s), AV1 4.9 s
+(11.6 s). Decoding 12 frames of 640x368 it was slower than the software in every
+case (H.264 160 to 180 frames a second against 640 to 1000, AV1 50 to 85 against
+120 to 155): too short a clip to say what a long one does, but no reason to turn
+decoding on for speed.
+
+On a card:
 
 ```bash
 RIVET_COMPUTE=opencl RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features qsv \

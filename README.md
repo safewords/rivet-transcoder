@@ -701,7 +701,7 @@ FFmpeg](#no-ffmpeg).
   [codec-decode.md](docs/codec-decode.md#amd-cards).
 - **General cores of Intel cards, `qsv`, `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`**
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
-  default and **not yet run on an Intel card**. See
+  default. Checked on an Arc A310. See
   [codec-decode.md](docs/codec-decode.md#intel-cards).
 - **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /

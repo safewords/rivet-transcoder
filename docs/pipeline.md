@@ -291,7 +291,8 @@ flowchart LR
   writes on an Arc: the same levels, and no B pictures for H.264 and H.265
   unless the rung names some. An Arc's decoder returns the pictures of a chunk
   with a B pyramid in the wrong order when the chunk before had none. So a rung
-  takes the chunks of both, whichever comes first (`tests/cbr_rates.rs`). The software encoders keep their own levels.
+  takes the chunks of both, whichever comes first (`tests/cbr_rates.rs`). The
+  software encoders keep their own levels.
 
 Each unit of work is one chunk of one rung. For HLS the worker encodes its K
 frames and writes one CMAF segment (a fresh `CmafVideoMuxer` per segment,
