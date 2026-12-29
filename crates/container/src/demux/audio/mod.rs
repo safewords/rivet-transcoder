@@ -24,10 +24,9 @@ use aac::{
 use ac3::{extract_mp4_ac3_dac3_body, extract_mp4_audio_config_body, extract_mp4_eac3_dec3_body};
 use opus::{dops_to_opus_head, extract_mp4_opus_dops_body};
 
-// Preserve pub(super) visibility for the two decoder helpers so the original
-// `super::audio::ac3_sample_rate_channels_from_dac3` / `..._eac3_...` call
-// paths from demux siblings remain valid.
-pub(crate) use ac3::{ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channels_from_dec3};
+use bitstream::sample_entry::{
+    ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channels_from_dec3,
+};
 
 // ─── MP4 / MOV audio extraction ──────────────────────────────────────────────
 
@@ -669,7 +668,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
         Opus,
         Ac3,
         Eac3,
-        /// Decode-only: no MP4 passthrough form, but `codec::audio` can decode
+        /// Decode-only: no MP4 passthrough form, but `audio` can decode
         /// it, so the job layer re-encodes it to Opus.
         Vorbis,
         Mp3,
@@ -700,7 +699,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
             "A_OPUS" => MkvAudioKind::Opus,
             "A_AC3" | "A_AC3/BSID9" | "A_AC3/BSID10" => MkvAudioKind::Ac3,
             "A_EAC3" => MkvAudioKind::Eac3,
-            // Vorbis and MP3 have no MP4 passthrough form, but `codec::audio`
+            // Vorbis and MP3 have no MP4 passthrough form, but `audio`
             // decodes both — so surface them and let the job layer re-encode to
             // Opus. Dropping them here would strand that decode path (and any
             // `--audio-filter`) as unreachable code for Matroska sources.
@@ -976,7 +975,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
             }
             // Decode-only: carried verbatim for `prepare_audio` to decode and
             // re-encode. `codec_private` holds the Vorbis setup headers, which
-            // `codec::audio::create_decoder` needs as `extra_data`.
+            // `audio::create_decoder` needs as `extra_data`.
             // The packets' exact durations follow from their block sizes, which
             // the block timestamps only round to the millisecond.
             MkvAudioKind::Vorbis => AudioTrack {

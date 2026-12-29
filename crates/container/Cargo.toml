@@ -1,43 +1,67 @@
 [package]
 name = "rivet-container"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.99"
 license-file = "LICENSE.md"
 readme = "README.md"
-repository.workspace = true
-authors.workspace = true
-description = "Clean-room container demux (MP4/MKV/TS/AVI) and mux (AV1 MP4, CMAF, HLS) for the rivet transcoder, no FFmpeg. Imported as `container`."
+repository = "https://github.com/safewords/rivet-container"
+documentation = "https://docs.rs/rivet-container"
+authors = ["Ely Erin Fox"]
+description = "Media files, read and written: MP4, Matroska/WebM, MPEG-TS, AVI and bare audio in; MP4, WebM, CMAF and HLS out. Written from the specifications. Imported as `container`."
+keywords = ["mp4", "matroska", "webm", "demux", "mux"]
+categories = ["multimedia::video", "multimedia::audio"]
+exclude = [".github/"]
 
 [lib]
 name = "container"
 
 [dependencies]
-anyhow.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-bytes.workspace = true
-mp4.workspace = true
-matroska-demuxer.workspace = true
-tempfile.workspace = true
-frame.workspace = true
+anyhow = "1"
+tracing = "0.1"
+bytes = "1"
+mp4 = "0.14"
+matroska-demuxer = "0.7"
+tempfile = "3"
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
+# The coded streams a container carries, and their sample descriptions.
+bitstream = { git = "https://github.com/safewords/rivet-bitstream", branch = "develop", version = "0.1.0", package = "rivet-bitstream" }
+# Segments, playlists and segmented subtitles; re-exported.
+cmaf = { git = "https://github.com/safewords/rivet-cmaf", branch = "develop", version = "0.1.0", package = "rivet-cmaf" }
 # Tags, EXIF and dates, read and written; re-exported as `metadata`.
-metadata.workspace = true
+metadata = { git = "https://github.com/safewords/rivet-metadata", branch = "develop", version = "0.1.0", package = "rivet-metadata" }
 # The H.264 / HEVC SPS parsers, for the VUI colour description when an MP4
 # carries no `colr` box.
-h26x.workspace = true
+h26x = { git = "https://github.com/safewords/rivet-h26x-codecs", branch = "develop", version = "0.2.0", package = "rivet-h26x" }
 # The Vorbis headers and Ogg pages (this workspace's own `crates/vorbis`): a
 # Vorbis packet's duration follows from the block sizes its setup header
 # declares, and the Ogg reader and writer frame Vorbis and Opus files.
-vorbis.workspace = true
+vorbis = { git = "https://github.com/safewords/rivet-vorbis", branch = "develop", version = "0.1.0", package = "rivet-vorbis" }
 
 [dev-dependencies]
-# Only the tests reach for a decoder; the library itself needs nothing from
-# rivet-codec any more, which is what lets it build for wasm32.
-codec.workspace = true
-# H.263 baseline pictures (the MPEG-4 encoder's short video header) for the
-# 3GP `s263` fixture, written in the test.
-mpeg4.workspace = true
+# Tests make their files with rivet's audio encoders and decode them again.
+audio = { git = "https://github.com/safewords/rivet-audio", branch = "develop", version = "0.1.0", package = "rivet-audio" }
 
-[lints]
-workspace = true
+[lints.rust]
+# Gates `tests/streaming_equality.rs`: `RUSTFLAGS="--cfg streaming_api_landed"`.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(streaming_api_landed)'] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A codec narrows, wraps and changes sign on purpose, thousands of times, at
+# widths its specification gives; the tests compare the results bit for bit.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# The names, the tables and the length of a process are the specification's,
+# and are checked against it by eye.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+# The small steps of the inner loops are to be compiled into each of their
+# callers, which are built once for every instruction set.
+inline_always = "allow"
+# A closure is shorter to read than the full path of the method it calls.
+redundant_closure_for_method_calls = "allow"

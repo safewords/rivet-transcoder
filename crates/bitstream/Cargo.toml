@@ -1,0 +1,44 @@
+[package]
+name = "rivet-bitstream"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license-file = "LICENSE.md"
+readme = "README.md"
+repository = "https://github.com/safewords/rivet-bitstream"
+documentation = "https://docs.rs/rivet-bitstream"
+authors = ["Ely Erin Fox"]
+description = "Coded audio and video as MP4 and its relatives carry it: parameter sets, sync headers, sample descriptions, edit lists and frame order. Knows no file format. Imported as `bitstream`."
+keywords = ["video", "h264", "aac", "isobmff", "bitstream"]
+categories = ["multimedia::video", "multimedia::audio", "parser-implementations"]
+exclude = [".github/"]
+
+[lib]
+name = "bitstream"
+
+[dependencies]
+# The codec names and the colour types a sample description states.
+frame = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A codec narrows, wraps and changes sign on purpose, thousands of times, at
+# widths its specification gives; the tests compare the results bit for bit.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# The names, the tables and the length of a process are the specification's,
+# and are checked against it by eye.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+# The small steps of the inner loops are to be compiled into each of their
+# callers, which are built once for every instruction set.
+inline_always = "allow"
+# A closure is shorter to read than the full path of the method it calls.
+redundant_closure_for_method_calls = "allow"

@@ -7,8 +7,8 @@
 //! the mappings and the RIFF/AVI layout, carrying packets rivet's own
 //! encoders made.
 
+use audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use bytes::Bytes;
-use codec::audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use container::streaming::demux_audio;
 
 const PMT_PID: u16 = 0x100;

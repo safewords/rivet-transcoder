@@ -6,8 +6,8 @@
 //! rivet's own encoders made, then sniffed, read by `demux_audio` and
 //! decoded.
 
+use audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use bytes::Bytes;
-use codec::audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use container::sniff::{ContainerKind, sniff_container};
 use container::streaming::demux_audio;
 

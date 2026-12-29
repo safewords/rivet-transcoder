@@ -59,8 +59,6 @@ of the crates that live here, under each feature set below. No `--lib`, no
 it exists.
 
 ```sh
-cargo test --no-fail-fast -p rivet-container
-
 cargo test --no-fail-fast -p rivet-codec
 cargo test --no-fail-fast -p rivet-codec --features serde
 cargo test --no-fail-fast -p rivet-codec --features h26x-fallback

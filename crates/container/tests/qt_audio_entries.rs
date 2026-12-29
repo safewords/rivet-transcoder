@@ -185,7 +185,7 @@ fn decode(track: &container::demux::AudioTrack) -> Vec<f32> {
         Some(track.codec_private.as_slice())
     };
     let mut dec =
-        codec::audio::create_decoder(&track.codec, extra, track.sample_rate, track.channels as u8)
+        audio::create_decoder(&track.codec, extra, track.sample_rate, track.channels as u8)
             .expect("decoder");
     let mut out = Vec::new();
     for p in &track.samples {
@@ -322,7 +322,7 @@ fn every_quicktime_pcm_encoding_reads_and_decodes_exactly() {
 /// `wave` (`frma`, then the `alac` atom), as `QuickTime` writes it.
 #[test]
 fn alac_with_its_cookie_in_a_wave_atom_reads_and_decodes_bit_exact() {
-    use codec::audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_encoder};
+    use audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_encoder};
     const FRAMES: usize = 10_000;
     let ints = signal(FRAMES, 24);
     let pcm: Vec<f32> = ints

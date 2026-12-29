@@ -83,7 +83,7 @@ fn mkv(
 
 fn decode(track: &container::demux::AudioTrack) -> Vec<f32> {
     let mut dec =
-        codec::audio::create_decoder(&track.codec, None, track.sample_rate, track.channels as u8)
+        audio::create_decoder(&track.codec, None, track.sample_rate, track.channels as u8)
             .expect("decoder");
     let mut out = Vec::new();
     for p in &track.samples {

@@ -332,7 +332,9 @@ pub(super) fn read_audio(
                 Ok(crate::ac3_sync::SyncInfo::Ac3(s)) => {
                     codec_private = crate::mux::dac3_body_from_sync(&s).to_vec();
                     (sample_rate, channels) =
-                        crate::demux::audio::ac3_sample_rate_channels_from_dac3(&codec_private)?;
+                        bitstream::sample_entry::ac3_sample_rate_channels_from_dac3(
+                            &codec_private,
+                        )?;
                 }
                 Ok(crate::ac3_sync::SyncInfo::Eac3(_)) => {
                     let Some(config) = crate::mux::eac3_config_from_access_unit(first) else {

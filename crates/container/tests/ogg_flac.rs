@@ -5,9 +5,9 @@
 //! header packet, then one frame per packet — read by `demux_audio` and
 //! decoded bit for bit.
 
+use audio::encode::flac::FlacLevel;
+use audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use bytes::Bytes;
-use codec::audio::encode::flac::FlacLevel;
-use codec::audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_decoder, create_encoder};
 use container::streaming::demux_audio;
 use vorbis::ogg::PacketWriter;
 

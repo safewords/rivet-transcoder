@@ -90,7 +90,7 @@ flowchart TD
     end
     subgraph container["container — bytes on disk"]
         DMX["demux (MP4/MKV/TS/AVI, streaming; bare MP3/FLAC, Ogg audio)"]
-        MUX["mux (MP4 · WebM · CMAF · HLS · .mp3 / .flac / .ogg)"]
+        MUX["mux (MP4 · WebM · .mp3 / .flac / .ogg)"]
     end
     rivet --> hooks
     hooks --> audio
@@ -101,6 +101,10 @@ flowchart TD
     filter --> cpu
     audio --> cpu
     container --> metadata
+    container --> bitstream
+    container --> cmaf
+    cmaf --> bitstream
+    bitstream --> frame
     codec --> frame
     codec --> h26x
     audio --> aac
@@ -130,6 +134,8 @@ flowchart TD
     color["color — scaling, colour conversion, tone mapping"]
     filter["filter — video filters, denoisers"]
     audio["audio — one interface over the audio codecs, resampling, remixing"]
+    bitstream["bitstream — parameter sets, sync headers, sample entries, edit lists"]
+    cmaf["cmaf — CMAF segments, HLS playlists, segmented WebVTT"]
     metadata["metadata — source metadata read, kept subset written"]
     hooks["hooks — what a user plugs into a job"]
     h26x["h26x (submodule) — H.264/H.265 codecs"]

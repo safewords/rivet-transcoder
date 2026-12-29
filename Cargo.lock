@@ -2322,8 +2322,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-bitstream"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-frame",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-bmp"
 version = "0.1.0"
+
+[[package]]
+name = "rivet-cmaf"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-bitstream",
+ "rivet-frame",
+ "tempfile",
+ "tracing",
+]
 
 [[package]]
 name = "rivet-codec"
@@ -2354,6 +2375,7 @@ dependencies = [
  "rivet-opencl",
  "rivet-prores",
  "rivet-qsv",
+ "rivet-quality",
  "rivet-vp8",
  "rivet-vp9",
  "tracing",
@@ -2380,14 +2402,14 @@ dependencies = [
  "bytes",
  "matroska-demuxer",
  "mp4",
- "rivet-codec",
+ "rivet-audio",
+ "rivet-bitstream",
+ "rivet-cmaf",
  "rivet-frame",
  "rivet-h26x",
  "rivet-metadata",
- "rivet-mpeg4",
  "rivet-vorbis",
  "tempfile",
- "thiserror 2.0.18",
  "tracing",
 ]
 
@@ -2613,6 +2635,14 @@ dependencies = [
  "rivet-gpu",
  "rivet-vp9",
  "tracing",
+]
+
+[[package]]
+name = "rivet-quality"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "rivet-frame",
 ]
 
 [[package]]

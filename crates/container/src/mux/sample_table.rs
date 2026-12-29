@@ -1,5 +1,5 @@
-use super::boxes::BoxBuilder;
 use crate::AudioInfo;
+use bitstream::boxes::BoxBuilder;
 
 /// Audio build plan shared between sizing passes and the final moov emit.
 /// Holds the post-flush AAC metadata plus the derived chunking policy.

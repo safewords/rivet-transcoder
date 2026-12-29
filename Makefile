@@ -114,7 +114,7 @@ check: lint test ## lint and the unit tests: the gate before a pull request.
 
 doc: ## Build the API docs (every hardware-free feature).
 	$(CARGO) doc --no-deps -p rivet-transcoder -p rivet-codec -p rivet-container \
-		-p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio -p rivet-metadata -p rivet-hooks \
+		-p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio -p rivet-metadata -p rivet-hooks -p rivet-quality -p rivet-bitstream -p rivet-cmaf \
 		-p rivet-frame -p rivet-ndi --features rivet-transcoder/ndi,rivet-transcoder/image
 
 # ── Clean ─────────────────────────────────────────────────────────────

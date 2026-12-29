@@ -18,12 +18,6 @@ pub(super) fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-/// Count every occurrence of a 4-byte tag (used where the tag may appear
-/// inside payload bytes as well as in box headers).
-pub(super) fn count_fourcc_occurrences(data: &[u8], tag: [u8; 4]) -> usize {
-    data.windows(4).filter(|w| *w == tag).count()
-}
-
 // ---- shared fixture -------------------------------------------------------
 
 /// HDR10-canonical mastering display values: BT.2020 primaries +

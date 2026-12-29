@@ -30,32 +30,34 @@ container-crate companion — what each file does and *why*.
 
 | File | Purpose |
 |------|---------|
-| [`lib.rs`](../crates/container/src/lib.rs) | Crate root + the shared `AudioInfo` mux-input type and `MkvColorInfo` / `MkvMasteringMetadata` extended-metadata carriers. |
+| [`lib.rs`](../crates/container/src/lib.rs) | Crate root: re-exports, and the `MkvColorInfo` / `MkvMasteringMetadata` extended-metadata carriers. |
 | [`sniff.rs`](../crates/container/src/sniff.rs) | `sniff_container` → `ContainerKind` (ISOBMFF, Matroska, AVI, WAVE, MPEG-TS, Ogg, MPEG-PS, bare ADTS / AC-3 / DTS, native FLAC, bare MP3, and the raw video elementary streams: Annex-B H.264 / HEVC, IVF, AV1 OBU, MPEG-1/2 video): the one magic-byte detector every dispatch reads; `is_audio_only` names the families `demux_audio` alone reads. |
 | [`raw_audio.rs`](../crates/container/src/raw_audio.rs) | Audio inputs with no container of their own: RIFF / RF64 / BW64 WAVE, and bare ADTS AAC, AC-3 / E-AC-3 and DTS streams, read for their audio alone. |
 | [`es/`](../crates/container/src/es/mod.rs) | Raw video elementary streams as inputs: Annex-B H.264 / HEVC (`annexb.rs`), IVF with VP8 / VP9 / AV1 (`ivf.rs`), AV1 OBU streams in the §5 and Annex B formats (`obu.rs`), MPEG-1/2 video (`mpegv.rs`) — indexed whole, one sample per picture, the frame rate the stream states or 25 fps. See [Raw elementary streams](#raw-elementary-streams). |
 | [`ps.rs`](../crates/container/src/ps.rs) | MPEG program stream demux (`.mpg` / `.vob`): MPEG-1 system and MPEG-2 program streams, the first video (MPEG-1 / MPEG-2) and the first MPEG audio or DVD AC-3 sub-stream. |
 | [`webm.rs`](../crates/container/src/webm.rs) | The WebM muxer: VP8 / VP9 with Opus or Vorbis audio, one Matroska file built in memory (SeekHead, Info, Tracks, a Cluster per key frame, Cues). |
 | [`ogg.rs`](../crates/container/src/ogg.rs) | Ogg Opus (RFC 7845) and Ogg Vorbis files, read and written for audio-only output and input: the codec mappings over rivet-vorbis's RFC 3533 page reader and writer, granule positions as the presentation edit. |
-| [`vpx.rs`](../crates/container/src/vpx.rs) | VP8 / VP9 frame headers, the `vpcC` record, the VP9 level, the `vp09.…` codecs string. |
-| [`mpeg_es.rs`](../crates/container/src/mpeg_es.rs) | MPEG-1/2 and MPEG-4 Part 2 elementary streams: start codes, configuration headers, one access unit per picture. |
+| [`vpx.rs`](../crates/bitstream/src/vpx.rs) | VP8 / VP9 frame headers, the `vpcC` record, the VP9 level, the `vp09.…` codecs string. |
+| [`mpeg_es.rs`](../crates/bitstream/src/mpeg_es.rs) | MPEG-1/2 and MPEG-4 Part 2 elementary streams: start codes, configuration headers, one access unit per picture. |
 | [`streaming.rs`](../crates/container/src/streaming.rs) | The `StreamingDemuxer` trait + `demux_streaming` dispatch — one sample at a time, bounded peak RSS — and `demux_audio`, the audio of any input with or without video. |
 | [`demux/`](../crates/container/src/demux/mod.rs) | The MP4/MOV (`mp4/`) and MKV/WebM (`mkv/`) demuxers, materialize-all and streaming; audio extraction for every container (`audio/`); colour and HDR metadata (`hdr.rs`); sample aspect ratio (`aspect.rs`); text subtitles. |
 | [`ts/`](../crates/container/src/ts/mod.rs) | MPEG-TS demux: PAT/PMT walk, PES reassembly, multi-program, AAC / MPEG audio / AC-3 / E-AC-3 audio, encrypted-stream guard, dimension + frame-rate recovery from the elementary stream, the program clock and discontinuities. |
 | [`avi/`](../crates/container/src/avi/mod.rs) | AVI/RIFF demux + OpenDML 1.0 super-index for >1 GiB files, dropped-frame pacing, the first audio stream. |
-| [`annexb.rs`](../crates/container/src/annexb.rs) | AVCC/HVCC length-prefixed → Annex-B conversion + the `ParamSetTracker` that prepends SPS/PPS/VPS at the right sample. |
-| [`edit.rs`](../crates/container/src/edit.rs) | Presentation edits: `VideoPresentation`, `AudioEdit`, `AudioGap`, the per-codec `AudioPreroll` and the audio packet cut. |
+| [`annexb.rs`](../crates/bitstream/src/annexb.rs) | AVCC/HVCC length-prefixed → Annex-B conversion + the `ParamSetTracker` that prepends SPS/PPS/VPS at the right sample. |
+| [`edit.rs`](../crates/bitstream/src/edit.rs) | Presentation edits: `VideoPresentation`, `AudioEdit`, `AudioGap`, the per-codec `AudioPreroll` and the audio packet cut. |
 | [`mux/`](../crates/container/src/mux/mod.rs) | The `Av1Mp4Muxer`: ISOBMFF box writers (`boxes.rs`, `video_track.rs`, `audio_track.rs`, `sample_table.rs`), faststart, audio interleave, co64/largesize auto-upgrade, Apple-compat `ftyp` brands, `colr`/`mdcv`/`clli` HDR atoms, `esds`/`mp4a`, Opus `dOps`, AC-3 `dac3` / E-AC-3 `dec3`, DTS `ddts`; FLAC / ALAC entries and the `.m4a` / native `.flac` writers (`lossless.rs`). |
-| [`nal_mux.rs`](../crates/container/src/nal_mux.rs) | H.264 / H.265 sample writing: parameter sets in or out of band, and whether a stream's sets stay fixed (`parameter_sets_fixed`). |
-| [`reorder.rs`](../crates/container/src/reorder.rs) | Composition offsets (`ctts` / `trun`) from presentation timestamps. |
-| [`cmaf/`](../crates/container/src/cmaf/mod.rs) | Fragmented-MP4 / CMAF segment writers (`moof`/`mfhd`/`tfhd`/`tfdt`/`trun`), init segments, the stateful `CmafVideoMuxer` / `CmafAudioMuxer`, and `settle_video_sample_entry`. |
-| [`hls.rs`](../crates/container/src/hls.rs) | HLS playlist generation: `master.m3u8` + per-variant media playlist + shared audio rendition group. |
-| [`webvtt.rs`](../crates/container/src/webvtt.rs) | Segmented WebVTT for HLS subtitle renditions. |
-| [`output_fs.rs`](../crates/container/src/output_fs.rs) | `OutputFs`: how the files of a CMAF / HLS package are stored. Every segment, init segment, WebVTT segment and playlist is written whole through one and read back through the same one (`with_output_fs` on the muxers, the `_with` forms of `write_hls_package`, the live playlist writers, `settle_video_sample_entry` and `write_webvtt_rendition`). The default, `StdFs`, is the filesystem by way of `atomic.rs`; a caller that must not leave a package readable on its disk supplies its own. |
-| [`atomic.rs`](../crates/container/src/atomic.rs) | Output files that appear whole or not at all: a temporary file beside the target, renamed over it once complete. |
-| [`aac_asc.rs`](../crates/container/src/aac_asc.rs) | AAC `AudioSpecificConfig` parse + implicit→explicit HE-AAC signaling rewrite. |
-| [`ac3_sync.rs`](../crates/container/src/ac3_sync.rs) | AC-3 / E-AC-3 sync-frame / BSI parse → `dac3` / `dec3` config fields. |
-| [`dts_sync.rs`](../crates/container/src/dts_sync.rs) | DTS core frame header parse → the `ddts` body. |
+| [`nal_mux.rs`](../crates/bitstream/src/nal_mux.rs) | H.264 / H.265 sample writing: parameter sets in or out of band, and whether a stream's sets stay fixed (`parameter_sets_fixed`). |
+| [`reorder.rs`](../crates/bitstream/src/reorder.rs) | Composition offsets (`ctts` / `trun`) from presentation timestamps. |
+| [`cmaf/`](../crates/cmaf/src/lib.rs) | Fragmented-MP4 / CMAF segment writers (`moof`/`mfhd`/`tfhd`/`tfdt`/`trun`), init segments, the stateful `CmafVideoMuxer` / `CmafAudioMuxer`, and `settle_video_sample_entry`. |
+| [`hls.rs`](../crates/cmaf/src/hls.rs) | HLS playlist generation: `master.m3u8` + per-variant media playlist + shared audio rendition group. |
+| [`webvtt.rs`](../crates/cmaf/src/webvtt.rs) | Segmented WebVTT for HLS subtitle renditions. |
+| [`output_fs.rs`](../crates/cmaf/src/output_fs.rs) | `OutputFs`: how the files of a CMAF / HLS package are stored. Every segment, init segment, WebVTT segment and playlist is written whole through one and read back through the same one (`with_output_fs` on the muxers, the `_with` forms of `write_hls_package`, the live playlist writers, `settle_video_sample_entry` and `write_webvtt_rendition`). The default, `StdFs`, is the filesystem by way of `atomic.rs`; a caller that must not leave a package readable on its disk supplies its own. |
+| [`sample_entry/`](../crates/bitstream/src/sample_entry/mod.rs) | The sample entry of every codec and the configuration boxes inside it (`avcC`, `hvcC`, `av1C`, `esds`, `dac3`, `dec3`, `ddts`, `dfLa`, ...), the colour boxes; `boxes.rs` beside it is the box writer. |
+| [`audio_info.rs`](../crates/bitstream/src/audio_info.rs), [`subtitle.rs`](../crates/bitstream/src/subtitle.rs) | `AudioInfo`, what a muxer is told about a sound track; `SubtitleTrack`, text cues on a timeline. |
+| [`atomic.rs`](../crates/cmaf/src/atomic.rs) | Output files that appear whole or not at all: a temporary file beside the target, renamed over it once complete. |
+| [`aac_asc.rs`](../crates/bitstream/src/aac_asc.rs) | AAC `AudioSpecificConfig` parse + implicit→explicit HE-AAC signaling rewrite. |
+| [`ac3_sync.rs`](../crates/bitstream/src/ac3_sync.rs) | AC-3 / E-AC-3 sync-frame / BSI parse → `dac3` / `dec3` config fields. |
+| [`dts_sync.rs`](../crates/bitstream/src/dts_sync.rs) | DTS core frame header parse → the `ddts` body. |
 | [`mp3.rs`](../crates/container/src/mp3.rs) | MPEG audio frame headers, the frame walk, and the bare `.mp3` file read and written (Xing / Info, the LAME-style gapless extension). |
 | [`metadata/`](../crates/metadata/src/lib.rs) | Identifying metadata (location, device, capture time, descriptive tags): read from any input, a kept subset written into an output, encoder names cleared from copied audio. |
 | [`mp4_sanitize.rs`](../crates/container/src/mp4_sanitize.rs) | Lenient ISOBMFF box-size pre-pass so malformed files don't break the strict `mp4` crate. |
@@ -214,7 +216,7 @@ after one empty edit. Anything else is refused by name: a rate other than 1
 segment at all.
 The streaming demuxer exposes the result as
 `StreamingDemuxer::video_presentation()` and `::audio_edit()`
-([`container::edit`](../crates/container/src/edit.rs)).
+([`container::edit`](../crates/bitstream/src/edit.rs)).
 
 - **Video.** A decoder emits frames in display order, so an edit that starts
   at media time `t` hides the frames presented before `t`, and one that ends
@@ -297,7 +299,7 @@ contract: `codec`, `samples` (codec-native packets), `sample_rate`, `channels`,
 DTS: the `dac3` / `dec3` / `ddts` body; FLAC: STREAMINFO; ALAC: the 24-byte
 cookie; Vorbis: the three headers in Xiph lacing; a bare MP3: its tag's
 encoder name), `timescale`, `durations`. The muxer's input mirror is
-[`AudioInfo`](../crates/container/src/lib.rs) with convenience constructors
+[`AudioInfo`](../crates/bitstream/src/audio_info.rs) with convenience constructors
 `aac_lc` / `opus` / `ac3` / `eac3` / `dts` / `mp3` / `flac` / `alac` /
 `vorbis`, and `from_ac3_frame` / `from_dts_frame`, which describe an AC-3,
 E-AC-3 or DTS track from its first frame (as the Matroska and TS demuxers do,
@@ -660,26 +662,26 @@ the video demuxer's error.
 
 ## Annex-B conversion
 
-**What.** [`annexb.rs`](../crates/container/src/annexb.rs) converts the
+**What.** [`annexb.rs`](../crates/bitstream/src/annexb.rs) converts the
 length-prefixed NAL units that MP4 and MKV store (with parameter sets out-of-band
 in an `avcC` / `hvcC` config box) into the **Annex-B** form decoders expect:
 `00 00 00 01` start codes between NALs, with VPS/SPS/PPS prepended to the right
-sample. [`parse_avcc`](../crates/container/src/annexb.rs#L46) /
-[`parse_hvcc`](../crates/container/src/annexb.rs#L118) parse the config records;
-[`length_prefixed_to_annexb_tracked`](../crates/container/src/annexb.rs#L291) does
+sample. [`parse_avcc`](../crates/bitstream/src/annexb.rs#L46) /
+[`parse_hvcc`](../crates/bitstream/src/annexb.rs#L118) parse the config records;
+[`length_prefixed_to_annexb_tracked`](../crates/bitstream/src/annexb.rs#L291) does
 the per-sample conversion.
 
 **Why a length-size field, not just 4 bytes.** The config record's
 `lengthSizeMinusOne` can be 0/1/3 → 1/2/4 byte prefixes. Real MP4 streaming
 profiles use length_size=2, so the recorded value is honored rather than
-assumed ([`annexb.rs:9`](../crates/container/src/annexb.rs#L9)).
+assumed ([`annexb.rs:9`](../crates/bitstream/src/annexb.rs#L9)).
 
 **Why `ParamSetTracker` (and why ExoPlayer needs it).**
-[`ParamSetTracker`](../crates/container/src/annexb.rs#L181) is a per-stream state
+[`ParamSetTracker`](../crates/bitstream/src/annexb.rs#L181) is a per-stream state
 machine that prepends only the parameter sets that haven't been emitted yet, *on
 the first IRAP that lacks them*. It replaces an older
 `prepend-on-sample-index==1` heuristic that broke two real cases
-([`annexb.rs:166`](../crates/container/src/annexb.rs#L166)):
+([`annexb.rs:166`](../crates/bitstream/src/annexb.rs#L166)):
 
 1. **ExoPlayer open-GOP MP4** (#67/#68): sample 0 is SPS-only with a *non-IDR*
    slice. The decoder can't start mid-GOP without parameter sets at the next
@@ -691,7 +693,7 @@ the first IRAP that lacks them*. It replaces an older
 The fix is subtle: blindly prepending avcC SPS+PPS on sample 0 produced
 `SPS PPS SPS slice`, and the decoder may discard the redundant second SPS and
 try to start the GOP at a non-IDR slice, which fails
-([`annexb.rs:275`](../crates/container/src/annexb.rs#L275)). State is **per-stream**
+([`annexb.rs:275`](../crates/bitstream/src/annexb.rs#L275)). State is **per-stream**
 (one tracker per `samples` iteration); sharing across streams would conflate
 emission state. Both `demux_mp4` and `demux_mkv` use the tracked helper.
 
@@ -763,7 +765,7 @@ through into another WebM sample-exact.
 
 **What.** An encoder hands the muxer its packets in **decode** order, and each
 packet carries only the presentation timestamp of the picture it codes
-(`EncodedPacket.pts`). [`reorder::composition_offsets`](../crates/container/src/reorder.rs)
+(`EncodedPacket.pts`). [`reorder::composition_offsets`](../crates/bitstream/src/reorder.rs)
 ranks those timestamps: the sample whose `pts` is the `r`-th smallest is
 presented at the `r`-th decode instant, so the `i`-th arrival's offset is
 `DT(r) − DT(i)` on the muxer's own fixed-tick decode timeline. When any offset
@@ -822,12 +824,12 @@ writer's `ftyp` is `M4A `.
 
 ### `colr` / `mdcv` / `clli` HDR atoms
 
-**What.** [`build_av01`](../crates/container/src/mux/video_track.rs#L339) builds the `av01`
+**What.** [`build_av01`](../crates/bitstream/src/sample_entry/video.rs#L28) builds the `av01`
 visual sample entry with children, in spec order:
-[`av1C`](../crates/container/src/mux/video_track.rs#L721) →
-[`colr` (nclx)](../crates/container/src/mux/video_track.rs#L635) →
-[`mdcv`](../crates/container/src/mux/video_track.rs#L685) →
-[`clli`](../crates/container/src/mux/video_track.rs#L714).
+[`av1C`](../crates/bitstream/src/sample_entry/video.rs#L537) →
+[`colr` (nclx)](../crates/bitstream/src/sample_entry/video.rs#L450) →
+[`mdcv`](../crates/bitstream/src/sample_entry/video.rs#L500) →
+[`clli`](../crates/bitstream/src/sample_entry/video.rs#L530).
 The H.264 / H.265 entries (`build_avc1` / `build_hvc1`) put the same
 `colr` / `mdcv` / `clli` after their `avcC` / `hvcC`.
 
@@ -869,10 +871,10 @@ chosen by codec:
 
 | Codec | Sample entry | Config box | Source |
 |-------|--------------|-----------|--------|
-| AAC | `mp4a` | `esds` (ASC verbatim) + Apple `chan` for ≥3ch | [`build_audio_stsd`](../crates/container/src/mux/audio_track.rs#L123) |
+| AAC | `mp4a` | `esds` (ASC verbatim) + Apple `chan` for ≥3ch | [`build_audio_stsd`](../crates/bitstream/src/sample_entry/audio.rs#L61) |
 | Opus | `Opus` (capital O, RFC 7845 §4.4) | `dOps` (OpusHead body, LE→BE) | [`lib.rs:32`](../crates/container/src/lib.rs#L32) |
-| AC-3 | `ac-3` | `dac3` ([`dac3_body_from_sync`](../crates/container/src/mux/audio_track.rs#L535)) | ETSI TS 102 366 §F.4 |
-| E-AC-3 | `ec-3` | `dec3` ([`dec3_body_from_sync`](../crates/container/src/mux/audio_track.rs#L557)) | §F.6 |
+| AC-3 | `ac-3` | `dac3` ([`dac3_body_from_sync`](../crates/bitstream/src/sample_entry/audio.rs#L499)) | ETSI TS 102 366 §F.4 |
+| E-AC-3 | `ec-3` | `dec3` ([`dec3_body_from_sync`](../crates/bitstream/src/sample_entry/audio.rs#L522)) | §F.6 |
 | DTS | `dtsc` | `ddts` | ETSI TS 102 114 |
 | MP3 | `mp4a` | `esds`, object type 0x6B (0x69 at 16 / 22.05 / 24 kHz), no DecoderSpecificInfo | ISO/IEC 14496-14 §3.1.2 |
 | FLAC | `fLaC` | `dfLa` (STREAMINFO) | xiph.org FLAC-in-ISOBMFF; [`mux/lossless.rs`](../crates/container/src/mux/lossless.rs) |
@@ -900,34 +902,34 @@ drives it.
 
 ### Fragmented-MP4 / CMAF writers
 
-**What.** [`cmaf/`](../crates/container/src/cmaf/mod.rs) writes the ISO 14496-12
+**What.** [`cmaf/`](../crates/cmaf/src/lib.rs) writes the ISO 14496-12
 §8.8 movie-fragment boxes (`moof`/`mfhd`/`traf`/`tfhd`/`tfdt`/`trun`) plus the
 `mvex`/`mehd`/`trex` declarations that go in a CMAF init segment's `moov`. The
 stateful segmenters are
-[`CmafVideoMuxer`](../crates/container/src/cmaf/mod.rs#L283) and
-[`CmafAudioMuxer`](../crates/container/src/cmaf/mod.rs#L734); each emits an `init.mp4`
-plus `seg-NNNNN.m4s` files and a [`CmafTrackManifest`](../crates/container/src/cmaf/mod.rs#L180)
+[`CmafVideoMuxer`](../crates/cmaf/src/lib.rs#L283) and
+[`CmafAudioMuxer`](../crates/cmaf/src/lib.rs#L734); each emits an `init.mp4`
+plus `seg-NNNNN.m4s` files and a [`CmafTrackManifest`](../crates/cmaf/src/lib.rs#L180)
 describing them.
 
 **Why CMAF specifically.** CMAF (ISO 23000-19) constrains the general fragmented
 model — exactly one track per fragment, one track per init segment, a small
-mandatory box set ([`cmaf/mod.rs:6`](../crates/container/src/cmaf/mod.rs#L6)). That
+mandatory box set ([`cmaf/mod.rs:6`](../crates/cmaf/src/lib.rs#L6)). That
 constraint is what lets hls.js / Safari do clean ABR: the renditions are
 segment-aligned, so a player can switch bitrate at any segment boundary. Init
 segments declare the CMAF brand (`cmfc` video / `cmfa` audio) alongside `iso6` /
 `iso2` / `mp42` and, for video, the codec's brand (`av01` / `avc1` / `hvc1`), so
 non-CMAF tools can still demux the boxes
-([`cmaf/init.rs`](../crates/container/src/cmaf/init.rs)).
+([`cmaf/init.rs`](../crates/cmaf/src/init.rs)).
 
 **Decisions / gotchas.**
-- **`SampleFlags` packing** ([`cmaf/mod.rs:105`](../crates/container/src/cmaf/mod.rs#L105))
+- **`SampleFlags` packing** ([`cmaf/mod.rs:105`](../crates/cmaf/src/lib.rs#L105))
   encodes per-sample sync/dependency bits per §8.8.3.1: a sync sample is
   `depends_on=2, non_sync=0`; a non-key sample is `depends_on=1, non_sync=1`. A
   helper packs the u32 so callers don't compose it by hand — getting it wrong
   makes a player treat every frame as a keyframe or vice-versa.
 - The split into a **box-primitive layer** + higher-level segment composers
   exists so each box's byte layout can be unit-tested against the spec without
-  driving a full encode ([`cmaf/mod.rs:10`](../crates/container/src/cmaf/mod.rs#L10)); the
+  driving a full encode ([`cmaf/mod.rs:10`](../crates/cmaf/src/lib.rs#L10)); the
   fragment boxes are in `cmaf/fragment.rs`, the init segment's in `cmaf/init.rs`.
 - **B pictures.** The `trun` becomes version 1 with the signed
   `sample_composition_time_offset` column exactly when a segment holds a
@@ -939,21 +941,21 @@ non-CMAF tools can still demux the boxes
   before the IDR was coded after it (open GOP, or a reorder leaking across the
   boundary), and `flush_segment` refuses to write it.
 - **Multi-GPU helper support.**
-  [`CmafVideoMuxerOptions`](../crates/container/src/cmaf/mod.rs#L239) lets a helper
+  [`CmafVideoMuxerOptions`](../crates/cmaf/src/lib.rs#L239) lets a helper
   muxer start at a non-1 `first_segment_index` with the matching
   `first_segment_base_decode_time`, and skip writing `init.mp4`
   (`write_init_segment=false`), so segments produced on *different GPUs* for the
   same rung have byte-identical `tfdt` and filenames to a single-encoder run
-  ([`cmaf/mod.rs:239`](../crates/container/src/cmaf/mod.rs#L239)). This is what makes the
+  ([`cmaf/mod.rs:239`](../crates/cmaf/src/lib.rs#L239)). This is what makes the
   reactive lease engine's cross-vendor helper dispatch safe at the container
   layer.
 - The first AV1 packet's OBU stream MUST contain a sequence header; the muxer
   extracts it for `av1C` in the init segment, written lazily on first
-  `flush_segment` ([`cmaf/mod.rs:272`](../crates/container/src/cmaf/mod.rs#L272)).
+  `flush_segment` ([`cmaf/mod.rs:272`](../crates/cmaf/src/lib.rs#L272)).
 - **H.264 / H.265 sample entry.** The init segment is written as `avc1` /
   `hvc1` with the sets seen so far in `avcC` / `hvcC`, and every segment keeps
   identical copies in band too. Once a rendition's segments are all written,
-  [`settle_video_sample_entry`](../crates/container/src/cmaf/settle.rs#L34)
+  [`settle_video_sample_entry`](../crates/cmaf/src/settle.rs#L34)
   reads their in-band sets against the config box and rewrites the entry, in
   place, as `avc3` / `hev1` only when a segment carries a set the box does not
   (segments from encoders that disagree, e.g. multi-GPU helpers); HLS reads
@@ -962,15 +964,15 @@ non-CMAF tools can still demux the boxes
 
 ### HLS playlists
 
-**What.** [`write_hls_package`](../crates/container/src/hls.rs#L167) emits a
+**What.** [`write_hls_package`](../crates/cmaf/src/hls.rs#L167) emits a
 `master.m3u8` (one `#EXT-X-STREAM-INF` per video rendition + one
 `#EXT-X-MEDIA:TYPE=AUDIO` rendition-group entry), a per-rendition
 `playlist.m3u8` (with `#EXT-X-MAP` → `init.mp4` and `#EXTINF` → `seg-*.m4s`), and
 the shared `audio.m3u8`. Targets HLS protocol version 7 — the minimum that
 supports `EXT-X-MAP` (fMP4 init) and `EXT-X-INDEPENDENT-SEGMENTS`
-([`hls.rs:19`](../crates/container/src/hls.rs#L19)). Text subtitles add a
+([`hls.rs:19`](../crates/cmaf/src/hls.rs#L19)). Text subtitles add a
 `SUBTITLES` group of segmented WebVTT renditions
-([`webvtt.rs`](../crates/container/src/webvtt.rs)).
+([`webvtt.rs`](../crates/cmaf/src/webvtt.rs)).
 
 **Why a shared audio rendition group.** Separating audio into its own rendition
 group lets video variants switch bitrate *without re-downloading audio* — the ABR
@@ -982,15 +984,15 @@ in every variant's `CODECS`. The audio codec string comes from the track
 `mp4a.40.{AOT}` from the AAC config (`.2` LC, `.5` HE-AAC, `.29` HE-AAC v2),
 `opus`, `ac-3`, `ec-3`, `dtsc`, and `fLaC` / `alac` for lossless audio (the
 HLS authoring specification's values). The video variants are described by
-[`VideoVariantSpec`](../crates/container/src/hls.rs#L38).
+[`VideoVariantSpec`](../crates/cmaf/src/hls.rs#L38).
 
 **Gotcha — codec strings are load-bearing.** The `CODECS=` attribute MUST be
 parsed from the *actual encoded bitstream* (via
 `codec::codec_strings::av1_codec_string`), not composed from config — "a wrong
 string causes hls.js / Safari to silently skip the variant"
-([`hls.rs:21`](../crates/container/src/hls.rs#L21)). `VIDEO-RANGE` is `PQ`/`HLG`
+([`hls.rs:21`](../crates/cmaf/src/hls.rs#L21)). `VIDEO-RANGE` is `PQ`/`HLG`
 for HDR and omitted (not `=SDR`) for SDR, per HLS authoring guidance
-([`hls.rs:77`](../crates/container/src/hls.rs#L77)).
+([`hls.rs:77`](../crates/cmaf/src/hls.rs#L77)).
 
 **Gotcha — `ffmpeg -i master.m3u8` on a ladder prints `Invalid NAL unit size`.**
 Reading a master playlist with two or more video variants, ffmpeg (8.1.1)
@@ -1036,11 +1038,11 @@ the muxer needs.
 
 ### AAC `AudioSpecificConfig`
 
-**What.** [`parse_aac_asc`](../crates/container/src/aac_asc.rs#L175) parses a
+**What.** [`parse_aac_asc`](../crates/bitstream/src/aac_asc.rs#L175) parses a
 2..16-byte ASC into `{aot, sample_rate, channels, sbr_present, ps_present,
-sbr_sample_rate, signaling}`. [`effective_output_channels`](../crates/container/src/aac_asc.rs#L599)
+sbr_sample_rate, signaling}`. [`effective_output_channels`](../crates/bitstream/src/aac_asc.rs#L599)
 applies the HE-AAC v2 Parametric Stereo upmix (1-ch core → 2-ch output).
-[`upgrade_to_explicit_signaling`](../crates/container/src/aac_asc.rs)
+[`upgrade_to_explicit_signaling`](../crates/bitstream/src/aac_asc.rs)
 rewrites an implicitly-signaled HE-AAC ASC into explicit form. The two
 explicit forms of ISO/IEC 14496-3 1.6.2.1 are read: the hierarchical one
 (audio object type 5 or 29 first, *the core's* sampling frequency, the
@@ -1056,7 +1058,7 @@ out with half its rate (a passthrough timed wrong), or refused by the muxer.
 `AOT=2` (LC) even though the bitstream carries SBR/PS — and **Apple Core
 Audio / AVFoundation silently downgrade implicit HE-AAC to mono 22.05 kHz core**,
 so listeners hear quiet, muffled audio
-([`aac_asc.rs:20`](../crates/container/src/aac_asc.rs#L20)). The explicit form
+([`aac_asc.rs:20`](../crates/bitstream/src/aac_asc.rs#L20)). The explicit form
 (leading `AOT=5` SBR + extension sample rate + inner `AOT=2`) is what Apple
 players require to honour full HE-AAC output.
 
@@ -1077,7 +1079,7 @@ rate.
 
 **PCE.** `channelConfiguration=0` streams describe their layout with a
 Programme Config Element (ISO/IEC 14496-3 Table 4.2) — ffmpeg writes 7.1 that
-way, and anything with `-aac_pce 1`. [`parse_pce`](../crates/container/src/aac_asc.rs#L459)
+way, and anything with `-aac_pce 1`. [`parse_pce`](../crates/bitstream/src/aac_asc.rs#L459)
 reads it (from the ASC's GASpecificConfig, or from the head of an ADTS raw data
 block in the TS demuxer), `ProgramConfig::channel_count` adds it up (CPEs count
 two, LFEs one; coupling / associated-data elements none), and the TS path
@@ -1107,17 +1109,17 @@ layout of one to eight channels — 3.0, 4.0 and 5.0 included — and refuses
 
 ### AC-3 / E-AC-3 sync parse
 
-**What.** [`parse_sync_info`](../crates/container/src/ac3_sync.rs#L113) walks the
+**What.** [`parse_sync_info`](../crates/bitstream/src/ac3_sync.rs#L113) walks the
 AC-3 / E-AC-3 syncframe BSI (0x0B77 syncword) far enough to populate the MP4
-config fields — [`Ac3SyncInfo`](../crates/container/src/ac3_sync.rs#L26) /
-[`Eac3SyncInfo`](../crates/container/src/ac3_sync.rs#L52) — then helpers
-([`channel_count`](../crates/container/src/ac3_sync.rs#L262),
-[`ac3_bit_rate_kbps`](../crates/container/src/ac3_sync.rs#L280),
-[`eac3_sample_rate_hz`](../crates/container/src/ac3_sync.rs#L320)) derive the
+config fields — [`Ac3SyncInfo`](../crates/bitstream/src/ac3_sync.rs#L26) /
+[`Eac3SyncInfo`](../crates/bitstream/src/ac3_sync.rs#L52) — then helpers
+([`channel_count`](../crates/bitstream/src/ac3_sync.rs#L262),
+[`ac3_bit_rate_kbps`](../crates/bitstream/src/ac3_sync.rs#L280),
+[`eac3_sample_rate_hz`](../crates/bitstream/src/ac3_sync.rs#L320)) derive the
 `dac3` / `dec3` box body bytes (built in `mux/audio_track.rs`).
 
 **Why decoder-free.** Per task notes, "Do NOT introduce a Dolby decoder"
-([`ac3_sync.rs:13`](../crates/container/src/ac3_sync.rs#L13)) — this crate
+([`ac3_sync.rs:13`](../crates/bitstream/src/ac3_sync.rs#L13)) — this crate
 parses just the BSI header to synthesise the sample-entry config and copies
 the frames verbatim; no coefficient parsing. A job that needs the PCM (a
 downmix, a filter, another codec asked of it) decodes it with the `codec`

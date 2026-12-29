@@ -1,17 +1,17 @@
 //! Raw video elementary streams as inputs: the bitstream with no container
 //! around it.
 //!
-//! - **H.264 / HEVC Annex B** ([`annexb`]): NAL units behind start codes
+//! - **H.264 / HEVC Annex B** (`annexb`): NAL units behind start codes
 //!   (ITU-T H.264 Annex B, H.265 Annex B), cut into access units the way
 //!   the standards define them (H.264 §7.4.1.2.3, H.265 §7.4.2.4.4).
-//! - **IVF** ([`ivf`]): the `WebM` project's simple frame file — a 32-byte
+//! - **IVF** (`ivf`): the `WebM` project's simple frame file — a 32-byte
 //!   `DKIF` header, then each frame behind its size and timestamp. VP8, VP9
 //!   and AV1.
-//! - **AV1 OBU streams** ([`obu`]): the low-overhead bitstream format of the
+//! - **AV1 OBU streams** (`obu`): the low-overhead bitstream format of the
 //!   AV1 specification §5 (every OBU with its size, a temporal delimiter
 //!   opening each temporal unit), and the length-delimited format of its
 //!   Annex B.
-//! - **MPEG-1 / MPEG-2 video** ([`mpegv`]): ISO/IEC 11172-2 / 13818-2
+//! - **MPEG-1 / MPEG-2 video** (`mpegv`): ISO/IEC 11172-2 / 13818-2
 //!   start-code units from a sequence header on, one sample per coded frame.
 //!
 //! Each reader indexes the whole stream when it opens — the input is in

@@ -16,10 +16,9 @@
 
 use crate::demux::subtitle::SubtitleCue;
 
-use super::boxes::BoxBuilder;
-use super::boxes::write_unity_matrix;
 use super::sample_table::{build_co64, build_stco, build_stsc, build_stsz};
 use super::video_track::build_dinf;
+use bitstream::boxes::{BoxBuilder, write_unity_matrix};
 
 /// Track ID of the **first** subtitle track (video = 1, audio = 2); the
 /// second subtitle track is 4, and so on. Fixed rather than "one past the

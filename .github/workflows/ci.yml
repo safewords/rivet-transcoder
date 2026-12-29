@@ -48,7 +48,7 @@ jobs:
             groups: codec-tests transcoder-e2e
             deps: flac mkvtoolnix mediainfo alacconvert
             msrv: true
-          - name: codec lib, container, transcoder lib
+          - name: codec lib, transcoder lib
             groups: codec-lib transcoder-lib
     steps:
       - uses: actions/checkout@v4
@@ -92,12 +92,12 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: rustfmt
-        run: cargo fmt --check -p rivet-codec -p rivet-container -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
+        run: cargo fmt --check -p rivet-codec -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
       - name: Compile cache
         run: if command -v ci-cache-setup >/dev/null; then ci-cache-setup; else echo "no compile cache on this runner"; fi
       - name: clippy
         run: >-
-          cargo clippy -p rivet-codec -p rivet-container -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
+          cargo clippy -p rivet-codec -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
           --no-deps --all-targets --locked
           --features rivet-transcoder/server,rivet-transcoder/batch,rivet-transcoder/image,rivet-transcoder/thumbnail,rivet-transcoder/ipc,rivet-transcoder/ndi,rivet-transcoder/qsv,rivet-transcoder/nvidia,rivet-transcoder/amd,rivet-transcoder/av1-sw-fallback,rivet-transcoder/rav1e-fallback,rivet-transcoder/rav1d-fallback,rivet-transcoder/h26x-fallback,rivet-transcoder/dpir
           -- -D warnings

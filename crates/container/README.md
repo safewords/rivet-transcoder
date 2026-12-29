@@ -7,8 +7,8 @@ video, audio and subtitles; WebM; fragmented-MP4 CMAF; HLS playlists; `.mp3`,
 `.flac`, `.m4a` and Ogg Opus / Vorbis files). It also reads identifying metadata
 (location, device, capture time, descriptive) from those containers and from
 still images, and writes a chosen subset of it (`metadata`). **No FFmpeg** —
-hand-written parsers and box writers. It depends on `rivet-frame` rather than
-`rivet-codec` (and on `rivet-vorbis` for Ogg pages and Vorbis packet
+hand-written parsers and box writers. The coded streams themselves are
+`rivet-bitstream`'s, the segments and playlists `rivet-cmaf`'s. It depends on `rivet-frame` rather than `rivet-codec` (and on `rivet-vorbis` for Ogg pages and Vorbis packet
 durations).
 
 Published as `rivet-container`; **imported as `container`** (`use container::…`).

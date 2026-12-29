@@ -573,8 +573,8 @@ mod tests {
             |p: &str| std::fs::read(format!("{}/{p}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         let mkv = fixture("tests/fixtures/colour/h264_601.mkv");
         let mp4 = fixture("tests/fixtures/colour/h264_601.mp4");
-        let mka = fixture("../rivet/tests/data/audio/tones_51_ac3.mka");
-        let m4a = fixture("../rivet/tests/data/audio/tones_51_aac.m4a");
+        let mka = fixture("tests/fixtures/audio/tones_51_ac3.mka");
+        let m4a = fixture("tests/fixtures/audio/tones_51_aac.m4a");
         assert!(crate::demux::mkv::has_video_track(&mkv).unwrap());
         assert!(crate::demux::mp4::has_video_track(&mp4).unwrap());
         assert!(!crate::demux::mkv::has_video_track(&mka).unwrap());
