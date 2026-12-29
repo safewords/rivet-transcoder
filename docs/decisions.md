@@ -106,7 +106,7 @@ H.262) and MPEG-4 Part 2 (`crates/mpeg4`, from ISO/IEC 14496-2). See
 [codec-decode.md](codec-decode.md).
 
 **Where.** [container.md](container.md); the box writers in
-[`mux/`](../crates/container/src/mux/mod.rs) / [`cmaf/`](../crates/container/src/cmaf/mod.rs).
+[`mux/`](../crates/container/src/mux/mod.rs) / [`cmaf/`](../crates/cmaf/src/lib.rs).
 
 ### 4. GPU codec backends are hand-rolled `dlopen` FFI mirroring the vendor SDK headers
 **Decision.** NVENC/NVDEC, AMF, and QSV (oneVPL) are reached through our own FFI
@@ -1123,8 +1123,8 @@ the `*_sw.rs` adapters, `native.rs`);
 [`spec/policy.rs`](../crates/rivet/src/spec/policy.rs) (`VideoCodecPolicy`,
 `Container`); [`container/src/webm.rs`](../crates/container/src/webm.rs),
 [`mux/video_track.rs`](../crates/container/src/mux/video_track.rs),
-[`vpx.rs`](../crates/container/src/vpx.rs),
-[`mpeg_es.rs`](../crates/container/src/mpeg_es.rs);
+[`vpx.rs`](../crates/bitstream/src/vpx.rs),
+[`mpeg_es.rs`](../crates/bitstream/src/mpeg_es.rs);
 [codec-encode.md](codec-encode.md), [container.md](container.md),
 [output-spec.md](output-spec.md).
 

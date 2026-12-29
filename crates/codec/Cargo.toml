@@ -150,6 +150,8 @@ hip = { workspace = true, optional = true }
 opencl = { workspace = true, optional = true }
 # What an encoder and a decoder are, and how they are configured.
 backend.workspace = true
+# PSNR and SSIM, re-exported as `quality`.
+quality.workspace = true
 # The vendors' own video circuits, one crate each.
 nvenc = { workspace = true, optional = true }
 amf = { workspace = true, optional = true }

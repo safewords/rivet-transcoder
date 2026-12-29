@@ -85,7 +85,7 @@ produced the pixels.
 | [`src/probe.rs`](../crates/codec/src/probe.rs) | Media probing without a full decode (MP4 header walk + container sniff + HDR box extraction). |
 | [`crates/frame/src/pixel_format/`](../crates/frame/src/pixel_format/mod.rs) | Pure-Rust bitstream parsers: SPS/PPS/sequence-header walkers for H.264 / HEVC / AV1 / MPEG-2 (pixel format + dimensions), VP9 colour, keyframe detection. Lives in `rivet-frame`; reached here as `codec::pixel_format`. |
 | [`src/hevc_sei.rs`](../crates/codec/src/hevc_sei.rs) | Re-export of `frame::hdr_sei`: the H.264 / HEVC SEI 137/144 scanner → HDR10 mastering-display + content-light-level metadata. |
-| [`src/codec_strings.rs`](../crates/codec/src/codec_strings.rs) | HLS/DASH `CODECS="…"` string formatters (AV1, H.264, H.265, AAC-LC) parsed from the bitstream. |
+| [`src/codec_strings.rs`](../crates/frame/src/codec_strings.rs) | HLS/DASH `CODECS="…"` string formatters (AV1, H.264, H.265, AAC-LC) parsed from the bitstream. |
 | [`ffi.rs`](../crates/qsv/src/ffi.rs) | Shared oneVPL `mfx*` struct mirrors used by both the QSV encoder and decoder, pinned with `offsetof`-verified size asserts. |
 
 ---
@@ -1478,10 +1478,10 @@ NVML's documented sentinel.
 
 ## The CUDA process-wide lock
 
-**What.** [`cuda_lock.rs`](../crates/codec/src/cuda_lock.rs) is a single
-process-wide `Mutex<()>` ([`CUDA_INIT_LOCK`](../crates/codec/src/cuda_lock.rs#L39))
+**What.** [`cuda_lock.rs`](../crates/gpu/src/cuda_lock.rs) is a single
+process-wide `Mutex<()>` ([`CUDA_INIT_LOCK`](../crates/gpu/src/cuda_lock.rs#L39))
 with a poison-tolerant accessor
-([`lock_for_cuda_init`](../crates/codec/src/cuda_lock.rs#L43)), compiled only under
+([`lock_for_cuda_init`](../crates/gpu/src/cuda_lock.rs#L43)), compiled only under
 the `nvidia` feature.
 
 **Why.** This is a scar from a production segfault. When several NVENC encoder
@@ -1632,16 +1632,16 @@ are not yet filled in here (`None`).
 
 ## HLS/DASH `CODECS=` strings
 
-**What.** [`codec_strings.rs`](../crates/codec/src/codec_strings.rs) formats the
+**What.** [`codec_strings.rs`](../crates/frame/src/codec_strings.rs) formats the
 exact `CODECS="…"` attribute bytes for an HLS master playlist:
-[`av1_codec_string`](../crates/codec/src/codec_strings.rs#L60) from a parsed
+[`av1_codec_string`](../crates/frame/src/codec_strings.rs#L60) from a parsed
 `Av1SequenceHeader` (`av01.P.LLT.DD.M.CCC.TTT.MMM.F`),
-[`avc_codec_string`](../crates/codec/src/codec_strings.rs#L92) (`avc1.PPCCLL`
+[`avc_codec_string`](../crates/frame/src/codec_strings.rs#L92) (`avc1.PPCCLL`
 from the SPS's profile, constraint flags and level) and
-[`hevc_codec_string`](../crates/codec/src/codec_strings.rs#L112), each taking the
+[`hevc_codec_string`](../crates/frame/src/codec_strings.rs#L112), each taking the
 sample-entry fourcc (`avc1` / `avc3`, `hvc1` / `hev1`), the constant
-[`AAC_LC_CODEC_STRING`](../crates/codec/src/codec_strings.rs#L152) (`mp4a.40.2`),
-and [`hls_codecs_attribute`](../crates/codec/src/codec_strings.rs#L157) to join
+[`AAC_LC_CODEC_STRING`](../crates/frame/src/codec_strings.rs#L152) (`mp4a.40.2`),
+and [`hls_codecs_attribute`](../crates/frame/src/codec_strings.rs#L157) to join
 `<video>,<audio>`.
 
 **Why parsed from the bitstream, never composed from config.** These strings are

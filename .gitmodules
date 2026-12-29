@@ -142,3 +142,19 @@
 	path = crates/qsv
 	url = https://github.com/safewords/rivet-qsv.git
 	branch = develop
+[submodule "crates/quality"]
+	path = crates/quality
+	url = https://github.com/safewords/rivet-quality.git
+	branch = develop
+[submodule "crates/bitstream"]
+	path = crates/bitstream
+	url = https://github.com/safewords/rivet-bitstream.git
+	branch = develop
+[submodule "crates/cmaf"]
+	path = crates/cmaf
+	url = https://github.com/safewords/rivet-cmaf.git
+	branch = develop
+[submodule "crates/container"]
+	path = crates/container
+	url = https://github.com/safewords/rivet-container.git
+	branch = develop

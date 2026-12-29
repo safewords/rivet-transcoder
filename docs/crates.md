@@ -11,11 +11,10 @@ B, and B knows nothing of A.
 |---|---|---|
 | `crates/rivet` | `rivet-transcoder` | `rivet` |
 | `crates/codec` | `rivet-codec` | `codec` |
-| `crates/container` | `rivet-container` | `container` |
 | `crates/png` | `rivet-png` | `rpng` |
 | `crates/<name>` | `rivet-<name>` | `<name>` |
 
-The first three are in this repository. Every other crate is a repository of its
+The first two are in this repository. Every other crate is a repository of its
 own, a [submodule](#submodules) here.
 
 ## From the top
@@ -104,7 +103,8 @@ speaks its own format does not.**
 | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` | yes | The card is given a whole picture |
 | `rivet-cuda`, `rivet-hip`, `rivet-opencl` | no | The card is given buffers and numbers |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
-| `rivet-color`, `rivet-filter`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
+| `rivet-bitstream`, `rivet-cmaf` | yes | A sample entry states the colour, as `ColorMetadata` |
+| `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
 | `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
 | `rivet-transcoder` | through `rivet-codec` | `codec::frame` is `rivet-frame`, re-exported |
@@ -135,7 +135,10 @@ features.
 | `rivet-color` | Scaling, colour conversion, bit depth, tone mapping | `codec::colorspace`, `codec::tonemap` |
 | `rivet-filter` | The video filters and denoisers | `codec::filter` |
 | `rivet-audio` | One interface over the audio codecs; resampling, remixing | `codec::audio` |
+| `rivet-quality` | PSNR and SSIM between two pictures | `codec::quality` |
 | `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
+| `rivet-bitstream` | Coded streams as MP4 carries them: parameter sets, sync headers, sample entries, edit lists | `container::{aac_asc, ac3_sync, dts_sync, edit, language, mpeg_es, nal_mux, reorder, vpx}`, `container::AudioInfo` |
+| `rivet-cmaf` | Segments, HLS playlists, segmented WebVTT, where the files go | `container::{cmaf, hls, webvtt, output_fs, atomic}` |
 | `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
 
 ```mermaid
@@ -148,7 +151,14 @@ flowchart TD
     C --> CO["rivet-color"]
     C --> FI["rivet-filter"]
     C --> A["rivet-audio"]
+    C --> Q["rivet-quality"]
+    Q --> F
     K --> M["rivet-metadata"]
+    K --> B["rivet-bitstream"]
+    K --> CM["rivet-cmaf"]
+    CM --> B
+    CM --> F
+    B --> F
     CO --> CPU["rivet-cpu"]
     FI --> CPU
     A --> CPU
@@ -159,11 +169,14 @@ flowchart TD
     A --> AC["rivet-aac, rivet-ac3<br/>rivet-dts, rivet-opus<br/>rivet-mp3, rivet-vorbis<br/>rivet-lossless"]
 ```
 
-Two things that look odd:
+Three things that look odd:
 
 - **The MP3 frame header is in `rivet-metadata`.** Encoders leave their name
   between MP3 frames, so finding it means reading the headers.
   `rivet-container`, which reads and writes the files, takes it from there.
+- **`rivet-bitstream` writes MP4 boxes.** It knows no file format, but a
+  sample entry (`avc1` with its `avcC`, `mp4a` with its `esds`) is a codec's
+  configuration in the form MP4 and CMAF share, so both writers take it there.
 - **`rivet-hooks` does not know a file format.** Its set of hooks is
   `Hooks<S>`, and `S` says what a file's first bytes look like.
   `rivet::hooks::Hooks` is that set with rivet's own formats.
@@ -302,8 +315,7 @@ flowchart LR
 
 ## Submodules
 
-`rivet-transcoder`, `rivet-codec`, `rivet-container` and `rivet-transcribe` are
-in this repository. Every other crate is a repository of its own, a submodule
+`rivet-transcoder`, `rivet-codec` and `rivet-transcribe` are in this repository. Every other crate is a repository of its own, a submodule
 here, on the branch `develop`. A change to one is therefore two commits: one in
 its repository, then one here that moves the pointer.
 
@@ -333,7 +345,10 @@ tests how they work together; see [testing.md](testing.md#the-gate).
 | A video filter | `rivet-filter` |
 | Audio decoding, encoding, resampling | `rivet-audio`, or the codec's crate |
 | Tags, dates, EXIF | `rivet-metadata` |
-| A file format | `crates/container` |
+| A file format | `rivet-container` |
+| Segments, playlists and segmented subtitles | `rivet-cmaf` |
+| What an MP4 says of a codec, parameter sets | `rivet-bitstream` |
+| How a picture is scored (PSNR, SSIM) | `rivet-quality` |
 | A still-image format | Its crate, then `crates/rivet/src/image` |
 | What a user can plug into a job | `rivet-hooks` |
 | How work is shared between cards | `crates/rivet/src/multigpu` |

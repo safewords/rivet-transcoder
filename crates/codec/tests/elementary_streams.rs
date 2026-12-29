@@ -8,13 +8,39 @@ use codec::encode::tuning::EncodeOverrides;
 use codec::encode::{Encoder, EncoderConfig, QualityTarget, SpeedTier};
 use frame::{ColorMetadata, ColorSpace, PixelFormat, VideoCodec, VideoFrame};
 
-use super::bits::{leb128, write_leb128};
-use crate::sniff::{ContainerKind, sniff_container};
-use crate::streaming::demux_streaming;
+use container::sniff::{ContainerKind, sniff_container};
+use container::streaming::demux_streaming;
 
 const W: u32 = 176;
 const H: u32 = 144;
 const FRAMES: u64 = 6;
+
+/// AV1 `leb128()` (§4.10.5) at the head of `data`: the value and its length
+/// in bytes. At most eight bytes, and the value must fit 32 bits.
+fn leb128(data: &[u8]) -> Option<(u64, usize)> {
+    let mut value = 0u64;
+    for i in 0..8 {
+        let b = *data.get(i)?;
+        value |= u64::from(b & 0x7f) << (7 * i);
+        if b & 0x80 == 0 {
+            return u32::try_from(value).is_ok().then_some((value, i + 1));
+        }
+    }
+    None
+}
+
+/// `value` as `leb128()`, in as few bytes as it takes.
+fn write_leb128(mut value: u64, out: &mut Vec<u8>) {
+    loop {
+        let b = (value & 0x7f) as u8;
+        value >>= 7;
+        if value == 0 {
+            out.push(b);
+            return;
+        }
+        out.push(b | 0x80);
+    }
+}
 
 /// A moving gradient, so every picture differs.
 fn picture(n: u64) -> VideoFrame {
@@ -84,7 +110,7 @@ fn demux_and_decode(
     file: &[u8],
     kind: ContainerKind,
     codec: &str,
-) -> (crate::streaming::DemuxHeader, u64) {
+) -> (container::streaming::DemuxHeader, u64) {
     assert_eq!(sniff_container(file), kind);
     let mut d = demux_streaming(file).expect("demux");
     let header = d.header().clone();
@@ -248,7 +274,6 @@ fn av1_obu_streams_in_both_formats() {
         annex_b.extend(tu);
     }
     for (name, file) in [("section 5", section5), ("annex b", annex_b)] {
-        assert!(super::obu::sniff(&file).is_some(), "{name}");
         let (header, frames) = demux_and_decode(&file, ContainerKind::Av1Obu, "av1");
         assert_eq!(frames, FRAMES, "{name}");
         // The encoder writes no timing info: the default rate.
@@ -275,66 +300,33 @@ fn a_stream_stating_no_rate_is_given_the_default() {
     let mut file = Vec::new();
     for p in encode(VideoCodec::Av1) {
         file.extend([0x12, 0x00]);
-        file.extend(
-            p.iter()
-                .copied()
-                .skip(super::obu::leading_temporal_delimiter(&p)),
-        );
+        for (h, b) in obus(&p).into_iter().filter(|(h, _)| (h[0] >> 3) & 0xf != 2) {
+            file.extend(h);
+            write_leb128(b.len() as u64, &mut file);
+            file.extend(b);
+        }
     }
     let d = demux_streaming(&file).unwrap();
-    assert_eq!(d.header().info.frame_rate, super::DEFAULT_FRAME_RATE);
+    assert_eq!(d.header().info.frame_rate, 25.0);
     assert_eq!(d.header().info.total_frames, FRAMES);
     assert!((d.header().info.duration - FRAMES as f64 / 25.0).abs() < 1e-9);
 }
 
 #[test]
-fn h264_and_hevc_do_not_read_as_each_other_and_noise_is_neither() {
+fn h264_and_hevc_do_not_read_as_each_other() {
     let h264: Vec<u8> = encode(VideoCodec::H264).concat();
     let hevc: Vec<u8> = encode(VideoCodec::H265).concat();
-    assert_eq!(super::annexb::sniff(&h264), Some(ContainerKind::H264Es));
-    assert_eq!(super::annexb::sniff(&hevc), Some(ContainerKind::HevcEs));
-    // Start codes around bytes that are no NAL unit of either codec.
-    let mut junk = vec![0, 0, 0, 1, 0x80, 1, 2, 3];
-    junk.extend([0, 0, 1, 0xff, 0xee, 0, 0, 1, 0x41, 0x55]);
-    assert_eq!(sniff_container(&junk), ContainerKind::Unknown);
+    assert_eq!(sniff_container(&h264), ContainerKind::H264Es);
+    assert_eq!(sniff_container(&hevc), ContainerKind::HevcEs);
     // A stream cut before its first slice says nothing.
-    assert_eq!(super::annexb::sniff(&h264[..20]), None);
-    // A text file, zeros.
-    assert_eq!(sniff_container(&[0u8; 400]), ContainerKind::Unknown);
-    assert_eq!(
-        super::sniff(b"0000 0001 is not a start code, it is text"),
-        None
-    );
+    assert_eq!(sniff_container(&h264[..20]), ContainerKind::Unknown);
 }
 
 #[test]
-fn an_ivf_of_another_codec_is_refused_by_name() {
-    let file = ivf(*b"XYZ1", &[vec![1, 2, 3]], 30, 1, 1);
-    assert_eq!(sniff_container(&file), ContainerKind::Ivf);
-    let err = demux_streaming(&file).err().expect("refused").to_string();
-    assert!(err.contains("XYZ1"), "{err}");
-}
-
-#[test]
-fn the_elementary_stream_labels() {
-    for (kind, label) in [
-        (ContainerKind::H264Es, "h264"),
-        (ContainerKind::HevcEs, "hevc"),
-        (ContainerKind::Ivf, "ivf"),
-        (ContainerKind::Av1Obu, "obu"),
-        (ContainerKind::MpegVideoEs, "m2v"),
-    ] {
-        assert_eq!(kind.label(), label);
-        assert_eq!(
-            kind.is_video_elementary_stream(),
-            kind != ContainerKind::Ivf
-        );
-    }
-    assert!(!ContainerKind::IsoBmff.is_video_elementary_stream());
-    // The shared buffer path reads the same.
+fn the_shared_buffer_path_reads_the_same() {
     let file = Bytes::from(encode(VideoCodec::Mpeg2).concat());
     assert_eq!(
-        crate::streaming::demux_streaming_shared(file)
+        container::streaming::demux_streaming_shared(file)
             .unwrap()
             .header()
             .codec,

@@ -79,7 +79,7 @@ CMAF/HLS, and the multi-GPU chunk-stitch path. Per-backend status:
 | **h26x** (software, in-tree) | ❌ rejected — H.264 / H.265 only | ✅ 8- and 10-bit — H.265 Main / Main 10, H.264 High / High 10 (the only 10-bit H.264 here); the crate's own encoders, every stream gated SELF (our decoder reproduces the encoder's reconstruction) + CROSS (libavcodec agrees) |
 
 H.264/H.265 encoders emit **Annex-B** NAL; the muxer's
-[`nal_mux`](../crates/container/src/nal_mux.rs) splits each packet into per-frame
+[`nal_mux`](../crates/bitstream/src/nal_mux.rs) splits each packet into per-frame
 access units (HW encoders pack several frames per buffer), captures SPS/PPS(/VPS)
 for the `avcC`/`hvcC` config box, and repackages slices as length-prefixed
 samples (`avc1`/`hvc1`). The box keeps one set per id, in id order: a stream
@@ -465,7 +465,7 @@ is split into one access unit per picture (the sequence / GOP / VOL headers
 ride with the picture they precede), and `ReferenceFirst` stamps each with its
 own frame's timestamp — the newest frame held is the reference, then the
 others, oldest first — so the muxers' composition offsets
-([`crate::reorder`](../crates/container/src/reorder.rs)) come out right.
+([`crate::reorder`](../crates/bitstream/src/reorder.rs)) come out right.
 
 **Sessions.** `reset` rebuilds the inner encoder (the next frame opens a new
 stream with a key frame); `force_keyframe_next` is honoured by VP8, VP9,

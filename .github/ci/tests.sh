@@ -67,7 +67,7 @@ t() {
 # several of them at once: rivet-codec, which picks a decoder or an encoder, the
 # job engine, and whole jobs. A test of one crate alone belongs in its repository.
 
-# The workspace's debug build, and rivet-codec's and rivet-container's own tests:
+# The workspace's debug build, and rivet-codec's own unit tests:
 # without a card's drivers, and with all of them (they are dlopened, so they build
 # and run with no card). Among these: AMD's drivers through stand-ins, and that
 # rivet-kernels was compiled from the codecs' source as it is.
@@ -78,7 +78,6 @@ group_codec_lib() {
   .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
-  t -p rivet-container --locked
 }
 
 # rivet-codec's integration tests: the software encoders and decoders end to
