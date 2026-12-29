@@ -13,6 +13,11 @@ use crate::frame::VideoFrame;
 pub struct AmfEncoder;
 
 impl AmfEncoder {
+    /// Never an encoder: this build has no AMF.
+    ///
+    /// # Errors
+    ///
+    /// Always, naming the `amd` feature.
     pub fn new(_config: EncoderConfig, _gpu_index: u32) -> Result<Self> {
         bail!(
             "AMF encode support was not compiled in; rebuild with the `amd` feature \

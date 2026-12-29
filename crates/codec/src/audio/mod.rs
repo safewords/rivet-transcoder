@@ -27,7 +27,7 @@
 //! rate, the decoded stream starts with that are not the input's (the
 //! priming an MP4 edit list, an `OpusHead` or a tag frame hides).
 //! [`AudioEncoder::extra_data`] is the codec configuration the container's
-//! sample entry carries: the `OpusHead` body, the AudioSpecificConfig, the
+//! sample entry carries: the `OpusHead` body, the `AudioSpecificConfig`, the
 //! Vorbis headers in Xiph lacing, the FLAC metadata blocks, the ALAC cookie
 //! (empty for MP3, AC-3, E-AC-3 and DTS, whose frames carry their own; the
 //! muxer derives `dac3` / `dec3` / `ddts` from the first frame).
@@ -66,7 +66,7 @@ pub struct AudioFrame {
     pub channels: u8,
     /// Presentation timestamp, microseconds, signed (allows negative
     /// pre-roll positions for codecs that emit lookahead frames before
-    /// PTS=0 — Opus uses pre_skip rather than negative PTS, but this
+    /// PTS=0 — Opus uses `pre_skip` rather than negative PTS, but this
     /// keeps the type general).
     pub pts: i64,
 }
@@ -113,6 +113,7 @@ pub struct AudioEncoderConfig {
 impl AudioEncoderConfig {
     /// `codec` at `sample_rate` / `channels`, `bitrate` (0: the default),
     /// the default quality and the codec's default thread count.
+    #[must_use]
     pub fn new(codec: AudioCodec, sample_rate: u32, channels: u8, bitrate: u32) -> Self {
         Self {
             codec,
@@ -159,6 +160,7 @@ pub enum AudioCodec {
 impl AudioCodec {
     /// The short name a job reports the output under: `opus`, `mp3`, `aac`,
     /// `he-aac`, `he-aacv2`, `vorbis`, `ac3`, `eac3`, `dts`, `flac`, `alac`.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             AudioCodec::Opus => "opus",
@@ -177,6 +179,7 @@ impl AudioCodec {
 
     /// The codec tag of the stream it writes, as a container's `AudioInfo`
     /// and a demuxer's track name it: `aac` for all three AAC profiles.
+    #[must_use]
     pub fn stream_codec(self) -> &'static str {
         match self {
             AudioCodec::HeAac | AudioCodec::HeAacV2 => "aac",
@@ -189,9 +192,17 @@ pub trait AudioDecoder: Send {
     /// Decode one input packet at the given PTS (microseconds). May
     /// return zero or more output frames (zero is normal — some
     /// decoders need to see two frames before emitting one).
+    ///
+    /// # Errors
+    ///
+    /// When the packet does not decode.
     fn decode(&mut self, packet: &[u8], pts: i64) -> Result<Vec<AudioFrame>, AudioError>;
 
     /// Drain any frames buffered inside the decoder. Call once at EOS.
+    ///
+    /// # Errors
+    ///
+    /// When what is held back does not decode.
     fn flush(&mut self) -> Result<Vec<AudioFrame>, AudioError>;
 
     /// The speakers the frames last returned carry, in slot order, when the
@@ -208,18 +219,27 @@ pub trait AudioEncoder: Send {
     /// Encode one input frame. The encoder buffers up to one output
     /// frame's worth of samples internally — Opus's smallest frame is
     /// 2.5 ms, default 20 ms — so this returns 0..N packets.
+    ///
+    /// # Errors
+    ///
+    /// When the frame does not match the encoder's configuration, or the
+    /// encoder fails on it.
     fn encode(&mut self, frame: &AudioFrame) -> Result<Vec<EncodedAudioPacket>, AudioError>;
 
     /// Drain any buffered samples. May produce a final partial packet.
+    ///
+    /// # Errors
+    ///
+    /// When the encoder fails on what is left.
     fn flush(&mut self) -> Result<Vec<EncodedAudioPacket>, AudioError>;
 
     /// Samples, at [`Self::sample_rate`], the decoded stream starts with that
     /// are not the input's. For Opus the lookahead from
-    /// `OPUS_GET_LOOKAHEAD` (the `dOps` PreSkip, at 48 kHz); for MP3 the
+    /// `OPUS_GET_LOOKAHEAD` (the `dOps` `PreSkip`, at 48 kHz); for MP3 the
     /// encoder's and decoder's delay.
     fn pre_skip(&self) -> u16;
 
-    /// The codec-specific extra_data the muxer puts in the sample
+    /// The codec-specific `extra_data` the muxer puts in the sample
     /// entry's config box. For Opus this is the `dOps` body per RFC
     /// 7845 §4.5 (11 bytes for channel-mapping family 0).
     fn extra_data(&self) -> Vec<u8>;
@@ -249,6 +269,7 @@ pub trait AudioEncoder: Send {
 /// two boundaries the samples are permuted. For 3..=8 channels this gives,
 /// for each RFC / Vorbis slot, the native slot it carries; mono and stereo
 /// are identical in both and return `None`.
+#[must_use]
 pub fn rfc7845_family1_order(channels: u8) -> Option<&'static [usize]> {
     // native:  3.0 FL FR FC | quad FL FR BL BR | 5.0 FL FR FC BL BR
     //          5.1 FL FR FC LFE BL BR | 6.1 FL FR FC LFE BC SL SR
@@ -270,7 +291,7 @@ pub fn rfc7845_family1_order(channels: u8) -> Option<&'static [usize]> {
 ///
 /// `codec` is matched case-insensitively. Supported tokens:
 /// - `aac` / `mp4a` (AAC-LC, HE-AAC and HE-AAC v2, the last two at their
-///   full SBR rate; `extra_data` is the AudioSpecificConfig and packets are
+///   full SBR rate; `extra_data` is the `AudioSpecificConfig` and packets are
 ///   raw access units, or with no `extra_data` the packets are ADTS)
 /// - `mp3` / `mpeg` (and `mp2` / `mp1`: Layers I and II as well)
 /// - `ac3` / `eac3` (one or more syncframes per packet; the decoder
@@ -297,6 +318,11 @@ pub fn rfc7845_family1_order(channels: u8) -> Option<&'static [usize]> {
 /// `extra_data`, `sample_rate`, and `channels` come from the demux
 /// side's container metadata. For codecs that carry full setup in the
 /// stream (MP3) `extra_data` may be `None`.
+///
+/// # Errors
+///
+/// When there is no decoder for `codec`, or it refuses `extra_data` or the
+/// channel count.
 pub fn create_decoder(
     codec: &str,
     extra_data: Option<&[u8]>,
@@ -357,6 +383,11 @@ pub fn create_decoder(
 }
 
 /// Construct an audio encoder.
+///
+/// # Errors
+///
+/// When the encoder for `config.codec` refuses the rate, channels, layout or
+/// bit rate.
 pub fn create_encoder(config: AudioEncoderConfig) -> Result<Box<dyn AudioEncoder>, AudioError> {
     use encode::aac::{AacConfig, AacEncoder, Profile};
     let aac_config = AacConfig {
@@ -412,6 +443,7 @@ const MP3_DEFAULT_BITRATE_STEREO: u32 = 128_000;
 
 /// The rate MP3 codes a source of `input` Hz at: an MPEG-1 rate, the one of
 /// the input's family.
+#[must_use]
 pub fn mp3_sample_rate(input: u32) -> u32 {
     match input {
         32_000 | 44_100 | 48_000 => input,
@@ -421,6 +453,7 @@ pub fn mp3_sample_rate(input: u32) -> u32 {
 }
 
 /// The CBR default for `channels`.
+#[must_use]
 pub fn mp3_default_bitrate(channels: u8) -> u32 {
     if channels == 1 {
         MP3_DEFAULT_BITRATE_MONO
@@ -432,6 +465,7 @@ pub fn mp3_default_bitrate(channels: u8) -> u32 {
 /// The rate AC-3, E-AC-3 and DTS code a source of `input` Hz at: 48, 44.1 or
 /// 32 kHz, the input's own when it is one, else 44.1 kHz for its family and
 /// 48 kHz for the rest.
+#[must_use]
 pub fn dolby_dts_sample_rate(input: u32) -> u32 {
     match input {
         32_000 | 44_100 | 48_000 => input,

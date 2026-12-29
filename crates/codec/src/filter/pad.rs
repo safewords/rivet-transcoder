@@ -19,12 +19,8 @@ pub(super) fn apply(
 ) -> Result<VideoFrame> {
     let pw = even(pw.max(frame.width));
     let ph = even(ph.max(frame.height));
-    let px = x
-        .map(even)
-        .unwrap_or_else(|| even(pw.saturating_sub(frame.width) / 2));
-    let py = y
-        .map(even)
-        .unwrap_or_else(|| even(ph.saturating_sub(frame.height) / 2));
+    let px = x.map_or_else(|| even(pw.saturating_sub(frame.width) / 2), even);
+    let py = y.map_or_else(|| even(ph.saturating_sub(frame.height) / 2), even);
     pad(frame, pw, ph, px, py)
 }
 
@@ -62,7 +58,7 @@ fn pad(frame: &VideoFrame, pw: u32, ph: u32, x: u32, y: u32) -> Result<VideoFram
     );
     let u_new = pad_plane(up, ca.0, ca.1, ca.2, ca.3, ca.4, ca.5, bps, &chroma_fill);
     let v_new = pad_plane(vp, ca.0, ca.1, ca.2, ca.3, ca.4, ca.5, bps, &chroma_fill);
-    Ok(assemble(frame, pw, ph, y_new, u_new, v_new))
+    Ok(assemble(frame, pw, ph, &y_new, &u_new, &v_new))
 }
 
 /// Place an `sw×sh` plane at `(ox, oy)` inside a `dw×dh` canvas pre-filled with

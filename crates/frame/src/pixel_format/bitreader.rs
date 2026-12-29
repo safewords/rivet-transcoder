@@ -20,7 +20,7 @@ impl<'a> BitReader<'a> {
             if byte_idx >= self.data.len() {
                 return None;
             }
-            val = (val << 1) | (((self.data[byte_idx] >> bit_idx) & 1) as u32);
+            val = (val << 1) | u32::from((self.data[byte_idx] >> bit_idx) & 1);
             self.pos += 1;
         }
         Some(val)
@@ -51,7 +51,7 @@ impl<'a> BitReader<'a> {
     /// Used by H.264 SPS `scaling_list` deltas and `pic_order_cnt_type==1`
     /// offsets.
     pub(super) fn read_se(&mut self) -> Option<i32> {
-        let code = self.read_ue()? as i64;
+        let code = i64::from(self.read_ue()?);
         let signed = if code & 1 == 1 {
             ((code + 1) / 2) as i32
         } else {
@@ -61,13 +61,13 @@ impl<'a> BitReader<'a> {
     }
 
     /// Current bit position within `data`. Used by AV1 parsers to find
-    /// the byte-aligned end of uncompressed_header().
+    /// the byte-aligned end of `uncompressed_header()`.
     pub(super) fn bit_pos(&self) -> usize {
         self.pos
     }
 
     /// Advance the bit cursor to the next byte boundary. AV1 spec
-    /// byte_alignment() per §5.3.5: skip bits until `pos % 8 == 0`.
+    /// `byte_alignment()` per §5.3.5: skip bits until `pos % 8 == 0`.
     pub(super) fn byte_align(&mut self) {
         let rem = self.pos & 7;
         if rem != 0 {
@@ -117,12 +117,12 @@ pub(super) fn remove_h264_rbsp_stuffing(sps: &[u8]) -> Vec<u8> {
 }
 
 pub(super) fn clamp_to_i8(v: i32) -> i8 {
-    v.clamp(i8::MIN as i32, i8::MAX as i32) as i8
+    v.clamp(i32::from(i8::MIN), i32::from(i8::MAX)) as i8
 }
 
-/// Heuristic more_rbsp_data() check — the spec defines it precisely
+/// Heuristic `more_rbsp_data()` check — the spec defines it precisely
 /// (position in RBSP trailing bits) but needs byte-alignment awareness
-/// we don't expose from BitReader. Approximation: at least one more
+/// we don't expose from `BitReader`. Approximation: at least one more
 /// full byte of input remains after the current cursor. Good enough
 /// for the PPS extended-field branch since the trailing byte is a
 /// stop bit + zero pad — parsing a spurious bit from that gives

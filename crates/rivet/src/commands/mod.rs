@@ -145,6 +145,10 @@ stopping: finishing the output (Ctrl+C again to abandon it)…"
 /// for `transcode` and `splice`. Placed in the settings under the keys every
 /// surface uses (`container`, `prores-profile`).
 #[derive(clap::Args, Debug, Default, Clone)]
+#[allow(
+    clippy::doc_markdown,
+    reason = "clap prints these comments as --help, where backticks round a name would show"
+)]
 pub(crate) struct FileArgs {
     /// The file a single-file output is: `mp4`, `mov` (a QuickTime movie) or
     /// `webm`. Default: the codec's own — `mov` for ProRes, `webm` for VP8 /

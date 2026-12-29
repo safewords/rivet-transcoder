@@ -92,7 +92,7 @@ fn mux(name: &str, codec: VideoCodec, nal_codec: NalMuxCodec) -> Bytes {
 }
 
 /// The body of the first box of type `tag`.
-fn box_body<'a>(mp4: &'a [u8], tag: &[u8; 4]) -> &'a [u8] {
+fn box_body(mp4: &[u8], tag: [u8; 4]) -> &[u8] {
     let at = mp4.windows(4).position(|w| w == tag).expect("box present");
     let size = u32::from_be_bytes(mp4[at - 4..at].try_into().unwrap()) as usize;
     &mp4[at + 4..at - 4 + size]
@@ -112,7 +112,7 @@ fn nal_list(body: &[u8], at: &mut usize, count: usize) -> Vec<Vec<u8>> {
 
 /// `avcC`'s PPS list (ISO 14496-15 §5.3.3.1).
 fn avcc_pps(mp4: &[u8]) -> Vec<Vec<u8>> {
-    let body = box_body(mp4, b"avcC");
+    let body = box_body(mp4, *b"avcC");
     let mut at = 6;
     nal_list(body, &mut at, (body[5] & 0x1F) as usize);
     let count = body[at] as usize;
@@ -122,7 +122,7 @@ fn avcc_pps(mp4: &[u8]) -> Vec<Vec<u8>> {
 
 /// `hvcC`'s array of NAL type `kind` (ISO 14496-15 §8.3.3.1).
 fn hvcc_array(mp4: &[u8], kind: u8) -> Vec<Vec<u8>> {
-    let body = box_body(mp4, b"hvcC");
+    let body = box_body(mp4, *b"hvcC");
     let mut at = 23;
     for _ in 0..body[22] {
         let array_kind = body[at] & 0x3F;

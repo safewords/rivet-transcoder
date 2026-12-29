@@ -1,9 +1,9 @@
 //! `AviStreamingDemuxer` — pull-based streaming AVI demuxer with two
 //! backends: legacy cursor walk (`Backend::Cursor`) and precomputed
-//! OpenDML index walk (`Backend::OpenDml`).
+//! `OpenDML` index walk (`Backend::OpenDml`).
 
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::annexb::ParamSetTracker;
 use crate::demux::AudioTrack;
@@ -27,7 +27,7 @@ pub(super) enum Backend {
     /// order; `rec ` sub-LISTs push additional frames during walk and
     /// pop at EOF. We always operate on the LAST entry (top of stack).
     Cursor(Vec<(usize, usize)>),
-    /// Precomputed (absolute_offset_of_chunk_data, data_size) list
+    /// Precomputed (`absolute_offset_of_chunk_data`, `data_size`) list
     /// drawn from the indx → ix## chain. `cursor` indexes into it.
     OpenDml {
         samples: Vec<(usize, usize)>,
@@ -44,7 +44,7 @@ pub(super) enum Backend {
 /// - **Legacy single-movi cursor walk** (`Backend::Cursor`): a stack of
 ///   (pos, end) frames over a single `LIST movi`. `rec ` sub-LISTs push
 ///   a new frame; we pop on EOF to resume the parent.
-/// - **OpenDML index walk** (`Backend::OpenDml`): a precomputed list of
+/// - **`OpenDML` index walk** (`Backend::OpenDml`): a precomputed list of
 ///   `(absolute byte offset, size)` sample chunks assembled from the
 ///   stream's `indx` superindex + each `ix##` sub-index. `next_video_sample`
 ///   advances `cursor` and reads `data[offset..offset+size]`.
@@ -105,18 +105,18 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
 
     let video: VideoStream = find_video_stream(&owned[hdrl_start..hdrl_end])
         .context("AVI: no video stream found in hdrl")?;
-    let codec = fourcc_to_codec(&video.handler)
-        .or_else(|| fourcc_to_codec(&video.compression))
+    let codec = fourcc_to_codec(video.handler)
+        .or_else(|| fourcc_to_codec(video.compression))
         .with_context(|| {
             format!(
                 "AVI: unsupported video fourcc {:?}/{:?}",
-                ascii(&video.handler),
-                ascii(&video.compression)
+                ascii(video.handler),
+                ascii(video.compression)
             )
         })?;
 
     let stream_idx = video.stream_index;
-    let prefix_str = format!("{:02}", stream_idx);
+    let prefix_str = format!("{stream_idx:02}");
     let prefix_bytes = prefix_str.as_bytes();
     if prefix_bytes.len() != 2 {
         bail!("AVI: stream index out of range");
@@ -145,13 +145,13 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
             // its sample chunks to one big list, in superindex order.
             let mut samples: Vec<(usize, usize)> = Vec::new();
             for (ix_off, ix_size) in ix_refs {
-                parse_ix_chunk(&owned, ix_off, ix_size, &prefix, &mut samples);
+                parse_ix_chunk(&owned, ix_off, ix_size, prefix, &mut samples);
             }
             let chunks = samples.len() as u64;
             let positions: Vec<u64> = (0..chunks).filter(|&i| samples[i as usize].1 > 0).collect();
             (Backend::OpenDml { samples, cursor: 0 }, chunks, positions)
         } else {
-            let (chunks, positions) = video_frame_positions(&owned, &movi_lists, &prefix);
+            let (chunks, positions) = video_frame_positions(&owned, &movi_lists, prefix);
             (Backend::Cursor(movi_lists), chunks, positions)
         };
     let frames = positions.len() as u64;
@@ -208,7 +208,7 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
         duration,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
         total_frames,
         bitrate: 0,
     };
@@ -246,7 +246,7 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
         let codec = demuxer.header.codec.clone();
         crate::demux::hdr::resolve_source_colour(
             &mut demuxer.header.info,
-            Default::default(),
+            crate::demux::hdr::ContainerColour::default(),
             &codec,
             &[],
             Some(&head.annexb),
@@ -268,7 +268,7 @@ impl AviStreamingDemuxer {
     /// The colour window over the stream's first samples
     /// ([`crate::demux::hdr::ColourWindow`]), leaving this reader where it is:
     /// a throwaway reader over the same shared buffer walks them. `None` for a
-    /// codec whose bitstream colour is not read. The OpenDML index is not
+    /// codec whose bitstream colour is not read. The `OpenDML` index is not
     /// cloned whole — the window's bound, doubled for entries the walk skips,
     /// is enough.
     fn peek_colour_window(&self) -> Option<crate::demux::hdr::HeadNals> {

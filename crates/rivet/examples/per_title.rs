@@ -108,7 +108,7 @@ async fn main() -> Result<()> {
             }
         ),
         Selection::KeptBase => {
-            println!("floor {floor}: nothing reached it; the clip keeps its base quality")
+            println!("floor {floor}: nothing reached it; the clip keeps its base quality");
         }
     }
     Ok(())

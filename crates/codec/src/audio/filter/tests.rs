@@ -8,7 +8,7 @@ use ChannelLabel::*;
 /// `c + 1` — so a remap is visible as a permutation of small integers.
 fn ident_frame(channels: u8, frames: usize) -> AudioFrame {
     let samples = (0..frames)
-        .flat_map(|_| (0..channels).map(|c| (c + 1) as f32))
+        .flat_map(|_| (0..channels).map(|c| f32::from(c + 1)))
         .collect();
     AudioFrame {
         samples,

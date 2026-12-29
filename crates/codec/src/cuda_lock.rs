@@ -14,7 +14,7 @@
 //! Captured in /ecs/transcoder-production at 10:12:43.159..220
 //! (PT 03:12:43): NVENC starts cuCtxCreate, NVDEC engages 2ms
 //! later, both finish their CUDA setup ~60ms later, NVENC's
-//! NvEncOpenEncodeSessionEx fires, FATAL SIGSEGV.
+//! `NvEncOpenEncodeSessionEx` fires, FATAL SIGSEGV.
 //!
 //! This mutex serializes the brief CUDA-init + first-FFI-call
 //! window across BOTH NVENC and NVDEC. Once each backend has its
@@ -32,8 +32,8 @@ use std::sync::Mutex;
 
 /// Global mutex serializing CUDA-driver init across NVENC + NVDEC.
 /// Acquire at the START of any code path that calls cuInit /
-/// cuCtxCreate / cuvidCreateDecoder / NvEncOpenEncodeSessionEx /
-/// NvEncInitializeEncoder, hold until the construction window
+/// cuCtxCreate / cuvidCreateDecoder / `NvEncOpenEncodeSessionEx` /
+/// `NvEncInitializeEncoder`, hold until the construction window
 /// closes (caller stores the GPU handle and is ready for parallel
 /// per-frame work).
 pub(crate) static CUDA_INIT_LOCK: Mutex<()> = Mutex::new(());

@@ -346,11 +346,13 @@ async fn run_single_file_multigpu(
     video_delay: (u64, u32),
 ) -> Result<Vec<RungOutput>> {
     let timescale = (frame_rate * 1000.0).round().max(1.0) as u32;
-    let per_frame_ticks = (timescale as f64 / frame_rate.max(1.0)).round().max(1.0) as u32;
+    let per_frame_ticks = (f64::from(timescale) / frame_rate.max(1.0))
+        .round()
+        .max(1.0) as u32;
     // The GOP is the chunk grid: a chunk is a whole number of GOPs, so this is
     // the spec's `gop` when set, else two seconds.
     let keyframe_interval = spec.gop_frames(frame_rate);
-    let segment_target_ticks = (keyframe_interval as u64) * (per_frame_ticks as u64);
+    let segment_target_ticks = u64::from(keyframe_interval) * u64::from(per_frame_ticks);
 
     let (output_color_metadata, output_pixel_format) =
         spec.resolve_output(header.info.color_metadata, header.info.pixel_format);
@@ -437,8 +439,8 @@ pub(super) fn mux_rung_packets_to_mp4(
 }
 
 /// Stitch one rung's ordered packets (+ optional audio) into the file
-/// `container` names: an MP4 or a QuickTime movie (the chunked path runs
-/// the web set only, which WebM does not carry).
+/// `container` names: an MP4 or a `QuickTime` movie (the chunked path runs
+/// the web set only, which `WebM` does not carry).
 pub(super) fn mux_rung_packets(
     rp: RungPackets,
     container: Container,

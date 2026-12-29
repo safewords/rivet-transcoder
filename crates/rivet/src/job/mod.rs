@@ -5,12 +5,12 @@
 //! rung work → assemble the requested output mode. Progress is streamed
 //! through a [`ProgressSink`] as a uniform [`RungProgress`] per rung.
 //!
-//! - **SingleFile** mode: the decode pump fans frames to one per-rung worker
+//! - **`SingleFile`** mode: the decode pump fans frames to one per-rung worker
 //!   that scales + encodes + muxes a self-contained MP4.
 //! - **Hls** mode: the [`crate::multigpu`] orchestrator decodes once and
 //!   schedules every rung's CMAF segments across all GPUs (fair lease pool +
 //!   cross-vendor codec invariant), then this
-//!   module assembles the HLS package (audio rendition + WebVTT subtitle
+//!   module assembles the HLS package (audio rendition + `WebVTT` subtitle
 //!   renditions + playlists).
 
 use std::path::{Path, PathBuf};
@@ -145,6 +145,12 @@ pub struct JobOutput {
 /// and encoder-frame hooks from the decode pumps, artifact hooks for each
 /// output, then completed or failed hooks. A hook's
 /// rejection is the job's error ([`crate::hooks::rejection_of`] finds it).
+///
+/// # Errors
+///
+/// The spec is invalid or asks for what this build or host cannot do, the input
+/// cannot be read or decoded, an output cannot be encoded or written, or a hook
+/// rejects the job.
 pub async fn run_job(
     input: Bytes,
     spec: &OutputSpec,
@@ -238,20 +244,19 @@ fn artifact_events(out: &JobOutput) -> Vec<crate::hooks::ArtifactEvent> {
 
 /// The files directly in `dir`, sorted.
 fn files_in(dir: &Path) -> Vec<String> {
-    let mut files: Vec<String> = std::fs::read_dir(dir)
-        .map(|rd| {
-            rd.filter_map(|e| e.ok())
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut files: Vec<String> = std::fs::read_dir(dir).map_or_default(|rd| {
+        rd.filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect()
+    });
     files.sort();
     files
 }
 
 /// A single-file artifact's media type: an audio-only output is an `.mp3`,
 /// a `.flac`, an `.m4a` or an `.ogg`, everything else an MP4.
+#[must_use]
 pub fn single_file_media_type(data: &[u8]) -> &'static str {
     match container::sniff_container(data) {
         container::ContainerKind::Mp3 => "audio/mpeg",
@@ -267,6 +272,7 @@ pub fn single_file_media_type(data: &[u8]) -> &'static str {
 /// A single-file artifact's extension, by the same sniff as
 /// [`single_file_media_type`]: `mp3`, `flac`, `m4a`, `opus` (Ogg Opus),
 /// `ogg`, `webm`, `mov` or `mp4`.
+#[must_use]
 pub fn single_file_extension(data: &[u8]) -> &'static str {
     match single_file_media_type(data) {
         "audio/mpeg" => "mp3",
@@ -331,7 +337,7 @@ async fn run_job_inner(
     // Per-rung knobs by ladder position, folded into each rung up front so
     // nothing downstream has to know the ladder's shape.
     if spec.mode == OutputMode::AudioOnly {
-        return audio_only::run(input, spec, sink, started).await;
+        return audio_only::run(&input, spec, sink.as_ref(), started);
     }
 
     let (header, audio_track, audio_edit, audio_gaps, video_delay, subtitle_tracks) = {
@@ -347,7 +353,7 @@ async fn run_job_inner(
                     );
                     let audio_spec =
                         audio_spec.context("the input has no video, and audio-only output")?;
-                    return audio_only::run(input, &audio_spec, sink, started).await;
+                    return audio_only::run(&input, &audio_spec, sink.as_ref(), started);
                 }
                 None => return Err(e).context("demux"),
             },
@@ -677,15 +683,6 @@ fn remap_rung_indices(
     sink: Arc<dyn ProgressSink>,
     renditions: &[crate::fit::FittedRung],
 ) -> Arc<dyn ProgressSink> {
-    let requested: Vec<usize> = renditions
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.duplicate_of.is_none())
-        .map(|(i, _)| i)
-        .collect();
-    if requested.len() == renditions.len() {
-        return sink;
-    }
     struct Remap {
         inner: Arc<dyn ProgressSink>,
         requested: Vec<usize>,
@@ -712,6 +709,16 @@ fn remap_rung_indices(
             self.inner.on_rung_complete(&manifest);
         }
     }
+
+    let requested: Vec<usize> = renditions
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.duplicate_of.is_none())
+        .map(|(i, _)| i)
+        .collect();
+    if requested.len() == renditions.len() {
+        return sink;
+    }
     Arc::new(Remap {
         inner: sink,
         requested,
@@ -719,6 +726,10 @@ fn remap_rung_indices(
 }
 
 /// Synchronous wrapper that builds a multi-threaded Tokio runtime.
+///
+/// # Errors
+///
+/// The runtime cannot be built, or as [`run_job`].
 pub fn run_job_blocking(
     input: &[u8],
     spec: &OutputSpec,
@@ -743,6 +754,10 @@ pub fn run_job_blocking(
 /// multi-gigabyte source is a second full allocation before a single frame is
 /// decoded. Callers holding the input as `Bytes` (the CLI, which reads the file
 /// once) should use this and pay nothing.
+///
+/// # Errors
+///
+/// The runtime cannot be built, or as [`run_job`].
 pub fn run_job_blocking_owned(
     input: Bytes,
     spec: &OutputSpec,
@@ -774,6 +789,10 @@ pub fn run_job_blocking_owned(
 ///
 /// Hooks run as for [`run_job`]; each clip is its own input, its events
 /// carrying its position (`clip`).
+///
+/// # Errors
+///
+/// There is no clip, or as [`run_job`], for any of the clips.
 pub async fn run_splice_job(
     clips: Vec<Clip>,
     spec: &OutputSpec,
@@ -809,6 +828,16 @@ async fn run_splice_job_inner(
     output_dir: Option<&Path>,
     sink: Arc<dyn ProgressSink>,
 ) -> Result<JobOutput> {
+    struct ClipPrep {
+        header: DemuxHeader,
+        audio: Option<PreparedAudio>,
+        /// The clip's stereo downmix, for an HLS stereo fallback.
+        audio_stereo: Option<Result<PreparedAudio, String>>,
+        src_audio_codec: Option<String>,
+        subtitles: Vec<SubtitleTrack>,
+        video_delay: (u64, u32),
+    }
+
     let started = Instant::now();
     spec.validate().context("invalid OutputSpec")?;
     if clips.is_empty() {
@@ -823,15 +852,6 @@ async fn run_splice_job_inner(
         );
     }
     // Probe each clip + prepare its audio. The first clip drives output config.
-    struct ClipPrep {
-        header: DemuxHeader,
-        audio: Option<PreparedAudio>,
-        /// The clip's stereo downmix, for an HLS stereo fallback.
-        audio_stereo: Option<Result<PreparedAudio, String>>,
-        src_audio_codec: Option<String>,
-        subtitles: Vec<SubtitleTrack>,
-        video_delay: (u64, u32),
-    }
     let mut preps = Vec::with_capacity(clips.len());
     for (i, clip) in clips.iter().enumerate() {
         let demuxer = streaming::demux_streaming_shared(clip.input.clone())
@@ -1056,13 +1076,13 @@ async fn run_splice_job_inner(
         match end_frame {
             Some(e) => {
                 effective_total +=
-                    crate::decode_pump::output_frames(e.saturating_sub(start_frame), clip_decimate)
+                    crate::decode_pump::output_frames(e.saturating_sub(start_frame), clip_decimate);
             }
             None if prep.header.info.total_frames > 0 => {
                 effective_total += crate::decode_pump::output_frames(
                     prep.header.info.total_frames.saturating_sub(start_frame),
                     clip_decimate,
-                )
+                );
             }
             None => total_known = false,
         }
@@ -1101,16 +1121,15 @@ async fn run_splice_job_inner(
             clip.end,
         );
         append_clip_subtitles(&mut combined_subtitles, &clip_subs, offset_seconds);
-        let kept_frames = match end_frame {
-            Some(e) => e.saturating_sub(start_frame),
-            None => {
-                let total = if prep.header.info.total_frames > 0 {
-                    prep.header.info.total_frames
-                } else {
-                    (prep.header.info.duration * cfps).round().max(0.0) as u64
-                };
-                total.saturating_sub(start_frame)
-            }
+        let kept_frames = if let Some(e) = end_frame {
+            e.saturating_sub(start_frame)
+        } else {
+            let total = if prep.header.info.total_frames > 0 {
+                prep.header.info.total_frames
+            } else {
+                (prep.header.info.duration * cfps).round().max(0.0) as u64
+            };
+            total.saturating_sub(start_frame)
         };
         offset_seconds += crate::decode_pump::output_frames(kept_frames, clip_decimate) as f64
             / frame_rate.max(1.0);
@@ -1219,6 +1238,10 @@ async fn run_splice_job_inner(
 }
 
 /// Blocking wrapper for [`run_splice_job`].
+///
+/// # Errors
+///
+/// The runtime cannot be built, or as [`run_splice_job`].
 pub fn run_splice_job_blocking(
     clips: Vec<Clip>,
     spec: &OutputSpec,

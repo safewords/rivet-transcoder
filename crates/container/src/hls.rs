@@ -11,7 +11,7 @@
 //!     `seg-NNNNN.m4s` files (relative URIs).
 //!   - `<audio_dir>/audio.m3u8` — the shared audio media playlist.
 //!   - `<subs_dir>/subtitles.m3u8` per subtitle rendition — a media playlist
-//!     of segmented WebVTT (`seg-NNNNN.vtt`, no `EXT-X-MAP`), one rendition
+//!     of segmented `WebVTT` (`seg-NNNNN.vtt`, no `EXT-X-MAP`), one rendition
 //!     per language in the `SUBTITLES` group (RFC 8216 §3.5, §4.3.4.1).
 //!
 //! Spec: RFC 8216 (HLS) + Apple's HLS Authoring Spec for VOD content,
@@ -118,7 +118,7 @@ pub struct AudioVariantSpec {
     pub manifest: CmafTrackManifest,
 }
 
-/// Description of one subtitle rendition: segmented WebVTT written by
+/// Description of one subtitle rendition: segmented `WebVTT` written by
 /// [`crate::webvtt::write_webvtt_rendition`] on the video's segment grid.
 /// One per language; every rendition joins the single `subs` group, and each
 /// variant points at that group with `SUBTITLES="subs"`.
@@ -166,6 +166,10 @@ pub struct HlsManifestPaths {
 /// to the nearest integer; pass the configured CMAF segment duration.
 ///
 /// `audio` is the audio group's renditions, the first of them `DEFAULT=YES`.
+///
+/// # Errors
+///
+/// When a directory cannot be created or a playlist cannot be written.
 pub fn write_hls_package(
     output_dir: &Path,
     video_variants: &[VideoVariantSpec],
@@ -185,6 +189,10 @@ pub fn write_hls_package(
 
 /// [`write_hls_package`], storing the playlists through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When a directory cannot be created or a playlist cannot be written.
 pub fn write_hls_package_with(
     out: &dyn OutputFs,
     output_dir: &Path,
@@ -255,7 +263,7 @@ pub fn write_hls_package_with(
 ///   #EXT-X-TARGETDURATION:<rounded-up>
 ///   #EXT-X-PLAYLIST-TYPE:VOD
 ///   #EXT-X-MAP:URI="init.mp4"
-///   #EXTINF:<exact_duration>,
+///   #EXTINF:<`exact_duration`>,
 ///   seg-NNNNN.m4s
 ///   ...
 ///   #EXT-X-ENDLIST
@@ -277,6 +285,10 @@ fn write_media_playlist(
 /// `EXT-X-ENDLIST`, so a player keeps polling it for more. A live job
 /// rewrites it after every segment; when the job ends,
 /// [`write_hls_package`] writes the finished `VOD` form over it.
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_media_playlist(
     path: &Path,
     manifest: &CmafTrackManifest,
@@ -287,6 +299,10 @@ pub fn write_live_media_playlist(
 
 /// [`write_live_media_playlist`], storing the playlist through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_media_playlist_with(
     out: &dyn OutputFs,
     path: &Path,
@@ -299,6 +315,10 @@ pub fn write_live_media_playlist_with(
 /// The master playlist of a package still being written (a live job's,
 /// once every rendition has its first segment); [`write_hls_package`]
 /// writes it again at the end.
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_master_playlist(
     path: &Path,
     video_variants: &[VideoVariantSpec],
@@ -309,6 +329,10 @@ pub fn write_live_master_playlist(
 
 /// [`write_live_master_playlist`], storing the playlist through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_master_playlist_with(
     out: &dyn OutputFs,
     path: &Path,
@@ -329,7 +353,7 @@ fn write_media_playlist_of(
 
     writeln!(w, "#EXTM3U")?;
     writeln!(w, "#EXT-X-VERSION:7")?;
-    writeln!(w, "#EXT-X-TARGETDURATION:{}", target_duration_seconds)?;
+    writeln!(w, "#EXT-X-TARGETDURATION:{target_duration_seconds}")?;
     writeln!(
         w,
         "#EXT-X-PLAYLIST-TYPE:{}",
@@ -346,11 +370,11 @@ fn write_media_playlist_of(
     )?;
 
     for seg in &manifest.segments {
-        let dur = seg.duration_ticks as f64 / manifest.timescale as f64;
+        let dur = seg.duration_ticks as f64 / f64::from(manifest.timescale);
         // Apple HLS authoring requires 6 decimal places minimum for
         // EXTINF on VOD content so the cumulative duration matches
         // what playback computes. Trailing comma per RFC 8216 §4.3.2.1.
-        writeln!(w, "#EXTINF:{:.6},", dur)?;
+        writeln!(w, "#EXTINF:{dur:.6},")?;
         let name = seg
             .path
             .file_name()
@@ -367,7 +391,7 @@ fn write_media_playlist_of(
 }
 
 /// Write a subtitle media playlist (RFC 8216 §3.5): like a video playlist
-/// but with no `EXT-X-MAP` — WebVTT segments are self-describing documents,
+/// but with no `EXT-X-MAP` — `WebVTT` segments are self-describing documents,
 /// not fMP4 fragments — and `.vtt` segment names. Durations come from the
 /// video grid the rendition was segmented on, so they match the video
 /// playlist's line for line.
@@ -380,11 +404,11 @@ fn write_subtitle_media_playlist(
     let mut w: Vec<u8> = Vec::new();
     writeln!(w, "#EXTM3U")?;
     writeln!(w, "#EXT-X-VERSION:7")?;
-    writeln!(w, "#EXT-X-TARGETDURATION:{}", target_duration_seconds)?;
+    writeln!(w, "#EXT-X-TARGETDURATION:{target_duration_seconds}")?;
     writeln!(w, "#EXT-X-PLAYLIST-TYPE:VOD")?;
     for seg in &manifest.segments {
-        let dur = seg.duration_ticks as f64 / manifest.timescale.max(1) as f64;
-        writeln!(w, "#EXTINF:{:.6},", dur)?;
+        let dur = seg.duration_ticks as f64 / f64::from(manifest.timescale.max(1));
+        writeln!(w, "#EXTINF:{dur:.6},")?;
         let name = seg
             .path
             .file_name()
@@ -511,10 +535,10 @@ fn render_master_playlist_to_string(
         }
         let _ = write!(out, ",CODECS=\"{}\"", codecs.join(","));
         if let Some(supp) = v.supplemental_codecs.as_ref() {
-            let _ = write!(out, ",SUPPLEMENTAL-CODECS=\"{}\"", supp);
+            let _ = write!(out, ",SUPPLEMENTAL-CODECS=\"{supp}\"");
         }
         if let Some(vr) = v.video_range {
-            let _ = write!(out, ",VIDEO-RANGE={}", vr);
+            let _ = write!(out, ",VIDEO-RANGE={vr}");
         }
         let _ = write!(out, ",RESOLUTION={}x{}", v.width, v.height);
         let _ = write!(out, ",FRAME-RATE={:.3}", v.frame_rate);
@@ -903,7 +927,7 @@ mod tests {
         let paths = write_hls_package(dir.path(), &[v], &[], &[], 4).unwrap();
         assert!(paths.master_path.exists());
         assert_eq!(paths.video_playlist_paths.len(), 1);
-        assert!(paths.audio_playlist_paths.is_empty());
+        assert_eq!(paths.audio_playlist_paths, [] as [std::path::PathBuf; 0]);
         assert!(
             !dir.path().join("audio").exists(),
             "no audio dir should be created"

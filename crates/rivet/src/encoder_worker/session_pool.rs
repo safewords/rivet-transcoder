@@ -115,6 +115,7 @@ impl EncoderSessionPool {
 
     /// A pool that builds through `builder`. For tests, and for callers
     /// that pin a backend by name.
+    #[must_use]
     pub fn with_builder(builder: Box<EncoderBuilder>) -> Self {
         Self {
             slot: None,
@@ -126,6 +127,7 @@ impl EncoderSessionPool {
 
     /// The same pool with reuse switched off: the control path, for a
     /// measurement or a test.
+    #[must_use]
     pub fn without_reuse(mut self) -> Self {
         self.reuse = false;
         self
@@ -142,6 +144,10 @@ impl EncoderSessionPool {
     /// names its software encoder) instead of running the vendor chain; it is
     /// passed through on every build and does not take part in the reuse
     /// comparison, since a pooled session already IS that backend.
+    ///
+    /// # Errors
+    ///
+    /// There is no session to reuse and a new one cannot be built.
     pub fn acquire(
         &mut self,
         config: &EncoderConfig,
@@ -216,11 +222,13 @@ impl EncoderSessionPool {
     }
 
     /// Whether a session is being held.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.slot.is_none()
     }
 
     /// The counters so far.
+    #[must_use]
     pub fn stats(&self) -> PoolStats {
         self.stats
     }
@@ -430,9 +438,8 @@ mod tests {
     fn the_builder_error_names_the_chunk() {
         let mut pool =
             EncoderSessionPool::with_builder(Box::new(|_, _| anyhow::bail!("no silicon")));
-        let err = match pool.acquire(&config(16), None) {
-            Ok(_) => panic!("a builder that fails must fail the acquire"),
-            Err(e) => e,
+        let Err(err) = pool.acquire(&config(16), None) else {
+            panic!("a builder that fails must fail the acquire")
         };
         assert!(
             format!("{err:#}").contains("creating encoder for chunk"),

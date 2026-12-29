@@ -110,13 +110,13 @@ unsafe impl Send for NvdecCtx {}
 /// above this struct for the design rationale.
 pub struct NvdecStreamingDecoder {
     pub(super) info: StreamInfo,
-    /// Owns the boxed CallbackState referenced from
+    /// Owns the boxed `CallbackState` referenced from
     /// `parser_params.user_data`. Must outlive `parser`. We keep an
     /// `Arc` clone of `state.collector` outside so `decode_next` can
     /// drain without re-locking through the box.
     pub(super) state: Box<CallbackState>,
     /// Mirror of `state.collector` so `decode_next` doesn't need to
-    /// borrow `state` (keeps the borrow checker happy when push_sample
+    /// borrow `state` (keeps the borrow checker happy when `push_sample`
     /// is also taking &mut self).
     pub(super) collector: Arc<Mutex<FrameCollector>>,
     /// CUVID parser handle. Created in `try_new`, destroyed in `Drop`.
@@ -124,7 +124,7 @@ pub struct NvdecStreamingDecoder {
     /// Resolved FFI + CUDA context. Drop order: parser → ctx
     /// (handled by `Drop` on this struct).
     pub(super) ctx: NvdecCtx,
-    /// EOS already sent? Subsequent push_sample calls return Ok(())
+    /// EOS already sent? Subsequent `push_sample` calls return Ok(())
     /// (idempotent finish; matches the trait shape every other
     /// streaming-shape decoder follows).
     pub(super) finished: bool,
@@ -192,7 +192,7 @@ impl NvdecStreamingDecoder {
 
             let cu_device_get: libloading::Symbol<FnCuDeviceGet> = cuda_lib.get(b"cuDeviceGet")?;
             let mut device: CUdevice = 0;
-            if cu_device_get(&mut device, gpu_index as c_int) != 0 {
+            if cu_device_get(&raw mut device, gpu_index as c_int) != 0 {
                 bail!("cuDeviceGet failed for GPU {gpu_index}");
             }
 
@@ -206,7 +206,7 @@ impl NvdecStreamingDecoder {
                 cuda_lib.get(b"cuCtxPopCurrent_v2")?;
 
             let mut cu_ctx: CUcontext = ptr::null_mut();
-            if cu_ctx_create(&mut cu_ctx, 0, device) != 0 {
+            if cu_ctx_create(&raw mut cu_ctx, 0, device) != 0 {
                 bail!("cuCtxCreate failed");
             }
 
@@ -259,7 +259,7 @@ impl NvdecStreamingDecoder {
                 error: None,
                 typed_error: None,
             });
-            let state_ptr: *mut c_void = (&mut *state) as *mut CallbackState as *mut c_void;
+            let state_ptr: *mut c_void = (&raw mut *state).cast::<c_void>();
 
             let mut parser_params: CuVideoParserParams = std::mem::zeroed();
             parser_params.codec_type = cuvid_codec;
@@ -288,7 +288,7 @@ impl NvdecStreamingDecoder {
             parser_params.pfn_get_operating_point = Some(get_operating_point_callback);
 
             let mut parser: CUvideoparser = ptr::null_mut();
-            let create_rc = cuvid_create_parser(&mut parser, &mut parser_params);
+            let create_rc = cuvid_create_parser(&raw mut parser, &raw mut parser_params);
             if create_rc != 0 {
                 cu_ctx_destroy(cu_ctx);
                 bail!("cuvidCreateVideoParser failed: {create_rc}");
@@ -328,6 +328,11 @@ impl NvdecStreamingDecoder {
     /// `push_sample` when the caller has the real demuxer timestamp;
     /// the fabricated counter the trait shape forces is wrong for
     /// B-frame-heavy streams (codec-review-2 HIGH-3).
+    ///
+    /// # Errors
+    ///
+    /// After `finish`, when the CUDA context cannot be made current, or when
+    /// the card refuses the stream before its first frame.
     pub fn push_sample_with_pts(&mut self, data: &[u8], pts: u64) -> Result<()> {
         if self.finished {
             anyhow::bail!("NvdecStreamingDecoder: push_sample after finish");
@@ -353,7 +358,7 @@ impl NvdecStreamingDecoder {
                 packet.timestamp = pts as c_ulonglong;
                 packet.flags = CUVID_PKT_TIMESTAMP | flags;
 
-                let rc = (self.ctx.cuvid_parse_data)(self.parser, &mut packet);
+                let rc = (self.ctx.cuvid_parse_data)(self.parser, &raw mut packet);
                 if rc != 0 {
                     // Non-fatal per the SDK — log only on first occurrence
                     // (cheap: state.error is none until first failure).
@@ -424,7 +429,7 @@ impl Drop for NvdecStreamingDecoder {
             // Pop before destroy so the destroy doesn't run with the
             // already-freed context bound.
             let mut popped: CUcontext = ptr::null_mut();
-            (self.ctx.cu_ctx_pop)(&mut popped);
+            (self.ctx.cu_ctx_pop)(&raw mut popped);
 
             (self.ctx.cu_ctx_destroy)(self.ctx.cu_ctx);
         }
@@ -464,7 +469,7 @@ impl Decoder for NvdecStreamingDecoder {
             // VecDeque, drained by subsequent decode_next calls).
             let mut eos_packet: CuVideoSourceDataPacket = std::mem::zeroed();
             eos_packet.flags = CUVID_PKT_ENDOFSTREAM;
-            (self.ctx.cuvid_parse_data)(self.parser, &mut eos_packet);
+            (self.ctx.cuvid_parse_data)(self.parser, &raw mut eos_packet);
         }
 
         // Apply VUI color metadata captured by sequence_callback to
@@ -526,7 +531,7 @@ impl Decoder for NvdecStreamingDecoder {
 // `Box<dyn Decoder>` return shape without a fallback dance.
 pub(super) struct NvdecInitErrorDecoder {
     pub(super) info: StreamInfo,
-    /// Taken on the first push_sample / finish / decode_next call.
+    /// Taken on the first `push_sample` / finish / `decode_next` call.
     /// Subsequent calls return Ok(()) / Ok(None) so the caller can
     /// drain cleanly after seeing the first error.
     pub(super) error: Option<anyhow::Error>,

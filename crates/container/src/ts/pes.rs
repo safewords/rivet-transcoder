@@ -14,8 +14,8 @@ use crate::demux::hdr::{ColourWindow, HeadNals};
 /// Parse a PES header at the start of `payload`. Returns the byte
 /// offset of the elementary-stream payload within `payload`, plus any
 /// PTS we extracted. PES layout (ISO/IEC 13818-1 §2.4.3.6):
-///   start_code(0x000001) + stream_id(8) + PES_packet_length(16)
-///   flags(16) + PES_header_data_length(8) + header_extension(...) + ES data
+///   `start_code(0x000001)` + `stream_id(8)` + `PES_packet_length(16)`
+///   flags(16) + `PES_header_data_length(8)` + `header_extension`(...) + ES data
 pub(super) fn parse_pes_header(payload: &[u8]) -> Option<(usize, Option<u64>)> {
     if payload.len() < 9 {
         return None;
@@ -44,9 +44,9 @@ pub(super) fn parse_pes_header(payload: &[u8]) -> Option<(usize, Option<u64>)> {
         if payload.len() < 14 {
             return None;
         }
-        let p0 = ((payload[9] >> 1) & 0x07) as u64;
-        let p1 = (((payload[10] as u64) << 7) | ((payload[11] as u64) >> 1)) & 0x7FFF;
-        let p2 = (((payload[12] as u64) << 7) | ((payload[13] as u64) >> 1)) & 0x7FFF;
+        let p0 = u64::from((payload[9] >> 1) & 0x07);
+        let p1 = ((u64::from(payload[10]) << 7) | (u64::from(payload[11]) >> 1)) & 0x7FFF;
+        let p2 = ((u64::from(payload[12]) << 7) | (u64::from(payload[13]) >> 1)) & 0x7FFF;
         Some((p0 << 30) | (p1 << 15) | p2)
     } else {
         None
@@ -117,10 +117,10 @@ impl VideoStreamScan {
 /// decoding order and precedes it in output order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HevcLeading {
-    /// RADL_N / RADL_R (6, 7): decodable from the IRAP, so presented — the
+    /// `RADL_N` / `RADL_R` (6, 7): decodable from the IRAP, so presented — the
     /// first picture a decoder starting there shows.
     Decodable,
-    /// RASL_N / RASL_R (8, 9): references pictures before the IRAP; a
+    /// `RASL_N` / `RASL_R` (8, 9): references pictures before the IRAP; a
     /// decoder starting at the IRAP does not output it.
     Skipped,
 }
@@ -199,7 +199,7 @@ pub(super) fn scan_first_video_au(
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pid != video_pid {
             continue;
         }

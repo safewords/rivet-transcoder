@@ -53,6 +53,7 @@ fn mse(a: &[u8], b: &[u8]) -> f64 {
 /// Infinite for identical planes, which is correct and is also why a caller
 /// averaging PSNR across frames has to decide what to do with it — see
 /// [`Score::psnr`].
+#[must_use]
 pub fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
     let m = mse(a, b);
     if m == 0.0 {
@@ -60,6 +61,10 @@ pub fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
     }
     10.0 * (255.0 * 255.0 / m).log10()
 }
+
+/// SSIM's stabilising constants, `(K · L)²`.
+const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
+const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
 
 /// SSIM per Wang et al. 2004, 11x11 Gaussian window, sigma 1.5.
 ///
@@ -71,11 +76,12 @@ pub fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
 /// Planes smaller than the window fall back to a single global window. That is
 /// a degenerate SSIM and is only meaningful for the tests that exercise this
 /// function directly.
+#[must_use]
 pub fn ssim_8bit(a: &[u8], b: &[u8], width: usize, height: usize) -> f64 {
+    const WIN: usize = 11;
     debug_assert_eq!(a.len(), width * height);
     debug_assert_eq!(b.len(), width * height);
 
-    const WIN: usize = 11;
     if width < WIN || height < WIN {
         return ssim_global(a, b);
     }
@@ -91,9 +97,6 @@ pub fn ssim_8bit(a: &[u8], b: &[u8], width: usize, height: usize) -> f64 {
     for weight in &mut kernel {
         *weight /= total;
     }
-
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
 
     let rows = height - WIN + 1;
     let cols = width - WIN + 1;
@@ -152,8 +155,6 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     var_b /= n;
     cov /= n;
 
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     let num = (2.0 * mu_a * mu_b + C1) * (2.0 * cov + C2);
     let den = (mu_a * mu_a + mu_b * mu_b + C1) * (var_a + var_b + C2);
     num / den
@@ -227,6 +228,7 @@ impl Activity {
     /// The thresholds are a default, not a rule — `mean` and `std_dev` are
     /// public so a caller with a different definition of "worth sampling" can
     /// use its own without reimplementing the statistics.
+    #[must_use]
     pub fn looks_blank(&self) -> bool {
         const NEAR_BLACK: f64 = TV_BLACK + 6.0;
         const FLAT: f64 = 3.0;

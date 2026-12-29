@@ -57,6 +57,7 @@ pub struct DemuxHeader {
 impl DemuxHeader {
     /// [`sample_aspect`](Self::sample_aspect) as seen, after the rotation:
     /// a quarter turn swaps a sample's width and height with the picture's.
+    #[must_use]
     pub fn upright_sample_aspect(&self) -> (u32, u32) {
         let (w, h) = self.sample_aspect;
         if matches!(self.rotation_degrees, 90 | 270) {
@@ -69,6 +70,7 @@ impl DemuxHeader {
     /// The width-over-height shape the picture is shown at: its
     /// [`upright_dims`](Self::upright_dims) with non-square samples
     /// accounted for. What an output sized "to the source's shape" keeps.
+    #[must_use]
     pub fn display_aspect(&self) -> f64 {
         let (w, h) = self.upright_dims();
         let (sw, sh) = self.upright_sample_aspect();
@@ -87,6 +89,7 @@ impl DemuxHeader {
     /// instead, or a portrait phone recording (stored landscape with a 90°
     /// matrix) gets a landscape ladder for a portrait picture and every rung
     /// is squashed onto its side.
+    #[must_use]
     pub fn upright_dims(&self) -> (u32, u32) {
         if matches!(self.rotation_degrees, 90 | 270) {
             (self.info.height, self.info.width)
@@ -97,6 +100,7 @@ impl DemuxHeader {
 
     /// `info` with [`upright_dims`](Self::upright_dims) in place of the stored
     /// dimensions — what a consumer of already-rotated frames should size by.
+    #[must_use]
     pub fn upright_info(&self) -> StreamInfo {
         let (width, height) = self.upright_dims();
         StreamInfo {
@@ -107,11 +111,12 @@ impl DemuxHeader {
     }
 
     /// [`Sample::pts_ticks`] in seconds.
+    #[must_use]
     pub fn pts_seconds(&self, pts_ticks: i64) -> f64 {
         if self.timescale == 0 {
             return 0.0;
         }
-        pts_ticks as f64 / self.timescale as f64
+        pts_ticks as f64 / f64::from(self.timescale)
     }
 }
 
@@ -120,7 +125,7 @@ impl DemuxHeader {
 /// `data` is the codec-native bitstream for the sample — Annex-B for
 /// AVC/HEVC (after AVCC→Annex-B conversion + Squad-14 parameter-set
 /// tracking), raw OBU stream for AV1, IVF/raw frame for VP8/VP9,
-/// self-contained frame for ProRes.
+/// self-contained frame for `ProRes`.
 ///
 /// `pts_ticks` is in the container's native timescale — see
 /// [`DemuxHeader::timescale`] (mp4 track timescale, MKV nanoseconds, TS
@@ -150,6 +155,10 @@ pub trait StreamingDemuxer: Send {
     /// Pull the next video sample. Returns `Ok(None)` at EOF.
     /// Allocates a fresh `Vec` per sample; nothing is retained
     /// internally beyond the reader's per-format cursor state.
+    ///
+    /// # Errors
+    ///
+    /// When the sample cannot be read from the container.
     fn next_video_sample(&mut self) -> Result<Option<Sample>>;
 
     /// Audio is a single buffered slab populated at construction time
@@ -157,7 +166,7 @@ pub trait StreamingDemuxer: Send {
     /// scope for this sprint per the pinned design.
     fn audio(&self) -> Option<&AudioTrack>;
 
-    /// Every text subtitle track the source carries that `tx3g` / WebVTT can
+    /// Every text subtitle track the source carries that `tx3g` / `WebVTT` can
     /// represent, in source order. Buffered at construction like `audio`.
     ///
     /// Defaults to empty: Matroska and MP4 are the containers rivet reads
@@ -210,6 +219,11 @@ pub trait StreamingDemuxer: Send {
 /// Magic-byte detect the container and dispatch to a per-format
 /// streaming reader. Mirrors `demux::detect_container` exactly so the
 /// streaming and legacy paths agree on every input.
+///
+/// # Errors
+///
+/// When the container is not one rivet reads video from, or its header cannot
+/// be read.
 pub fn demux_streaming(data: &[u8]) -> Result<Box<dyn StreamingDemuxer>> {
     // Copies once, because a demuxer outlives the borrow. Callers that already
     // hold the input as `Bytes` — the job engine and the decode pump, the two
@@ -225,6 +239,11 @@ pub fn demux_streaming(data: &[u8]) -> Result<Box<dyn StreamingDemuxer>> {
 /// When each one owned a private `Vec<u8>` that meant a full copy apiece — on a
 /// 9 GB Blu-ray remux the process reached 34 GB RSS and the OOM killer took it.
 /// `Bytes` is refcounted, so N demuxers now cost one buffer.
+///
+/// # Errors
+///
+/// When the container is not one rivet reads video from, or its header cannot
+/// be read.
 pub fn demux_streaming_shared(data: bytes::Bytes) -> Result<Box<dyn StreamingDemuxer>> {
     match detect_container(&data) {
         "mp4" => Ok(Box::new(demux_mp4_streaming_init(data)?)),
@@ -264,8 +283,13 @@ pub struct AudioSource {
 /// reads when there is a video track, else the audio-only readers — a bare
 /// MP3 / MP2 file (its LAME tag's delay and padding as the edit), a native
 /// FLAC stream, an Ogg Opus / Vorbis file (its granule positions as the
-/// edit), an MP4 / M4A (its audio edit list), a Matroska / WebM. `None` when the input has
+/// edit), an MP4 / M4A (its audio edit list), a Matroska / `WebM`. `None` when the input has
 /// no audio track this crate reads.
+///
+/// # Errors
+///
+/// When the audio cannot be read, or the file has a video track that the video
+/// demuxer refused: that error is returned.
 pub fn demux_audio(data: bytes::Bytes) -> Result<Option<AudioSource>> {
     let kind = crate::sniff::sniff_container(&data);
     let video_error = match kind {

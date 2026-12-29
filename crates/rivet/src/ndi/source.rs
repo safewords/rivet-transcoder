@@ -21,6 +21,11 @@ pub struct NdiSource {
 impl NdiSource {
     /// Find the source `endpoint` names (see [`ndi::Ndi::find_source`]),
     /// waiting up to `wait` for it, and connect to it as the endpoint asks.
+    ///
+    /// # Errors
+    ///
+    /// The NDI runtime cannot be loaded, the source does not appear within
+    /// `wait`, or the runtime refuses to make the receiver.
     pub fn open(endpoint: &NdiEndpoint, wait: Duration) -> Result<Self> {
         let runtime = ndi::Ndi::load()?;
         tracing::info!(runtime = %runtime.version(), path = %runtime.path().display(), "NDI runtime loaded");
@@ -166,6 +171,11 @@ fn color_space(color: &ColorMetadata) -> ColorSpace {
 
 /// A received picture as a [`VideoFrame`], cropped to even dimensions (a
 /// 4:2:0 or 4:2:2 encoder codes pairs of pixels).
+///
+/// # Errors
+///
+/// The picture is too small to crop to even dimensions, or has odd ones and
+/// less data than they need.
 pub fn picture_to_frame(picture: ndi::Picture, color: &ColorMetadata) -> Result<VideoFrame> {
     let format = match picture.layout {
         ndi::Layout::Yuv420p => PixelFormat::Yuv420p,
@@ -188,20 +198,25 @@ pub fn picture_to_frame(picture: ndi::Picture, color: &ColorMetadata) -> Result<
 
 /// `picture` with an odd last column or row dropped.
 fn crop_even(picture: ndi::Picture) -> Result<ndi::Picture> {
+    use ndi::Layout::{Nv12, Rgba, Yuv420p, Yuv420p10le, Yuv422p, Yuv422p10le};
     let (w, h) = (picture.width as usize, picture.height as usize);
     let (ew, eh) = (w & !1, h & !1);
     if ew == w && eh == h {
         return Ok(picture);
     }
     anyhow::ensure!(ew > 0 && eh > 0, "a {w}x{h} picture is too small to code");
+    let need = picture.layout.len(w, h);
+    anyhow::ensure!(
+        picture.data.len() >= need,
+        "a {w}x{h} picture of {} bytes, not {need}",
+        picture.data.len()
+    );
     // (bytes per sample, chroma width divisor, chroma height divisor, planes)
-    use ndi::Layout::*;
     let (bps, cw_div, ch_div) = match picture.layout {
-        Yuv420p => (1, 2, 2),
+        Yuv420p | Nv12 => (1, 2, 2),
         Yuv420p10le => (2, 2, 2),
         Yuv422p => (1, 2, 1),
         Yuv422p10le => (2, 2, 1),
-        Nv12 => (1, 2, 2),
         Rgba => (4, 0, 0),
     };
     let mut out = Vec::with_capacity(picture.layout.len(ew, eh));
@@ -235,6 +250,20 @@ fn crop_even(picture: ndi::Picture) -> Result<ndi::Picture> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_odd_picture_with_too_little_data_is_an_error() {
+        let whole = ndi::Layout::Yuv420p.len(5, 3);
+        for (len, ok) in [(whole, true), (whole - 1, false), (0, false)] {
+            let picture = ndi::Picture {
+                layout: ndi::Layout::Yuv420p,
+                width: 5,
+                height: 3,
+                data: vec![0; len],
+            };
+            assert_eq!(crop_even(picture).is_ok(), ok, "{len} bytes");
+        }
+    }
 
     #[test]
     fn ndi_colour_follows_the_line_count_unless_the_frame_says() {

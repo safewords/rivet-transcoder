@@ -1,4 +1,4 @@
-//! Real-world shapes, built byte by byte: an iPhone-style MOV (QuickTime
+//! Real-world shapes, built byte by byte: an iPhone-style MOV (`QuickTime`
 //! keys with an ISO 6709 location, make and model, and an `mebx` location
 //! track), an Android MP4 (`udta` `©xyz`, `com.android.version`), a JPEG
 //! with EXIF GPS, a Matroska file with tags, FLAC and MP3 tags — and this
@@ -6,9 +6,11 @@
 
 use super::*;
 
-fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+mod damaged;
+
+fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
-    b.extend_from_slice(kind);
+    b.extend_from_slice(&kind);
     b.extend_from_slice(body);
     b
 }
@@ -17,7 +19,7 @@ fn cat(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
 
-/// 2024-05-01T10:34:56Z in QuickTime seconds.
+/// 2024-05-01T10:34:56Z in `QuickTime` seconds.
 const QT_2024_05_01: u32 = 3_797_404_496;
 
 fn mvhd(created: u32) -> Vec<u8> {
@@ -26,30 +28,30 @@ fn mvhd(created: u32) -> Vec<u8> {
     b.extend_from_slice(&created.to_be_bytes());
     b.extend_from_slice(&600u32.to_be_bytes());
     b.extend_from_slice(&[0u8; 84]);
-    bx(b"mvhd", &b)
+    bx(*b"mvhd", &b)
 }
 
-fn hdlr(kind: &[u8; 4]) -> Vec<u8> {
+fn hdlr(kind: [u8; 4]) -> Vec<u8> {
     let mut b = vec![0u8; 8];
-    b.extend_from_slice(kind);
+    b.extend_from_slice(&kind);
     b.extend_from_slice(&[0u8; 13]);
-    bx(b"hdlr", &b)
+    bx(*b"hdlr", &b)
 }
 
 fn stsd(entry: &[u8]) -> Vec<u8> {
     let mut b = vec![0, 0, 0, 0, 0, 0, 0, 1];
     b.extend_from_slice(entry);
-    bx(b"stsd", &b)
+    bx(*b"stsd", &b)
 }
 
-fn trak(handler: &[u8; 4], entry: &[u8]) -> Vec<u8> {
-    let stbl = bx(b"stbl", &stsd(entry));
-    let minf = bx(b"minf", &stbl);
-    let mdia = bx(b"mdia", &cat(&[&hdlr(handler), &minf]));
-    bx(b"trak", &mdia)
+fn trak(handler: [u8; 4], entry: &[u8]) -> Vec<u8> {
+    let stbl = bx(*b"stbl", &stsd(entry));
+    let minf = bx(*b"minf", &stbl);
+    let mdia = bx(*b"mdia", &cat(&[&hdlr(handler), &minf]));
+    bx(*b"trak", &mdia)
 }
 
-/// QuickTime `meta` (no version) with `mdta` keys.
+/// `QuickTime` `meta` (no version) with `mdta` keys.
 fn mdta_meta(items: &[(&str, &str)]) -> Vec<u8> {
     let mut keys = vec![0, 0, 0, 0];
     keys.extend_from_slice(&(items.len() as u32).to_be_bytes());
@@ -60,11 +62,11 @@ fn mdta_meta(items: &[(&str, &str)]) -> Vec<u8> {
         keys.extend_from_slice(k.as_bytes());
         let mut data = vec![0, 0, 0, 1, 0, 0, 0, 0];
         data.extend_from_slice(v.as_bytes());
-        ilst.extend(bx(&(i as u32 + 1).to_be_bytes(), &bx(b"data", &data)));
+        ilst.extend(bx((i as u32 + 1).to_be_bytes(), &bx(*b"data", &data)));
     }
     bx(
-        b"meta",
-        &cat(&[&hdlr(b"mdta"), &bx(b"keys", &keys), &bx(b"ilst", &ilst)]),
+        *b"meta",
+        &cat(&[&hdlr(*b"mdta"), &bx(*b"keys", &keys), &bx(*b"ilst", &ilst)]),
     )
 }
 
@@ -72,18 +74,18 @@ fn mdta_meta(items: &[(&str, &str)]) -> Vec<u8> {
 fn mebx(key: &str) -> Vec<u8> {
     let mut keyd = b"mdta".to_vec();
     keyd.extend_from_slice(key.as_bytes());
-    let local = bx(&1u32.to_be_bytes(), &bx(b"keyd", &keyd));
+    let local = bx(1u32.to_be_bytes(), &bx(*b"keyd", &keyd));
     let mut body = vec![0u8; 6];
     body.extend_from_slice(&1u16.to_be_bytes());
-    body.extend(bx(b"keys", &local));
-    bx(b"mebx", &body)
+    body.extend(bx(*b"keys", &local));
+    bx(*b"mebx", &body)
 }
 
 fn iphone_mov() -> Vec<u8> {
     let moov = cat(&[
         &mvhd(QT_2024_05_01),
-        &trak(b"vide", &bx(b"hvc1", &[0u8; 78])),
-        &trak(b"meta", &mebx("com.apple.quicktime.location.ISO6709")),
+        &trak(*b"vide", &bx(*b"hvc1", &[0u8; 78])),
+        &trak(*b"meta", &mebx("com.apple.quicktime.location.ISO6709")),
         &mdta_meta(&[
             ("com.apple.quicktime.location.accuracy.horizontal", "4.748"),
             (
@@ -103,9 +105,9 @@ fn iphone_mov() -> Vec<u8> {
     ftyp.extend_from_slice(&[0, 0, 0, 0]);
     ftyp.extend_from_slice(b"qt  ");
     cat(&[
-        &bx(b"ftyp", &ftyp),
-        &bx(b"moov", &moov),
-        &bx(b"mdat", &[0u8; 32]),
+        &bx(*b"ftyp", &ftyp),
+        &bx(*b"moov", &moov),
+        &bx(*b"mdat", &[0u8; 32]),
     ])
 }
 
@@ -114,11 +116,11 @@ fn android_mp4() -> Vec<u8> {
     let mut item = (xyz.len() as u16).to_be_bytes().to_vec();
     item.extend_from_slice(&0x15C7u16.to_be_bytes());
     item.extend_from_slice(xyz.as_bytes());
-    let udta = bx(b"udta", &bx(&[0xA9, b'x', b'y', b'z'], &item));
+    let udta = bx(*b"udta", &bx([0xA9, b'x', b'y', b'z'], &item));
     let moov = cat(&[
         &mvhd(QT_2024_05_01),
-        &trak(b"vide", &bx(b"avc1", &[0u8; 78])),
-        &trak(b"soun", &bx(b"mp4a", &[0u8; 28])),
+        &trak(*b"vide", &bx(*b"avc1", &[0u8; 78])),
+        &trak(*b"soun", &bx(*b"mp4a", &[0u8; 28])),
         &udta,
         &mdta_meta(&[
             ("com.android.version", "14"),
@@ -129,13 +131,13 @@ fn android_mp4() -> Vec<u8> {
     ftyp.extend_from_slice(&[0, 0, 0, 0]);
     ftyp.extend_from_slice(b"isommp42");
     cat(&[
-        &bx(b"ftyp", &ftyp),
-        &bx(b"moov", &moov),
-        &bx(b"mdat", &[0u8; 32]),
+        &bx(*b"ftyp", &ftyp),
+        &bx(*b"moov", &moov),
+        &bx(*b"mdat", &[0u8; 32]),
     ])
 }
 
-/// Little-endian EXIF the way a phone writes it: Make, Model, DateTime and
+/// Little-endian EXIF the way a phone writes it: Make, Model, `DateTime` and
 /// a GPS IFD at 51°30'2.52"N 0°7'28.56"W.
 fn phone_exif() -> Vec<u8> {
     let mut t = b"II*\0".to_vec();
@@ -273,7 +275,7 @@ fn an_android_mp4_shows_its_xyz_location_and_version() {
     );
     assert_eq!(m.device.software.as_deref(), Some("14"));
     assert_eq!(m.capture_time.as_deref(), Some("2024-05-01T10:34:56Z"));
-    assert!(m.timed_tracks.is_empty());
+    assert_eq!(m.timed_tracks, [] as [crate::metadata::TimedTrack; 0]);
     assert!(m.unclassified.is_empty(), "{:?}", m.unclassified);
 }
 
@@ -342,8 +344,8 @@ fn a_heif_exif_item_is_found_through_iloc() {
     infe.push(0);
     let mut iinf = vec![0, 0, 0, 0];
     iinf.extend_from_slice(&1u16.to_be_bytes());
-    iinf.extend(bx(b"infe", &infe));
-    let ftyp = bx(b"ftyp", b"heic\0\0\0\0mif1heic");
+    iinf.extend(bx(*b"infe", &infe));
+    let ftyp = bx(*b"ftyp", b"heic\0\0\0\0mif1heic");
     // Lay out: ftyp, meta, mdat(item). The iloc offset depends on meta's size,
     // which does not depend on the offset's value.
     let build = |offset: u32| {
@@ -355,14 +357,14 @@ fn a_heif_exif_item_is_found_through_iloc() {
         iloc.extend_from_slice(&offset.to_be_bytes());
         iloc.extend_from_slice(&(item.len() as u32).to_be_bytes());
         let mut meta = vec![0, 0, 0, 0];
-        meta.extend(hdlr(b"pict"));
-        meta.extend(bx(b"iinf", &iinf));
-        meta.extend(bx(b"iloc", &iloc));
-        bx(b"meta", &meta)
+        meta.extend(hdlr(*b"pict"));
+        meta.extend(bx(*b"iinf", &iinf));
+        meta.extend(bx(*b"iloc", &iloc));
+        bx(*b"meta", &meta)
     };
     let meta_len = build(0).len();
     let offset = (ftyp.len() + meta_len + 8) as u32;
-    let file = cat(&[&ftyp, &build(offset), &bx(b"mdat", &item)]);
+    let file = cat(&[&ftyp, &build(offset), &bx(*b"mdat", &item)]);
     let m = read(&file);
     assert_eq!(m.device.model.as_deref(), Some("Pixel 8"));
     assert!(m.location.is_some());
@@ -577,20 +579,20 @@ fn a_fragmented_file_is_refused() {
     let mut kept = Metadata::default();
     kept.descriptive.insert("title".into(), "x".into());
     let frag = cat(&[
-        &bx(b"ftyp", b"iso6\0\0\0\0iso6"),
-        &bx(b"moov", &mvhd(0)),
-        &bx(b"moof", &[]),
-        &bx(b"mdat", &[]),
+        &bx(*b"ftyp", b"iso6\0\0\0\0iso6"),
+        &bx(*b"moov", &mvhd(0)),
+        &bx(*b"moof", &[]),
+        &bx(*b"mdat", &[]),
     ]);
     assert!(write::mp4(&frag, &kept).is_err());
 }
 
 #[test]
 fn unknown_items_are_listed_not_dropped() {
-    let moov = cat(&[&mvhd(0), &bx(b"udta", &bx(b"ZZZZ", b"secret"))]);
+    let moov = cat(&[&mvhd(0), &bx(*b"udta", &bx(*b"ZZZZ", b"secret"))]);
     let m = read(&cat(&[
-        &bx(b"ftyp", b"isom\0\0\0\0isom"),
-        &bx(b"moov", &moov),
+        &bx(*b"ftyp", b"isom\0\0\0\0isom"),
+        &bx(*b"moov", &moov),
     ]));
     assert_eq!(m.unclassified, vec!["udta/ZZZZ".to_string()]);
     assert!(!m.is_empty());
@@ -792,9 +794,9 @@ fn device_keep_drops_serial_and_owner_and_keep_all_does_not() {
             .iter()
             .any(|v| v.contains("serial"))
     );
-    assert!(
-        back.violations(Keep::parse("device:all").unwrap(), &[])
-            .is_empty()
+    assert_eq!(
+        back.violations(Keep::parse("device:all").unwrap(), &[]),
+        [] as [String; 0]
     );
 }
 
@@ -808,11 +810,14 @@ fn encoder_names_in_audio_are_device_metadata_unless_allowed() {
             .iter()
             .any(|v| v.contains("encoder name"))
     );
-    assert!(m.violations(Keep::parse("device").unwrap(), &[]).is_empty());
+    assert_eq!(
+        m.violations(Keep::parse("device").unwrap(), &[]),
+        [] as [String; 0]
+    );
     let mut ours = Metadata::default();
     ours.embedded_software.push("LAME3.100".into());
-    assert!(
-        ours.violations(Keep::NONE, &["LAME3.100".into()])
-            .is_empty()
+    assert_eq!(
+        ours.violations(Keep::NONE, &["LAME3.100".into()]),
+        [] as [String; 0]
     );
 }

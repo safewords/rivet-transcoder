@@ -103,6 +103,7 @@ fn threads(share: usize) -> usize {
 }
 
 /// Whether the native tier serves `codec_lower`.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,
@@ -113,6 +114,10 @@ pub fn supports(codec_lower: &str) -> bool {
 impl H26xDecoder {
     /// Build a decoder for `info.codec` (or the label passed by the
     /// dispatcher, already lower-cased and stored in `info`).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than H.264 and HEVC.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
@@ -120,6 +125,10 @@ impl H26xDecoder {
     /// One of `share` decoders running at once: `H26X_THREADS` as it is, else
     /// a `1/share` part of the machine held to the thread's budget
     /// ([`shared_decode_threads`](super::shared_decode_threads)).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than H.264 and HEVC.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         let threads = threads(share);
@@ -135,6 +144,10 @@ impl H26xDecoder {
 
     /// The same decoders with the reconstruction on `device`; what is left
     /// here is the entropy decoding.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than H.264 and HEVC.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(
         info: StreamInfo,
@@ -372,7 +385,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

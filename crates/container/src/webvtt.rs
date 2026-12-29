@@ -1,8 +1,8 @@
-//! WebVTT output: the subtitle rendition of an HLS package.
+//! `WebVTT` output: the subtitle rendition of an HLS package.
 //!
 //! An HLS package carries subtitles as a separate rendition of segmented
-//! WebVTT (RFC 8216 §3.5), not as a `tx3g` track: one `.vtt` file per video
-//! segment, each a complete WebVTT document with an `X-TIMESTAMP-MAP` header
+//! `WebVTT` (RFC 8216 §3.5), not as a `tx3g` track: one `.vtt` file per video
+//! segment, each a complete `WebVTT` document with an `X-TIMESTAMP-MAP` header
 //! tying its cue times to the media timeline, listed by a media playlist
 //! whose segment durations are the video's.
 //!
@@ -33,9 +33,10 @@ pub struct WebVttManifest {
 
 impl WebVttManifest {
     /// Total duration across all segments, in seconds.
+    #[must_use]
     pub fn duration_seconds(&self) -> f64 {
         let total_ticks: u64 = self.segments.iter().map(|s| s.duration_ticks).sum();
-        total_ticks as f64 / self.timescale.max(1) as f64
+        total_ticks as f64 / f64::from(self.timescale.max(1))
     }
 }
 
@@ -45,9 +46,10 @@ impl WebVttManifest {
 /// from the video's own first timestamp, so this holds across every segment.
 pub const TIMESTAMP_MAP: &str = "X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000";
 
-/// `HH:MM:SS.mmm` for a time in milliseconds — the long form the WebVTT
+/// `HH:MM:SS.mmm` for a time in milliseconds — the long form the `WebVTT`
 /// timestamp grammar allows, chosen over `MM:SS.mmm` so an hour-plus asset
 /// needs no special case.
+#[must_use]
 pub fn format_timestamp(ms: u64) -> String {
     let h = ms / 3_600_000;
     let m = (ms / 60_000) % 60;
@@ -57,7 +59,7 @@ pub fn format_timestamp(ms: u64) -> String {
 }
 
 /// Cue payload text from the stripped source text. `&`, `<` and `>` become
-/// character references (WebVTT reads a bare `<` as the start of a tag), and
+/// character references (`WebVTT` reads a bare `<` as the start of a tag), and
 /// a blank line inside the text is collapsed, because a blank line ends a
 /// cue.
 pub fn escape_cue_text(text: &str) -> String {
@@ -73,9 +75,10 @@ pub fn escape_cue_text(text: &str) -> String {
         .join("\n")
 }
 
-/// One segment's WebVTT document: every cue of `track` whose display time
+/// One segment's `WebVTT` document: every cue of `track` whose display time
 /// overlaps `[seg_start, seg_end)` (in `grid_timescale` ticks), with absolute
 /// times. Empty segments are a header alone.
+#[must_use]
 pub fn render_segment(
     track: &SubtitleTrack,
     seg_start: u64,
@@ -88,13 +91,13 @@ pub fn render_segment(
 
     // Overlap in a common unit without rounding: cross-multiply by the two
     // timescales.
-    let g = grid_timescale.max(1) as u128;
-    let t = track.timescale.max(1) as u128;
-    let window_start = seg_start as u128 * t;
-    let window_end = seg_end as u128 * t;
+    let g = u128::from(grid_timescale.max(1));
+    let t = u128::from(track.timescale.max(1));
+    let window_start = u128::from(seg_start) * t;
+    let window_end = u128::from(seg_end) * t;
     for cue in &track.cues {
-        let start = cue.start as u128 * g;
-        let end = cue.end() as u128 * g;
+        let start = u128::from(cue.start) * g;
+        let end = u128::from(cue.end()) * g;
         if start >= window_end || end <= window_start {
             continue;
         }
@@ -114,11 +117,11 @@ pub fn render_segment(
 
 /// Ticks on `timescale` as milliseconds, rounded to nearest.
 fn ms_of(ticks: u64, timescale: u32) -> u64 {
-    let ts = timescale.max(1) as u128;
-    ((ticks as u128 * 1_000 + ts / 2) / ts) as u64
+    let ts = u128::from(timescale.max(1));
+    ((u128::from(ticks) * 1_000 + ts / 2) / ts) as u64
 }
 
-/// Write `track` as segmented WebVTT under `dir`, one `seg-NNNNN.vtt` per
+/// Write `track` as segmented `WebVTT` under `dir`, one `seg-NNNNN.vtt` per
 /// segment of `grid`, and return the segment list for the media playlist.
 ///
 /// The grid is a video rendition's manifest: the subtitle segments take its
@@ -126,6 +129,10 @@ fn ms_of(ticks: u64, timescale: u32) -> u64 {
 /// per-segment `EXTINF` values are the video's, and a player switching
 /// variants never sees the subtitle rendition disagree about where a segment
 /// starts.
+///
+/// # Errors
+///
+/// When the directory cannot be created or a segment cannot be written.
 pub fn write_webvtt_rendition(
     dir: &Path,
     track: &SubtitleTrack,
@@ -136,6 +143,10 @@ pub fn write_webvtt_rendition(
 
 /// [`write_webvtt_rendition`], storing the segments through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the directory cannot be created or a segment cannot be written.
 pub fn write_webvtt_rendition_with(
     out: &dyn crate::output_fs::OutputFs,
     dir: &Path,
@@ -287,10 +298,9 @@ mod tests {
         assert_eq!(cues.len(), 1);
         assert_eq!(cues[0].2, "late");
         let t2 = track(vec![cue(0, 4_000, "edge")]);
-        assert!(
-            parse(&render_segment(&t2, 120_000, 240_000, 30_000))
-                .2
-                .is_empty()
+        assert_eq!(
+            parse(&render_segment(&t2, 120_000, 240_000, 30_000)).2,
+            [] as [(String, String, String); 0]
         );
     }
 

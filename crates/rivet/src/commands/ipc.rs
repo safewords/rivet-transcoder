@@ -26,9 +26,7 @@ fn split_ipc_settings(input: &[u8]) -> (Result<TranscodeSettings>, &[u8]) {
             .position(|&b| b == b'\n')
             .unwrap_or(input.len());
         let media_start = (nl + 1).min(input.len());
-        let line = std::str::from_utf8(&input[MAGIC.len()..nl])
-            .map(str::trim)
-            .unwrap_or("");
+        let line = std::str::from_utf8(&input[MAGIC.len()..nl]).map_or("", str::trim);
         (
             TranscodeSettings::parse_kv_line(line),
             &input[media_start..],
@@ -40,8 +38,7 @@ fn split_ipc_settings(input: &[u8]) -> (Result<TranscodeSettings>, &[u8]) {
 
 #[cfg(unix)]
 pub(crate) fn run(socket: &Path) -> Result<()> {
-    use std::io::{Read, Write};
-    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::os::unix::net::UnixListener;
 
     // Drop a stale socket from a previous run (ignore "not found").
     let _ = std::fs::remove_file(socket);
@@ -52,41 +49,6 @@ pub(crate) fn run(socket: &Path) -> Result<()> {
         socket.display(),
         socket.display(),
     );
-
-    fn handle(mut stream: UnixStream) {
-        let mut input = Vec::new();
-        if let Err(e) = stream.read_to_end(&mut input) {
-            eprintln!("rivet ipc: read error: {e}");
-            return;
-        }
-        if input.is_empty() {
-            return; // probe/keepalive connection
-        }
-        let (settings, media) = split_ipc_settings(&input);
-        let settings = match settings {
-            Ok(s) => s,
-            Err(e) => {
-                eprintln!("rivet ipc: bad settings header: {e:#}");
-                return;
-            }
-        };
-        eprintln!("rivet ipc: {} media bytes in", media.len());
-        match super::stream_transcode(media, &settings) {
-            Ok((bytes, frames, audio)) => {
-                if let Err(e) = stream.write_all(&bytes) {
-                    eprintln!("rivet ipc: write error: {e}");
-                    return;
-                }
-                stream.flush().ok();
-                let _ = stream.shutdown(std::net::Shutdown::Write);
-                eprintln!(
-                    "rivet ipc: {frames} frames → {} bytes out ({audio})",
-                    bytes.len()
-                );
-            }
-            Err(e) => eprintln!("rivet ipc: transcode error: {e:#}"),
-        }
-    }
 
     for stream in listener.incoming() {
         match stream {
@@ -99,6 +61,45 @@ pub(crate) fn run(socket: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// One connection: the input read to its end, transcoded, the result written.
+#[cfg(unix)]
+fn handle(mut stream: std::os::unix::net::UnixStream) {
+    use std::io::{Read, Write};
+
+    let mut input = Vec::new();
+    if let Err(e) = stream.read_to_end(&mut input) {
+        eprintln!("rivet ipc: read error: {e}");
+        return;
+    }
+    if input.is_empty() {
+        return; // probe/keepalive connection
+    }
+    let (settings, media) = split_ipc_settings(&input);
+    let settings = match settings {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("rivet ipc: bad settings header: {e:#}");
+            return;
+        }
+    };
+    eprintln!("rivet ipc: {} media bytes in", media.len());
+    match super::stream_transcode(media, &settings) {
+        Ok((bytes, frames, audio)) => {
+            if let Err(e) = stream.write_all(&bytes) {
+                eprintln!("rivet ipc: write error: {e}");
+                return;
+            }
+            stream.flush().ok();
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+            eprintln!(
+                "rivet ipc: {frames} frames → {} bytes out ({audio})",
+                bytes.len()
+            );
+        }
+        Err(e) => eprintln!("rivet ipc: transcode error: {e:#}"),
+    }
 }
 
 #[cfg(not(unix))]

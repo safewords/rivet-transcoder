@@ -52,6 +52,7 @@ pub struct VideoPresentation {
 impl VideoPresentation {
     /// A presentation hiding the first `hidden` decoded frames and presenting
     /// the `presented` after them, from time zero.
+    #[must_use]
     pub fn leading(hidden: u64, presented: u64, samples: u64) -> Self {
         Self {
             hidden: (0..hidden).collect(),
@@ -63,17 +64,20 @@ impl VideoPresentation {
     }
 
     /// True when the edit changes nothing: every frame presented, from time zero.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.hidden.is_empty() && self.presented == self.samples && self.delay_ticks == 0
     }
 
     /// The delay in ticks of `timescale`, rounded to the nearest tick.
+    #[must_use]
     pub fn delay_in(&self, timescale: u32) -> u64 {
         rescale_round(self.delay_ticks, timescale, self.delay_timescale)
     }
 
     /// The decoded frame with absolute index `decoded` (0 = the first frame
     /// the track decodes to), placed on the presentation.
+    #[must_use]
     pub fn place(&self, decoded: u64) -> FramePlace {
         let before = self.hidden.partition_point(|&h| h < decoded);
         if self.hidden.get(before) == Some(&decoded) {
@@ -91,6 +95,7 @@ impl VideoPresentation {
     /// comes at or after it — the condition for a decode that starts at that
     /// frame to need nothing from before it to place its frames. `None`
     /// otherwise, or when the frame is past the end.
+    #[must_use]
     pub fn presented_index_after_hidden(&self, decoded: u64) -> Option<u64> {
         if self.hidden.last().is_some_and(|&h| h >= decoded) {
             return None;
@@ -129,6 +134,7 @@ pub struct AudioEdit {
 
 impl AudioEdit {
     /// True when the edit changes nothing for a track `total` ticks long.
+    #[must_use]
     pub fn is_identity(&self, total: u64) -> bool {
         self.delay == 0 && self.media_start == 0 && self.media_end.is_none_or(|e| e >= total)
     }
@@ -166,6 +172,7 @@ pub struct TrackEdit {
 
 impl TrackEdit {
     /// True when there is nothing to write.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.delay == 0 && self.media_time == 0 && self.duration.is_none()
     }
@@ -174,6 +181,7 @@ impl TrackEdit {
     /// presentation window `[start, end)` (ticks from presentation time zero,
     /// `end = None` = open) — as an [`AudioEdit`] over the same samples, ready
     /// for [`cut_audio_packets`].
+    #[must_use]
     pub fn window(&self, total: u64, start: u64, end: Option<u64>) -> AudioEdit {
         // Presentation p shows media m = media_time + (p - delay), for p >= delay.
         let own_end = self
@@ -218,6 +226,7 @@ impl AudioPreroll {
     /// in the frames before it (the bit reservoir), which is two frames at
     /// 128 kbit/s and three at 64, and it overlaps the one before as well:
     /// three packets.
+    #[must_use]
     pub fn for_codec(codec: &str, timescale: u32) -> Self {
         if codec.eq_ignore_ascii_case("opus") {
             Self {
@@ -254,6 +263,7 @@ pub struct AudioCut {
 /// packets that start at or after it ends are dropped; the samples inside the
 /// kept packets that the edit does not present are left for the output edit to
 /// hide, so the cut is exact to the sample without re-encoding.
+#[must_use]
 pub fn cut_audio_packets(durations: &[u32], edit: &AudioEdit, preroll: AudioPreroll) -> AudioCut {
     let mut starts = Vec::with_capacity(durations.len() + 1);
     let mut at = 0u64;
@@ -320,6 +330,7 @@ pub fn cut_audio_packets(durations: &[u32], edit: &AudioEdit, preroll: AudioPrer
 /// (a 1024-sample priming delay at 48 kHz is 21.33 ms: 21 movie ticks at
 /// 1000/s; 2/3 of a tick rounds to 1, not 0). A value taken from a coarse
 /// clock to a finer one and back with this rule returns unchanged.
+#[must_use]
 pub fn rescale_round(value: u64, to: u32, from: u32) -> u64 {
     if from == 0 {
         return 0;

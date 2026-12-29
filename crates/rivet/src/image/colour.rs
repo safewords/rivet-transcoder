@@ -8,7 +8,6 @@
 //! converted all the same, since its encoder here writes no ICC.
 
 use super::raster::RgbaImage;
-use anyhow::Result;
 use moxcms::{
     CicpColorPrimaries, CicpProfile, ColorProfile, Layout, MatrixCoefficients,
     TransferCharacteristics, TransformOptions,
@@ -88,15 +87,15 @@ pub(crate) struct Source<'a> {
 impl Prepared {
     /// Prepare `picture` for every format in `formats`: converted to sRGB
     /// unless `keep_icc` (and then still for AVIF).
-    pub(crate) fn new(picture: Picture, keep_icc: bool, formats: &[ImageFormat]) -> Result<Self> {
+    pub(crate) fn new(picture: Picture, keep_icc: bool, formats: &[ImageFormat]) -> Self {
         let tagged = picture.profile.as_ref().is_some_and(|p| !p.is_srgb());
         if !tagged {
             let mut picture = picture;
             picture.profile = None;
-            return Ok(Self {
+            return Self {
                 kept: None,
                 srgb: Some(picture),
-            });
+            };
         }
         let needs_srgb = !keep_icc || formats.contains(&ImageFormat::Avif);
         let needs_kept = keep_icc && formats.iter().any(|f| *f != ImageFormat::Avif);
@@ -105,7 +104,7 @@ impl Prepared {
             let icc = picture.profile.as_ref().and_then(Profile::icc_bytes);
             (picture, icc)
         });
-        Ok(Self { kept, srgb })
+        Self { kept, srgb }
     }
 
     pub(crate) fn for_format(&self, format: ImageFormat) -> Source<'_> {

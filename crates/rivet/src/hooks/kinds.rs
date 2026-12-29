@@ -30,6 +30,7 @@ pub enum HookKind {
 }
 
 impl HookKind {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             HookKind::Source => "source",
@@ -76,6 +77,7 @@ impl ArtifactKind {
         ArtifactKind::Playlist,
     ];
 
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             ArtifactKind::Video => "video",
@@ -116,6 +118,12 @@ impl std::str::FromStr for ArtifactKind {
 /// The source bytes as they arrived, before anything parses them. Once per
 /// source: each clip of a splice is its own.
 pub trait SourceHook: Send + Sync {
+    /// Answer one source.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_source(&self, ctx: &HookContext, source: &SourceEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -126,6 +134,12 @@ pub trait SourceHook: Send + Sync {
 /// The source's description, once demuxed (or an image's header read), before
 /// anything is decoded.
 pub trait ProbeHook: Send + Sync {
+    /// Answer what the probe found.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_probe(&self, ctx: &HookContext, probe: &ProbeEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -143,6 +157,12 @@ pub trait DecodedFrameHook: Send + Sync {
         FrameSampling::default()
     }
 
+    /// Answer one decoded frame.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_decoded_frame(&self, ctx: &HookContext, frame: &FrameEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -159,6 +179,12 @@ pub trait EncoderFrameHook: Send + Sync {
         FrameSampling::default()
     }
 
+    /// Answer one frame on its way to the encoders.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_encoder_frame(&self, ctx: &HookContext, frame: &FrameEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -177,6 +203,12 @@ pub trait DecodedAudioHook: Send + Sync {
         AudioDelivery::default()
     }
 
+    /// Answer one chunk of decoded audio.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_decoded_audio(&self, ctx: &HookContext, audio: &AudioEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -187,6 +219,12 @@ pub trait DecodedAudioHook: Send + Sync {
 /// Still pictures in an image job: the decoded image, or each still taken from
 /// a video. Upright 8-bit RGBA, every one (no sampling).
 pub trait StillHook: Send + Sync {
+    /// Answer one still picture.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_still(&self, ctx: &HookContext, still: &StillEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -202,6 +240,12 @@ pub trait ArtifactHook: Send + Sync {
         ArtifactKind::ALL.to_vec()
     }
 
+    /// Answer one output.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_artifact(&self, ctx: &HookContext, artifact: &ArtifactEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -212,6 +256,12 @@ pub trait ArtifactHook: Send + Sync {
 /// The job made everything it was asked for. Its last gate: a rejection here
 /// still fails the job.
 pub trait CompletedHook: Send + Sync {
+    /// Answer the end of a job that made everything.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_completed(&self, ctx: &HookContext, done: &CompletedEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -222,6 +272,12 @@ pub trait CompletedHook: Send + Sync {
 /// The job failed, a rejection by a hook included. Its verdict changes
 /// nothing; it runs once per job.
 pub trait FailedHook: Send + Sync {
+    /// Answer the end of a job that failed.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`](super::HookPolicy)'s to say.
     fn on_failed(&self, ctx: &HookContext, failed: &FailedEvent) -> Result<HookOutcome>;
 
     fn describe(&self) -> String {
@@ -293,11 +349,13 @@ adapter!(FailedAdapter, FailedHook, Failed, on_failed {});
 macro_rules! register {
     ($(#[$doc:meta])* $plain:ident, $with:ident, $trait:ident, $adapter:ident) => {
         $(#[$doc])*
+        #[must_use]
         pub fn $plain(self, name: impl Into<String>, hook: impl $trait + 'static) -> Self {
             self.$with(name, hook, HookPolicy::default())
         }
 
         #[doc = concat!("[`", stringify!($plain), "`](Self::", stringify!($plain), ") with a [`HookPolicy`].")]
+        #[must_use]
         pub fn $with(self, name: impl Into<String>, hook: impl $trait + 'static, policy: HookPolicy) -> Self {
             self.with_policy(name, Arc::new($adapter(hook)), policy)
         }

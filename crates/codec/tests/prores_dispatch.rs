@@ -1,16 +1,16 @@
-//! ProRes through `decode::create_decoder`.
+//! `ProRes` through `decode::create_decoder`.
 //!
-//! ProRes is decoded by this workspace's own decoder (`crates/prores`, the
+//! `ProRes` is decoded by this workspace's own decoder (`crates/prores`, the
 //! rivet-prores repository, written clean-room from SMPTE RDD 36), always
 //! compiled. Before it, libavcodec was the only backend that took the label,
-//! and it was removed on 2026-10-02 (no FFmpeg; see `crates/codec/Cargo.toml`).
+//! and it was removed on 2026-10-02 (no `FFmpeg`; see `crates/codec/Cargo.toml`).
 //! NVDEC, AMF, QSV and h26x all decline it. What this pins is that the report
-//! and the dispatch agree, and that the ProRes tier is there.
+//! and the dispatch agree, and that the `ProRes` tier is there.
 //!
-//! The fourcc-to-label mapping for the six Apple ProRes fourccs is covered
+//! The fourcc-to-label mapping for the six Apple `ProRes` fourccs is covered
 //! by the container demuxer's unit tests; this is the layer after it.
 
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 fn prores_info() -> StreamInfo {
     StreamInfo {
@@ -23,13 +23,13 @@ fn prores_info() -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
-/// Every build: `rivet capabilities` lists a ProRes backend exactly when
+/// Every build: `rivet capabilities` lists a `ProRes` backend exactly when
 /// `create_decoder` can build one. Advertising a decoder that is never
-/// constructed is how the first FFmpeg integration was lost; refusing one
+/// constructed is how the first `FFmpeg` integration was lost; refusing one
 /// that is advertised is the same lie the other way round.
 #[test]
 fn prores_is_advertised_exactly_when_create_decoder_builds_it() {

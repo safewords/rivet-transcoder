@@ -213,12 +213,12 @@ impl<'a> Kernel<'a> {
         if Tier::detect() >= Tier::Avx2 {
             #[target_feature(enable = "avx2")]
             unsafe fn avx2(k: &Kernel<'_>, y0: usize, rows: &mut [u8]) {
-                k.band_impl(y0, rows)
+                k.band_impl(y0, rows);
             }
             // SAFETY: the tier is Avx2 only on a CPU with AVX2.
             return unsafe { avx2(self, y0, rows) };
         }
-        self.band_impl(y0, rows)
+        self.band_impl(y0, rows);
     }
 
     #[inline(always)]
@@ -226,7 +226,7 @@ impl<'a> Kernel<'a> {
         let (w, h, src) = (self.w, self.h, self.src);
         let y1 = y0 + rows.len() / w;
         // The centre sample is its own candidate, at distance 0 ⇒ weight 1.
-        let mut sum: Vec<f32> = src[y0 * w..y1 * w].iter().map(|&v| v as f32).collect();
+        let mut sum: Vec<f32> = src[y0 * w..y1 * w].iter().map(|&v| f32::from(v)).collect();
         let mut wsum = vec![1.0f32; sum.len()];
         // Weight maps for one offset, for rows y0 − dy .. y1.
         let mut wmap = vec![0f32; (y1 - y0 + self.sry) * w];
@@ -265,7 +265,7 @@ impl<'a> Kernel<'a> {
                         for (((s, ws), &wt), &c) in
                             s.iter_mut().zip(ws.iter_mut()).zip(wr).zip(cand)
                         {
-                            *s += wt * c as f32;
+                            *s += wt * f32::from(c);
                             *ws += wt;
                         }
                     }
@@ -279,7 +279,7 @@ impl<'a> Kernel<'a> {
                         for (((s, ws), &wt), &c) in
                             s.iter_mut().zip(ws.iter_mut()).zip(wr).zip(cand)
                         {
-                            *s += wt * c as f32;
+                            *s += wt * f32::from(c);
                             *ws += wt;
                         }
                     }
@@ -324,7 +324,7 @@ impl<'a> Kernel<'a> {
             let b = &pad[(b0 as isize + ca as isize + dx) as usize..][..cb - ca];
             let col = &mut col[ca..cb];
             let d2 = |(&a, &b): (&u8, &u8)| {
-                let d = a as i32 - b as i32;
+                let d = i32::from(a) - i32::from(b);
                 (d * d) as u32
             };
             if add {
@@ -403,7 +403,7 @@ unsafe fn weights_row_body<S: Simd>(
         let mut i = 0;
         while i < wide {
             let excess = S::sub_f32(
-                S::i32_to_f32(S::load_i32(win.as_ptr().add(i) as *const i32)),
+                S::i32_to_f32(S::load_i32(win.as_ptr().add(i).cast::<i32>())),
                 vfree,
             );
             let p = S::min_f32(S::max_f32(S::mul_f32(excess, vscale), zero), end);
@@ -476,13 +476,14 @@ mod tests {
             return src.to_vec();
         };
         let pr = k.pr as isize;
-        let at = |x: isize, y: isize| k.pad[(y + pr) as usize * k.pw + (x + pr) as usize] as i32;
+        let at =
+            |x: isize, y: isize| i32::from(k.pad[(y + pr) as usize * k.pw + (x + pr) as usize]);
         let mut out = vec![0u8; w * h];
         for y in 0..h as isize {
             for x in 0..w as isize {
                 // Same accumulation order as the kernel: centre, then for
                 // each half-plane offset +o then −o.
-                let mut sum = src[y as usize * w + x as usize] as f32;
+                let mut sum = f32::from(src[y as usize * w + x as usize]);
                 let mut wsum = 1.0f32;
                 for dy in 0..=k.sry as isize {
                     for dx in -(k.srx as isize)..=k.srx as isize {
@@ -502,7 +503,7 @@ mod tests {
                                 }
                             }
                             let wt = k.weights.of(ssd);
-                            sum += wt * src[qy as usize * w + qx as usize] as f32;
+                            sum += wt * f32::from(src[qy as usize * w + qx as usize]);
                             wsum += wt;
                         }
                     }

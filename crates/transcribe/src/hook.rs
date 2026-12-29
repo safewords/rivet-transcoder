@@ -180,6 +180,10 @@ impl Transcribe {
     /// Load `model` (on a GPU when built with `cuda` or `metal` and one is
     /// there, the CPU otherwise). Refused when the directory is incomplete
     /// or the weights do not load.
+    ///
+    /// # Errors
+    ///
+    /// The model does not load, or has no language `options` asks for.
     pub fn load(model: &SpeechModel, options: TranscribeOptions) -> Result<Self> {
         let engine = Engine::load(model, device_or_cpu())?;
         if let Some(lang) = &options.language
@@ -221,6 +225,7 @@ impl Transcribe {
 
     /// The language the hook registered as `hook` recorded, if it heard any
     /// speech.
+    #[must_use]
     pub fn language(report: &HookReport, hook: &str) -> Option<String> {
         report
             .by_hook(hook)

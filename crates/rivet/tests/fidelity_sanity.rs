@@ -1,7 +1,7 @@
 //! Squad-35: Sanity baselines.
 //!
 //! Three small targeted tests that surface obvious bugs in the encode +
-//! mux path. None of them require real test_media; all build synthetic
+//! mux path. None of them require real `test_media`; all build synthetic
 //! input and inspect the bytes the muxer produces.
 //!
 //! Test A: output MP4 is larger than the ftyp+moov skeleton — catches an
@@ -10,12 +10,12 @@
 //!
 //! Test B: for an 8-bit input, the AV1 av1C `high_bitdepth` flag is 0;
 //!   for a 10-bit input the same flag is 1. Catches "encoder ignores
-//!   pixel_format config" (would leave high_bitdepth=0 even on 10-bit
+//!   `pixel_format` config" (would leave `high_bitdepth=0` even on 10-bit
 //!   input, silently downsampling to 8-bit).
 //!
 //! Test C: for an HDR (PQ + BT.2020) input, the muxer's `colr nclx`
 //!   atom carries transfer=16 (PQ), not transfer=1 (BT.709). Catches
-//!   the regression where ColorMetadata is dropped on the floor and
+//!   the regression where `ColorMetadata` is dropped on the floor and
 //!   the muxer emits its SDR default.
 
 use bytes::Bytes;
@@ -80,35 +80,39 @@ fn make_yuv420p10le_hdr_frame(w: u32, h: u32, pts: u64) -> VideoFrame {
 }
 
 /// Find a 4-byte fourcc anywhere in the byte stream.
-fn find_fourcc(data: &[u8], fourcc: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], fourcc: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == fourcc)
 }
 
 /// After locating an `av1C` fourcc, return the third payload byte
 /// — the `(seq_tier_0<<7) | (high_bitdepth<<6) | (twelve_bit<<5) | ...`
-/// flags byte. Layout (from build_av1c, mux.rs:2078-2095):
-///   byte 0 of payload: marker(1) | version(7)               = 0x81
-///   byte 1: (seq_profile<<5) | (seq_level_idx_0)
-///   byte 2: (seq_tier_0<<7) | (high_bitdepth<<6) | (twelve_bit<<5)
-///                | (monochrome<<4) | (chroma_sub_x<<3)
-///                | (chroma_sub_y<<2) | chroma_sample_position(2)
-///   ...
+/// flags byte. Layout (from `build_av1c`, mux.rs:2078-2095):
+/// ```text
+/// byte 0 of payload: marker(1) | version(7)               = 0x81
+/// byte 1: (seq_profile<<5) | (seq_level_idx_0)
+/// byte 2: (seq_tier_0<<7) | (high_bitdepth<<6) | (twelve_bit<<5)
+///              | (monochrome<<4) | (chroma_sub_x<<3)
+///              | (chroma_sub_y<<2) | chroma_sample_position(2)
+/// ...
+/// ```
 /// `av1C` fourcc is at `pos`; payload bytes start at pos+4 (the 4 bytes
 /// before `av1C` are the box size).
 fn av1c_flags_byte(mp4: &[u8]) -> Option<u8> {
-    let p = find_fourcc(mp4, b"av1C")?;
+    let p = find_fourcc(mp4, *b"av1C")?;
     let payload = p + 4; // skip fourcc, into payload
     Some(mp4[payload + 2])
 }
 
 /// `colr nclx` payload layout (mux.rs:2003-2014):
-///   colour_type[4] = 'nclx'
-///   colour_primaries u16 BE
-///   transfer_characteristics u16 BE
-///   matrix_coefficients u16 BE
-///   full_range_flag(1) + reserved(7) — packed into one byte
+/// ```text
+/// colour_type[4] = 'nclx'
+/// colour_primaries u16 BE
+/// transfer_characteristics u16 BE
+/// matrix_coefficients u16 BE
+/// full_range_flag(1) + reserved(7) — packed into one byte
+/// ```
 fn colr_nclx_transfer(mp4: &[u8]) -> Option<u16> {
-    let p = find_fourcc(mp4, b"colr")?;
+    let p = find_fourcc(mp4, *b"colr")?;
     let payload = p + 4; // past 'colr'
     // payload[0..4] = 'nclx', payload[4..6] = primaries, [6..8] = transfer
     if &mp4[payload..payload + 4] != b"nclx" {
@@ -164,14 +168,12 @@ fn sanity_a_output_is_larger_than_skeleton() {
     assert!(packets > 0, "zero packets emitted by encoder");
     assert!(
         mdat_bytes > 256,
-        "encoder produced {} packets totaling only {} bytes — empty-mdat bug",
-        packets,
-        mdat_bytes
+        "encoder produced {packets} packets totaling only {mdat_bytes} bytes — empty-mdat bug"
     );
     // Structural skeleton must be complete AND mp4 must contain the payload.
-    assert!(find_fourcc(&mp4, b"ftyp").is_some(), "no ftyp");
-    assert!(find_fourcc(&mp4, b"moov").is_some(), "no moov");
-    assert!(find_fourcc(&mp4, b"mdat").is_some(), "no mdat");
+    assert!(find_fourcc(&mp4, *b"ftyp").is_some(), "no ftyp");
+    assert!(find_fourcc(&mp4, *b"moov").is_some(), "no moov");
+    assert!(find_fourcc(&mp4, *b"mdat").is_some(), "no mdat");
     // Total output must be strictly larger than a bare skeleton would be.
     // A conservative lower bound: payload bytes alone must be part of the
     // total. mp4 size > mdat_bytes means the skeleton exists; mp4 size
@@ -224,8 +226,7 @@ fn sanity_b_av1c_high_bitdepth_reflects_input_pixel_format() {
     let twelve_bit_8 = (flags8 >> 5) & 1;
     assert_eq!(
         high_bitdepth_8, 0,
-        "8-bit input emitted high_bitdepth=1 (av1C flags byte = {:08b})",
-        flags8
+        "8-bit input emitted high_bitdepth=1 (av1C flags byte = {flags8:08b})"
     );
     assert_eq!(twelve_bit_8, 0, "8-bit input must have twelve_bit=0");
 
@@ -271,18 +272,14 @@ fn sanity_b_av1c_high_bitdepth_reflects_input_pixel_format() {
     let twelve_bit_10 = (flags10 >> 5) & 1;
     assert_eq!(
         high_bitdepth_10, 1,
-        "10-bit input emitted high_bitdepth=0 (av1C flags byte = {:08b}) — \
-         encoder is ignoring pixel_format config and silently downsampling",
-        flags10
+        "10-bit input emitted high_bitdepth=0 (av1C flags byte = {flags10:08b}) — \
+         encoder is ignoring pixel_format config and silently downsampling"
     );
     assert_eq!(
         twelve_bit_10, 0,
         "10-bit input must have twelve_bit=0 (would be set only for 12-bit)"
     );
-    eprintln!(
-        "sanity_b: 8-bit flags=0b{:08b}, 10-bit flags=0b{:08b}",
-        flags8, flags10
-    );
+    eprintln!("sanity_b: 8-bit flags=0b{flags8:08b}, 10-bit flags=0b{flags10:08b}");
 }
 
 #[test]
@@ -329,12 +326,8 @@ fn sanity_c_hdr_input_writes_pq_transfer_into_colr_nclx() {
     // Anything other than 16 indicates the HDR signaling was lost.
     assert_eq!(
         transfer, 16,
-        "HDR (PQ) input produced colr.transfer={} — expected 16 (ST2084 / PQ). \
-         ColorMetadata likely dropped on the floor between EncoderConfig and the muxer.",
-        transfer
+        "HDR (PQ) input produced colr.transfer={transfer} — expected 16 (ST2084 / PQ). \
+         ColorMetadata likely dropped on the floor between EncoderConfig and the muxer."
     );
-    eprintln!(
-        "sanity_c: colr nclx transfer = {} (PQ as expected)",
-        transfer
-    );
+    eprintln!("sanity_c: colr nclx transfer = {transfer} (PQ as expected)");
 }

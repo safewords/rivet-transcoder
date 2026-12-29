@@ -1,9 +1,9 @@
 //! Integration tests for the AAC audio trak path in `Av1Mp4Muxer` (#63).
 //!
 //! Covers:
-//!   1. Accepting / rejecting AudioInfo based on codec / channel count.
+//!   1. Accepting / rejecting `AudioInfo` based on codec / channel count.
 //!   2. `mp4a` sample entry and `esds` descriptor presence.
-//!   3. ASC verbatim byte preservation inside esds's DecoderSpecificInfo.
+//!   3. ASC verbatim byte preservation inside esds's `DecoderSpecificInfo`.
 //!   4. `write_descriptor_length` encoding for both < 128 and >= 128 cases.
 //!   5. Chunk-offset planning keeps video + audio offsets consistent with
 //!      the mdat interleave layout the muxer emits.
@@ -16,7 +16,7 @@ use container::demux;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU_SEQUENCE_HEADER with obu_has_size_field=1. Required to
+/// Minimal AV1 `OBU_SEQUENCE_HEADER` with `obu_has_size_field=1`. Required to
 /// pass `extract_sequence_header` during finalize.
 fn minimal_av1_first_packet() -> Bytes {
     let header: u8 = (1 << 3) | (1 << 1);
@@ -58,11 +58,11 @@ fn aac_info_stereo_44100() -> AudioInfo {
     }
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-fn find_all_fourcc(data: &[u8], tag: &[u8; 4]) -> Vec<usize> {
+fn find_all_fourcc(data: &[u8], tag: [u8; 4]) -> Vec<usize> {
     let mut hits = Vec::new();
     let mut pos = 0;
     while let Some(rel) = data[pos..].windows(4).position(|w| w == tag) {
@@ -157,11 +157,11 @@ fn audio_mux_accepts_aac_7_1_and_bails_on_other_layouts() {
 
     // AudioSampleEntry channelcount: [mp4a+4 ..] = reserved(6) +
     // data_reference_index(2) + reserved(8), then channelcount u16.
-    let mp4a = find_fourcc(&out, b"mp4a").expect("no mp4a sample entry");
+    let mp4a = find_fourcc(&out, *b"mp4a").expect("no mp4a sample entry");
     let channelcount = u16::from_be_bytes([out[mp4a + 20], out[mp4a + 21]]);
     assert_eq!(channelcount, 8, "mp4a channelcount for 7.1 AAC");
     assert!(
-        find_fourcc(&out[mp4a..], b"chan").is_some(),
+        find_fourcc(&out[mp4a..], *b"chan").is_some(),
         "multichannel AAC must carry an Apple chan box"
     );
     let audio = demux::demux(&out)
@@ -194,10 +194,10 @@ fn audio_mux_accepts_aac_7_1_and_bails_on_other_layouts() {
     }
 }
 
-/// AAC-LC at every rate an AudioSpecificConfig can name from 8 to 96 kHz —
+/// AAC-LC at every rate an `AudioSpecificConfig` can name from 8 to 96 kHz —
 /// the reduced rates (24 kHz and under) included, whether or not the ASC
 /// says SBR is absent — muxes and reads back: the ASC verbatim in the
-/// `esds`, the AudioSampleEntry's 16.16 `samplerate` the rate (halved to fit
+/// `esds`, the `AudioSampleEntry`'s 16.16 `samplerate` the rate (halved to fit
 /// 16 bits at 88.2 and 96 kHz), and the demuxer reports the rate and times
 /// the track at it.
 #[test]
@@ -243,14 +243,14 @@ fn audio_mux_takes_aac_lc_at_every_rate() {
             let out = muxer.finalize().expect("finalize");
             // AudioSampleEntry: 8 (header) + 6 reserved + 2 dref + 8 reserved
             // + channelcount, samplesize, pre_defined, reserved, then the rate.
-            let mp4a = find_fourcc(&out, b"mp4a").expect("an mp4a entry") - 4;
+            let mp4a = find_fourcc(&out, *b"mp4a").expect("an mp4a entry") - 4;
             let field = u32::from_be_bytes(out[mp4a + 32..mp4a + 36].try_into().unwrap());
             let mut want = rate;
             while want > 0xFFFF {
                 want /= 2;
             }
             assert_eq!(field, want << 16, "{rate} Hz: samplerate field");
-            let esds = find_fourcc(&out, b"esds").expect("an esds");
+            let esds = find_fourcc(&out, *b"esds").expect("an esds");
             assert!(
                 out[esds..(esds + 80).min(out.len())]
                     .windows(asc.len())
@@ -325,12 +325,12 @@ fn audio_mux_edit_lists_round_trip_through_the_demuxer() {
     };
 
     let plain = mux(None);
-    assert!(find_fourcc(&plain, b"elst").is_none(), "no edit, no elst");
+    assert!(find_fourcc(&plain, *b"elst").is_none(), "no edit, no elst");
     assert_eq!(mux(Some(false)), plain, "the identity edit changes no byte");
 
     let edited = mux(Some(true));
     assert_eq!(
-        find_all_fourcc(&edited, b"elst").len(),
+        find_all_fourcc(&edited, *b"elst").len(),
         2,
         "one elst per track"
     );
@@ -338,7 +338,7 @@ fn audio_mux_edit_lists_round_trip_through_the_demuxer() {
     let video = demuxer.video_presentation().expect("the video starts late");
     // 0.5 s in the 90 kHz movie clock; every frame presented.
     assert_eq!((video.delay_ticks, video.delay_timescale), (45_000, 90_000));
-    assert!(video.hidden.is_empty());
+    assert_eq!(video.hidden, [] as [u64; 0]);
     assert_eq!(video.presented, 10);
     // 0.5 s at 44.1 kHz, the first 1024 samples hidden, through the end (10240).
     assert_eq!(
@@ -375,9 +375,12 @@ fn audio_mux_writes_mp4a_sample_entry() {
         .expect("with_audio");
     push_aac_samples(&mut muxer, 8, 300);
     let out = muxer.finalize().expect("finalize");
-    assert!(find_fourcc(&out, b"mp4a").is_some(), "no mp4a sample entry");
-    assert!(find_fourcc(&out, b"soun").is_some(), "no soun handler");
-    assert!(find_fourcc(&out, b"smhd").is_some(), "no smhd");
+    assert!(
+        find_fourcc(&out, *b"mp4a").is_some(),
+        "no mp4a sample entry"
+    );
+    assert!(find_fourcc(&out, *b"soun").is_some(), "no soun handler");
+    assert!(find_fourcc(&out, *b"smhd").is_some(), "no smhd");
 }
 
 #[test]
@@ -391,12 +394,12 @@ fn audio_mux_writes_esds_with_asc_verbatim() {
     let out = muxer.finalize().expect("finalize");
     // ASC must appear inside the esds box. Byte-scan is sufficient — no
     // other box body contains a 2-byte 0x12 0x10 pair at the DSI position.
-    let esds_pos = find_fourcc(&out, b"esds").expect("no esds");
+    let esds_pos = find_fourcc(&out, *b"esds").expect("no esds");
     let search_window = &out[esds_pos..(esds_pos + 80).min(out.len())];
     let found = search_window
         .windows(asc.len())
         .any(|w| w == asc.as_slice());
-    assert!(found, "ASC bytes {:02x?} not found after esds", asc);
+    assert!(found, "ASC bytes {asc:02x?} not found after esds");
 }
 
 #[test]
@@ -414,7 +417,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
         .expect("with_audio A");
     push_aac_samples(&mut muxer_a, 3, 80);
     let out_a = muxer_a.finalize().expect("finalize A");
-    let esds_a = find_fourcc(&out_a, b"esds").expect("esds A");
+    let esds_a = find_fourcc(&out_a, *b"esds").expect("esds A");
     // esds FullBox header is 4 size + 4 type + 4 ver/flags = 12; ES_Descr
     // tag byte at +12, then length byte (should be < 128).
     let es_tag = out_a[esds_a + 8]; // box body starts 8 after fourcc position - 4 = size field
@@ -423,14 +426,12 @@ fn audio_mux_esds_descriptor_length_encoding() {
     // tag byte is at esds_a + 8.
     assert_eq!(
         es_tag, 0x03,
-        "ES_Descriptor tag mismatch (got 0x{:02x})",
-        es_tag
+        "ES_Descriptor tag mismatch (got 0x{es_tag:02x})"
     );
     let es_len_byte = out_a[esds_a + 9];
     assert!(
         es_len_byte < 128,
-        "expected single-byte length in case A, got 0x{:02x}",
-        es_len_byte
+        "expected single-byte length in case A, got 0x{es_len_byte:02x}"
     );
 
     // Case B: large ASC > 127 bytes. This isn't a realistic AAC-LC ASC
@@ -453,7 +454,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
         .expect("with_audio B");
     push_aac_samples(&mut muxer_b, 3, 80);
     let out_b = muxer_b.finalize().expect("finalize B");
-    let esds_b = find_fourcc(&out_b, b"esds").expect("esds B");
+    let esds_b = find_fourcc(&out_b, *b"esds").expect("esds B");
     let es_tag_b = out_b[esds_b + 8];
     assert_eq!(es_tag_b, 0x03);
     // With a 200-byte DSI, the DCD body = 13 + 2 + 200 + 2 = 217 bytes (DSI
@@ -470,7 +471,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
     );
 }
 
-/// Helper: extract a (stco or co64) chunk-offset entry_count + entries for
+/// Helper: extract a (stco or co64) chunk-offset `entry_count` + entries for
 /// the stbl at the given box position. `co64` stores u64, `stco` stores u32.
 fn read_offsets(data: &[u8], box_pos: usize) -> Vec<u64> {
     // layout: [pos-4..pos] size, [pos..pos+4] fourcc, then ver/flags/count/entries
@@ -509,7 +510,12 @@ fn read_offsets(data: &[u8], box_pos: usize) -> Vec<u64> {
         } else {
             let p = entry_start + i * 4;
             assert!(p + 4 <= body_end, "stco entry out of bounds");
-            out.push(u32::from_be_bytes([data[p], data[p + 1], data[p + 2], data[p + 3]]) as u64);
+            out.push(u64::from(u32::from_be_bytes([
+                data[p],
+                data[p + 1],
+                data[p + 2],
+                data[p + 3],
+            ])));
         }
     }
     out
@@ -533,13 +539,12 @@ fn audio_mux_interleaved_chunks_offsets_correct() {
 
     // There must be exactly 2 stco boxes (one per trak) or equivalent
     // co64 (depending on upper bound). For small payloads stco is used.
-    let stco_hits: Vec<usize> = find_all_fourcc(&out, b"stco");
-    let co64_hits: Vec<usize> = find_all_fourcc(&out, b"co64");
+    let stco_hits: Vec<usize> = find_all_fourcc(&out, *b"stco");
+    let co64_hits: Vec<usize> = find_all_fourcc(&out, *b"co64");
     let total_chunk_boxes = stco_hits.len() + co64_hits.len();
     assert_eq!(
         total_chunk_boxes, 2,
-        "expected 2 chunk-offset tables, got {}",
-        total_chunk_boxes
+        "expected 2 chunk-offset tables, got {total_chunk_boxes}"
     );
 
     let all: Vec<usize> = stco_hits.into_iter().chain(co64_hits).collect();
@@ -562,7 +567,7 @@ fn audio_mux_interleaved_chunks_offsets_correct() {
     );
 
     // Both offsets must point inside mdat. mdat fourcc position in out.
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat");
     let mdat_payload_start = (mdat_pos + 4) as u64; // fourcc is at pos; size is before
     // Actually: [pos-4..pos] = size(4), [pos..pos+4] = "mdat", payload starts at pos+4.
     assert!(
@@ -633,11 +638,11 @@ fn audio_mux_drops_empty_audio_track() {
     // NB: no add_audio_sample calls.
     let out = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&out, b"mp4a").is_none(),
+        find_fourcc(&out, *b"mp4a").is_none(),
         "audio trak should be dropped when empty"
     );
     assert!(
-        find_fourcc(&out, b"soun").is_none(),
+        find_fourcc(&out, *b"soun").is_none(),
         "soun handler should be absent"
     );
 }

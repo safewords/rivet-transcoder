@@ -64,12 +64,12 @@ pub(super) const NV_ENC_PARAMS_RC_VBR_HQ: u32 = 0x20;
 /// Input surfaces (and matching bitstream buffers) this encoder owns.
 ///
 /// The NVENC Video Encoder API Programming Guide asks for "at least
-/// (1 + N_B) input and output buffers" (section 3.9) and, in asynchronous
+/// (1 + `N_B`) input and output buffers" (section 3.9) and, in asynchronous
 /// mode, "at least 4 + number of B frames" (section 6.1); look-ahead queues
 /// frames in the encoder on top of that (section 8.2). The lookahead this
 /// encoder asks for is capped at `RING_SIZE - 4` for the same reason.
 ///
-/// Was four, which is only enough while every EncodePicture returns a packet
+/// Was four, which is only enough while every `EncodePicture` returns a packet
 /// immediately. Lookahead and reordering make the encoder hold frames, and a
 /// pool that shallow then hands the next frame a surface the encoder is still
 /// reading — the per-segment wrong-frame bug. Sixteen is deeper than the
@@ -192,7 +192,7 @@ pub(super) fn nvenc_codec_guid(codec: crate::frame::VideoCodec) -> Guid {
 /// The profile GUID for H.264 / H.265 at the given bit depth. AV1 uses the
 /// preset's default profile (a zero GUID lets the driver autoselect).
 ///
-/// NVENC has **no H.264 High 10 profile** — H.264 10-bit (Hi10P) is not in the
+/// NVENC has **no H.264 High 10 profile** — H.264 10-bit (`Hi10P`) is not in the
 /// hardware, so 10-bit H.264 falls through to High (8-bit) and the
 /// `SUPPORT_10BIT_ENCODE` capability query rejects it before init. HEVC has a
 /// real Main 10 profile (Pascal+), so 10-bit H.265 selects it.

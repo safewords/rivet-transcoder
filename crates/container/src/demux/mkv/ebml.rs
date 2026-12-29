@@ -1,8 +1,8 @@
 //! Raw EBML scanner for matroska-demuxer 0.7 bug workarounds.
 //!
-//! Exposes `scan_mkv_colour_raw` (reads MaxCLL, MaxFALL, and the three
+//! Exposes `scan_mkv_colour_raw` (reads `MaxCLL`, `MaxFALL`, and the three
 //! buggy y-chromaticity fields straight from the byte stream) and the two
-//! `pub(super)` VInt readers that `demux/tests.rs` exercises directly.
+//! `pub(super)` `VInt` readers that `demux/tests.rs` exercises directly.
 
 // ---------------------------------------------------------------------------
 // Workaround result type
@@ -10,10 +10,10 @@
 
 /// Fields recovered by raw EBML scanning to work around two matroska-demuxer
 /// 0.7 bugs:
-///   * `Colour::new` reads MaxCLL / MaxFALL from the MatrixCoefficients
-///     ElementId offset (lib.rs:725..728 in matroska-demuxer-0.7.0/src/lib.rs).
+///   * `Colour::new` reads `MaxCLL` / `MaxFALL` from the `MatrixCoefficients`
+///     `ElementId` offset (lib.rs:725..728 in matroska-demuxer-0.7.0/src/lib.rs).
 ///   * `MasteringMetadata::new` reads `primary_{r,g,b}_chromaticity_y` from
-///     the matching X ElementId — all three y values come back holding the
+///     the matching X `ElementId` — all three y values come back holding the
 ///     corresponding x value.
 #[derive(Default)]
 pub(super) struct RawColourFix {
@@ -33,6 +33,10 @@ pub(super) struct RawColourFix {
 /// samples: the codec's built-in delay (`CodecDelay`) and the samples its
 /// first and last blocks discard (`DiscardPadding`), all in nanoseconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the unit belongs in the name of each field"
+)]
 pub(crate) struct MkvAudioTrims {
     pub(crate) codec_delay_ns: u64,
     /// The first block's `DiscardPadding`: negative discards at its start.
@@ -45,7 +49,7 @@ pub(crate) struct MkvAudioTrims {
 ///
 /// `matroska-demuxer` 0.7 reads `CodecDelay` but hands back no
 /// `DiscardPadding` with a frame, so the Clusters are walked here: each
-/// SimpleBlock or BlockGroup of the track, in file order, the first and the
+/// `SimpleBlock` or `BlockGroup` of the track, in file order, the first and the
 /// last one's padding kept. A Segment or Cluster of unknown size (a live
 /// recording) is walked to the end of the data; a Cluster is entered rather
 /// than skipped, so its children are met in the same flat walk.
@@ -153,8 +157,8 @@ fn read_signed(buf: &[u8]) -> Option<i64> {
     Some(v)
 }
 
-/// Raw-bytes EBML walk for the Colour element's MaxCLL (0x55BC),
-/// MaxFALL (0x55BD), and the mastering display chromaticity_y fields
+/// Raw-bytes EBML walk for the Colour element's `MaxCLL` (0x55BC),
+/// `MaxFALL` (0x55BD), and the mastering display `chromaticity_y` fields
 /// (0x55D2 / 0x55D4 / 0x55D6). Used exclusively as a workaround for
 /// matroska-demuxer 0.7 bugs (see `RawColourFix`).
 /// Returns `None` when the file is not well-formed enough to reach the
@@ -186,7 +190,7 @@ fn read_signed(buf: &[u8]) -> Option<i64> {
 /// wrong one agrees with itself and passes. The first version of this scanner
 /// used `0x7775` for the roll in both the code and its fixtures, went green on
 /// every case including the sign, and found nothing at all in a real file —
-/// the id is `0x7675`. They are checked against a file MKVToolNix wrote
+/// the id is `0x7675`. They are checked against a file `MKVToolNix` wrote
 /// instead; see the note on the test module below.
 const PROJECTION: u32 = 0x7670;
 const PROJECTION_POSE_ROLL: u32 = 0x7675;
@@ -281,9 +285,8 @@ pub(super) fn scan_mkv_colour_raw(data: &[u8]) -> Option<RawColourFix> {
         let mut fix = RawColourFix::default();
         let mut c = 0;
         while c < colour.len() {
-            let (ce, after_ce) = match next_ebml_element(colour, c) {
-                Some(v) => v,
-                None => break,
+            let Some((ce, after_ce)) = next_ebml_element(colour, c) else {
+                break;
             };
             c = after_ce;
             let value_bytes = &colour[ce.body_start..ce.body_start + ce.body_len];
@@ -301,9 +304,8 @@ pub(super) fn scan_mkv_colour_raw(data: &[u8]) -> Option<RawColourFix> {
                     let md = value_bytes;
                     let mut mc = 0;
                     while mc < md.len() {
-                        let (mce, after_mce) = match next_ebml_element(md, mc) {
-                            Some(v) => v,
-                            None => break,
+                        let Some((mce, after_mce)) = next_ebml_element(md, mc) else {
+                            break;
                         };
                         mc = after_mce;
                         let mv = &md[mce.body_start..mce.body_start + mce.body_len];
@@ -359,7 +361,7 @@ struct RawEbmlElement {
 /// Read a single EBML element at `off` within `buf`. Returns the
 /// element descriptor plus the byte offset immediately after the
 /// element (header + body). Only handles up to 4-byte IDs (all
-/// Matroska elements fit) and size VInts up to 8 bytes.
+/// Matroska elements fit) and size `VInts` up to 8 bytes.
 fn next_ebml_element(buf: &[u8], off: usize) -> Option<(RawEbmlElement, usize)> {
     if off >= buf.len() {
         return None;
@@ -410,12 +412,12 @@ pub(crate) fn read_id_vint(buf: &[u8]) -> Option<(u32, usize)> {
     }
     let mut id: u32 = 0;
     for b in &buf[..len] {
-        id = (id << 8) | (*b as u32);
+        id = (id << 8) | u32::from(*b);
     }
     Some((id, len))
 }
 
-/// Read an EBML size VInt (1..=8 bytes). Strips the marker bit and
+/// Read an EBML size `VInt` (1..=8 bytes). Strips the marker bit and
 /// returns the numeric value plus byte-count.
 pub(crate) fn read_size_vint(buf: &[u8]) -> Option<(u64, usize)> {
     if buf.is_empty() {
@@ -433,9 +435,9 @@ pub(crate) fn read_size_vint(buf: &[u8]) -> Option<(u64, usize)> {
     // *no* value bits in the first byte — all 56 value bits live in
     // bytes 1..8. `u8 >> 8` is UB, so branch explicitly.
     let mask: u8 = if len == 8 { 0 } else { 0xFFu8 >> len };
-    let mut v: u64 = (first & mask) as u64;
+    let mut v: u64 = u64::from(first & mask);
     for b in &buf[1..len] {
-        v = (v << 8) | (*b as u64);
+        v = (v << 8) | u64::from(*b);
     }
     Some((v, len))
 }
@@ -452,7 +454,7 @@ fn read_unsigned(buf: &[u8]) -> Option<u64> {
     }
     let mut v: u64 = 0;
     for b in buf {
-        v = (v << 8) | (*b as u64);
+        v = (v << 8) | u64::from(*b);
     }
     Some(v)
 }
@@ -463,7 +465,7 @@ fn read_float(buf: &[u8]) -> Option<f64> {
     match buf.len() {
         4 => {
             let arr: [u8; 4] = buf.try_into().ok()?;
-            Some(f32::from_be_bytes(arr) as f64)
+            Some(f64::from(f32::from_be_bytes(arr)))
         }
         8 => {
             let arr: [u8; 8] = buf.try_into().ok()?;
@@ -476,7 +478,7 @@ fn read_float(buf: &[u8]) -> Option<f64> {
 /// These cover the walk and the arithmetic — which track is picked, the sign,
 /// the angles that are refused. The files built here cannot establish that the
 /// element ids are right (see `PROJECTION_POSE_ROLL`); the last test does, on
-/// a file MKVToolNix wrote (`tests/fixtures/rotation/make_fixtures.sh`). The
+/// a file `MKVToolNix` wrote (`tests/fixtures/rotation/make_fixtures.sh`). The
 /// sign is RFC 9559's: `ProjectionPoseRoll` is a counter-clockwise rotation in
 /// degrees.
 #[cfg(test)]
@@ -497,8 +499,8 @@ mod rotation_tests {
         out
     }
 
-    /// A whole file: EBML header, Segment > Tracks > TrackEntry > Video >
-    /// Projection > ProjectionPoseRoll.
+    /// A whole file: EBML header, Segment > Tracks > `TrackEntry` > Video >
+    /// Projection > `ProjectionPoseRoll`.
     fn file_with_roll(roll: f64, track_type: u8) -> Vec<u8> {
         let pose = el(&[0x76, 0x75], &roll.to_be_bytes());
         let projection = el(&[0x76, 0x70], &pose);

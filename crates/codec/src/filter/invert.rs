@@ -12,5 +12,5 @@ pub(super) fn apply(frame: &VideoFrame) -> Result<VideoFrame> {
     for b in y.iter_mut().chain(u.iter_mut()).chain(v.iter_mut()) {
         *b = 255 - *b;
     }
-    Ok(assemble(frame, frame.width, frame.height, y, u, v))
+    Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
 }

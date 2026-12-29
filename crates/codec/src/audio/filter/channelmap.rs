@@ -110,7 +110,7 @@ pub struct ChannelLayout(Vec<ChannelLabel>);
 /// across demux → filter → encode is what makes a `channelmap` mean the
 /// same thing at every stage.
 const NAMED_LAYOUTS: &[(&str, &[ChannelLabel])] = {
-    use ChannelLabel::*;
+    use ChannelLabel::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
     &[
         ("mono", &[FC]),
         ("stereo", &[FL, FR]),
@@ -135,8 +135,12 @@ const NAMED_LAYOUTS: &[(&str, &[ChannelLabel])] = {
 };
 
 impl ChannelLayout {
-    /// Build a layout from an explicit ordered list. Rejects duplicates — two
-    /// slots claiming the same speaker has no meaning.
+    /// Build a layout from an explicit ordered list. Two slots
+    /// claiming the same speaker has no meaning.
+    ///
+    /// # Errors
+    ///
+    /// When `labels` is empty or names a channel twice.
     pub fn new(labels: Vec<ChannelLabel>) -> Result<Self> {
         if labels.is_empty() {
             bail!("a channel layout needs at least one channel");
@@ -152,6 +156,10 @@ impl ChannelLayout {
     /// The **default layout for a channel count** — ffmpeg's native order,
     /// which rivet's decoders emit. This is the layout an input track is
     /// assumed to carry when the container doesn't say otherwise.
+    ///
+    /// # Errors
+    ///
+    /// When `channels` is not 1 to 8.
     pub fn default_for(channels: u8) -> Result<Self> {
         let labels: &[ChannelLabel] = match channels {
             1 => NAMED_LAYOUTS[0].1,  // mono
@@ -168,11 +176,13 @@ impl ChannelLayout {
     }
 
     /// The channels, in slot order.
+    #[must_use]
     pub fn labels(&self) -> &[ChannelLabel] {
         &self.0
     }
 
     /// Channel count.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
@@ -180,22 +190,30 @@ impl ChannelLayout {
     /// Whether the layout has no channels. Never true for a constructed layout —
     /// [`new`](Self::new) rejects the empty case — but the linter wants it next
     /// to `len`.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Slot index of a speaker position, if the layout has one.
+    #[must_use]
     pub fn index_of(&self, label: ChannelLabel) -> Option<usize> {
         self.0.iter().position(|&l| l == label)
     }
 
     /// Whether the layout has a speaker at `label`.
+    #[must_use]
     pub fn has(&self, label: ChannelLabel) -> bool {
         self.0.contains(&label)
     }
 
-    /// A named layout (`"5.1"`, `"stereo"`, …), as [`FromStr`] reads it.
-    /// Panics on a name the table does not have: for constants in code.
+    /// A named layout (`"5.1"`, `"stereo"`, …), as [`FromStr`] reads it: for
+    /// constants in code.
+    ///
+    /// # Panics
+    ///
+    /// On a name the table does not have.
+    #[must_use]
     pub fn named(name: &str) -> Self {
         let (_, labels) = NAMED_LAYOUTS
             .iter()
@@ -284,25 +302,24 @@ pub(super) fn parse(args: &str) -> Result<AudioFilter> {
 
     let mut pairs = Vec::with_capacity(entries.len());
     for (slot, entry) in entries.iter().enumerate() {
-        let (src, dst) = match entry.split_once('-') {
-            Some((s, d)) => (s.parse::<ChannelLabel>()?, d.parse::<ChannelLabel>()?),
+        let (src, dst) = if let Some((s, d)) = entry.split_once('-') {
+            (s.parse::<ChannelLabel>()?, d.parse::<ChannelLabel>()?)
+        } else {
             // Positional form (`channelmap=FR|FL`): the i-th entry names the
             // input channel that feeds output slot i, so the output position
             // comes from the declared layout.
-            None => {
-                let src = entry.parse::<ChannelLabel>()?;
-                let dst = layout
-                    .as_ref()
-                    .and_then(|l| l.labels().get(slot).copied())
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "channelmap entry '{entry}' has no output channel; write it as \
+            let src = entry.parse::<ChannelLabel>()?;
+            let dst = layout
+                .as_ref()
+                .and_then(|l| l.labels().get(slot).copied())
+                .ok_or_else(|| {
+                    anyhow!(
+                        "channelmap entry '{entry}' has no output channel; write it as \
                              'IN-OUT' or give a layout with at least {} channels",
-                            slot + 1
-                        )
-                    })?;
-                (src, dst)
-            }
+                        slot + 1
+                    )
+                })?;
+            (src, dst)
         };
         pairs.push((src, dst));
     }

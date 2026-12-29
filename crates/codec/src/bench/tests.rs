@@ -39,7 +39,7 @@ fn the_cheapest_candidate_clearing_the_floor_wins() {
     let best = sweep
         .best_at_or_above(0.955)
         .expect("something clears 0.955");
-    assert_eq!(best.quality_delta, 2, "picked {:?}", best);
+    assert_eq!(best.quality_delta, 2, "picked {best:?}");
     assert_eq!(best.bytes, 500);
 }
 
@@ -414,7 +414,7 @@ fn an_empty_slice_sweeps_to_nothing() {
     let config = crate::encode::EncoderConfig::default();
     let sweep = sweep(&config, &[], &[0, 2, 4]).expect("an empty slice is not a failure");
 
-    assert!(sweep.samples.is_empty());
+    assert_eq!(sweep.samples.len(), 0);
 }
 
 #[test]

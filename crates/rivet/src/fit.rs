@@ -30,7 +30,7 @@
 //!
 //! 4:2:0 video is laid out in 2x2 blocks, so an output is even-sized unless
 //! its codec carries odd sizes ([`codec::encode::codes_odd_sizes`]: AV1, VP8,
-//! VP9, MPEG-2, MPEG-4 Part 2 and ProRes from rivet's own encoders), whose
+//! VP9, MPEG-2, MPEG-4 Part 2 and `ProRes` from rivet's own encoders), whose
 //! rungs are planned on a one-sample grid ([`fit_rungs_aligned`]): a 351x241
 //! source comes out 351x241. H.264 and H.265 cannot code an odd 4:2:0 size
 //! (their cropping counts in chroma samples), and neither can a hardware
@@ -72,6 +72,10 @@ impl Fit {
     pub const ALL: [Fit; 4] = [Fit::Contain, Fit::Cover, Fit::Pad, Fit::Stretch];
 
     /// Read `contain`, `cover`, `pad` or `stretch`.
+    ///
+    /// # Errors
+    ///
+    /// `s` is none of those words.
     pub fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "contain" => Fit::Contain,
@@ -83,6 +87,7 @@ impl Fit {
     }
 
     /// The name [`Fit::parse`] reads.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Fit::Contain => "contain",
@@ -112,6 +117,10 @@ pub enum Orientation {
 
 impl Orientation {
     /// Read `auto` or `fixed`.
+    ///
+    /// # Errors
+    ///
+    /// `s` is neither word.
     pub fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "auto" => Orientation::Auto,
@@ -121,6 +130,7 @@ impl Orientation {
     }
 
     /// The name [`Orientation::parse`] reads.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Orientation::Auto => "auto",
@@ -147,6 +157,7 @@ pub struct SourceShape {
 
 impl SourceShape {
     /// A source with square pixels.
+    #[must_use]
     pub fn square(width: u32, height: u32) -> Self {
         Self {
             width,
@@ -165,6 +176,7 @@ impl SourceShape {
     /// The size the picture is shown at in square pixels. A wide sample
     /// widens the picture and a tall one heightens it, so neither side loses
     /// the resolution the source has: 720x576 at 64:45 is 1024x576.
+    #[must_use]
     pub fn display_size(&self) -> (f64, f64) {
         let (w, h, sar) = (f64::from(self.width), f64::from(self.height), self.sar());
         if sar >= 1.0 {
@@ -175,6 +187,7 @@ impl SourceShape {
     }
 
     /// Width over height as shown.
+    #[must_use]
     pub fn display_aspect(&self) -> f64 {
         let (w, h) = self.display_size();
         if h > 0.0 { w / h } else { 0.0 }
@@ -205,6 +218,7 @@ pub struct Placement {
 impl Placement {
     /// A plain resize of a `source`-sized frame to exactly `canvas` — the
     /// placement of a rung nothing was fitted to.
+    #[must_use]
     pub fn stretch(source: (u32, u32), canvas: (u32, u32)) -> Self {
         Self {
             fit: Fit::Stretch,
@@ -220,11 +234,13 @@ impl Placement {
     }
 
     /// Whether any of the source is cut away.
+    #[must_use]
     pub fn crops(&self) -> bool {
         self.crop != (0, 0, self.source.0, self.source.1)
     }
 
     /// Whether the output has bars.
+    #[must_use]
     pub fn pads(&self) -> bool {
         self.scaled != self.canvas
     }
@@ -235,6 +251,11 @@ impl Placement {
     /// transport stream that changes resolution — is fitted into the same
     /// canvas afresh, since the encoder's size is already fixed: `contain`
     /// and `pad` letterbox it, `cover` crops it, `stretch` stretches it.
+    ///
+    /// # Errors
+    ///
+    /// The frame is not 8- or 10-bit planar 4:2:0, or its data is too short for
+    /// its size.
     pub fn apply(&self, frame: &VideoFrame) -> Result<VideoFrame> {
         let p = if (frame.width, frame.height) == self.source {
             *self
@@ -281,6 +302,7 @@ fn aligned_floor(v: f64, align: u32) -> u32 {
 ///
 /// Sizes and offsets are even, as 4:2:0 video needs; [`place_aligned`] is the
 /// same plan on another grid.
+#[must_use]
 pub fn place(
     source: SourceShape,
     box_size: (u32, u32),
@@ -295,6 +317,11 @@ pub fn place(
 /// than of two. A still image has no chroma grid to keep to, so it is planned
 /// with `align` 1: a 641x481 photo in a larger box stays 641x481 instead of
 /// being resampled to 640x480.
+#[must_use]
+#[allow(
+    clippy::float_cmp,
+    reason = "exactly 1.0 is the square case; anything else, however near, is not"
+)]
 pub fn place_aligned(
     source: SourceShape,
     (box_w, box_h): (u32, u32),
@@ -435,6 +462,7 @@ pub struct FittedRung {
 /// Returns the rungs to produce and, in request order, what became of each
 /// requested rung. A rung that already has a placement (a caller that fitted
 /// it) is left alone.
+#[must_use]
 pub fn fit_rungs(
     rungs: &[Rung],
     source: SourceShape,
@@ -501,10 +529,14 @@ pub fn fit_rungs_aligned(
         // Labels name files and HLS renditions, so they stay unique.
         if kept.iter().any(|k| k.label == fitted.label) {
             let base = fitted.label.clone();
-            fitted.label = (2..)
+            #[allow(
+                clippy::maybe_infinite_iter,
+                reason = "the labels taken are finitely many, so some number is free"
+            )]
+            let free = (2..)
                 .map(|n| format!("{base}-{n}"))
-                .find(|l| kept.iter().all(|k| &k.label != l))
-                .unwrap_or(base);
+                .find(|l| kept.iter().all(|k| &k.label != l));
+            fitted.label = free.unwrap_or(base);
         }
         report.push(FittedRung {
             label: fitted.label.clone(),
@@ -530,6 +562,7 @@ pub fn fit_rungs_aligned(
 /// The size frames reach the rung scalers at: `upright` (the source turned
 /// upright) through the size-changing `filters` (crop, pad, rotate), with
 /// the sample shape a quarter-turn rotate swaps.
+#[must_use]
 pub fn filtered_shape(upright: SourceShape, filters: &[codec::filter::VideoFilter]) -> SourceShape {
     use codec::filter::VideoFilter;
     let even = |v: u32| v & !1;

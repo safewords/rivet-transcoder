@@ -75,7 +75,7 @@ fn mse(a: &[u8], b: &[u8]) -> f64 {
     }
     let mut acc: f64 = 0.0;
     for i in 0..a.len() {
-        let d = a[i] as f64 - b[i] as f64;
+        let d = f64::from(a[i]) - f64::from(b[i]);
         acc += d * d;
     }
     acc / (a.len() as f64)
@@ -111,9 +111,11 @@ fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
 ///
 /// Returns SSIM in [-1, 1] (typically [0, 1] for non-pathological inputs).
 fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
+    const WIN: usize = 11;
+    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
+    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     debug_assert_eq!(a.len(), w * h);
     debug_assert_eq!(b.len(), w * h);
-    const WIN: usize = 11;
     if w < WIN || h < WIN {
         // Plane too small for the standard window — fall back to
         // global mean+variance (degenerate single-window SSIM).
@@ -135,9 +137,6 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
         *w_ /= sum;
     }
 
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
-
     // Slide the window across all positions. (h - WIN + 1) × (w - WIN + 1)
     // windows. Per window: weighted mean(A), mean(B), var(A), var(B),
     // cov(A,B), then the SSIM formula.
@@ -157,8 +156,8 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
             for dy in 0..WIN {
                 for dx in 0..WIN {
                     let weight = k[dy] * k[dx];
-                    let pa = a[(r0 + dy) * w + c0 + dx] as f64;
-                    let pb = b[(r0 + dy) * w + c0 + dx] as f64;
+                    let pa = f64::from(a[(r0 + dy) * w + c0 + dx]);
+                    let pb = f64::from(b[(r0 + dy) * w + c0 + dx]);
                     mu_a += weight * pa;
                     mu_b += weight * pb;
                 }
@@ -170,8 +169,8 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
             for dy in 0..WIN {
                 for dx in 0..WIN {
                     let weight = k[dy] * k[dx];
-                    let pa = a[(r0 + dy) * w + c0 + dx] as f64;
-                    let pb = b[(r0 + dy) * w + c0 + dx] as f64;
+                    let pa = f64::from(a[(r0 + dy) * w + c0 + dx]);
+                    let pb = f64::from(b[(r0 + dy) * w + c0 + dx]);
                     let da = pa - mu_a;
                     let db = pb - mu_b;
                     var_a += weight * da * da;
@@ -190,12 +189,14 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
 /// Degenerate single-window SSIM for tiny planes (< 11 px each side).
 /// Used in unit-tests of the SSIM helper itself.
 fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
+    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
+    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     let n = a.len() as f64;
     let mut sa = 0f64;
     let mut sb = 0f64;
     for i in 0..a.len() {
-        sa += a[i] as f64;
-        sb += b[i] as f64;
+        sa += f64::from(a[i]);
+        sb += f64::from(b[i]);
     }
     let mu_a = sa / n;
     let mu_b = sb / n;
@@ -203,8 +204,8 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     let mut var_b = 0f64;
     let mut cov = 0f64;
     for i in 0..a.len() {
-        let da = a[i] as f64 - mu_a;
-        let db = b[i] as f64 - mu_b;
+        let da = f64::from(a[i]) - mu_a;
+        let db = f64::from(b[i]) - mu_b;
         var_a += da * da;
         var_b += db * db;
         cov += da * db;
@@ -212,8 +213,6 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     var_a /= n;
     var_b /= n;
     cov /= n;
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     let num = (2.0 * mu_a * mu_b + C1) * (2.0 * cov + C2);
     let den = (mu_a * mu_a + mu_b * mu_b + C1) * (var_a + var_b + C2);
     num / den
@@ -284,7 +283,7 @@ fn pattern_gradient(pts: u64) -> VideoFrame {
         |c, _| {
             // Luma 16..=235 across the width (BT.709 limited range to
             // avoid clipping artifacts that aren't the encoder's fault).
-            let frac = (c as f64) / (W as f64 - 1.0);
+            let frac = (c as f64) / (f64::from(W) - 1.0);
             (16.0 + frac * (235.0 - 16.0)).round() as u8
         },
         |_, _| 128,
@@ -324,8 +323,8 @@ fn pattern_natural(pts: u64) -> VideoFrame {
         move |c, r| {
             // Sum of two cosines + a low-amplitude high-frequency term
             // = smooth gradient + texture, all scaled to limited range.
-            let x = c as f64 / W as f64 * std::f64::consts::TAU;
-            let y = r as f64 / H as f64 * std::f64::consts::TAU;
+            let x = c as f64 / f64::from(W) * std::f64::consts::TAU;
+            let y = r as f64 / f64::from(H) * std::f64::consts::TAU;
             let v = 0.5
                 + 0.25 * (x * 2.0 + phase).cos()
                 + 0.15 * (y * 1.5 + phase).cos()
@@ -333,14 +332,14 @@ fn pattern_natural(pts: u64) -> VideoFrame {
             (16.0 + v.clamp(0.0, 1.0) * (235.0 - 16.0)).round() as u8
         },
         move |c, r| {
-            let x = c as f64 / (W as f64 / 2.0) * std::f64::consts::TAU;
-            let y = r as f64 / (H as f64 / 2.0) * std::f64::consts::TAU;
+            let x = c as f64 / (f64::from(W) / 2.0) * std::f64::consts::TAU;
+            let y = r as f64 / (f64::from(H) / 2.0) * std::f64::consts::TAU;
             let v = 0.5 + 0.2 * (x + phase * 0.5).sin() + 0.1 * (y + phase).cos();
             (16.0 + v.clamp(0.0, 1.0) * (240.0 - 16.0)).round() as u8
         },
         move |c, r| {
-            let x = c as f64 / (W as f64 / 2.0) * std::f64::consts::TAU;
-            let y = r as f64 / (H as f64 / 2.0) * std::f64::consts::TAU;
+            let x = c as f64 / (f64::from(W) / 2.0) * std::f64::consts::TAU;
+            let y = r as f64 / (f64::from(H) / 2.0) * std::f64::consts::TAU;
             let v = 0.5 + 0.2 * (y + phase * 0.7).sin() + 0.1 * (x + phase * 1.3).cos();
             (16.0 + v.clamp(0.0, 1.0) * (240.0 - 16.0)).round() as u8
         },
@@ -402,16 +401,11 @@ fn round_trip_measure(reference_frames: &[VideoFrame], quantizer: u8) -> Option<
         color_space: ColorSpace::Bt709,
         total_frames: reference_frames.len() as u64,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: codec::frame::ColorMetadata::default(),
     };
     let mut decoder = common::try_av1_decoder(info)?;
 
     let mut decoded: Vec<VideoFrame> = Vec::new();
-    fn drain(dec: &mut Box<dyn Decoder>, out: &mut Vec<VideoFrame>) {
-        while let Some(f) = dec.decode_next().expect("decode_next") {
-            out.push(f);
-        }
-    }
     for s in &demuxed.samples {
         decoder.push_sample(s).expect("push_sample");
         drain(&mut decoder, &mut decoded);
@@ -430,6 +424,13 @@ fn round_trip_measure(reference_frames: &[VideoFrame], quantizer: u8) -> Option<
         out.push(compare_planes(&reference_frames[i], &decoded[i]));
     }
     Some(out)
+}
+
+/// Every picture `dec` has ready, onto `out`.
+fn drain(dec: &mut Box<dyn Decoder>, out: &mut Vec<VideoFrame>) {
+    while let Some(f) = dec.decode_next().expect("decode_next") {
+        out.push(f);
+    }
 }
 
 fn compare_planes(reference: &VideoFrame, decoded: &VideoFrame) -> Quality {
@@ -547,7 +548,7 @@ fn ssim_drops_on_noisy_signal() {
     assert!(s < 0.5, "noisy plane should have low SSIM; got {s}");
     // And a small perturbation should keep SSIM near 1.
     for i in 0..b.len() {
-        b[i] = a[i].wrapping_add(if i & 1 == 0 { 1 } else { 0 });
+        b[i] = a[i].wrapping_add(u8::from(i & 1 == 0));
     }
     let s2 = ssim_8bit(&a, &b, 32, 32);
     assert!(
@@ -575,8 +576,8 @@ fn ssim_drops_on_noisy_signal() {
 /// hiding the catch-the-real-bug signal.
 #[test]
 fn fidelity_psnr_ssim_at_crf_32() {
-    fn run(name: &str, frames: Vec<VideoFrame>, floor_y: f64, floor_uv: f64, ssim_y_floor: f64) {
-        let Some(qs) = round_trip_measure(&frames, CRF) else {
+    fn run(name: &str, frames: &[VideoFrame], floor_y: f64, floor_uv: f64, ssim_y_floor: f64) {
+        let Some(qs) = round_trip_measure(frames, CRF) else {
             return;
         };
         assert!(!qs.is_empty(), "{name}: no decoded frames");
@@ -625,7 +626,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // sample is the constant 128). Floor is generous.
     run(
         "solid",
-        (0..FRAMES as u64).map(pattern_solid).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_solid)
+            .collect::<Vec<_>>(),
         40.0,
         40.0,
         0.99,
@@ -635,7 +638,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // shows up as banding. Calibrated floor 32 dB Y / 38 dB UV.
     run(
         "gradient",
-        (0..FRAMES as u64).map(pattern_gradient).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_gradient)
+            .collect::<Vec<_>>(),
         32.0,
         38.0,
         0.97,
@@ -645,7 +650,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // Worst-case PSNR. Calibrated floor 22 dB Y.
     run(
         "checkerboard",
-        (0..FRAMES as u64).map(pattern_checkerboard).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_checkerboard)
+            .collect::<Vec<_>>(),
         22.0,
         32.0,
         0.85,
@@ -657,7 +664,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // CRF 32 on a typical video clip.
     run(
         "natural",
-        (0..FRAMES as u64).map(pattern_natural).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_natural)
+            .collect::<Vec<_>>(),
         30.0,
         35.0,
         0.92,
@@ -683,7 +692,7 @@ fn multi_quality_psnr_curve() {
         ("natural", Box::new(pattern_natural)),
     ];
 
-    eprintln!("\n=== PSNR vs CRF sweep (mean over {} frames) ===", FRAMES);
+    eprintln!("\n=== PSNR vs CRF sweep (mean over {FRAMES} frames) ===");
     eprintln!(
         "{:>12}  {:>4}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}",
         "pattern", "CRF", "PSNR_Y", "PSNR_U", "PSNR_V", "SSIM_Y", "SSIM_U", "SSIM_V"
@@ -691,7 +700,7 @@ fn multi_quality_psnr_curve() {
 
     for (name, mk) in &patterns {
         for &crf in &crfs {
-            let frames: Vec<VideoFrame> = (0..FRAMES).map(|i| mk(i as u64)).collect();
+            let frames: Vec<VideoFrame> = (0..FRAMES).map(|i| mk(u64::from(i))).collect();
             let Some(qs) = round_trip_measure(&frames, crf) else {
                 return;
             };

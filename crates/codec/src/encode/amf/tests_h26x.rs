@@ -39,7 +39,7 @@ fn run(
     // reset by taking a fresh snapshot after the run.
     super::tests::RECORDED.with(|r| r.borrow_mut().clear());
     let (_, mut component) = make_mock_pair();
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let summary = unsafe { apply(component_ptr, cfg) }.expect("property sequence");
     let list = recorded();
     let mut map = HashMap::new();
@@ -291,8 +291,8 @@ fn effective_keyframe_interval_defaults_zero_to_240() {
 // ── Preset enums, per codec ───────────────────────────────────
 
 /// AVC (VideoEncoderVCE.h:112-115): BALANCED 0, SPEED 1, QUALITY 2,
-/// HIGH_QUALITY 3. HEVC (VideoEncoderHEVC.h:107-110): QUALITY 0, BALANCED 5,
-/// SPEED 10, HIGH_QUALITY 15. AV1 (VideoEncoderAV1.h:128-131): HIGH_QUALITY
+/// `HIGH_QUALITY` 3. HEVC (VideoEncoderHEVC.h:107-110): QUALITY 0, BALANCED 5,
+/// SPEED 10, `HIGH_QUALITY` 15. AV1 (VideoEncoderAV1.h:128-131): `HIGH_QUALITY`
 /// 0, QUALITY 30, BALANCED 70, SPEED 100.
 #[test]
 fn quality_presets_are_numbered_per_codec() {
@@ -376,7 +376,7 @@ fn avc_property_sequence_matches_header() {
     assert!(r.summary.contains("level=40"), "{}", r.summary);
 }
 
-/// H.264 at VisuallyLossless is CQP, so the QVBR level and the bitrate
+/// H.264 at `VisuallyLossless` is CQP, so the QVBR level and the bitrate
 /// constraints are not set at all (a stale constraint under CQP would still
 /// be honoured by the driver).
 #[test]
@@ -400,7 +400,7 @@ fn avc_cqp_sets_no_bitrate_constraints() {
 fn avc_refuses_ten_bit() {
     super::tests::RECORDED.with(|r| r.borrow_mut().clear());
     let (_, mut component) = make_mock_pair();
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let cfg = config(VideoCodec::H264, PixelFormat::Yuv420p10le);
     let err = unsafe { apply_avc_properties(component_ptr, &cfg) }.unwrap_err();
     assert!(err.to_string().contains("8-bit"), "{err}");
@@ -609,7 +609,7 @@ fn h26x_roundtrip_on_this_machine(codec: VideoCodec) {
                 data[y * w as usize + x] = ((x + y + i as usize * 4) & 0xff) as u8;
             }
         }
-        for c in data[(w * h) as usize..].iter_mut() {
+        for c in &mut data[(w * h) as usize..] {
             *c = 128;
         }
         let frame = VideoFrame::new(

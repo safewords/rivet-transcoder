@@ -76,6 +76,7 @@ impl fmt::Display for AudioFilter {
 
 /// A whole chain as a comma-separated textual string (the inverse of
 /// [`parse_chain`]).
+#[must_use]
 pub fn chain_to_string(chain: &[AudioFilter]) -> String {
     chain
         .iter()
@@ -86,6 +87,11 @@ pub fn chain_to_string(chain: &[AudioFilter]) -> String {
 
 /// Parse an ffmpeg-`-filter:a`-style chain, e.g.
 /// `"channelmap=FL-FL|FR-FR|FC-FC|LFE-LFE|SL-BL|SR-BR:5.1"`.
+///
+/// # Errors
+///
+/// When the chain is empty, or a filter is unknown or its arguments do not
+/// parse.
 pub fn parse_chain(s: &str) -> Result<Vec<AudioFilter>> {
     let mut out = Vec::new();
     for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
@@ -109,6 +115,11 @@ fn parse_one(spec: &str) -> Result<AudioFilter> {
 }
 
 /// Apply a whole chain to one decoded frame, in order.
+///
+/// # Errors
+///
+/// When a filter reads a channel that no layout of its input's channel count
+/// has, or that several have, or writes a channel twice.
 pub fn apply_chain(frame: &AudioFrame, chain: &[AudioFilter]) -> Result<AudioFrame> {
     let mut f = frame.clone();
     for filter in chain {
@@ -118,6 +129,11 @@ pub fn apply_chain(frame: &AudioFrame, chain: &[AudioFilter]) -> Result<AudioFra
 }
 
 /// Apply one filter to one decoded frame.
+///
+/// # Errors
+///
+/// When the filter reads a channel that no layout of its input's channel count
+/// has, or that several have, or writes a channel twice.
 pub fn apply(frame: &AudioFrame, filter: &AudioFilter) -> Result<AudioFrame> {
     match filter {
         AudioFilter::ChannelMap { pairs, layout } => {
@@ -128,6 +144,11 @@ pub fn apply(frame: &AudioFrame, filter: &AudioFilter) -> Result<AudioFrame> {
 
 /// The layout a chain produces, when it names one: the last `channelmap`'s
 /// output. `None` for an empty chain (the input's layout goes through).
+///
+/// # Errors
+///
+/// When a filter reads a channel that no layout of its input's channel count
+/// has, or that several have, or writes a channel twice.
 pub fn output_layout(chain: &[AudioFilter], in_channels: u8) -> Result<Option<ChannelLayout>> {
     let mut ch = in_channels;
     let mut layout = None;
@@ -148,6 +169,11 @@ pub fn output_layout(chain: &[AudioFilter], in_channels: u8) -> Result<Option<Ch
 /// The encoder has to be configured before the first frame arrives, so the
 /// channel count has to be knowable from the chain alone — this is that answer,
 /// and it's an error (not a guess) if the chain can't accept `in_channels`.
+///
+/// # Errors
+///
+/// When a filter reads a channel that no layout of its input's channel count
+/// has, or that several have, or writes a channel twice.
 pub fn output_channels(chain: &[AudioFilter], in_channels: u8) -> Result<u8> {
     let mut ch = in_channels;
     for filter in chain {

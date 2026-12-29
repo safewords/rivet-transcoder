@@ -16,6 +16,11 @@
 //! be released before the runtime is dropped; the encoder and decoder keep
 //! the runtime as their last field for that reason.
 
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the AMF headers' names, some only for one platform"
+)]
+
 use anyhow::{Context, Result, bail};
 use std::ffi::c_void;
 use std::ptr;
@@ -36,8 +41,11 @@ pub(crate) fn wide(s: &str) -> Vec<AmfWchar> {
 
 /// Decode a null-terminated `wchar_t` string back to UTF-8 (tests and logs).
 #[cfg(test)]
-// `AmfWchar` is u16 on Windows and u32 elsewhere: the cast is a no-op only on the latter.
-#[allow(clippy::unnecessary_cast)]
+#[allow(
+    clippy::unnecessary_cast,
+    clippy::cast_lossless,
+    reason = "`AmfWchar` is u16 on Windows and u32 elsewhere, where `u32::from` is a no-op"
+)]
 pub(crate) unsafe fn from_wide(p: *const AmfWchar) -> String {
     unsafe {
         let mut len = 0usize;
@@ -59,7 +67,7 @@ pub(crate) unsafe fn from_wide(p: *const AmfWchar) -> String {
 /// knob value.
 pub(crate) unsafe fn set_property(obj: *mut c_void, name: &str, value: AmfVariant) -> Result<()> {
     unsafe {
-        let vt = &*(*(obj as *mut AmfObj)).vtbl;
+        let vt = &*(*obj.cast::<AmfObj>()).vtbl;
         let wname = wide(name);
         let rc = (vt.set_property)(obj, wname.as_ptr(), value);
         if rc != AMF_OK {
@@ -103,10 +111,10 @@ pub(crate) unsafe fn set_rate_property(
 #[allow(dead_code)]
 pub(crate) unsafe fn get_int_property(obj: *mut c_void, name: &str) -> Option<i64> {
     unsafe {
-        let vt = &*(*(obj as *mut AmfObj)).vtbl;
+        let vt = &*(*obj.cast::<AmfObj>()).vtbl;
         let wname = wide(name);
         let mut var = AmfVariant::empty();
-        if (vt.get_property)(obj, wname.as_ptr(), &mut var) != AMF_OK {
+        if (vt.get_property)(obj, wname.as_ptr(), &raw mut var) != AMF_OK {
             return None;
         }
         var.as_int64()
@@ -117,7 +125,7 @@ pub(crate) unsafe fn get_int_property(obj: *mut c_void, name: &str) -> Option<i6
 pub(crate) unsafe fn release(obj: *mut c_void) {
     unsafe {
         if !obj.is_null() {
-            let vt = &*(*(obj as *mut AmfObj)).vtbl;
+            let vt = &*(*obj.cast::<AmfObj>()).vtbl;
             let _ = (vt.release)(obj);
         }
     }
@@ -165,21 +173,21 @@ impl AmfRuntime {
             let amf_init: libloading::Symbol<FnAmfInit> =
                 lib.get(b"AMFInit").context("AMFInit symbol")?;
             let mut factory: *mut c_void = ptr::null_mut();
-            let rc = amf_init(AMF_VERSION, &mut factory);
+            let rc = amf_init(AMF_VERSION, &raw mut factory);
             if rc != AMF_OK || factory.is_null() {
                 bail!("AMFInit failed: {rc} ({})", result_name(rc));
             }
-            let factory_vt = &*(*(factory as *mut AmfFactoryObj)).vtbl;
+            let factory_vt = &*(*factory.cast::<AmfFactoryObj>()).vtbl;
 
             let mut context: *mut c_void = ptr::null_mut();
-            let rc = (factory_vt.create_context)(factory, &mut context);
+            let rc = (factory_vt.create_context)(factory, &raw mut context);
             if rc != AMF_OK || context.is_null() {
                 bail!(
                     "AMFFactory::CreateContext failed: {rc} ({})",
                     result_name(rc)
                 );
             }
-            let context_vt = &*(*(context as *mut AmfContextObj)).vtbl;
+            let context_vt = &*(*context.cast::<AmfContextObj>()).vtbl;
 
             #[cfg(windows)]
             let amd_device = {
@@ -204,7 +212,8 @@ impl AmfRuntime {
             #[cfg(not(windows))]
             let vulkan_device = {
                 let mut context1: *mut c_void = ptr::null_mut();
-                let rc = (context_vt.ps.query_interface)(context, &AMF_IID_CONTEXT1, &mut context1);
+                let rc =
+                    (context_vt.ps.query_interface)(context, &AMF_IID_CONTEXT1, &raw mut context1);
                 if rc != AMF_OK || context1.is_null() {
                     release_context(context);
                     bail!(
@@ -213,7 +222,7 @@ impl AmfRuntime {
                         result_name(rc)
                     );
                 }
-                let context1_vt = &*(*(context1 as *mut AmfContext1Obj)).vtbl;
+                let context1_vt = &*(*context1.cast::<AmfContext1Obj>()).vtbl;
                 // Its own choice is the first AMD card, which is right where
                 // there is one.
                 let device = match slot_among_several(vendor_index) {
@@ -271,14 +280,14 @@ impl AmfRuntime {
     /// runtime drops.
     pub(crate) unsafe fn create_component(&self, id: &str) -> Result<*mut c_void> {
         unsafe {
-            let factory_vt = &*(*(self.factory as *mut AmfFactoryObj)).vtbl;
+            let factory_vt = &*(*self.factory.cast::<AmfFactoryObj>()).vtbl;
             let wid = wide(id);
             let mut component: *mut c_void = ptr::null_mut();
             let rc = (factory_vt.create_component)(
                 self.factory,
                 self.context,
                 wid.as_ptr(),
-                &mut component,
+                &raw mut component,
             );
             if rc != AMF_OK || component.is_null() {
                 bail!(
@@ -293,9 +302,9 @@ impl AmfRuntime {
     /// `AMFContext::AllocBuffer(HOST, size)`; the caller releases.
     pub(crate) unsafe fn alloc_host_buffer(&self, size: usize) -> Result<*mut c_void> {
         unsafe {
-            let context_vt = &*(*(self.context as *mut AmfContextObj)).vtbl;
+            let context_vt = &*(*self.context.cast::<AmfContextObj>()).vtbl;
             let mut buf: *mut c_void = ptr::null_mut();
-            let rc = (context_vt.alloc_buffer)(self.context, AMF_MEMORY_HOST, size, &mut buf);
+            let rc = (context_vt.alloc_buffer)(self.context, AMF_MEMORY_HOST, size, &raw mut buf);
             if rc != AMF_OK || buf.is_null() {
                 bail!(
                     "AMFContext::AllocBuffer({size}) failed: {rc} ({})",
@@ -327,7 +336,7 @@ fn slot_among_several(vendor_index: u32) -> Option<String> {
 unsafe fn vulkan_extensions(context1: *mut c_void) -> Result<Vec<std::ffi::CString>> {
     // SAFETY: a live `AMFContext1`; the names are the runtime's own.
     unsafe {
-        let vt = &*(*(context1 as *mut AmfContext1Obj)).vtbl;
+        let vt = &*(*context1.cast::<AmfContext1Obj>()).vtbl;
         let ask = |n: &mut usize, names: *mut *const std::ffi::c_char| {
             let rc = (vt.get_vulkan_device_extensions)(context1, n, names);
             if rc != AMF_OK {
@@ -364,7 +373,7 @@ impl Drop for AmfRuntime {
 /// `Terminate` + `Release` a context we created.
 pub(crate) unsafe fn release_context(context: *mut c_void) {
     unsafe {
-        let vt = &*(*(context as *mut AmfContextObj)).vtbl;
+        let vt = &*(*context.cast::<AmfContextObj>()).vtbl;
         let _ = (vt.terminate)(context);
         let _ = (vt.ps.release)(context);
     }
@@ -374,7 +383,7 @@ pub(crate) unsafe fn release_context(context: *mut c_void) {
 pub(crate) unsafe fn release_component(component: *mut c_void) {
     unsafe {
         if !component.is_null() {
-            let vt = &*(*(component as *mut AmfComponentObj)).vtbl;
+            let vt = &*(*component.cast::<AmfComponentObj>()).vtbl;
             let _ = (vt.terminate)(component);
             let _ = (vt.ps.release)(component);
         }

@@ -10,8 +10,8 @@ use crate::frame::VideoFrame;
 /// 8-bit SDR output.
 pub(super) fn apply(frame: &VideoFrame, delta: i32) -> Result<VideoFrame> {
     let (mut y, u, v) = planes_8bit(frame, "brightness")?;
-    for p in y.iter_mut() {
-        *p = (*p as i32 + delta).clamp(0, 255) as u8;
+    for p in &mut y {
+        *p = (i32::from(*p) + delta).clamp(0, 255) as u8;
     }
-    Ok(assemble(frame, frame.width, frame.height, y, u, v))
+    Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
 }

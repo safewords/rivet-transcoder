@@ -66,13 +66,13 @@ fn bt601_to_bt709_black_and_white_round_trip() {
         let mut cr = vec![128u8; (w / 2) * (h / 2)];
         bt601_to_bt709_planes(&mut y, &mut cb, &mut cr, w, h);
         for v in &y {
-            assert_eq!(*v, y_val, "{} Y round-trip", label);
+            assert_eq!(*v, y_val, "{label} Y round-trip");
         }
         for v in &cb {
-            assert_eq!(*v, 128, "{} Cb round-trip", label);
+            assert_eq!(*v, 128, "{label} Cb round-trip");
         }
         for v in &cr {
-            assert_eq!(*v, 128, "{} Cr round-trip", label);
+            assert_eq!(*v, 128, "{label} Cr round-trip");
         }
     }
 }
@@ -99,7 +99,7 @@ fn bt601_to_bt709_scalar_vs_avx2_agree_256x256() {
 
     let mut max_y = 0i32;
     for i in 0..y_s.len() {
-        let d = (y_s[i] as i32 - y_v[i] as i32).abs();
+        let d = (i32::from(y_s[i]) - i32::from(y_v[i])).abs();
         if d > max_y {
             max_y = d;
         }
@@ -107,14 +107,14 @@ fn bt601_to_bt709_scalar_vs_avx2_agree_256x256() {
     }
     for i in 0..cb_s.len() {
         assert!(
-            (cb_s[i] as i32 - cb_v[i] as i32).abs() <= 1,
+            (i32::from(cb_s[i]) - i32::from(cb_v[i])).abs() <= 1,
             "Cb[{}] scalar={} avx2={}",
             i,
             cb_s[i],
             cb_v[i]
         );
         assert!(
-            (cr_s[i] as i32 - cr_v[i] as i32).abs() <= 1,
+            (i32::from(cr_s[i]) - i32::from(cr_v[i])).abs() <= 1,
             "Cr[{}] scalar={} avx2={}",
             i,
             cr_s[i],
@@ -143,7 +143,7 @@ fn bt601_to_bt709_scalar_vs_avx2_agree_tail() {
 
     for i in 0..y_s.len() {
         assert!(
-            (y_s[i] as i32 - y_v[i] as i32).abs() <= 1,
+            (i32::from(y_s[i]) - i32::from(y_v[i])).abs() <= 1,
             "Y[{}] scalar={} avx2={}",
             i,
             y_s[i],
@@ -151,8 +151,8 @@ fn bt601_to_bt709_scalar_vs_avx2_agree_tail() {
         );
     }
     for i in 0..cb_s.len() {
-        assert!((cb_s[i] as i32 - cb_v[i] as i32).abs() <= 1);
-        assert!((cr_s[i] as i32 - cr_v[i] as i32).abs() <= 1);
+        assert!((i32::from(cb_s[i]) - i32::from(cb_v[i])).abs() <= 1);
+        assert!((i32::from(cr_s[i]) - i32::from(cr_v[i])).abs() <= 1);
     }
 }
 
@@ -164,10 +164,10 @@ fn bt601_to_bt709_clamps_ranges() {
     let (mut y, mut cb, mut cr) = synth_601_frame(w, h);
     bt601_to_bt709_planes(&mut y, &mut cb, &mut cr, w, h);
     for &v in cb.iter().chain(cr.iter()) {
-        assert!((16..=240).contains(&v), "chroma {} out of limited range", v);
+        assert!((16..=240).contains(&v), "chroma {v} out of limited range");
     }
-    for &v in y.iter() {
-        assert!((16..=235).contains(&v), "luma {} out of limited range", v);
+    for &v in &y {
+        assert!((16..=235).contains(&v), "luma {v} out of limited range");
     }
 }
 
@@ -191,7 +191,7 @@ fn bilinear_scalar_vs_avx2_agree_2x() {
     assert_eq!(scalar.len(), simd.len());
     let mut max_diff = 0i32;
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
         if d > max_diff {
             max_diff = d;
         }
@@ -217,7 +217,7 @@ fn bilinear_scalar_vs_avx2_agree_downscale() {
     let simd = bilinear_scale_plane(&src, src_w, src_h, dst_w, dst_h);
 
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
         assert!(
             d <= 1,
             "bilinear mismatch at {}: scalar={} simd={}",
@@ -338,7 +338,7 @@ fn bilinear_10bit_scalar_clamps_inside_10bit_range() {
     }
     let out = bilinear_scale_plane_u16_scalar(&src, 64, 32, 128, 64);
     for &v in &out {
-        assert!(v <= 1023, "10-bit sample {} exceeds 1023", v);
+        assert!(v <= 1023, "10-bit sample {v} exceeds 1023");
     }
 }
 
@@ -366,7 +366,7 @@ fn bilinear_10bit_scalar_vs_avx2_agree_2x_upscale() {
     assert_eq!(scalar.len(), simd.len());
     let mut max_diff = 0i32;
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
         if d > max_diff {
             max_diff = d;
         }
@@ -395,7 +395,7 @@ fn bilinear_10bit_scalar_vs_avx2_agree_downscale_1080p_to_720p() {
     let simd = bilinear_scale_plane_u16(&src, src_w, src_h, dst_w, dst_h);
 
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
         assert!(
             d <= 1,
             "bilinear 10-bit mismatch at {}: scalar={} simd={}",
@@ -424,7 +424,7 @@ fn bilinear_10bit_avx2_max_value_clamped() {
     let src = vec![1023u16; 64 * 32];
     let out = bilinear_scale_plane_u16(&src, 64, 32, 128, 64);
     for &v in &out {
-        assert!(v <= 1023, "10-bit AVX2 sample {} exceeds 1023", v);
+        assert!(v <= 1023, "10-bit AVX2 sample {v} exceeds 1023");
         assert_eq!(v, 1023, "constant 1023 should stay 1023");
     }
 }
@@ -461,7 +461,7 @@ fn bilinear_10bit_odd_dst_dims_handled() {
     let simd = bilinear_scale_plane_u16(&src, src_w, src_h, dst_w, dst_h);
     assert_eq!(scalar.len(), simd.len());
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
         assert!(
             d <= 1,
             "tail mismatch at {}: scalar={} simd={}",
@@ -485,8 +485,8 @@ fn bilinear_10bit_tall_narrow_strip() {
     let scalar = bilinear_scale_plane_u16_scalar(&src, src_w, src_h, dst_w, dst_h);
     let simd = bilinear_scale_plane_u16(&src, src_w, src_h, dst_w, dst_h);
     for i in 0..scalar.len() {
-        let d = (scalar[i] as i32 - simd[i] as i32).abs();
-        assert!(d <= 1, "tall strip mismatch at {}", i);
+        let d = (i32::from(scalar[i]) - i32::from(simd[i])).abs();
+        assert!(d <= 1, "tall strip mismatch at {i}");
     }
 }
 
@@ -551,19 +551,19 @@ fn bt601_to_bt709_10bit_scalar_vs_avx2_agree_256x256() {
     bt601_to_bt709_planes_10bit(&mut y_v, &mut cb_v, &mut cr_v, w, h);
 
     for i in 0..y_s.len() {
-        let d = (y_s[i] as i32 - y_v[i] as i32).abs();
+        let d = (i32::from(y_s[i]) - i32::from(y_v[i])).abs();
         assert!(d <= 1, "Y[{}] scalar={} avx2={}", i, y_s[i], y_v[i]);
     }
     for i in 0..cb_s.len() {
         assert!(
-            (cb_s[i] as i32 - cb_v[i] as i32).abs() <= 1,
+            (i32::from(cb_s[i]) - i32::from(cb_v[i])).abs() <= 1,
             "Cb[{}] scalar={} avx2={}",
             i,
             cb_s[i],
             cb_v[i]
         );
         assert!(
-            (cr_s[i] as i32 - cr_v[i] as i32).abs() <= 1,
+            (i32::from(cr_s[i]) - i32::from(cr_v[i])).abs() <= 1,
             "Cr[{}] scalar={} avx2={}",
             i,
             cr_s[i],
@@ -592,7 +592,7 @@ fn bt601_to_bt709_10bit_scalar_vs_avx2_agree_tail() {
 
     for i in 0..y_s.len() {
         assert!(
-            (y_s[i] as i32 - y_v[i] as i32).abs() <= 1,
+            (i32::from(y_s[i]) - i32::from(y_v[i])).abs() <= 1,
             "Y[{}] scalar={} avx2={}",
             i,
             y_s[i],
@@ -600,8 +600,8 @@ fn bt601_to_bt709_10bit_scalar_vs_avx2_agree_tail() {
         );
     }
     for i in 0..cb_s.len() {
-        assert!((cb_s[i] as i32 - cb_v[i] as i32).abs() <= 1);
-        assert!((cr_s[i] as i32 - cr_v[i] as i32).abs() <= 1);
+        assert!((i32::from(cb_s[i]) - i32::from(cb_v[i])).abs() <= 1);
+        assert!((i32::from(cr_s[i]) - i32::from(cr_v[i])).abs() <= 1);
     }
 }
 
@@ -615,15 +615,13 @@ fn bt601_to_bt709_10bit_clamps_ranges() {
     for &v in cb.iter().chain(cr.iter()) {
         assert!(
             (64..=960).contains(&v),
-            "chroma {} out of 10-bit limited range",
-            v
+            "chroma {v} out of 10-bit limited range"
         );
     }
-    for &v in y.iter() {
+    for &v in &y {
         assert!(
             (64..=940).contains(&v),
-            "luma {} out of 10-bit limited range",
-            v
+            "luma {v} out of 10-bit limited range"
         );
     }
 }
@@ -637,11 +635,11 @@ fn bt601_to_bt709_10bit_extreme_chroma_clamped_at_high_end() {
     let mut cb = vec![960u16; (w / 2) * (h / 2)];
     let mut cr = vec![960u16; (w / 2) * (h / 2)];
     bt601_to_bt709_planes_10bit(&mut y, &mut cb, &mut cr, w, h);
-    for &v in y.iter() {
-        assert!(v <= 940, "luma {} > 940 (clamp violated)", v);
+    for &v in &y {
+        assert!(v <= 940, "luma {v} > 940 (clamp violated)");
     }
     for &v in cb.iter().chain(cr.iter()) {
-        assert!(v <= 960, "chroma {} > 960 (clamp violated)", v);
+        assert!(v <= 960, "chroma {v} > 960 (clamp violated)");
     }
 }
 
@@ -704,11 +702,11 @@ fn downsample_constant_input_8bit_yields_constant_output() {
     assert_eq!(out.len(), w * h + 2 * cw * ch);
     // Y unchanged.
     for (i, &s) in out[..w * h].iter().enumerate() {
-        assert_eq!(s, 64, "Y[{}] should be 64", i);
+        assert_eq!(s, 64, "Y[{i}] should be 64");
     }
     // Cb / Cr: each output sample == 128.
     for (i, &s) in out[w * h..w * h + 2 * cw * ch].iter().enumerate() {
-        assert_eq!(s, 128, "chroma[{}] should be 128", i);
+        assert_eq!(s, 128, "chroma[{i}] should be 128");
     }
 }
 
@@ -744,14 +742,14 @@ fn downsample_odd_dimensions_clamp_policy() {
     for cx in 0..cw {
         for cy in 0..ch {
             let idx = w * h + cy * cw + cx;
-            assert_eq!(out[idx], 128, "Cb[{},{}] expected 128", cx, cy);
+            assert_eq!(out[idx], 128, "Cb[{cx},{cy}] expected 128");
         }
     }
     // Cr constant 64.
     for cx in 0..cw {
         for cy in 0..ch {
             let idx = w * h + cw * ch + cy * cw + cx;
-            assert_eq!(out[idx], 64, "Cr[{},{}] expected 64", cx, cy);
+            assert_eq!(out[idx], 64, "Cr[{cx},{cy}] expected 64");
         }
     }
 }
@@ -772,19 +770,19 @@ fn downsample_10bit_constant_input_yields_constant_output() {
     // Verify each u16 LE sample. Y plane.
     for i in 0..w * h {
         let s = u16::from_le_bytes([out[i * 2], out[i * 2 + 1]]);
-        assert_eq!(s, 400, "Y[{}] should be 400", i);
+        assert_eq!(s, 400, "Y[{i}] should be 400");
     }
     // Cb plane.
     let cb_byte_off = w * h * 2;
     for i in 0..cw * ch {
         let s = u16::from_le_bytes([out[cb_byte_off + i * 2], out[cb_byte_off + i * 2 + 1]]);
-        assert_eq!(s, 512, "Cb[{}] should be 512", i);
+        assert_eq!(s, 512, "Cb[{i}] should be 512");
     }
     // Cr plane.
     let cr_byte_off = cb_byte_off + cw * ch * 2;
     for i in 0..cw * ch {
         let s = u16::from_le_bytes([out[cr_byte_off + i * 2], out[cr_byte_off + i * 2 + 1]]);
-        assert_eq!(s, 512, "Cr[{}] should be 512", i);
+        assert_eq!(s, 512, "Cr[{i}] should be 512");
     }
 }
 
@@ -805,13 +803,13 @@ fn downsample_10bit_max_value_no_overflow() {
     // Y verbatim (1023).
     for i in 0..w * h {
         let s = u16::from_le_bytes([out[i * 2], out[i * 2 + 1]]);
-        assert_eq!(s, 1023, "Y[{}]", i);
+        assert_eq!(s, 1023, "Y[{i}]");
     }
     // Cb / Cr: (1023 + 1023 + 1023 + 1023 + 2) >> 2 = 4094 >> 2 = 1023.
     let cb_byte_off = w * h * 2;
     for i in 0..2 * cw * ch {
         let s = u16::from_le_bytes([out[cb_byte_off + i * 2], out[cb_byte_off + i * 2 + 1]]);
-        assert_eq!(s, 1023, "chroma[{}] should be 1023 (no overflow)", i);
+        assert_eq!(s, 1023, "chroma[{i}] should be 1023 (no overflow)");
     }
 }
 
@@ -833,7 +831,7 @@ fn downsample_10bit_4x4_box_average_hand_verified() {
     // Y round-trip.
     for i in 0..16 {
         let s = u16::from_le_bytes([out[i * 2], out[i * 2 + 1]]);
-        assert_eq!(s, i as u16 * 50, "Y[{}]", i);
+        assert_eq!(s, i as u16 * 50, "Y[{i}]");
     }
     // Cb expected (35, 55, 115, 135) — same as 8-bit case.
     let cb_off = 32;
@@ -940,7 +938,7 @@ fn downsample_frame_yuva444p10le_drops_alpha() {
     // Verify alpha wasn't smuggled in (no 65535 samples).
     for i in (0..out.data.len()).step_by(2) {
         let s = u16::from_le_bytes([out.data[i], out.data[i + 1]]);
-        assert!(s < 1024, "stray alpha sample {} at {}", s, i);
+        assert!(s < 1024, "stray alpha sample {s} at {i}");
         assert_ne!(s, 65535, "alpha plane leaked into output");
     }
 }
@@ -962,7 +960,7 @@ fn downsample_frame_rejects_non_444() {
         0,
     );
     let err = downsample_444_to_420_frame(&frame).unwrap_err();
-    assert!(format!("{}", err).contains("expected 4:4:4 input"));
+    assert!(format!("{err}").contains("expected 4:4:4 input"));
 }
 
 // -------- bit-depth narrowing / widening (depth.rs) --------
@@ -1073,7 +1071,7 @@ fn narrow_scalar_vs_avx2_agree_bit_for_bit_over_the_whole_range() {
 fn planar_frame_u16(w: usize, h: usize, format: PixelFormat, seed: u16, max: u16) -> VideoFrame {
     let samples = format.bytes_per_frame(w as u32, h as u32) / 2;
     let mut buf = Vec::with_capacity(samples * 2);
-    let mut x = seed as u32;
+    let mut x = u32::from(seed);
     for _ in 0..samples {
         x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         buf.extend_from_slice(&(((x >> 8) as u16) % (max + 1)).to_le_bytes());
@@ -1107,7 +1105,7 @@ fn convert_bit_depth_frame_keeps_layout_and_widen_narrow_round_trips() {
     for (i, &v) in src.iter().enumerate() {
         assert_eq!(
             f8.data[i],
-            ((v as u32 + 8) >> 4).min(255) as u8,
+            ((u32::from(v) + 8) >> 4).min(255) as u8,
             "sample {i}"
         );
     }
@@ -1174,7 +1172,7 @@ fn twelve_bit_layouts_normalise_to_yuv420p10le() {
     let src = le_u16s(&f.data);
     let got = le_u16s(&n.data);
     for i in 0..32 * 16 {
-        assert_eq!(got[i], ((src[i] as u32 + 2) >> 2).min(1023) as u16);
+        assert_eq!(got[i], ((u32::from(src[i]) + 2) >> 2).min(1023) as u16);
     }
 }
 
@@ -1386,9 +1384,9 @@ fn full_range_bt601_to_bt709_matches_the_exact_matrix() {
     let (kr6, kb6, kr7, kb7) = (0.299f64, 0.114, 0.2126, 0.0722);
     let exact = |y: u8, cb: u8, cr: u8| {
         let (y, pb, pr) = (
-            y as f64 / 255.0,
-            (cb as f64 - 128.0) / 255.0,
-            (cr as f64 - 128.0) / 255.0,
+            f64::from(y) / 255.0,
+            (f64::from(cb) - 128.0) / 255.0,
+            (f64::from(cr) - 128.0) / 255.0,
         );
         let r = y + 2.0 * (1.0 - kr6) * pr;
         let b = y + 2.0 * (1.0 - kb6) * pb;
@@ -1436,11 +1434,11 @@ fn full_range_bt601_to_bt709_matches_the_exact_matrix() {
         }
         checked += 1;
         let errs = [
-            (y[2 * i] as f64 - ey).abs(),
-            (cb[i] as f64 - ecb).abs(),
-            (cr[i] as f64 - ecr).abs(),
+            (f64::from(y[2 * i]) - ey).abs(),
+            (f64::from(cb[i]) - ecb).abs(),
+            (f64::from(cr[i]) - ecr).abs(),
         ];
-        let worst = errs.iter().cloned().fold(0.0, f64::max);
+        let worst = errs.iter().copied().fold(0.0, f64::max);
         assert!(
             worst <= 0.75,
             "({ty},{tcb},{tcr}): got ({}, {}, {}), exact ({ey:.3}, {ecb:.3}, {ecr:.3})",
@@ -1450,7 +1448,7 @@ fn full_range_bt601_to_bt709_matches_the_exact_matrix() {
         );
         full_worst = full_worst.max(worst);
         if (16.0..=235.0).contains(&ey) {
-            studio_worst = studio_worst.max((ys[2 * i] as f64 - ey).abs());
+            studio_worst = studio_worst.max((f64::from(ys[2 * i]) - ey).abs());
         }
     }
     eprintln!(
@@ -1519,8 +1517,8 @@ fn a_full_range_hdr_source_tonemaps_like_its_studio_range_equivalent() {
     let chroma: Vec<u16> = (0..(w / 2) * (h / 2))
         .map(|i| (200 + i * 40) as u16)
         .collect();
-    let studio_y = |v: u16| (64.0 + 876.0 * v as f32 / 1023.0).round() as u16;
-    let studio_c = |v: u16| (512.0 + 896.0 * (v as f32 - 512.0) / 1023.0).round() as u16;
+    let studio_y = |v: u16| (64.0 + 876.0 * f32::from(v) / 1023.0).round() as u16;
+    let studio_c = |v: u16| (512.0 + 896.0 * (f32::from(v) - 512.0) / 1023.0).round() as u16;
     let pack = |y: &[u16], c: &[u16]| {
         let mut out = Vec::new();
         for v in y.iter().chain(c).chain(c) {

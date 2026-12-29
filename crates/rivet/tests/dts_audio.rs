@@ -35,7 +35,7 @@ fn make_input(container: &str) -> Vec<u8> {
             64,
             24,
             None,
-            Some(synth::MkvAudio {
+            Some(&synth::MkvAudio {
                 codec_id: "A_DTS",
                 track: &audio,
             }),

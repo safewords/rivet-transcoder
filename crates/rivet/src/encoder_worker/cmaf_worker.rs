@@ -17,7 +17,15 @@ use tokio::sync::mpsc;
 /// after every encoded frame; the caller's drain task fires wire
 /// events from this stream. Multiple workers bump the same counter,
 /// so the progress reading stays monotonic across worker handoffs.
+///
+/// # Errors
+///
+/// As [`encode_segment_unit`], for the first chunk that fails.
 #[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature, made to be moved into `spawn_blocking` with all it holds"
+)]
 pub fn run_encoder_worker_blocking(
     cfg: EncoderWorkerConfig,
     queue: Arc<SegmentChunkQueue>,
@@ -33,9 +41,8 @@ pub fn run_encoder_worker_blocking(
 
     tracing::debug!(rung_idx = cfg.rung_idx, gpu_index = ?cfg.gpu_index, "encoder worker started; awaiting first chunk");
     loop {
-        let chunk = match rt.block_on(queue.pop()) {
-            Some(c) => c,
-            None => break,
+        let Some(chunk) = rt.block_on(queue.pop()) else {
+            break;
         };
         tracing::debug!(
             rung_idx = cfg.rung_idx,
@@ -128,6 +135,11 @@ pub enum UnitOutcome {
 ///
 /// `init_segment_written` is per (rung, worker); pass a flag that lives as long
 /// as the caller's notion of "this worker on this rung".
+///
+/// # Errors
+///
+/// No encoder can be built for `cfg`, the encoder fails, its first packet
+/// carries no codec parameters to check, or the segment cannot be written.
 pub fn encode_segment_unit(
     cfg: &EncoderWorkerConfig,
     chunk: SegmentChunk,

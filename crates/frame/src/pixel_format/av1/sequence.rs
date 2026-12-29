@@ -10,6 +10,10 @@ use super::obu::find_av1_obu;
 /// Minimum subset needed to build `StdVideoAV1SequenceHeader` for
 /// Vulkan AV1 decode session parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct Av1SequenceHeader {
     pub seq_profile: u8,
     pub still_picture: bool,
@@ -47,20 +51,20 @@ pub struct Av1SequenceHeader {
     pub order_hint_bits: u8,
     /// Per AV1 §5.5.1: 0 = all frames block screen-content tools,
     /// 1 = all frames enable them, 2 = SELECT (each frame signals
-    /// its own bit in the uncompressed_header). Our frame-header
+    /// its own bit in the `uncompressed_header`). Our frame-header
     /// parser reads a per-frame bit only when this field == 2.
     pub seq_force_screen_content_tools: u8,
     /// 0 = all frames force non-integer MV, 1 = all force integer,
     /// 2 = SELECT. Only relevant when screen-content tools allow.
     pub seq_force_integer_mv: u8,
-    /// Bit-width of max_frame_width_minus_1 / max_frame_height_minus_1
+    /// Bit-width of `max_frame_width_minus_1` / `max_frame_height_minus_1`
     /// fields in the sequence header. Vulkan's Std SPS requires these
     /// to match so the session parameters object is byte-compatible
     /// with what the driver re-parses from the bitstream.
     pub frame_width_bits_minus_1: u8,
     pub frame_height_bits_minus_1: u8,
     pub use_128x128_superblock: bool,
-    /// AV1 §5.5.2 color_config bit — signals that U and V planes
+    /// AV1 §5.5.2 `color_config` bit — signals that U and V planes
     /// carry separate q-delta values. Feeds
     /// `StdVideoAV1ColorConfigFlags.separate_uv_delta_q` which the
     /// Vulkan AV1 decoder reads at session-parameters creation.
@@ -91,10 +95,11 @@ fn read_av1_uvlc(br: &mut BitReader) -> Option<u32> {
 
 // ─── Full sequence header parser ───────────────────────────────────
 
-/// Parse the AV1 sequence header OBU (obu_type=1). Returns the
+/// Parse the AV1 sequence header OBU (`obu_type=1`). Returns the
 /// subset of §5.5.2 fields needed for Vulkan decode-session-params.
-/// Partial parse: we stop after color_config + film_grain_params_present
-/// (everything Vulkan's StdVideoAV1SequenceHeader cares about).
+/// Partial parse: we stop after `color_config` + `film_grain_params_present`
+/// (everything Vulkan's `StdVideoAV1SequenceHeader` cares about).
+#[must_use]
 pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
     let obu = find_av1_obu(sample, 1)?;
     let mut br = BitReader::new(obu);
@@ -268,10 +273,6 @@ pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
     } else {
         color_range = br.read_bits(1)? == 1;
         match seq_profile {
-            0 => {
-                subx = true;
-                suby = true;
-            }
             1 => {
                 subx = false;
                 suby = false;
@@ -279,12 +280,13 @@ pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
             2 => {
                 if bit_depth == 12 {
                     subx = br.read_bits(1)? == 1;
-                    suby = if subx { br.read_bits(1)? == 1 } else { false };
+                    suby = subx && br.read_bits(1)? == 1;
                 } else {
                     subx = true;
                     suby = false;
                 }
             }
+            // Profile 0 is 4:2:0; so is the guess for a reserved profile.
             _ => {
                 subx = true;
                 suby = true;

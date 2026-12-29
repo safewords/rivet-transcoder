@@ -15,16 +15,16 @@
 //! 1. cuInit + cuCtxCreate                      (driver init)
 //! 2. cuvidCreateVideoParser                    (stateless parser)
 //! 3. per sample: cuCtxPushCurrent + cuvidParseVideoData + cuCtxPopCurrent
-//!    - pfn_sequence_callback: cuvidCreateDecoder (first time)
-//!    - pfn_decode_picture:    cuvidDecodePicture
-//!    - pfn_display_picture:   cuvidMapVideoFrame + cuMemcpy2D then push
-//!      NV12 bytes into FrameCollector
+//!    - `pfn_sequence_callback`: cuvidCreateDecoder (first time)
+//!    - `pfn_decode_picture`:    cuvidDecodePicture
+//!    - `pfn_display_picture`:   cuvidMapVideoFrame + cuMemcpy2D then push
+//!      NV12 bytes into `FrameCollector`
 //! 4. cuvidDestroyVideoParser + cuvidDestroyDecoder + cuCtxDestroy
 //!
 //! Library-lifetime note: CUDA + CUVID libraries are stored as fields on
-//! NvdecDecoder and declared LAST so they drop after every resource that
+//! `NvdecDecoder` and declared LAST so they drop after every resource that
 //! references them (Rust drops struct fields in source order — Reference
-//! §10.8). All FFI fn pointers captured into CallbackState are borrowed
+//! §10.8). All FFI fn pointers captured into `CallbackState` are borrowed
 //! from libraries whose Library handles outlive the callback dispatch.
 //!
 //! Thread-safety note: cuCtxCreate makes the context current only on the
@@ -99,13 +99,11 @@ impl std::fmt::Display for NvdecError {
                 height,
             } => write!(
                 f,
-                "NVDEC reject: chroma_format={} ({}) at {}x{} — only 4:2:0 supported",
-                chroma_format, label, width, height
+                "NVDEC reject: chroma_format={chroma_format} ({label}) at {width}x{height} — only 4:2:0 supported"
             ),
             Self::UnsupportedPixelFormat { bit_depth } => write!(
                 f,
-                "NVDEC reject: {}-bit content — only 8/10/12-bit 4:2:0 supported",
-                bit_depth
+                "NVDEC reject: {bit_depth}-bit content — only 8/10/12-bit 4:2:0 supported"
             ),
             Self::UnsupportedByHardware { reason } => {
                 write!(f, "NVDEC reject: GPU capability — {reason}")

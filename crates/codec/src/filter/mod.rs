@@ -20,7 +20,7 @@
 //!   (non-local means with its own patch / research-window parameters), both
 //!   8-bit.
 //! - **Resource** filters need one-time setup — `overlay` loads its PNG and
-//!   converts it to YUV + alpha; `denoise=dpir` loads the DRUNet weights (the
+//!   converts it to YUV + alpha; `denoise=dpir` loads the `DRUNet` weights (the
 //!   [`dpir`] module, `dpir` feature). Build a [`FilterChain`] with
 //!   [`FilterChain::prepare`] (loads them once) and call
 //!   [`FilterChain::apply`] per frame.
@@ -202,7 +202,7 @@ pub enum VideoFilter {
         #[cfg_attr(feature = "serde", serde(default))]
         chroma_tmp: f32,
     },
-    /// **Deep denoise** — cszn/DPIR's DRUNet CNN, `denoise=dpir[:SIGMA][:color]`
+    /// **Deep denoise** — cszn/DPIR's `DRUNet` CNN, `denoise=dpir[:SIGMA][:color]`
     /// (see [`dpir`]; needs the `dpir` feature to run). `sigma` is the noise
     /// level in 8-bit code values, `0..=50` (default 15) — not the classical
     /// methods' blend; `color` runs the RGB model on all three planes instead
@@ -280,6 +280,7 @@ impl fmt::Display for VideoFilter {
 
 /// A whole chain as a comma-separated textual string (the inverse of
 /// [`parse_chain`]).
+#[must_use]
 pub fn chain_to_string(chain: &[VideoFilter]) -> String {
     chain
         .iter()
@@ -307,6 +308,11 @@ impl FilterSpec {
     /// validated by [`parse_chain`]; the structured form is validated by
     /// round-tripping through its textual rendering, so e.g. `rotate: 45` is
     /// rejected at config time rather than at apply time.
+    ///
+    /// # Errors
+    ///
+    /// When the chain is empty, or a filter in it is unknown or has a parameter
+    /// out of range.
     pub fn resolve(&self) -> Result<Vec<VideoFilter>> {
         match self {
             FilterSpec::Chain(s) => parse_chain(s),
@@ -315,6 +321,7 @@ impl FilterSpec {
     }
 
     /// Collapse to the chain-string form (for string-only surfaces).
+    #[must_use]
     pub fn to_chain(&self) -> String {
         match self {
             FilterSpec::Chain(s) => s.clone(),
@@ -324,6 +331,11 @@ impl FilterSpec {
 }
 
 /// Parse an ffmpeg-`-vf`-style chain, e.g. `"crop=1280:720,hflip"`.
+///
+/// # Errors
+///
+/// When the chain is empty, or a filter is unknown or its arguments do not
+/// parse.
 pub fn parse_chain(s: &str) -> Result<Vec<VideoFilter>> {
     let mut out = Vec::new();
     for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
@@ -481,22 +493,21 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
             let (mut s, mut p, mut pc, mut r, mut rc) = (1.0f32, 7u32, 0u32, 15u32, 0u32);
             let mut positional = 0usize;
             for &part in &parts {
-                let (key, val) = match part.split_once('=') {
-                    Some((k, v)) => (k.trim(), v.trim()),
-                    None => {
-                        let k = match positional {
-                            0 => "s",
-                            1 => "p",
-                            2 => "pc",
-                            3 => "r",
-                            4 => "rc",
-                            _ => {
-                                bail!("nlmeans takes at most 5 values (s:p:pc:r:rc), got '{args}'")
-                            }
-                        };
-                        positional += 1;
-                        (k, part)
-                    }
+                let (key, val) = if let Some((k, v)) = part.split_once('=') {
+                    (k.trim(), v.trim())
+                } else {
+                    let k = match positional {
+                        0 => "s",
+                        1 => "p",
+                        2 => "pc",
+                        3 => "r",
+                        4 => "rc",
+                        _ => {
+                            bail!("nlmeans takes at most 5 values (s:p:pc:r:rc), got '{args}'")
+                        }
+                    };
+                    positional += 1;
+                    (k, part)
                 };
                 let size = |what: &str| -> Result<u32> {
                     let n: u32 = val
@@ -542,17 +553,16 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
             let mut v = [0f32; 4];
             let mut positional = 0usize;
             for &part in &parts {
-                let (key, val) = match part.split_once('=') {
-                    Some((k, v)) => (k.trim(), v.trim()),
-                    None => {
-                        if positional >= 4 {
-                            bail!(
-                                "hqdn3d takes at most 4 values (luma_spatial:chroma_spatial:luma_tmp:chroma_tmp), got '{args}'"
-                            );
-                        }
-                        positional += 1;
-                        (["ls", "cs", "lt", "ct"][positional - 1], part)
+                let (key, val) = if let Some((k, v)) = part.split_once('=') {
+                    (k.trim(), v.trim())
+                } else {
+                    if positional >= 4 {
+                        bail!(
+                            "hqdn3d takes at most 4 values (luma_spatial:chroma_spatial:luma_tmp:chroma_tmp), got '{args}'"
+                        );
                     }
+                    positional += 1;
+                    (["ls", "cs", "lt", "ct"][positional - 1], part)
                 };
                 let slot = match key {
                     "luma_spatial" | "ls" => 0,
@@ -586,9 +596,14 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
     Ok(f)
 }
 
-/// Apply a whole **stateless** chain to a frame, in order. Returns an error if
-/// the chain contains an `overlay` (use [`FilterChain`] for that) or a
-/// temporal filter (use [`FilterInstance`]).
+/// Apply a whole **stateless** chain to a frame, in order.
+///
+/// # Errors
+///
+/// When the chain contains an `overlay` or `denoise=dpir` (use [`FilterChain`]
+/// for those) or a temporal filter (use [`FilterInstance`]), when the frame is
+/// neither `Yuv420p` nor `Yuv420p10le`, or has too little data, or when a
+/// filter does not fit the frame.
 pub fn apply_chain(frame: VideoFrame, chain: &[VideoFilter]) -> Result<VideoFrame> {
     let mut f = frame;
     for filter in chain {
@@ -597,9 +612,14 @@ pub fn apply_chain(frame: VideoFrame, chain: &[VideoFilter]) -> Result<VideoFram
     Ok(f)
 }
 
-/// Apply one **stateless** filter, dispatching to its module. (`Overlay` errors
-/// here — use [`FilterChain`]; so does the temporal `Hqdn3d` — use
-/// [`FilterInstance`].)
+/// Apply one **stateless** filter, dispatching to its module.
+///
+/// # Errors
+///
+/// For `Overlay` and `Dpir` (use [`FilterChain`]) and the temporal `Hqdn3d`
+/// (use [`FilterInstance`]), when the frame is neither `Yuv420p` nor
+/// `Yuv420p10le`, or has too little data, or when the filter does not fit the
+/// frame.
 pub fn apply(frame: &VideoFrame, filter: &VideoFilter) -> Result<VideoFrame> {
     match filter {
         VideoFilter::Crop { w, h, x, y } => crop::apply(frame, *w, *h, *x, *y),
@@ -666,11 +686,11 @@ fn planes(frame: &VideoFrame, bps: usize) -> Result<(&[u8], &[u8], &[u8])> {
 }
 
 /// Reassemble a frame from new Y/U/V planes + new dims.
-fn assemble(src: &VideoFrame, w: u32, h: u32, y: Vec<u8>, u: Vec<u8>, v: Vec<u8>) -> VideoFrame {
+fn assemble(src: &VideoFrame, w: u32, h: u32, y: &[u8], u: &[u8], v: &[u8]) -> VideoFrame {
     let mut data = BytesMut::with_capacity(y.len() + u.len() + v.len());
-    data.extend_from_slice(&y);
-    data.extend_from_slice(&u);
-    data.extend_from_slice(&v);
+    data.extend_from_slice(y);
+    data.extend_from_slice(u);
+    data.extend_from_slice(v);
     VideoFrame::new(data.freeze(), w, h, src.format, src.color_space, src.pts)
 }
 
@@ -716,9 +736,12 @@ pub struct FilterChain {
 
 impl FilterChain {
     /// Prepare a chain: load + convert every `overlay` image and load every
-    /// `denoise=dpir` model (the rest pass through). Fails if an overlay image
-    /// can't be read or decoded, or a DPIR model file is missing / the build
-    /// lacks the `dpir` feature.
+    /// `denoise=dpir` model (the rest pass through).
+    ///
+    /// # Errors
+    ///
+    /// When an overlay image can't be read or decoded, or a DPIR model file is
+    /// missing or the build lacks the `dpir` feature.
     pub fn prepare(filters: &[VideoFilter]) -> Result<Self> {
         let mut steps = Vec::with_capacity(filters.len());
         for f in filters {
@@ -766,6 +789,12 @@ impl FilterChain {
     /// a temporal step errors here, because its history has to belong to one
     /// stream — [`instantiate`](FilterChain::instantiate) and apply through
     /// the [`FilterInstance`] instead.
+    ///
+    /// # Errors
+    ///
+    /// On a temporal step, when the frame is neither `Yuv420p` nor
+    /// `Yuv420p10le`, or has too little data, or when a filter does not fit the
+    /// frame.
     pub fn apply(&self, frame: VideoFrame) -> Result<VideoFrame> {
         let mut f = frame;
         for step in &self.steps {
@@ -783,6 +812,7 @@ impl FilterChain {
     }
 
     /// No filters → applying is a no-op.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
@@ -790,6 +820,7 @@ impl FilterChain {
     /// Whether any step carries per-stream state (frame history) — i.e. the
     /// output of a frame depends on the frames before it. A stateful chain
     /// must see a stream's frames in order, on one [`FilterInstance`].
+    #[must_use]
     pub fn is_stateful(&self) -> bool {
         self.steps.iter().any(|s| matches!(s, Step::Hqdn3d(_)))
     }
@@ -797,6 +828,7 @@ impl FilterChain {
     /// Bind this chain to one decode stream: a [`FilterInstance`] holding the
     /// stream's own history for every temporal step, with the chain itself
     /// shared. Call once per stream — per decode pump, per range, per clip.
+    #[must_use]
     pub fn instantiate(self: Arc<Self>) -> FilterInstance {
         FilterInstance::new(self)
     }
@@ -820,6 +852,7 @@ pub struct FilterInstance {
 
 impl FilterInstance {
     /// See [`FilterChain::instantiate`].
+    #[must_use]
     pub fn new(chain: Arc<FilterChain>) -> Self {
         let state = chain.steps.iter().map(|_| None).collect();
         FilterInstance { chain, state }
@@ -827,6 +860,11 @@ impl FilterInstance {
 
     /// Apply the whole chain to the stream's next frame, in order, updating
     /// the temporal steps' history.
+    ///
+    /// # Errors
+    ///
+    /// When the frame is neither `Yuv420p` nor `Yuv420p10le`, or has too little
+    /// data, or when a filter does not fit the frame.
     pub fn apply(&mut self, frame: VideoFrame) -> Result<VideoFrame> {
         let mut f = frame;
         for (step, state) in self.chain.steps.iter().zip(self.state.iter_mut()) {
@@ -849,11 +887,13 @@ impl FilterInstance {
     }
 
     /// No filters → applying is a no-op.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.chain.is_empty()
     }
 
     /// The chain this instance is bound to.
+    #[must_use]
     pub fn chain(&self) -> &FilterChain {
         &self.chain
     }

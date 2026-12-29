@@ -134,9 +134,7 @@ fn non_archive_tiers_use_vbr_cq() {
             assert_eq!(
                 p.rc_mode,
                 NvencRateControl::VbrTargetQuality,
-                "target={:?} tier={:?} should use VBR+CQ",
-                target,
-                tier
+                "target={target:?} tier={tier:?} should use VBR+CQ"
             );
         }
     }
@@ -148,16 +146,14 @@ fn vmaf_escape_hatch_matches_named_targets() {
     let vl = nvenc_cq_for_target(QualityTarget::VisuallyLossless);
     let v98 = nvenc_cq_for_target(QualityTarget::Vmaf(98));
     assert!(
-        (vl as i32 - v98 as i32).abs() <= 2,
-        "VMAF 98 escape hatch CQ={} should be within 2 of named VL CQ={}",
-        v98,
-        vl
+        (i32::from(vl) - i32::from(v98)).abs() <= 2,
+        "VMAF 98 escape hatch CQ={v98} should be within 2 of named VL CQ={vl}"
     );
 
     // VMAF 90 should map near Standard's CQ.
     let std = nvenc_cq_for_target(QualityTarget::Standard);
     let v90 = nvenc_cq_for_target(QualityTarget::Vmaf(90));
-    assert!((std as i32 - v90 as i32).abs() <= 2);
+    assert!((i32::from(std) - i32::from(v90)).abs() <= 2);
 }
 
 #[test]
@@ -189,9 +185,9 @@ fn av1_sw_quantizer_matches_libaom_4x_rule() {
 
 #[test]
 fn default_quality_is_standard() {
-    let q: QualityTarget = Default::default();
+    let q: QualityTarget = QualityTarget::default();
     assert_eq!(q, QualityTarget::Standard);
-    let t: SpeedTier = Default::default();
+    let t: SpeedTier = SpeedTier::default();
     assert_eq!(t, SpeedTier::Standard);
 }
 
@@ -383,12 +379,7 @@ fn tile_grid_fits_av1_level_5_1() {
 
             assert!(
                 cols <= MAX_TILE_COLS_L51,
-                "{} {}x{} emits {} tile cols; Level 5.1 max is {}",
-                label,
-                w,
-                h,
-                cols,
-                MAX_TILE_COLS_L51
+                "{label} {w}x{h} emits {cols} tile cols; Level 5.1 max is {MAX_TILE_COLS_L51}"
             );
             assert!(
                 cols * rows <= MAX_TILES_L51,
@@ -404,12 +395,7 @@ fn tile_grid_fits_av1_level_5_1() {
             let tile_h = h.div_ceil(rows);
             assert!(
                 tile_w <= MAX_TILE_WIDTH_L51,
-                "{} {}x{} per-tile width {} > Level 5.1 max {}",
-                label,
-                w,
-                h,
-                tile_w,
-                MAX_TILE_WIDTH_L51
+                "{label} {w}x{h} per-tile width {tile_w} > Level 5.1 max {MAX_TILE_WIDTH_L51}"
             );
             assert!(
                 tile_w * tile_h <= MAX_TILE_AREA_L51,

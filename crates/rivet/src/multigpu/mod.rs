@@ -505,12 +505,12 @@ pub(super) mod test_support {
         ])
     }
 
-    pub(super) fn params_with_pool<'a>(
-        rungs: &'a [Rung],
+    pub(super) fn params_with_pool(
+        rungs: &[Rung],
         pool: Arc<GpuPool>,
         policy: EncodePolicy,
         codec: VideoCodec,
-    ) -> MultiGpuParams<'a> {
+    ) -> MultiGpuParams<'_> {
         MultiGpuParams {
             input: Bytes::from_static(b"not a container"),
             spliced_clips: Vec::new(),

@@ -36,6 +36,7 @@ pub fn reserve_jobs(jobs: usize) {
 
 /// The jobs each share is reckoned against: those running now, or the
 /// reserved count when that is more.
+#[must_use]
 pub fn sharing_jobs(running: usize, reserved: usize) -> usize {
     running.max(reserved).max(1)
 }
@@ -62,11 +63,13 @@ pub fn running_jobs() -> usize {
 }
 
 /// The threads the machine (or the container's CPU quota) offers.
+#[must_use]
 pub fn parallelism() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
 /// `parallelism` shared by `jobs` (none counts as one), at least one each.
+#[must_use]
 pub fn share(parallelism: usize, jobs: usize) -> usize {
     (parallelism / jobs.max(1)).max(1)
 }

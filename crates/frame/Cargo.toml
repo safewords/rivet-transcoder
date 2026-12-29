@@ -14,3 +14,6 @@ name = "frame"
 
 [dependencies]
 bytes.workspace = true
+
+[lints]
+workspace = true

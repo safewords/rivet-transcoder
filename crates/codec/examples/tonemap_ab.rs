@@ -28,7 +28,7 @@ fn median(v: &mut [f64]) -> f64 {
     if n % 2 == 1 {
         v[n / 2]
     } else {
-        0.5 * (v[n / 2 - 1] + v[n / 2])
+        f64::midpoint(v[n / 2 - 1], v[n / 2])
     }
 }
 
@@ -55,7 +55,7 @@ fn main() {
     let path = &args[1];
     let w: u32 = args[2].parse().expect("width");
     let h: u32 = args[3].parse().expect("height");
-    let transfer = match args.get(4).map(String::as_str).unwrap_or("pq") {
+    let transfer = match args.get(4).map_or("pq", String::as_str) {
         "hlg" => TransferFn::AribStdB67,
         _ => TransferFn::St2084,
     };
@@ -96,7 +96,7 @@ fn main() {
         for (a, b) in s.data.iter().zip(v.data.iter()) {
             let d = a.abs_diff(*b);
             max_diff = max_diff.max(d);
-            differing += (d > 0) as usize;
+            differing += usize::from(d > 0);
             hist[(d as usize).min(2)] += 1;
         }
         total += s.data.len();
@@ -142,10 +142,10 @@ fn main() {
         avx2_ms.push(v);
         ratios.push(s / v);
     }
-    let cmin = control.iter().cloned().fold(f64::INFINITY, f64::min);
-    let cmax = control.iter().cloned().fold(0.0, f64::max);
-    let rmin = ratios.iter().cloned().fold(f64::INFINITY, f64::min);
-    let rmax = ratios.iter().cloned().fold(0.0, f64::max);
+    let cmin = control.iter().copied().fold(f64::INFINITY, f64::min);
+    let cmax = control.iter().copied().fold(0.0, f64::max);
+    let rmin = ratios.iter().copied().fold(f64::INFINITY, f64::min);
+    let rmax = ratios.iter().copied().fold(0.0, f64::max);
     println!(
         "control (scalar/scalar) median {:.3} spread {:.3}..{:.3} over {reps} reps",
         median(&mut control.clone()),
@@ -155,9 +155,9 @@ fn main() {
     println!(
         "scalar {:.2} ms/frame (min {:.2}), avx2 {:.2} ms/frame (min {:.2})",
         median(&mut scalar_ms.clone()),
-        scalar_ms.iter().cloned().fold(f64::INFINITY, f64::min),
+        scalar_ms.iter().copied().fold(f64::INFINITY, f64::min),
         median(&mut avx2_ms.clone()),
-        avx2_ms.iter().cloned().fold(f64::INFINITY, f64::min)
+        avx2_ms.iter().copied().fold(f64::INFINITY, f64::min)
     );
     println!(
         "speedup (scalar/avx2) median {:.3}x spread {:.3}..{:.3} over {reps} paired reps",

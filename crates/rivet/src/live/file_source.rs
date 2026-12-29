@@ -56,6 +56,10 @@ struct AudioFeed {
 
 impl FileSource {
     /// `input` (the file's bytes) as a source named `name`.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be demuxed.
     pub fn new(name: impl Into<String>, input: Bytes, repeat: bool) -> Result<Self> {
         let demuxer = streaming::demux_streaming_shared(input.clone()).context("demux")?;
         let header = demuxer.header().clone();
@@ -143,19 +147,17 @@ impl LiveSource for FileSource {
                 self.ended = true;
                 continue;
             }
-            match pass
+            if let Some(sample) = pass
                 .demuxer
                 .next_video_sample()
                 .context("next_video_sample")?
             {
-                Some(sample) => pass
-                    .decoder
+                pass.decoder
                     .push_sample(&sample.data)
-                    .context("push_sample")?,
-                None => {
-                    pass.decoder.finish().context("decoder.finish")?;
-                    pass.drained = true;
-                }
+                    .context("push_sample")?;
+            } else {
+                pass.decoder.finish().context("decoder.finish")?;
+                pass.drained = true;
             }
         }
     }
@@ -257,6 +259,7 @@ impl AudioFeed {
 
 /// A frame rate as a fraction: the NTSC rates exactly (`30000/1001`), others
 /// to a thousandth.
+#[must_use]
 pub fn rational_frame_rate(fps: f64) -> (u32, u32) {
     if !(fps.is_finite() && fps > 0.0) {
         return (30, 1);

@@ -102,8 +102,7 @@ pub(super) async fn transcode(
     let is_json = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .map(|ct| ct.starts_with("application/json"))
-        .unwrap_or(false);
+        .is_some_and(|ct| ct.starts_with("application/json"));
 
     // Two ways to submit: a structured JSON body (file path / inline base64,
     // optional server-side output path) or a streamed binary body + query spec.
@@ -317,14 +316,15 @@ async fn run_live_task(
     hooks: crate::hooks::Hooks,
 ) {
     let _slot = match running {
-        Some(running) => match running.acquire_owned().await {
-            Ok(slot) => Some(slot),
-            Err(_) => {
+        Some(running) => {
+            if let Ok(slot) = running.acquire_owned().await {
+                Some(slot)
+            } else {
                 *handle.error.lock().unwrap() = Some("the server is shutting down".into());
                 handle.set_phase(Phase::Failed);
                 return;
             }
-        },
+        }
         None => None,
     };
     handle.set_phase(Phase::Running);
@@ -383,8 +383,8 @@ async fn run_live_task(
     let result = crate::job::run_live_job(source, &spec, target, sink, handle.stop.clone()).await;
     match result {
         Ok(out) => {
-            *handle.renditions.lock().unwrap() = out.renditions.clone();
-            *handle.live.lock().unwrap() = out.live.clone();
+            (*handle.renditions.lock().unwrap()).clone_from(&out.renditions);
+            (*handle.live.lock().unwrap()).clone_from(&out.live);
             let mut arts = handle.artifacts.lock().unwrap();
             for r in out.rungs {
                 let output_path = match &r.artifact {
@@ -490,14 +490,15 @@ pub(super) async fn run_job_task(
     // Held to the end of the job. The semaphore is never closed, so the
     // acquire only waits.
     let _slot = match running {
-        Some(running) => match running.acquire_owned().await {
-            Ok(slot) => Some(slot),
-            Err(_) => {
+        Some(running) => {
+            if let Ok(slot) = running.acquire_owned().await {
+                Some(slot)
+            } else {
                 *handle.error.lock().unwrap() = Some("the server is shutting down".into());
                 handle.set_phase(Phase::Failed);
                 return;
             }
-        },
+        }
         None => None,
     };
     handle.set_phase(Phase::Running);
@@ -552,7 +553,7 @@ pub(super) async fn run_job_task(
             if let Some(made) = made_dir.take() {
                 made.keep();
             }
-            *handle.renditions.lock().unwrap() = out.renditions.clone();
+            (*handle.renditions.lock().unwrap()).clone_from(&out.renditions);
             let multi = out.rungs.len() > 1;
             let mut write_err: Option<String> = None;
             {

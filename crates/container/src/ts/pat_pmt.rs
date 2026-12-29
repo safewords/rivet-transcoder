@@ -15,7 +15,7 @@ use super::{
 };
 
 /// Walk the PAT section and return every `(program_number, pmt_pid)`
-/// pair (skipping `program_number == 0`, which carries the network_PID
+/// pair (skipping `program_number == 0`, which carries the `network_PID`
 /// per ISO/IEC 13818-1 §2.4.4.3 — not a real program).
 pub(super) fn parse_pat_all_programs(section: &[u8]) -> Vec<PatProgram> {
     // PAT section:
@@ -41,7 +41,7 @@ pub(super) fn parse_pat_all_programs(section: &[u8]) -> Vec<PatProgram> {
     let mut i = loop_start;
     while i + 4 <= loop_end {
         let program = u16::from_be_bytes([section[i], section[i + 1]]);
-        let pid = (((section[i + 2] & 0x1F) as u16) << 8) | section[i + 3] as u16;
+        let pid = (u16::from(section[i + 2] & 0x1F) << 8) | u16::from(section[i + 3]);
         if program != 0 {
             out.push(PatProgram {
                 program_number: program,
@@ -67,19 +67,19 @@ pub(super) fn parse_pmt_pcr_pid(section: &[u8]) -> Option<u16> {
     if section.len() < 12 || section[0] != 0x02 {
         return None;
     }
-    let pid = (((section[8] & 0x1F) as u16) << 8) | section[9] as u16;
+    let pid = (u16::from(section[8] & 0x1F) << 8) | u16::from(section[9]);
     (pid != 0x1FFF).then_some(pid)
 }
 
 /// Walk the PMT section once and return every recognised video stream
-/// (PID + stream_type) plus every recognised audio stream (PID +
-/// stream_type + codec kind). Audio is optional — TS files without an
+/// (PID + `stream_type`) plus every recognised audio stream (PID +
+/// `stream_type` + codec kind). Audio is optional — TS files without an
 /// audio track demux video-only, matching MP4/MKV behaviour at the
 /// demuxer layer.
 ///
 /// AC-3 / E-AC-3 detection (Squad-37): we honour the ATSC A/53
-/// stream_types (0x81 / 0x87) directly AND the DVB form where the
-/// stream_type is 0x06 (PES private) and the ES descriptor loop carries
+/// `stream_types` (0x81 / 0x87) directly AND the DVB form where the
+/// `stream_type` is 0x06 (PES private) and the ES descriptor loop carries
 /// a `registration_descriptor` (tag 0x05) with the 4-char identifier
 /// "AC-3" or "EAC3".
 pub(super) fn parse_pmt_streams(
@@ -115,7 +115,7 @@ pub(super) fn parse_pmt_streams(
     let mut audio: Vec<AudioStreamInfo> = Vec::new();
     while i + 5 <= loop_end {
         let stype = section[i];
-        let pid = (((section[i + 1] & 0x1F) as u16) << 8) | section[i + 2] as u16;
+        let pid = (u16::from(section[i + 1] & 0x1F) << 8) | u16::from(section[i + 2]);
         let esi_len = (((section[i + 3] & 0x0F) as usize) << 8) | section[i + 4] as usize;
         let desc_start = i + 5;
         let desc_end = (desc_start + esi_len).min(loop_end);
@@ -214,7 +214,7 @@ pub(super) fn parse_pmt_streams(
     Some((video, audio))
 }
 
-/// The audio codec a PES-private (stream_type 0x06) stream's descriptors
+/// The audio codec a PES-private (`stream_type` 0x06) stream's descriptors
 /// name, if any.
 fn private_audio_kind(descriptors: &[u8]) -> Option<AudioCodecKind> {
     match find_registration(descriptors) {
@@ -244,6 +244,7 @@ fn private_audio_kind(descriptors: &[u8]) -> Option<AudioCodecKind> {
     // ETSI EN 300 468 descriptors: AC-3 (0x6A), enhanced AC-3 (0x7A), DTS
     // (0x7B), AAC (0x7C), and the extension descriptor (0x7F) for DTS-HD
     // (0x0E), DTS Neural (0x0F) and AC-4 (0x15).
+    #[allow(clippy::match_same_arms, reason = "one arm per descriptor tag")]
     descriptor_bodies(descriptors).find_map(|(tag, body)| match (tag, body.first()) {
         (0x6A, _) => Some(AudioCodecKind::Ac3),
         (0x7A, _) => Some(AudioCodecKind::Eac3),
@@ -267,8 +268,8 @@ fn descriptor_bodies(descriptors: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
     })
 }
 
-/// Walk the ES descriptor loop and look for a registration_descriptor
-/// (tag 0x05) carrying a 4-byte format_identifier; return the BE u32 of
+/// Walk the ES descriptor loop and look for a `registration_descriptor`
+/// (tag 0x05) carrying a 4-byte `format_identifier`; return the BE u32 of
 /// that identifier or None.
 fn find_registration(descriptors: &[u8]) -> Option<u32> {
     let mut i = 0usize;

@@ -88,7 +88,8 @@ fn env_is_on(name: &str) -> bool {
 impl Runtime {
     /// The runtimes of a vendor's cards that this build has, in the order they
     /// are tried. AMD's cards have two: HIP is AMD's own, but runs few of the
-    /// cards that people have; OpenCL runs more, through ROCm or Mesa.
+    /// cards that people have; `OpenCL` runs more, through ROCm or Mesa.
+    #[must_use]
     pub fn of(vendor: GpuVendor) -> &'static [Self] {
         match vendor {
             GpuVendor::Nvidia if cfg!(feature = "nvidia") => &[Runtime::Cuda],
@@ -99,6 +100,7 @@ impl Runtime {
     }
 
     /// Its name as a backend.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Runtime::Cuda => "cuda",
@@ -108,6 +110,7 @@ impl Runtime {
     }
 
     /// Whether the decoders are to try it, behind the vendor's own.
+    #[must_use]
     pub fn decodes(self) -> bool {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_DECODE",
@@ -120,6 +123,7 @@ impl Runtime {
     /// asked for by name, since a card whose fixed function refuses the codec
     /// must then count as one that encodes it, or the job is turned away
     /// before the name is read.
+    #[must_use]
     pub fn encodes(self) -> bool {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_ENCODE",
@@ -130,11 +134,15 @@ impl Runtime {
     }
 
     /// The driver's number for a card.
+    ///
+    /// # Errors
+    ///
+    /// When the driver does not know the card.
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
         self.ordinals(card).map(|all| all[0])
     }
 
-    /// Its numbers, best first and never none: OpenCL has one for each driver
+    /// Its numbers, best first and never none: `OpenCL` has one for each driver
     /// that runs the card.
     fn ordinals(self, card: &GpuDevice) -> Result<Vec<u32>> {
         match self {
@@ -145,8 +153,16 @@ impl Runtime {
         }
     }
 
-    /// Starts something on a card, with the first of its drivers that can. The
-    /// error is the last one's.
+    /// Starts something on a card, with the first of its drivers that can.
+    ///
+    /// # Errors
+    ///
+    /// The last driver's, when none could start it; or that no driver knows the
+    /// card.
+    ///
+    /// # Panics
+    ///
+    /// Never: a card has at least one number, or the error says why not.
     pub fn start<T>(self, card: &GpuDevice, make: impl Fn(u32) -> Result<T>) -> Result<T> {
         let mut last = None;
         for ordinal in self.ordinals(card)? {
@@ -168,6 +184,7 @@ impl Runtime {
 }
 
 /// The kernels that decode a codec, by its label.
+#[must_use]
 pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<Kernels> {
     Some(match codec_lower {
         "h264" | "avc1" | "avc" => kernels!(runtime, "h264"),
@@ -178,6 +195,7 @@ pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<Kernels> {
 }
 
 /// The kernels that encode a codec.
+#[must_use]
 pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<Kernels> {
     Some(match codec {
         VideoCodec::H264 => kernels!(runtime, "h264_enc"),
@@ -189,8 +207,12 @@ pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<Kernels> {
 
 /// A decoder of `codec_lower` on card `ordinal` (the driver's number): one of
 /// `share` running at once, as for the software decoders, since the entropy
-/// decoding is on the CPU. Fails when the card or its driver cannot be used; a
-/// stream it does not take is refused by the decoder, before its first frame.
+/// decoding is on the CPU.
+///
+/// # Errors
+///
+/// When the card or its driver cannot be used, or no kernels decode the codec.
+/// A stream it does not take is refused by the decoder, before its first frame.
 pub fn decoder(
     runtime: Runtime,
     codec_lower: &str,
@@ -211,9 +233,12 @@ pub fn decoder(
     })
 }
 
-/// An encoder for `config` on card `ordinal` (the driver's number). Fails when
-/// the card or its driver cannot be used, and for what the encoder does not
-/// take.
+/// An encoder for `config` on card `ordinal` (the driver's number).
+///
+/// # Errors
+///
+/// When no kernels encode the codec, the card or its driver cannot be used, or
+/// the encoder does not take `config`.
 pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<Box<dyn Encoder>> {
     let Some(kernels) = encode_kernels(runtime, config.codec) else {
         bail!(

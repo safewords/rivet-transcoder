@@ -71,7 +71,7 @@ pub struct GpuPool {
     /// idle even when the NVIDIA card was busy.
     gpu_vendors: Vec<GpuVendor>,
     /// Per-slot human-readable device name. Used by `snapshot_leases`
-    /// (Phase 2 worker_load reporting) so the backend's admin view
+    /// (Phase 2 `worker_load` reporting) so the backend's admin view
     /// can label each GPU lease badge with the same string the hello
     /// frame already advertised. Stays in lockstep with the hello
     /// frame's `WsGpuInfo.name`.
@@ -127,7 +127,7 @@ impl Drop for PendingClaimGuard {
 }
 
 /// Snapshot of one GPU slot's lease state at a moment in time.
-/// Returned by [`GpuPool::snapshot_leases`] for Phase 2 worker_load
+/// Returned by [`GpuPool::snapshot_leases`] for Phase 2 `worker_load`
 /// reporting. Field shape matches `queue::WsGpuLeaseEntry` so the
 /// caller can map across without a wire-format-aware translation.
 #[derive(Debug, Clone)]
@@ -150,11 +150,13 @@ pub struct GpuLease {
 
 impl GpuLease {
     /// What this lease is a lease of.
+    #[must_use]
     pub fn kind(&self) -> LeaseKind {
         self.kind
     }
 
     /// The card's device index, or `None` for a software slot.
+    #[must_use]
     pub fn gpu_index(&self) -> Option<u32> {
         match self.kind {
             LeaseKind::Gpu { index, .. } => Some(index),
@@ -165,6 +167,7 @@ impl GpuLease {
     /// The card's vendor, or `None` for a software slot — which is exactly
     /// what `EncoderConfig::gpu_vendor` wants: an unpinned dispatch that
     /// falls through to the software tier.
+    #[must_use]
     pub fn vendor(&self) -> Option<GpuVendor> {
         match self.kind {
             LeaseKind::Gpu { vendor, .. } => Some(vendor),
@@ -175,6 +178,7 @@ impl GpuLease {
     /// The thread budget for an encoder built on this lease: the slot's
     /// share for a software lease, `0` ("the encoder decides") for a card,
     /// whose encoder does not run on host threads.
+    #[must_use]
     pub fn threads(&self) -> usize {
         match self.kind {
             LeaseKind::Gpu { .. } => 0,
@@ -183,6 +187,7 @@ impl GpuLease {
     }
 
     /// Whether this is a software slot rather than a card.
+    #[must_use]
     pub fn is_software(&self) -> bool {
         matches!(self.kind, LeaseKind::Software { .. })
     }
@@ -199,6 +204,7 @@ impl GpuPool {
     /// inventory is permitted — the resulting pool always returns
     /// `None` from `claim()` so CPU-only hosts work without
     /// special-casing at the call site.
+    #[must_use]
     pub fn new(devices: &[GpuDevice]) -> Self {
         let n = devices.len();
         Self {
@@ -224,6 +230,7 @@ impl GpuPool {
     /// The slot count and thread budget are the caller's arithmetic
     /// (`crate::multigpu::software_pool_plan`), not the pool's: the pool
     /// enforces "one encoder per lease" and nothing else.
+    #[must_use]
     pub fn software(slots: usize, threads: usize) -> Self {
         let n = slots.max(1);
         Self {
@@ -238,11 +245,13 @@ impl GpuPool {
     }
 
     /// Whether this pool hands out software slots rather than cards.
+    #[must_use]
     pub fn is_software(&self) -> bool {
         self.software_threads.is_some()
     }
 
     /// The thread budget of each software slot; `None` for a pool of cards.
+    #[must_use]
     pub fn software_threads(&self) -> Option<usize> {
         self.software_threads
     }
@@ -258,6 +267,7 @@ impl GpuPool {
     /// the time the caller observes it, a claim may have resolved or
     /// a new one parked. That's expected; the arbiter re-checks
     /// before each dispatch decision.
+    #[must_use]
     pub fn pending_claimers(&self) -> usize {
         self.pending_claimers.load(Ordering::Acquire)
     }
@@ -265,6 +275,7 @@ impl GpuPool {
     /// How many leases this pool can hold out at once — cards, or software
     /// slots. Useful for pre-spawning variants when fewer variants exist
     /// than slots (no point over-claiming).
+    #[must_use]
     pub fn capacity(&self) -> usize {
         self.free.len()
     }
@@ -285,6 +296,7 @@ impl GpuPool {
     ///
     /// A software pool snapshots as empty: its slots are not cards, and the
     /// admin view this feeds is a GPU inventory.
+    #[must_use]
     pub fn snapshot_leases(&self) -> Vec<GpuLeaseEntry> {
         self.gpu_indices
             .iter()
@@ -303,6 +315,11 @@ impl GpuPool {
     /// Claim an available GPU. Awaits if every GPU is currently
     /// leased. Returns `None` immediately on CPU-only hosts — the
     /// caller should fall back to CPU encode.
+    ///
+    /// # Panics
+    ///
+    /// The pool's count of permits and its free slots disagree, which would be
+    /// a bug in the pool.
     pub async fn claim(self: &Arc<Self>) -> Option<GpuLease> {
         if self.free.is_empty() {
             return None;
@@ -346,6 +363,12 @@ impl GpuPool {
     ///
     /// Does NOT increment `pending_claimers`; helpers are not blocked
     /// claimers in the spare-capacity sense.
+    ///
+    /// # Panics
+    ///
+    /// The pool's count of permits and its free slots disagree, which would be
+    /// a bug in the pool.
+    #[must_use]
     pub fn try_claim(self: &Arc<Self>) -> Option<GpuLease> {
         if self.free.is_empty() {
             return None;
@@ -499,7 +522,7 @@ mod tests {
         assert_eq!(l1.vendor().unwrap(), GpuVendor::Intel);
         assert_eq!(l2.vendor().unwrap(), GpuVendor::Intel);
         let mut indices: Vec<u32> = vec![l1.gpu_index().unwrap(), l2.gpu_index().unwrap()];
-        indices.sort();
+        indices.sort_unstable();
         assert_eq!(indices, vec![0, 1]);
     }
 
@@ -512,7 +535,7 @@ mod tests {
         assert_eq!(l1.vendor().unwrap(), GpuVendor::Nvidia);
         assert_eq!(l2.vendor().unwrap(), GpuVendor::Nvidia);
         let mut indices: Vec<u32> = vec![l1.gpu_index().unwrap(), l2.gpu_index().unwrap()];
-        indices.sort();
+        indices.sort_unstable();
         assert_eq!(indices, vec![0, 1]);
     }
 
@@ -808,7 +831,7 @@ mod tests {
                 LeaseKind::Gpu { .. } => panic!("software pool handed out a GPU lease"),
             })
             .collect();
-        slots.sort();
+        slots.sort_unstable();
         assert_eq!(slots, vec![0, 1, 2], "each slot leased exactly once");
 
         // The fourth claimer waits like the (N+1)th GPU claimer does.
@@ -876,7 +899,7 @@ mod tests {
             l1.gpu_index().unwrap(),
             l2.gpu_index().unwrap(),
         ];
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, vec![0, 2, 5]);
     }
 }

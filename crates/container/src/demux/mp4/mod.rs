@@ -60,6 +60,12 @@ use sample_entry::{
 // Public demux entry point
 // ---------------------------------------------------------------------------
 
+/// Read a whole MP4 / MOV file: every video sample, and the audio.
+///
+/// # Errors
+///
+/// When the box tree does not parse, there is no video track, or a sample
+/// cannot be read.
 pub fn demux_mp4(data: &[u8]) -> Result<DemuxResult> {
     // Pre-pass to clamp any over-reported child box sizes (common
     // on iPhone-recorded MP4s where the legacy QuickTime `wave`
@@ -114,12 +120,12 @@ pub fn demux_mp4(data: &[u8]) -> Result<DemuxResult> {
     } else {
         codec_from_mp4
     };
-    let width = video_track.width() as u32;
-    let height = video_track.height() as u32;
+    let width = u32::from(video_track.width());
+    let height = u32::from(video_track.height());
     let sample_count = video_track.sample_count();
     let duration = video_track.duration().as_secs_f64();
     let frame_rate = mp4_frame_rate(video_track, duration);
-    let bitrate = video_track.bitrate() as u64;
+    let bitrate = u64::from(video_track.bitrate());
 
     // Squad-21: pull `mdcv` and `clli` boxes nested inside the visual
     // sample entry (`stsd > {av01, hvc1, hev1, ...}`) and surface them
@@ -142,7 +148,7 @@ pub fn demux_mp4(data: &[u8]) -> Result<DemuxResult> {
         duration,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        total_frames: sample_count as u64,
+        total_frames: u64::from(sample_count),
         bitrate,
         // SDR defaults for primaries/transfer/matrix at demux layer —
         // those flow from the decoder's sequence_callback (NVDEC) or
@@ -286,7 +292,7 @@ fn format_codec(track: &mp4::Mp4Track) -> String {
     }
 }
 
-/// Put a stream's configuration headers (`dsi`: an `esds` DecoderSpecificInfo
+/// Put a stream's configuration headers (`dsi`: an `esds` `DecoderSpecificInfo`
 /// or a Matroska `CodecPrivate`) ahead of its first sample, unless the sample
 /// carries its own: an MPEG-4 Part 2 VOL, an MPEG-1 / MPEG-2 sequence
 /// header. The decoders configure themselves from the stream, and these
@@ -308,10 +314,10 @@ pub(crate) fn prepend_config(codec: &str, dsi: &[u8], first: &mut Vec<u8>) {
 fn mp4_frame_rate(track: &mp4::Mp4Track, duration: f64) -> f64 {
     let stts = &track.trak.mdia.minf.stbl.stts;
     if stts.entries.len() == 1 && stts.entries[0].sample_delta > 0 {
-        return track.timescale() as f64 / stts.entries[0].sample_delta as f64;
+        return f64::from(track.timescale()) / f64::from(stts.entries[0].sample_delta);
     }
     if duration > 0.0 {
-        track.sample_count() as f64 / duration
+        f64::from(track.sample_count()) / duration
     } else {
         30.0
     }
@@ -323,10 +329,10 @@ fn extract_sps_pps(reader: &Mp4Reader<Cursor<&[u8]>>, track_id: u32) -> Vec<Vec<
         && let Some(ref avc1) = track.trak.mdia.minf.stbl.stsd.avc1
     {
         for sps in &avc1.avcc.sequence_parameter_sets {
-            nalus.push(sps.bytes.to_vec());
+            nalus.push(sps.bytes.clone());
         }
         for pps in &avc1.avcc.picture_parameter_sets {
-            nalus.push(pps.bytes.to_vec());
+            nalus.push(pps.bytes.clone());
         }
     }
     nalus

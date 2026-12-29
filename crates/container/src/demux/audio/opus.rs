@@ -1,7 +1,7 @@
 //! Opus / dOps helpers for MP4 audio extraction.
 //!
 //! Box-walking primitives live in `demux/mod.rs` and are reached via
-//! `super::super::` (super = audio, super::super = demux).
+//! `super::super::` (super = audio, `super::super` = demux).
 
 /// Walk every `trak` looking for one whose `stsd` contains an `Opus`
 /// sample entry (RFC 7845 §4.4). Returns the body bytes of the contained
@@ -15,7 +15,7 @@
 /// lowercase `opus` variant — strict players reject that and we shouldn't
 /// silently accept input that some downstream stage will choke on.
 pub(super) fn extract_mp4_opus_dops_body(data: &[u8]) -> Option<Vec<u8>> {
-    let moov = super::super::find_direct_child(data, b"moov")?;
+    let moov = super::super::find_direct_child(data, *b"moov")?;
     super::super::direct_children(moov, b"trak").find_map(extract_dops_from_trak)
 }
 
@@ -42,7 +42,7 @@ fn extract_dops_from_trak(trak: &[u8]) -> Option<Vec<u8>> {
             if child_start >= end {
                 return None;
             }
-            return super::super::find_direct_child(&stsd[child_start..end], b"dOps")
+            return super::super::find_direct_child(&stsd[child_start..end], *b"dOps")
                 .map(|b| b.to_vec());
         }
         pos += entry_size;
@@ -56,7 +56,7 @@ fn extract_dops_from_trak(trak: &[u8]) -> Option<Vec<u8>> {
 /// representation a single canonical form regardless of source container.
 ///
 /// The dOps `Version` field (always 0 on the wire per §4.5) is rewritten
-/// to OpusHead `Version` = 1 (RFC 7845 §5.1: "version number, MUST be 1").
+/// to `OpusHead` `Version` = 1 (RFC 7845 §5.1: "version number, MUST be 1").
 pub(super) fn dops_to_opus_head(dops: &[u8]) -> Option<Vec<u8>> {
     if dops.len() < 11 {
         return None;

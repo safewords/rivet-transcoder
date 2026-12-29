@@ -138,6 +138,10 @@ pub const DEFAULT_CANDIDATES: [i16; 6] = [-2, 0, 2, 4, 6, 8];
 /// the spec's filters. The sweep measured raw decoder frames before — a 4:2:2
 /// or 12-bit picture, or one its decoder had tagged with its own colour —
 /// while the ladder encoded another.
+///
+/// # Errors
+///
+/// The source cannot be demuxed or decoded, or a frame cannot be converted.
 pub fn sample_frames(
     input: &Bytes,
     header: &DemuxHeader,
@@ -194,15 +198,12 @@ fn sample_decoded(
         // At the end of the input the decoder is told so, and the pictures it
         // still holds come out: a decoder may keep them until `finish` (h26x
         // keeps a short clip's whole run), and they are frames of the clip.
-        let more = match demuxer.next_video_sample()? {
-            Some(sample) => {
-                decoder.push_sample(&sample.data)?;
-                true
-            }
-            None => {
-                decoder.finish()?;
-                false
-            }
+        let more = if let Some(sample) = demuxer.next_video_sample()? {
+            decoder.push_sample(&sample.data)?;
+            true
+        } else {
+            decoder.finish()?;
+            false
         };
 
         while let Some(frame) = decoder.decode_next()? {
@@ -293,6 +294,10 @@ fn sample_decoded(
 /// `on_candidate(done, total)` is called as each candidate lands (failed ones
 /// count: the wait is over either way, and a bar that stalls on a rejected
 /// setting is exactly what a progress callback exists to prevent).
+///
+/// # Errors
+///
+/// None at present: a candidate that fails is left out of the sweep.
 pub async fn sweep_on_pool(
     base: &EncoderConfig,
     frames: Vec<VideoFrame>,
@@ -369,6 +374,7 @@ pub enum Selection {
 impl Selection {
     /// The ladder-wide overrides this selection amounts to. `None` for
     /// [`Selection::KeptBase`] and for a chosen delta of zero.
+    #[must_use]
     pub fn overrides(&self) -> Option<EncodeOverrides> {
         match self {
             Selection::Chosen { sample, .. } if sample.quality_delta != 0 => {
@@ -397,6 +403,7 @@ impl Selection {
 /// list stopped there. A capped result is indistinguishable from a considered
 /// one otherwise, and a ladder quietly leaving savings on the table looks
 /// exactly like a ladder that is done.
+#[must_use]
 pub fn select_shift(sweep: &Sweep, floor: f64, deltas: &[i16]) -> Selection {
     match sweep.cheapest_reaching(floor) {
         Some(best) => {
@@ -430,6 +437,10 @@ pub struct PerTitleSpec {
 /// report between the steps compose [`sample_frames`], [`sweep_on_pool`] and
 /// [`select_shift`] themselves. `output` is the job's spec, whose pump the
 /// sampled frames are normalised as.
+///
+/// # Errors
+///
+/// As [`sample_frames`] and [`sweep_on_pool`].
 pub async fn choose_quality_shift(
     input: &Bytes,
     header: &DemuxHeader,
@@ -482,7 +493,7 @@ mod tests {
                 assert_eq!(sample.quality_delta, 2);
                 assert!(!capped, "2 was not the cheapest offered");
             }
-            other => panic!("{other:?}"),
+            other @ Selection::KeptBase => panic!("{other:?}"),
         }
     }
 
@@ -505,7 +516,7 @@ mod tests {
                     8
                 );
             }
-            other => panic!("{other:?}"),
+            other @ Selection::KeptBase => panic!("{other:?}"),
         }
     }
 
@@ -588,8 +599,8 @@ mod tests {
                 per_sample,
                 holds,
                 made: 0,
-                held: Default::default(),
-                ready: Default::default(),
+                held: std::collections::VecDeque::default(),
+                ready: std::collections::VecDeque::default(),
             }
         }
     }

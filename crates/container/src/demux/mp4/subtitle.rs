@@ -1,5 +1,5 @@
 //! Text subtitle tracks out of MP4 / MOV: `tx3g` (3GPP timed text, ffmpeg's
-//! `mov_text`) and `wvtt` (WebVTT in ISOBMFF, ISO/IEC 14496-30).
+//! `mov_text`) and `wvtt` (`WebVTT` in ISOBMFF, ISO/IEC 14496-30).
 //!
 //! The mp4 crate parses `tx3g` sample entries but has no `wvtt`, and either
 //! way its sample iterator is built around the video/audio tracks the rest of
@@ -20,7 +20,7 @@ use super::streaming::build_fragmented_sample_table;
 /// Every `tx3g` / `wvtt` track in the file, in `trak` order. Tracks with no
 /// usable cues are left out.
 pub(crate) fn extract_mp4_subtitle_tracks(data: &[u8]) -> Vec<SubtitleTrack> {
-    let Some(moov) = find_direct_child(data, b"moov") else {
+    let Some(moov) = find_direct_child(data, *b"moov") else {
         return Vec::new();
     };
     direct_children(moov, b"trak")
@@ -30,7 +30,7 @@ pub(crate) fn extract_mp4_subtitle_tracks(data: &[u8]) -> Vec<SubtitleTrack> {
 
 fn extract_track(file: &[u8], trak: &[u8]) -> Option<SubtitleTrack> {
     let stbl = find_box_body(trak, &[b"mdia", b"minf", b"stbl"])?;
-    let stsd = find_direct_child(stbl, b"stsd")?;
+    let stsd = find_direct_child(stbl, *b"stsd")?;
     // stsd: version/flags(4) entry_count(4) then the first sample entry:
     // size(4) fourcc(4).
     let fourcc = stsd.get(12..16)?;
@@ -51,7 +51,7 @@ fn extract_track(file: &[u8], trak: &[u8]) -> Option<SubtitleTrack> {
         _ => {
             // No static sample table: a fragmented file. `tkhd` carries the
             // track id the `traf`s are keyed by.
-            let tkhd = find_direct_child(trak, b"tkhd")?;
+            let tkhd = find_direct_child(trak, *b"tkhd")?;
             let track_id = tkhd_track_id(tkhd)?;
             build_fragmented_sample_table(file, track_id, 0, 0)?
                 .into_iter()
@@ -67,7 +67,7 @@ fn extract_track(file: &[u8], trak: &[u8]) -> Option<SubtitleTrack> {
 
     let mut cues = Vec::with_capacity(samples.len());
     for s in samples {
-        let end = s.offset.checked_add(s.size as u64)?;
+        let end = s.offset.checked_add(u64::from(s.size))?;
         let Some(bytes) = file.get(s.offset as usize..end as usize) else {
             tracing::warn!(
                 offset = s.offset,
@@ -119,7 +119,7 @@ fn parse_mdhd(mdhd: &[u8]) -> Option<(u32, String)> {
 
 /// The inverse of the muxer's `pack_language`: three 5-bit letters offset
 /// from 0x60. Values below the smallest packed code (`aaa` = 0x421) are
-/// QuickTime's Macintosh language numbers, which this doesn't table — those
+/// `QuickTime`'s Macintosh language numbers, which this doesn't table — those
 /// read as `und` rather than as three control characters.
 fn unpack_language(packed: u16) -> String {
     let packed = packed & 0x7FFF;
@@ -153,7 +153,7 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
     };
 
     // stsz: version/flags, sample_size, sample_count, [entry_size…].
-    let stsz = find_direct_child(stbl, b"stsz")?;
+    let stsz = find_direct_child(stbl, *b"stsz")?;
     let fixed_size = be32(stsz, 4)?;
     let count = be32(stsz, 8)? as usize;
     if count == 0 {
@@ -168,7 +168,7 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
     };
 
     // stts: run-length durations.
-    let stts = find_direct_child(stbl, b"stts")?;
+    let stts = find_direct_child(stbl, *b"stts")?;
     let runs = be32(stts, 4)? as usize;
     let mut durations = Vec::with_capacity(count);
     for r in 0..runs {
@@ -182,13 +182,13 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
     durations.resize(count, 0);
 
     // Chunk offsets: stco (32-bit) or co64.
-    let chunk_offsets: Vec<u64> = if let Some(stco) = find_direct_child(stbl, b"stco") {
+    let chunk_offsets: Vec<u64> = if let Some(stco) = find_direct_child(stbl, *b"stco") {
         let n = be32(stco, 4)? as usize;
         (0..n)
             .map(|i| be32(stco, 8 + 4 * i).map(u64::from))
             .collect::<Option<_>>()?
     } else {
-        let co64 = find_direct_child(stbl, b"co64")?;
+        let co64 = find_direct_child(stbl, *b"co64")?;
         let n = be32(co64, 4)? as usize;
         (0..n)
             .map(|i| be64(co64, 8 + 8 * i))
@@ -196,7 +196,7 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
     };
 
     // stsc: (first_chunk, samples_per_chunk, description_index) runs.
-    let stsc = find_direct_child(stbl, b"stsc")?;
+    let stsc = find_direct_child(stbl, *b"stsc")?;
     let entries = be32(stsc, 4)? as usize;
     let stsc_runs: Vec<(u32, u32)> = (0..entries)
         .map(|i| Some((be32(stsc, 8 + 12 * i)?, be32(stsc, 12 + 12 * i)?)))
@@ -210,8 +210,7 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
         let per_chunk = stsc_runs
             .iter()
             .rfind(|(first, _)| *first <= chunk_no)
-            .map(|(_, spc)| *spc)
-            .unwrap_or(0) as usize;
+            .map_or(0, |(_, spc)| *spc) as usize;
         let mut offset = chunk_offset;
         for _ in 0..per_chunk {
             if sample >= count {
@@ -225,8 +224,8 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
                 start,
                 duration,
             });
-            offset = offset.checked_add(size as u64)?;
-            start = start.checked_add(duration as u64)?;
+            offset = offset.checked_add(u64::from(size))?;
+            start = start.checked_add(u64::from(duration))?;
             sample += 1;
         }
         if sample >= count {
@@ -262,7 +261,7 @@ pub(crate) fn tx3g_sample_text(bytes: &[u8]) -> Option<String> {
 pub(crate) fn wvtt_sample_text(bytes: &[u8]) -> Option<String> {
     let mut lines: Vec<String> = Vec::new();
     for vttc in direct_children(bytes, b"vttc") {
-        if let Some(payl) = find_direct_child(vttc, b"payl") {
+        if let Some(payl) = find_direct_child(vttc, *b"payl") {
             let text = String::from_utf8_lossy(payl);
             let text = text.trim_end_matches('\0');
             if !text.is_empty() {
@@ -342,8 +341,14 @@ mod tests {
     #[test]
     fn a_file_without_text_tracks_yields_nothing() {
         let mp4 = mux_with_subtitles(&[]);
-        assert!(extract_mp4_subtitle_tracks(&mp4).is_empty());
-        assert!(extract_mp4_subtitle_tracks(b"not an mp4 at all").is_empty());
+        assert_eq!(
+            extract_mp4_subtitle_tracks(&mp4),
+            [] as [crate::demux::subtitle::SubtitleTrack; 0]
+        );
+        assert_eq!(
+            extract_mp4_subtitle_tracks(b"not an mp4 at all"),
+            [] as [crate::demux::subtitle::SubtitleTrack; 0]
+        );
     }
 
     #[test]
@@ -393,10 +398,10 @@ mod tests {
 
     /// Build a `wvtt` sample per ISO/IEC 14496-30 §6.4: boxes with a 32-bit
     /// size and a 4-char type, `vttc { payl }` for a cue, `vtte` for none.
-    fn boxed(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    fn boxed(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(8 + body.len());
         out.extend_from_slice(&((8 + body.len()) as u32).to_be_bytes());
-        out.extend_from_slice(kind);
+        out.extend_from_slice(&kind);
         out.extend_from_slice(body);
         out
     }
@@ -404,21 +409,21 @@ mod tests {
     #[test]
     fn wvtt_sample_text_reads_vttc_payloads_and_skips_vtte() {
         let cue1 = boxed(
-            b"vttc",
+            *b"vttc",
             &[
-                boxed(b"iden", b"1"),
-                boxed(b"payl", b"Hello &amp; <i>bye</i>"),
+                boxed(*b"iden", b"1"),
+                boxed(*b"payl", b"Hello &amp; <i>bye</i>"),
             ]
             .concat(),
         );
-        let cue2 = boxed(b"vttc", &boxed(b"payl", b"second"));
+        let cue2 = boxed(*b"vttc", &boxed(*b"payl", b"second"));
         let sample = [cue1, cue2].concat();
         assert_eq!(
             wvtt_sample_text(&sample),
             Some("Hello &amp; <i>bye</i>\nsecond".into())
         );
         assert_eq!(
-            wvtt_sample_text(&boxed(b"vtte", &[])),
+            wvtt_sample_text(&boxed(*b"vtte", &[])),
             None,
             "vtte is a gap"
         );
@@ -431,9 +436,9 @@ mod tests {
         // refuses `-c:s webvtt`), so the track is assembled by hand to the
         // spec's layout: one chunk, three samples — a cue, an empty `vtte`
         // gap, a cue with a tag and an entity — at a 1 kHz timescale.
-        let s1 = boxed(b"vttc", &boxed(b"payl", b"First cue"));
-        let s2 = boxed(b"vtte", &[]);
-        let s3 = boxed(b"vttc", &boxed(b"payl", b"<b>Bold</b> &amp; plain"));
+        let s1 = boxed(*b"vttc", &boxed(*b"payl", b"First cue"));
+        let s2 = boxed(*b"vtte", &[]);
+        let s3 = boxed(*b"vttc", &boxed(*b"payl", b"<b>Bold</b> &amp; plain"));
         let durations = [1_000u32, 2_000, 500];
         let mdat_payload = [s1.clone(), s2.clone(), s3.clone()].concat();
 
@@ -441,11 +446,11 @@ mod tests {
             // wvtt sample entry: 6 reserved + dref index, then a `vttC` config.
             let mut entry = vec![0u8; 6];
             entry.extend_from_slice(&1u16.to_be_bytes());
-            entry.extend_from_slice(&boxed(b"vttC", b"WEBVTT"));
+            entry.extend_from_slice(&boxed(*b"vttC", b"WEBVTT"));
             let mut body = vec![0u8, 0, 0, 0];
             body.extend_from_slice(&1u32.to_be_bytes());
-            body.extend_from_slice(&boxed(b"wvtt", &entry));
-            boxed(b"stsd", &body)
+            body.extend_from_slice(&boxed(*b"wvtt", &entry));
+            boxed(*b"stsd", &body)
         };
         let stts = {
             let mut body = vec![0u8, 0, 0, 0];
@@ -454,7 +459,7 @@ mod tests {
                 body.extend_from_slice(&1u32.to_be_bytes());
                 body.extend_from_slice(&d.to_be_bytes());
             }
-            boxed(b"stts", &body)
+            boxed(*b"stts", &body)
         };
         let stsc = {
             let mut body = vec![0u8, 0, 0, 0];
@@ -462,7 +467,7 @@ mod tests {
             body.extend_from_slice(&1u32.to_be_bytes());
             body.extend_from_slice(&3u32.to_be_bytes());
             body.extend_from_slice(&1u32.to_be_bytes());
-            boxed(b"stsc", &body)
+            boxed(*b"stsc", &body)
         };
         let stsz = {
             let mut body = vec![0u8, 0, 0, 0];
@@ -471,7 +476,7 @@ mod tests {
             for s in [&s1, &s2, &s3] {
                 body.extend_from_slice(&(s.len() as u32).to_be_bytes());
             }
-            boxed(b"stsz", &body)
+            boxed(*b"stsz", &body)
         };
         // The chunk offset is patched once the moov size is known.
         let build = |chunk_offset: u32| -> Vec<u8> {
@@ -479,13 +484,13 @@ mod tests {
             stco_body.extend_from_slice(&1u32.to_be_bytes());
             stco_body.extend_from_slice(&chunk_offset.to_be_bytes());
             let stbl = boxed(
-                b"stbl",
+                *b"stbl",
                 &[
                     stsd.clone(),
                     stts.clone(),
                     stsc.clone(),
                     stsz.clone(),
-                    boxed(b"stco", &stco_body),
+                    boxed(*b"stco", &stco_body),
                 ]
                 .concat(),
             );
@@ -495,17 +500,17 @@ mod tests {
                 b.extend_from_slice(&0u32.to_be_bytes());
                 b.extend_from_slice(&1_000u32.to_be_bytes());
                 b.extend_from_slice(&3_500u32.to_be_bytes());
-                b.extend_from_slice(&(((4u16) << 10) | (5 << 5) | 21).to_be_bytes()); // deu
+                b.extend_from_slice(&(((4u16) << 10) | (5 << 5) | 0x15).to_be_bytes()); // deu
                 b.extend_from_slice(&0u16.to_be_bytes());
-                boxed(b"mdhd", &b)
+                boxed(*b"mdhd", &b)
             };
-            let minf = boxed(b"minf", &stbl);
-            let mdia = boxed(b"mdia", &[mdhd, minf].concat());
-            let tkhd = boxed(b"tkhd", &[0u8; 84]);
-            let trak = boxed(b"trak", &[tkhd, mdia].concat());
-            let moov = boxed(b"moov", &trak);
-            let ftyp = boxed(b"ftyp", b"isom\0\0\0\0isom");
-            let mdat = boxed(b"mdat", &mdat_payload);
+            let minf = boxed(*b"minf", &stbl);
+            let mdia = boxed(*b"mdia", &[mdhd, minf].concat());
+            let tkhd = boxed(*b"tkhd", &[0u8; 84]);
+            let trak = boxed(*b"trak", &[tkhd, mdia].concat());
+            let moov = boxed(*b"moov", &trak);
+            let ftyp = boxed(*b"ftyp", b"isom\0\0\0\0isom");
+            let mdat = boxed(*b"mdat", &mdat_payload);
             [ftyp, moov, mdat].concat()
         };
         let probe = build(0);

@@ -7,6 +7,7 @@
 //! `cargo test -p rivet-codec --lib denoise_quality -- --ignored --nocapture`
 //! prints the full figure table (`print_figures`).
 
+use std::fmt::Write;
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -53,7 +54,7 @@ fn add_noise(clean: &[u8], sigma: f32, seed: u32) -> Vec<u8> {
         .map(|&c| {
             let (u1, u2) = (uni(), uni());
             let g = (-2.0 * u1.ln()).sqrt() * (std::f32::consts::TAU * u2).cos();
-            (c as f32 + sigma * g).round().clamp(0.0, 255.0) as u8
+            (f32::from(c) + sigma * g).round().clamp(0.0, 255.0) as u8
         })
         .collect()
 }
@@ -62,7 +63,7 @@ fn psnr(a: &[u8], b: &[u8]) -> f64 {
     let mse = a
         .iter()
         .zip(b)
-        .map(|(&x, &y)| ((x as f64) - (y as f64)).powi(2))
+        .map(|(&x, &y)| (f64::from(x) - f64::from(y)).powi(2))
         .sum::<f64>()
         / a.len() as f64;
     if mse == 0.0 {
@@ -124,13 +125,14 @@ fn edge_metrics(out: &[u8], w: usize, h: usize) -> (f64, f64) {
     let rows = 2..h - 2;
     let n = rows.len() as f64;
     let profile: Vec<f64> = (0..w)
-        .map(|x| rows.clone().map(|y| out[y * w + x] as f64).sum::<f64>() / n)
+        .map(|x| rows.clone().map(|y| f64::from(out[y * w + x])).sum::<f64>() / n)
         .collect();
     let cross = |t: f64| -> f64 {
         (24..40)
             .find(|&x| profile[x] < t && profile[x + 1] >= t)
-            .map(|x| x as f64 + (t - profile[x]) / (profile[x + 1] - profile[x]))
-            .unwrap_or(f64::NAN)
+            .map_or(f64::NAN, |x| {
+                x as f64 + (t - profile[x]) / (profile[x + 1] - profile[x])
+            })
     };
     let width = cross(lo + 0.9 * (hi - lo)) - cross(lo + 0.1 * (hi - lo));
     let mean = |r: std::ops::Range<usize>| profile[r.clone()].iter().sum::<f64>() / r.len() as f64;
@@ -205,7 +207,7 @@ fn nlmeans_is_deterministic_and_handles_odd_sizes() {
         assert_eq!(a, b, "{w}x{h}");
         assert_eq!(a.len(), w * h);
         if w * h > 1 {
-            let dev = |p: &[u8]| p.iter().map(|&v| (v as f64 - 128.0).abs()).sum::<f64>();
+            let dev = |p: &[u8]| p.iter().map(|&v| (f64::from(v) - 128.0).abs()).sum::<f64>();
             assert!(dev(&a) <= dev(&src), "{w}x{h}: denoising added energy");
         }
     }
@@ -267,7 +269,7 @@ fn hqdn3d_static_scene_converges_and_stops_flickering() {
             let mad = |a: &[u8], b: &[u8]| {
                 a.iter()
                     .zip(b)
-                    .map(|(&x, &y)| (x as f64 - y as f64).abs())
+                    .map(|(&x, &y)| (f64::from(x) - f64::from(y)).abs())
                     .sum::<f64>()
                     / a.len() as f64
             };
@@ -309,7 +311,7 @@ fn hqdn3d_lets_motion_through() {
     let worst = out
         .iter()
         .zip(&want)
-        .map(|(&a, &b)| (a as i32 - b as i32).abs())
+        .map(|(&a, &b)| (i32::from(a) - i32::from(b)).abs())
         .max()
         .unwrap();
     assert!(worst <= 2, "motion ghosted (max error {worst})");
@@ -353,10 +355,12 @@ fn print_figures() {
         let noisy = add_noise(&clean, sigma, sigma as u32);
         let mut line = format!("  noise σ={sigma:>4}: input {:.2}", psnr(&noisy, &clean));
         for s in [1.0f32, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0] {
-            line += &format!(
+            write!(
+                line,
                 " | s={s}: {:.2}",
                 psnr(&nlmeans(&noisy, W, H, s, 7, 15), &clean)
-            );
+            )
+            .unwrap();
         }
         println!("{line}");
     }
@@ -365,10 +369,12 @@ fn print_figures() {
         let noisy = add_noise(&clean, sigma, 11 + sigma as u32);
         let mut line = format!("  noise σ={sigma:>4}: input {:.2}", psnr(&noisy, &clean));
         for ls in [1.0f32, 2.0, 4.0, 8.0, 12.0, 16.0] {
-            line += &format!(
+            write!(
+                line,
                 " | ls={ls}: {:.2}",
                 psnr(&hqdn3d_once(&noisy, W, H, &format!("hqdn3d={ls}")), &clean)
-            );
+            )
+            .unwrap();
         }
         println!("{line}");
     }
@@ -387,10 +393,12 @@ fn print_figures() {
                     &clean,
                 ));
             }
-            line += &format!(
+            write!(
+                line,
                 " | {spec} (in {inp:.1}): {:.2}/{:.2}/{:.2}",
                 ps[0], ps[4], ps[19]
-            );
+            )
+            .unwrap();
         }
         println!("{line}");
     }

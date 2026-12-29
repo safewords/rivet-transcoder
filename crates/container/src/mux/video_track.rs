@@ -8,7 +8,7 @@ use frame::ColorMetadata;
 /// header's clock); `duration_in_mdhd_ts` goes into mdhd (the track's own
 /// clock). For video the two timescales are currently pinned equal at
 /// 90 kHz, but the split is kept so the audio path, which has a distinct
-/// mdhd timescale (= sample_rate), uses the same builder pattern.
+/// mdhd timescale (= `sample_rate`), uses the same builder pattern.
 pub(super) fn build_video_trak(
     width: u32,
     height: u32,
@@ -45,7 +45,7 @@ pub(super) fn build_video_trak(
         color_metadata,
     );
 
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&tkhd);
     if let Some(edts) = edts {
         b.extend(edts);
@@ -55,7 +55,7 @@ pub(super) fn build_video_trak(
 }
 
 fn build_video_tkhd(width: u32, height: u32, duration: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0x03]); // flags: track_enabled | track_in_movie
     b.u32(0); // creation_time
@@ -106,7 +106,7 @@ fn build_video_mdia(
         color_metadata,
     );
 
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&mdhd);
     b.extend(&hdlr);
     b.extend(&minf);
@@ -114,7 +114,7 @@ fn build_video_mdia(
 }
 
 pub(super) fn build_mdhd(timescale: u32, duration: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mdhd");
+    let mut b = BoxBuilder::new(*b"mdhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(0); // creation_time
@@ -127,7 +127,7 @@ pub(super) fn build_mdhd(timescale: u32, duration: u64) -> Vec<u8> {
 }
 
 fn build_video_hdlr() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"hdlr");
+    let mut b = BoxBuilder::new(*b"hdlr");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(0); // pre_defined
@@ -140,16 +140,16 @@ fn build_video_hdlr() -> Vec<u8> {
 }
 
 pub(super) fn build_dinf() -> Vec<u8> {
-    let mut dref = BoxBuilder::new(b"dref");
+    let mut dref = BoxBuilder::new(*b"dref");
     dref.u8(0);
     dref.extend(&[0, 0, 0]);
     dref.u32(1); // entry_count
-    let mut url = BoxBuilder::new(b"url ");
+    let mut url = BoxBuilder::new(*b"url ");
     url.u8(0);
     url.extend(&[0, 0, 0x01]); // self-contained
     dref.extend(&url.finish());
 
-    let mut b = BoxBuilder::new(b"dinf");
+    let mut b = BoxBuilder::new(*b"dinf");
     b.extend(&dref.finish());
     b.finish()
 }
@@ -183,7 +183,7 @@ fn build_minf(
         color_metadata,
     );
 
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     b.extend(&vmhd);
     b.extend(&dinf);
     b.extend(&stbl);
@@ -191,7 +191,7 @@ fn build_minf(
 }
 
 fn build_vmhd() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"vmhd");
+    let mut b = BoxBuilder::new(*b"vmhd");
     b.u8(0);
     b.extend(&[0, 0, 0x01]); // flags (always 1)
     b.u16(0); // graphicsmode
@@ -230,7 +230,7 @@ fn build_stbl(
         None
     };
 
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&stsd);
     b.extend(&stts);
     if let Some(ct) = &ctts {
@@ -255,7 +255,7 @@ fn build_stsd(
     video_sample_entry: &[u8],
     _color_metadata: &ColorMetadata,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stsd");
+    let mut b = BoxBuilder::new(*b"stsd");
     b.u8(0);
     b.extend(&[0, 0, 0]); // flags
     b.u32(1); // entry_count
@@ -264,7 +264,7 @@ fn build_stsd(
 }
 
 fn build_stts(sample_count: u32, frame_duration: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stts");
+    let mut b = BoxBuilder::new(*b"stts");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(1); // entry_count
@@ -294,7 +294,7 @@ pub(super) fn build_ctts(offsets: &[i32]) -> Vec<u8> {
             _ => runs.push((1, o)),
         }
     }
-    let mut b = BoxBuilder::new(b"ctts");
+    let mut b = BoxBuilder::new(*b"ctts");
     b.u8(1); // version 1: signed sample_offset
     b.extend(&[0, 0, 0]);
     b.u32(runs.len() as u32);
@@ -306,7 +306,7 @@ pub(super) fn build_ctts(offsets: &[i32]) -> Vec<u8> {
 }
 
 fn build_stss(keyframes: &[u32]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stss");
+    let mut b = BoxBuilder::new(*b"stss");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(keyframes.len() as u32);
@@ -324,8 +324,8 @@ fn build_stss(keyframes: &[u32]) -> Vec<u8> {
 /// separate sample entry name.
 ///
 /// Children, in order:
-/// 1. `av1C` — AV1CodecConfigurationRecord (REQUIRED).
-/// 2. `colr` — nclx triple + full_range (REQUIRED for Apple, Squad-18).
+/// 1. `av1C` — `AV1CodecConfigurationRecord` (REQUIRED).
+/// 2. `colr` — nclx triple + `full_range` (REQUIRED for Apple, Squad-18).
 /// 3. `mdcv` — Mastering Display Color Volume (HDR only, Squad-20).
 /// 4. `clli` — Content Light Level Info (HDR only, Squad-20).
 ///
@@ -334,7 +334,7 @@ fn build_stss(keyframes: &[u32]) -> Vec<u8> {
 /// `Some(_)`. AV1-ISOBMFF v1.3.0 §2.3.4 + §2.3.5 specify the order
 /// `colr → mdcv → clli` inside the visual sample entry; players that
 /// scan for `mdcv` / `clli` (browsers via Media Capabilities API,
-/// AVFoundation) read the box-tree by 4cc, so order is recommended
+/// `AVFoundation`) read the box-tree by 4cc, so order is recommended
 /// but not load-bearing — we match the spec anyway.
 pub(crate) fn build_av01(
     width: u32,
@@ -345,8 +345,8 @@ pub(crate) fn build_av01(
     let av1c = build_av1c(config_obus);
     let colr = build_colr_nclx(color_metadata);
     let mdcv = color_metadata.mastering_display.as_ref().map(build_mdcv);
-    let clli = color_metadata.content_light_level.as_ref().map(build_clli);
-    let mut b = BoxBuilder::new(b"av01");
+    let clli = color_metadata.content_light_level.map(build_clli);
+    let mut b = BoxBuilder::new(*b"av01");
     // VisualSampleEntry
     for _ in 0..6 {
         b.u8(0);
@@ -413,7 +413,7 @@ fn push_color_boxes(b: &mut BoxBuilder, color_metadata: &ColorMetadata) {
     if let Some(md) = color_metadata.mastering_display.as_ref() {
         b.extend(&build_mdcv(md));
     }
-    if let Some(cll) = color_metadata.content_light_level.as_ref() {
+    if let Some(cll) = color_metadata.content_light_level {
         b.extend(&build_clli(cll));
     }
 }
@@ -445,7 +445,7 @@ pub(crate) fn build_avc1(
     height: u32,
     avcc: &[u8],
     color_metadata: &ColorMetadata,
-    fourcc: &[u8; 4],
+    fourcc: [u8; 4],
 ) -> Vec<u8> {
     let mut b = BoxBuilder::new(fourcc);
     push_visual_sample_entry_header(&mut b, width, height);
@@ -462,7 +462,7 @@ pub(crate) fn build_hvc1(
     height: u32,
     hvcc: &[u8],
     color_metadata: &ColorMetadata,
-    fourcc: &[u8; 4],
+    fourcc: [u8; 4],
 ) -> Vec<u8> {
     let mut b = BoxBuilder::new(fourcc);
     push_visual_sample_entry_header(&mut b, width, height);
@@ -475,7 +475,7 @@ pub(crate) fn build_hvc1(
 /// File Format Binding §2): the `vpcC` configuration record, then `colr`
 /// and the HDR boxes.
 pub(crate) fn build_vpx_entry(
-    fourcc: &[u8; 4],
+    fourcc: [u8; 4],
     width: u32,
     height: u32,
     vpcc: &[u8],
@@ -490,7 +490,7 @@ pub(crate) fn build_vpx_entry(
 
 /// An `mp4v` visual sample entry (ISO/IEC 14496-14 §5.6) for MPEG-4 Part 2
 /// (`object_type` 0x20) or MPEG-2 Video (0x60 to 0x65; 0x61 Main Profile):
-/// an `esds` whose DecoderSpecificInfo is the stream's configuration headers
+/// an `esds` whose `DecoderSpecificInfo` is the stream's configuration headers
 /// (`dsi`), then `colr`.
 pub(crate) fn build_mp4v(
     width: u32,
@@ -499,16 +499,16 @@ pub(crate) fn build_mp4v(
     dsi: &[u8],
     color_metadata: &ColorMetadata,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mp4v");
+    let mut b = BoxBuilder::new(*b"mp4v");
     push_visual_sample_entry_header(&mut b, width, height);
     b.extend(&build_video_esds(object_type, dsi));
     push_color_boxes(&mut b, color_metadata);
     b.finish()
 }
 
-/// `esds` for a visual stream: ES_Descriptor → DecoderConfigDescriptor
-/// (`streamType` 4, visual) → DecoderSpecificInfo `dsi` (omitted when empty),
-/// and the MP4 SLConfigDescriptor (predefined 2).
+/// `esds` for a visual stream: `ES_Descriptor` → `DecoderConfigDescriptor`
+/// (`streamType` 4, visual) → `DecoderSpecificInfo` `dsi` (omitted when empty),
+/// and the MP4 `SLConfigDescriptor` (predefined 2).
 fn build_video_esds(object_type: u8, dsi: &[u8]) -> Vec<u8> {
     use super::audio_track::write_descriptor_length;
     let mut dsi_desc = Vec::new();
@@ -534,21 +534,21 @@ fn build_video_esds(object_type: u8, dsi: &[u8]) -> Vec<u8> {
     let mut es = vec![0x03];
     write_descriptor_length(&mut es, es_payload.len() as u32);
     es.extend_from_slice(&es_payload);
-    let mut b = BoxBuilder::new(b"esds");
+    let mut b = BoxBuilder::new(*b"esds");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.extend(&es);
     b.finish()
 }
 
-/// An Apple ProRes visual sample entry (`apco` / `apcs` / `apcn` / `apch` /
-/// `ap4h` / `ap4x`, the profile's code): QuickTime's video sample
+/// An Apple `ProRes` visual sample entry (`apco` / `apcs` / `apcn` / `apch` /
+/// `ap4h` / `ap4x`, the profile's code): `QuickTime`'s video sample
 /// description, whose fixed header is the ISO one with the vendor and
 /// quality fields zero, a depth of 24 (32 for the 4444 profiles, which may
-/// carry alpha), then `colr` (`nclc`, QuickTime's form: no range flag —
-/// ProRes is video range) and `fiel` (progressive).
+/// carry alpha), then `colr` (`nclc`, `QuickTime`'s form: no range flag —
+/// `ProRes` is video range) and `fiel` (progressive).
 pub(crate) fn build_prores_entry(
-    fourcc: &[u8; 4],
+    fourcc: [u8; 4],
     width: u32,
     height: u32,
     color_metadata: &ColorMetadata,
@@ -573,23 +573,23 @@ pub(crate) fn build_prores_entry(
     for _ in 0..31 {
         b.u8(0);
     } // compressorname
-    let four_four = matches!(fourcc, b"ap4h" | b"ap4x");
+    let four_four = matches!(&fourcc, b"ap4h" | b"ap4x");
     b.u16(if four_four { 0x0020 } else { 0x0018 }); // depth
     b.u16(0xFFFF); // color table id: none
-    let mut colr = BoxBuilder::new(b"colr");
+    let mut colr = BoxBuilder::new(*b"colr");
     colr.extend(b"nclc");
-    colr.u16(color_metadata.colour_primaries as u16);
-    colr.u16(transfer_to_h273(color_metadata.transfer) as u16);
-    colr.u16(color_metadata.matrix_coefficients as u16);
+    colr.u16(u16::from(color_metadata.colour_primaries));
+    colr.u16(u16::from(transfer_to_h273(color_metadata.transfer)));
+    colr.u16(u16::from(color_metadata.matrix_coefficients));
     b.extend(&colr.finish());
-    let mut fiel = BoxBuilder::new(b"fiel");
+    let mut fiel = BoxBuilder::new(*b"fiel");
     fiel.u8(1); // one field: progressive
     fiel.u8(0);
     b.extend(&fiel.finish());
     b.finish()
 }
 
-/// AVCDecoderConfigurationRecord (`avcC`) per ISO 14496-15 §5.3.3.1. Profile /
+/// `AVCDecoderConfigurationRecord` (`avcC`) per ISO 14496-15 §5.3.3.1. Profile /
 /// compatibility / level come verbatim from the first SPS (NAL payload bytes
 /// 1..4). 4-byte NAL length prefixes (`lengthSizeMinusOne = 3`).
 ///
@@ -603,7 +603,7 @@ pub(crate) fn build_prores_entry(
 /// 8-bit 4:2:0 without it. ffmpeg's writer adds the same four bytes under the
 /// same condition — `fd f8 f8 00` for 8-bit High, `fd fa fa 00` for High 10.
 pub(crate) fn build_avcc(sps: &[Vec<u8>], pps: &[Vec<u8>]) -> Vec<u8> {
-    let first = sps.first().map(|s| s.as_slice()).unwrap_or(&[]);
+    let first = sps.first().map_or(&[][..], |s| s.as_slice());
     let (profile, compat, level) = if first.len() >= 4 {
         (first[1], first[2], first[3])
     } else {
@@ -635,7 +635,7 @@ pub(crate) fn build_avcc(sps: &[Vec<u8>], pps: &[Vec<u8>]) -> Vec<u8> {
         body.push(0xF8 | (chroma_m8 & 0x07)); // reserved(5) | bit_depth_chroma_minus8
         body.push(0); // numOfSequenceParameterSetExt
     }
-    let mut b = BoxBuilder::new(b"avcC");
+    let mut b = BoxBuilder::new(*b"avcC");
     b.extend(&body);
     b.finish()
 }
@@ -656,9 +656,9 @@ fn avc_sps_format(sps_nal: &[u8]) -> Option<(u8, u8, u8)> {
     ))
 }
 
-/// HEVCDecoderConfigurationRecord (`hvcC`) per ISO 14496-15 §8.3.3.1.2. The
-/// 12-byte general profile_tier_level is copied from the first SPS (RBSP bytes
-/// 3..15 — after the 2-byte NAL header + the 1-byte vps_id/max_sub/nesting).
+/// `HEVCDecoderConfigurationRecord` (`hvcC`) per ISO 14496-15 §8.3.3.1.2. The
+/// 12-byte general `profile_tier_level` is copied from the first SPS (RBSP bytes
+/// 3..15 — after the 2-byte NAL header + the 1-byte `vps_id` / `max_sub` / `nesting`).
 /// Chroma + bit depth are pinned to 4:2:0 8-bit (our SDR output). VPS/SPS/PPS
 /// arrays follow. 4-byte NAL length prefixes.
 ///
@@ -716,7 +716,7 @@ pub(crate) fn build_hvcc(
             body.extend_from_slice(nal);
         }
     }
-    let mut b = BoxBuilder::new(b"hvcC");
+    let mut b = BoxBuilder::new(*b"hvcC");
     b.extend(&body);
     b.finish()
 }
@@ -748,19 +748,19 @@ pub(crate) fn transfer_to_h273(transfer: frame::TransferFn) -> u8 {
 /// Emit a `colr` box with `colour_type='nclx'` per ISO/IEC 14496-12 §12.1.5
 /// and ICC's nclx subtype definition. Layout:
 ///
-///   size u32 | 'colr' | colour_type[4] | colour_primaries u16
-///   | transfer_characteristics u16 | matrix_coefficients u16
-///   | full_range_flag(1) + reserved(7)
+///   size u32 | 'colr' | `colour_type`[4] | `colour_primaries` u16
+///   | `transfer_characteristics` u16 | `matrix_coefficients` u16
+///   | `full_range_flag(1)` + reserved(7)
 ///
-/// `nclx` is the right colour_type for video distribution (vs `nclc`
+/// `nclx` is the right `colour_type` for video distribution (vs `nclc`
 /// which is QuickTime-flavored or `rICC`/`prof` for embedded ICC
 /// profiles). Apple's player and ffmpeg both honour it.
 pub(super) fn build_colr_nclx(color_metadata: &ColorMetadata) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"colr");
+    let mut b = BoxBuilder::new(*b"colr");
     b.extend(b"nclx");
-    b.u16(color_metadata.colour_primaries as u16);
-    b.u16(transfer_to_h273(color_metadata.transfer) as u16);
-    b.u16(color_metadata.matrix_coefficients as u16);
+    b.u16(u16::from(color_metadata.colour_primaries));
+    b.u16(u16::from(transfer_to_h273(color_metadata.transfer)));
+    b.u16(u16::from(color_metadata.matrix_coefficients));
     // full_range_flag is the high bit of a single packed byte; the low 7
     // bits are reserved-zero per ISO 23001-8.
     let full_range_byte: u8 = if color_metadata.full_range {
@@ -776,16 +776,16 @@ pub(super) fn build_colr_nclx(color_metadata: &ColorMetadata) -> Vec<u8> {
 /// 23001-17 §7.3 / AV1-ISOBMFF v1.3.0 §2.3.4. Carries SMPTE ST 2086
 /// metadata. Layout:
 ///
-///   size u32 (=32) | 'mdcv' | display_primaries_G_x u16 | _G_y u16
-///   | _B_x u16 | _B_y u16 | _R_x u16 | _R_y u16
-///   | white_point_x u16 | white_point_y u16
-///   | max_display_mastering_luminance u32
-///   | min_display_mastering_luminance u32
+///   size u32 (=32) | 'mdcv' | `display_primaries_G_x` u16 | `_G_y` u16
+///   | `_B_x` u16 | `_B_y` u16 | `_R_x` u16 | `_R_y` u16
+///   | `white_point_x` u16 | `white_point_y` u16
+///   | `max_display_mastering_luminance` u32
+///   | `min_display_mastering_luminance` u32
 ///
 /// Total payload = 8×2 + 2×4 = 24 bytes; with 8-byte header → 32 bytes.
 ///
 /// Box type is `'mdcv'` per AV1-ISOBMFF / 14496-12 v6, NOT the older
-/// `'SmDm'` from QuickTime-flavored MOV. Browsers + AVFoundation read
+/// `'SmDm'` from QuickTime-flavored MOV. Browsers + `AVFoundation` read
 /// `'mdcv'`. The byte order is the standard u16/u32 BE everything else
 /// in the file uses.
 ///
@@ -798,14 +798,14 @@ pub(super) fn build_colr_nclx(color_metadata: &ColorMetadata) -> Vec<u8> {
 /// reads G, B, R).
 ///   - Chromaticities are u16 in increments of 0.00002 (so a value of
 ///     35400 ↔ x=0.708, the BT.2020 red primary).
-///   - Luminances are u32 in increments of 0.0001 cd/m² (so 10_000_000
+///   - Luminances are u32 in increments of 0.0001 cd/m² (so `10_000_000`
 ///     ↔ 1000 nits, the canonical HDR10 max).
 ///
 /// We do not normalize/clamp here — the input struct carries spec-domain
 /// integers already (Squad-21's probe is responsible for that conversion
 /// from float chromaticities / nits).
 pub(super) fn build_mdcv(md: &frame::MasteringDisplay) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mdcv");
+    let mut b = BoxBuilder::new(*b"mdcv");
     b.u16(md.primaries_g_x);
     b.u16(md.primaries_g_y);
     b.u16(md.primaries_b_x);
@@ -823,25 +823,25 @@ pub(super) fn build_mdcv(md: &frame::MasteringDisplay) -> Vec<u8> {
 /// 14496-12 §12.1.6 / AV1-ISOBMFF v1.3.0 §2.3.5. Carries CTA-861.3
 /// metadata. Layout:
 ///
-///   size u32 (=12) | 'clli' | max_content_light_level u16
-///   | max_pic_average_light_level u16
+///   size u32 (=12) | 'clli' | `max_content_light_level` u16
+///   | `max_pic_average_light_level` u16
 ///
 /// Total payload = 4 bytes; with 8-byte header → 12 bytes.
 ///
 /// Box type is `'clli'`, NOT `'CoLL'` (the older MOV variant). Both
-/// fields are integer cd/m² (nits); MaxCLL is the peak pixel anywhere
-/// in the stream, MaxFALL is the peak frame-average. The HDR10
-/// reference values are typically MaxCLL ≈ 1000 nits / MaxFALL ≈
+/// fields are integer cd/m² (nits); `MaxCLL` is the peak pixel anywhere
+/// in the stream, `MaxFALL` is the peak frame-average. The HDR10
+/// reference values are typically `MaxCLL` ≈ 1000 nits / `MaxFALL` ≈
 /// 400 nits, but we write whatever the source declared verbatim.
-pub(super) fn build_clli(cll: &frame::ContentLightLevel) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"clli");
+pub(super) fn build_clli(cll: frame::ContentLightLevel) -> Vec<u8> {
+    let mut b = BoxBuilder::new(*b"clli");
     b.u16(cll.max_cll);
     b.u16(cll.max_fall);
     b.finish()
 }
 
 fn build_av1c(config_obus: &[u8]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"av1C");
+    let mut b = BoxBuilder::new(*b"av1C");
     // marker=1, version=1 -> 0x81
     b.u8(0x81);
     // seq_profile=0, seq_level_idx_0=0 (default; parse from OBU if present)
@@ -858,9 +858,9 @@ fn build_av1c(config_obus: &[u8]) -> Vec<u8> {
     ) = parse_seq_header_params(config_obus);
     b.u8(((seq_profile & 0x7) << 5) | (seq_level_idx_0 & 0x1F));
     let byte3 = ((seq_tier_0 & 0x1) << 7)
-        | ((high_bitdepth as u8 & 0x1) << 6)
-        | ((twelve_bit as u8 & 0x1) << 5)
-        | ((monochrome as u8 & 0x1) << 4)
+        | ((u8::from(high_bitdepth) & 0x1) << 6)
+        | ((u8::from(twelve_bit) & 0x1) << 5)
+        | ((u8::from(monochrome) & 0x1) << 4)
         | ((chroma_sub_x & 0x1) << 3)
         | ((chroma_sub_y & 0x1) << 2)
         | (chroma_sample_position & 0x3);

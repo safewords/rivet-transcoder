@@ -5,13 +5,13 @@
 //! "unsupported container: unknown" by the container sniffer, which looked
 //! for the sync byte on the 188-byte grid only, although the transport
 //! stream reader behind it strips the header. And its LPCM audio
-//! (stream_type 0x80) was named and refused.
+//! (`stream_type` 0x80) was named and refused.
 //!
 //! Every source is made here: the pictures and the audio by this
 //! workspace's own encoders, the transport stream by the test kit's own
 //! writer (`synth::ts_av`), and the BDAV framing by [`bdav`], written from
-//! the format's description (a 2-bit copy_permission_indicator and a 30-bit
-//! arrival_time_stamp, in 27 MHz ticks, before each packet).
+//! the format's description (a 2-bit `copy_permission_indicator` and a 30-bit
+//! `arrival_time_stamp`, in 27 MHz ticks, before each packet).
 
 use std::sync::Arc;
 
@@ -25,8 +25,8 @@ use crate::synth;
 use crate::{JobOutput, RungArtifact};
 
 /// A 188-byte transport stream rewrapped as BDAV source packets: before
-/// each packet a `TP_extra_header`, copy_permission_indicator 0 and an
-/// arrival_time_stamp that advances by `ats_step` 27 MHz ticks a packet
+/// each packet a `TP_extra_header`, `copy_permission_indicator` 0 and an
+/// `arrival_time_stamp` that advances by `ats_step` 27 MHz ticks a packet
 /// (0 leaves every header zero, as some tools write them).
 fn bdav(ts: &[u8], ats_step: u32) -> Vec<u8> {
     assert_eq!(ts.len() % 188, 0);
@@ -176,7 +176,7 @@ fn a_bdav_stream_reads_as_its_transport_stream() {
             rate: 48_000,
             units,
         };
-        let ts = synth::ts_av(video, video_type, 25, Some(audio));
+        let ts = synth::ts_av(video, video_type, 25, Some(&audio));
         let plain = container::demux::demux(&ts).unwrap();
         let plain_audio = plain.audio.as_ref().unwrap();
         assert_eq!(plain_audio.codec, codec, "stream_type {stream_type:#04x}");
@@ -221,7 +221,7 @@ fn an_m2ts_transcodes() {
         rate: 48_000,
         units: &ac3,
     };
-    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(audio)), 1_000);
+    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(&audio)), 1_000);
     let out = run(&m2ts, "codec=mpeg4").unwrap();
     assert_eq!(out.audio_handling, "ac3 passthrough");
     assert_eq!(out.rungs[0].frames, 25);
@@ -247,7 +247,7 @@ fn blu_ray_lpcm_is_read_sample_for_sample_in_wave_order() {
             rate: 48_000,
             units: &units,
         };
-        let m2ts = bdav(&synth::ts_av(&video, 0x1B, 25, Some(audio)), 1_000);
+        let m2ts = bdav(&synth::ts_av(&video, 0x1B, 25, Some(&audio)), 1_000);
         let probed = crate::probe::probe_bytes(&m2ts).unwrap();
         let a = probed.audio.as_ref().unwrap();
         let codec = if bits == 16 { "pcm_s16le" } else { "pcm_s24le" };
@@ -264,7 +264,7 @@ fn blu_ray_lpcm_is_read_sample_for_sample_in_wave_order() {
     }
 }
 
-/// Dolby TrueHD (stream_type 0x83), which rivet has no reader for, is
+/// Dolby `TrueHD` (`stream_type` 0x83), which rivet has no reader for, is
 /// refused by name, never dropped for a video-only output.
 #[test]
 fn truehd_in_an_m2ts_is_refused_by_name() {
@@ -275,7 +275,7 @@ fn truehd_in_an_m2ts_is_refused_by_name() {
         rate: 48_000,
         units: &units,
     };
-    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(audio)), 1_000);
+    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(&audio)), 1_000);
     let d = container::demux::demux(&m2ts).unwrap();
     assert_eq!(d.audio.as_ref().map(|a| a.codec.as_str()), Some("truehd"));
     let e = format!("{:#}", run(&m2ts, "codec=mpeg4").unwrap_err());
@@ -294,7 +294,7 @@ fn the_audio_reader_reads_lpcm_from_an_m2ts() {
         rate: 48_000,
         units: &units,
     };
-    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(audio)), 1_000);
+    let m2ts = bdav(&synth::ts_av(&pictures(25), 0x1B, 25, Some(&audio)), 1_000);
     let track = container::streaming::demux_audio(Bytes::from(m2ts))
         .unwrap()
         .unwrap()

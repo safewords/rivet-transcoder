@@ -1,5 +1,7 @@
 //! Content digests: SHA-256, SHA-1 and MD5.
 
+use std::fmt::Write as _;
+
 use anyhow::{Result, bail};
 use sha1::Digest as _;
 
@@ -18,6 +20,7 @@ impl DigestAlgorithm {
         DigestAlgorithm::Md5,
     ];
 
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             DigestAlgorithm::Sha256 => "sha256",
@@ -27,6 +30,7 @@ impl DigestAlgorithm {
     }
 
     /// The digest of `data`.
+    #[must_use]
     pub fn digest(self, data: &[u8]) -> Vec<u8> {
         match self {
             DigestAlgorithm::Sha256 => sha2::Sha256::digest(data).to_vec(),
@@ -36,6 +40,7 @@ impl DigestAlgorithm {
     }
 
     /// The digest of `data` as lowercase hex.
+    #[must_use]
     pub fn hex(self, data: &[u8]) -> String {
         to_hex(&self.digest(data))
     }
@@ -62,5 +67,9 @@ impl std::str::FromStr for DigestAlgorithm {
 }
 
 pub(crate) fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    let mut hex = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(hex, "{b:02x}");
+    }
+    hex
 }

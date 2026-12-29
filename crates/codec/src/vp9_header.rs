@@ -31,6 +31,10 @@ pub enum FrameHeader {
 }
 
 /// The fields of a coded frame's header [`peek`] reads.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "the flags the frame header has"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CodedFrame {
     /// `Profile` (0..=3).
@@ -109,7 +113,12 @@ fn color_config(b: &mut Bits, profile: u8) -> Option<ColorConfig> {
     };
     let color_space = b.f(3)?;
     let rgb = color_space == CS_RGB;
-    let subsampling = if !rgb {
+    let subsampling = if rgb {
+        if profile == 1 || profile == 3 {
+            b.f(1)?; // reserved_zero
+        }
+        (0, 0)
+    } else {
         b.f(1)?; // color_range
         if profile == 1 || profile == 3 {
             let ss_x = b.f(1)? as u8;
@@ -119,11 +128,6 @@ fn color_config(b: &mut Bits, profile: u8) -> Option<ColorConfig> {
         } else {
             (1, 1)
         }
-    } else {
-        if profile == 1 || profile == 3 {
-            b.f(1)?; // reserved_zero
-        }
-        (0, 0)
     };
     Some(ColorConfig {
         bit_depth,
@@ -142,6 +146,7 @@ fn frame_size(b: &mut Bits) -> Option<FrameSize> {
 /// Read the start of one frame's uncompressed header. `None` when the bytes
 /// are not a VP9 frame header (wrong `frame_marker`, a key or intra-only
 /// frame without the sync code, too short).
+#[must_use]
 pub fn peek(frame: &[u8]) -> Option<FrameHeader> {
     let mut b = Bits {
         data: frame,
@@ -269,6 +274,7 @@ fn render_size(b: &mut Bits) -> Option<()> {
 /// Whether a packet — one frame or a superframe — opens with a key frame:
 /// the sync sample test. A superframe whose first frame is a key frame is a
 /// random-access point (§B.3: the frames of a superframe decode in order).
+#[must_use]
 pub fn packet_is_keyframe(packet: &[u8]) -> bool {
     let frames = vp9::superframe::split(packet);
     matches!(
@@ -279,6 +285,7 @@ pub fn packet_is_keyframe(packet: &[u8]) -> bool {
 
 /// Whether a packet shows a picture: some frame in it has `show_frame = 1`
 /// or is a `show_existing_frame`.
+#[must_use]
 pub fn packet_shows(packet: &[u8]) -> bool {
     vp9::superframe::split(packet)
         .iter()
@@ -318,6 +325,7 @@ impl RefSizes {
     }
 
     /// The size in reference slot `slot`, if one has been filled.
+    #[must_use]
     pub fn slot(&self, slot: u8) -> Option<(u32, u32)> {
         self.slots.get(usize::from(slot)).copied().flatten()
     }

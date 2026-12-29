@@ -43,6 +43,11 @@
 //! learned from the runtime, not assumed: [`probe_decode_caps`] tries
 //! `CreateComponent` for each decoder id once, and `rivet capabilities` /
 //! the dispatch report exactly that.
+
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the AMF headers' names, some only for one platform"
+)]
 #![cfg(feature = "amd")]
 
 use std::collections::{BTreeMap, VecDeque};
@@ -104,6 +109,7 @@ fn canonical(codec_lower: &str) -> Option<&'static str> {
 
 /// Whether AMF has a decoder component for this codec at all (the build's
 /// view). Whether *this host's* GPU has it is [`probe_decode_caps`].
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     amf_decoder_id(codec_lower).is_some()
 }
@@ -158,6 +164,7 @@ fn probe(dev: &crate::gpu::GpuDevice) -> Vec<&'static str> {
 
 /// The codecs some AMD GPU on this host decodes through AMF (probed), in
 /// `rivet capabilities` order.
+#[must_use]
 pub fn probe_decode_caps() -> Vec<&'static str> {
     let cards: Vec<_> = crate::gpu::detect_gpus()
         .iter()
@@ -172,11 +179,13 @@ pub fn probe_decode_caps() -> Vec<&'static str> {
 }
 
 /// Whether some AMD GPU on this host decodes `codec_lower` through AMF.
+#[must_use]
 pub fn host_supports(codec_lower: &str) -> bool {
     canonical(codec_lower).is_some_and(|c| probe_decode_caps().contains(&c))
 }
 
 /// Whether the `vendor_index`-th AMD GPU does.
+#[must_use]
 pub fn card_supports(codec_lower: &str, vendor_index: u32) -> bool {
     canonical(codec_lower).is_some_and(|c| card_caps(vendor_index).contains(&c))
 }
@@ -220,6 +229,11 @@ unsafe impl Send for AmfDecoder {}
 impl AmfDecoder {
     /// Build a decoder for `info` on the `vendor_index`-th AMD adapter
     /// (`GpuDevice::vendor_index`).
+    ///
+    /// # Errors
+    ///
+    /// When AMF has no decoder for the codec, the runtime cannot be opened, or
+    /// the card refuses the stream.
     pub fn new(info: StreamInfo, vendor_index: u32) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         let decoder_id = amf_decoder_id(&codec)
@@ -250,7 +264,7 @@ impl AmfDecoder {
             };
             let w = info.width.max(16) as i32;
             let h = info.height.max(16) as i32;
-            let decoder_vt = &*(*(decoder as *mut AmfComponentObj)).vtbl;
+            let decoder_vt = &*(*decoder.cast::<AmfComponentObj>()).vtbl;
             let rc = (decoder_vt.init)(decoder, surface_fmt, w, h);
             if rc != AMF_OK {
                 release_component(decoder);
@@ -297,10 +311,10 @@ impl AmfDecoder {
     /// on that would spin a core, so it ends the pass.
     unsafe fn drain_outputs(&mut self) -> Result<DrainEnd> {
         unsafe {
-            let decoder_vt = &*(*(self.decoder as *mut AmfComponentObj)).vtbl;
+            let decoder_vt = &*(*self.decoder.cast::<AmfComponentObj>()).vtbl;
             loop {
                 let mut data: *mut c_void = ptr::null_mut();
-                let rc = (decoder_vt.query_output)(self.decoder, &mut data);
+                let rc = (decoder_vt.query_output)(self.decoder, &raw mut data);
                 match rc {
                     AMF_OK | AMF_REPEAT => {
                         if data.is_null() {
@@ -325,9 +339,9 @@ impl AmfDecoder {
     /// `AMFData` → `AMFSurface` → host memory → a planar `VideoFrame`.
     unsafe fn surface_to_frame(&mut self, data: *mut c_void) -> Result<VideoFrame> {
         unsafe {
-            let data_vt = &*(*(data as *mut AmfObj)).vtbl;
+            let data_vt = &*(*data.cast::<AmfObj>()).vtbl;
             let mut surf: *mut c_void = ptr::null_mut();
-            let rc = (data_vt.query_interface)(data, &AMF_IID_SURFACE, &mut surf);
+            let rc = (data_vt.query_interface)(data, &AMF_IID_SURFACE, &raw mut surf);
             if rc != AMF_OK || surf.is_null() {
                 bail!(
                     "AMFData::QueryInterface(AMFSurface) failed: {rc} ({})",
@@ -342,7 +356,7 @@ impl AmfDecoder {
 
     unsafe fn read_surface(&mut self, surf: *mut c_void) -> Result<VideoFrame> {
         unsafe {
-            let surf_vt = &*(*(surf as *mut AmfSurfaceObj)).vtbl;
+            let surf_vt = &*(*surf.cast::<AmfSurfaceObj>()).vtbl;
             // The decoder's output lives in GPU memory (DX11 / Vulkan);
             // Convert copies it into host memory ("optimal interop if
             // possible. Copy through host memory if needed", core/Data.h:152).
@@ -367,7 +381,7 @@ impl AmfDecoder {
                 if p.is_null() {
                     bail!("AMF output surface has no plane {which}");
                 }
-                let pvt = &*(*(p as *mut AmfPlaneObj)).vtbl;
+                let pvt = &*(*p.cast::<AmfPlaneObj>()).vtbl;
                 let native = (pvt.get_native)(p) as *const u8;
                 if native.is_null() {
                     bail!("AMF output plane {which} is not host-mapped after Convert(HOST)");
@@ -439,8 +453,8 @@ impl Decoder for AmfDecoder {
         }
         unsafe {
             let buf = self.runtime.alloc_host_buffer(sample.len())?;
-            let buf_vt = &*(*(buf as *mut AmfBufferObj)).vtbl;
-            let dst = (buf_vt.get_native)(buf) as *mut u8;
+            let buf_vt = &*(*buf.cast::<AmfBufferObj>()).vtbl;
+            let dst = (buf_vt.get_native)(buf).cast::<u8>();
             if dst.is_null() {
                 release(buf);
                 bail!("AMFBuffer::GetNative returned null for a host buffer");
@@ -451,7 +465,7 @@ impl Decoder for AmfDecoder {
             (buf_vt.data.set_pts)(buf, (self.submitted * self.pts_timescale) as i64);
             (buf_vt.data.set_duration)(buf, self.pts_timescale as i64);
 
-            let decoder_vt = &*(*(self.decoder as *mut AmfComponentObj)).vtbl;
+            let decoder_vt = &*(*self.decoder.cast::<AmfComponentObj>()).vtbl;
             // The AMF decode guide, §2.3 "Submitting Input and Retrieving
             // Output":
             //
@@ -521,7 +535,7 @@ impl Decoder for AmfDecoder {
 
     fn finish(&mut self) -> Result<()> {
         unsafe {
-            let decoder_vt = &*(*(self.decoder as *mut AmfComponentObj)).vtbl;
+            let decoder_vt = &*(*self.decoder.cast::<AmfComponentObj>()).vtbl;
             let rc = (decoder_vt.drain)(self.decoder);
             if rc != AMF_OK && rc != AMF_REPEAT {
                 bail!("AMF Drain (decode) failed: {rc} ({})", result_name(rc));
@@ -536,8 +550,7 @@ impl Decoder for AmfDecoder {
                     DrainEnd::Repeat | DrainEnd::NeedMoreInput => {
                         if std::time::Instant::now() >= deadline {
                             bail!(
-                                "AMF decoder never reached AMF_EOF within {:?} of Drain",
-                                FLUSH_TIMEOUT
+                                "AMF decoder never reached AMF_EOF within {FLUSH_TIMEOUT:?} of Drain"
                             );
                         }
                         std::thread::sleep(std::time::Duration::from_millis(1));

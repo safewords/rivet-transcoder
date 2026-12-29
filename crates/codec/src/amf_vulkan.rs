@@ -217,14 +217,17 @@ impl VulkanDevice {
                 kind: INSTANCE_CREATE_INFO,
                 next: null(),
                 flags: 0,
-                application: &application,
+                application: &raw const application,
                 layers: 0,
                 layer_names: null(),
                 extensions: 0,
                 extension_names: null(),
             };
             let mut instance = null_mut();
-            check(create(&info, null(), &mut instance), "vkCreateInstance")?;
+            check(
+                create(&raw const info, null(), &raw mut instance),
+                "vkCreateInstance",
+            )?;
             // From here on dropping `made` undoes what was done.
             let destroy_instance = get(instance, c"vkDestroyInstance".as_ptr());
             if destroy_instance.is_null() {
@@ -262,10 +265,10 @@ impl VulkanDevice {
                 fn(Handle, *const c_char, *mut u32, *mut Extension) -> VkResult
             );
             let mut n = 0;
-            check(cards(instance, &mut n, null_mut()), "listing the cards")?;
+            check(cards(instance, &raw mut n, null_mut()), "listing the cards")?;
             let mut all = vec![null_mut(); n as usize];
             check(
-                cards(instance, &mut n, all.as_mut_ptr()),
+                cards(instance, &raw mut n, all.as_mut_ptr()),
                 "listing the cards",
             )?;
             all.truncate(n as usize);
@@ -275,7 +278,7 @@ impl VulkanDevice {
             for card in all {
                 let mut n = 0;
                 check(
-                    extensions(card, null(), &mut n, null_mut()),
+                    extensions(card, null(), &raw mut n, null_mut()),
                     "listing extensions",
                 )?;
                 let empty = Extension {
@@ -284,7 +287,7 @@ impl VulkanDevice {
                 };
                 let mut has = vec![empty; n as usize];
                 check(
-                    extensions(card, null(), &mut n, has.as_mut_ptr()),
+                    extensions(card, null(), &raw mut n, has.as_mut_ptr()),
                     "listing extensions",
                 )?;
                 let has: Vec<CString> = has[..n as usize]
@@ -307,7 +310,7 @@ impl VulkanDevice {
                     next: (&raw mut at).cast(),
                     properties: [0; 103],
                 };
-                properties(card, &mut of);
+                properties(card, &raw mut of);
                 // `apiVersion`, `driverVersion`, `vendorID`.
                 let vendor = (&raw const of.properties).cast::<u32>().add(2).read();
                 let here = format!(
@@ -331,9 +334,9 @@ impl VulkanDevice {
                 fn(Handle, *mut u32, *mut QueueFamily)
             );
             let mut n = 0;
-            families(card, &mut n, null_mut());
+            families(card, &raw mut n, null_mut());
             let mut all = vec![QueueFamily::default(); n as usize];
-            families(card, &mut n, all.as_mut_ptr());
+            families(card, &raw mut n, all.as_mut_ptr());
             // One queue of each family that draws, computes or codes video.
             let priority = 1.0f32;
             let queues: Vec<QueueInfo> = (0u32..)
@@ -345,7 +348,7 @@ impl VulkanDevice {
                     flags: 0,
                     family,
                     count: 1,
-                    priorities: &priority,
+                    priorities: &raw const priority,
                 })
                 .collect();
 
@@ -400,7 +403,7 @@ impl VulkanDevice {
                 fn(Handle, *const DeviceInfo, *const c_void, *mut Handle) -> VkResult
             );
             check(
-                create(card, &info, null(), &mut made.raw.device),
+                create(card, &raw const info, null(), &raw mut made.raw.device),
                 "vkCreateDevice",
             )?;
             made.destroy_device = Some(destroy);

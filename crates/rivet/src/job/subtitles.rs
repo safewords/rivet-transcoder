@@ -47,7 +47,7 @@ pub(super) fn append_clip_subtitles(
     clip: &[SubtitleTrack],
     offset_seconds: f64,
 ) {
-    let offset_ticks = (offset_seconds.max(0.0) * REBASE_TIMESCALE as f64).round() as u64;
+    let offset_ticks = (offset_seconds.max(0.0) * f64::from(REBASE_TIMESCALE)).round() as u64;
     for (i, t) in clip.iter().enumerate() {
         let ordinal = clip[..i]
             .iter()

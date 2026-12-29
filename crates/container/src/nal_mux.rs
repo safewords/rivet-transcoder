@@ -39,6 +39,10 @@ fn nal_type(nal: &[u8], codec: NalMuxCodec) -> u8 {
 }
 
 /// Classify a NAL unit (payload only, no start code) for the given codec.
+#[allow(
+    clippy::match_same_arms,
+    reason = "one arm per codec and NAL unit type"
+)]
 fn classify(nal: &[u8], codec: NalMuxCodec) -> NalClass {
     match (codec, nal_type(nal, codec)) {
         (NalMuxCodec::H264, 7) => NalClass::Sps,
@@ -102,7 +106,7 @@ pub struct AuSample {
 /// # Why this reads the bitstream instead of the container
 ///
 /// Containers carry their own answer — mp4 `stss`, fragmented mp4 `trun` sample
-/// flags, Matroska's SimpleBlock keyframe bit — and those are the obvious
+/// flags, Matroska's `SimpleBlock` keyframe bit — and those are the obvious
 /// source. They are also, in the wild, sometimes wrong: a remux that rebuilds
 /// the sample table can mark every sample sync, and files produced by segmenters
 /// routinely disagree with their own slice headers.
@@ -111,6 +115,7 @@ pub struct AuSample {
 /// warning, it is a chunk whose first frame references a picture the decoder
 /// never saw — silently corrupt output that no size or duration check notices.
 /// The slice header cannot disagree with itself, so it is what this asks.
+#[must_use]
 pub fn sample_is_keyframe(annexb: &[u8], codec: NalMuxCodec) -> bool {
     split_annexb_nals(annexb)
         .iter()
@@ -133,6 +138,7 @@ pub fn sample_is_keyframe(annexb: &[u8], codec: NalMuxCodec) -> bool {
 ///
 /// So a decode range that does not begin at sample 0 has to be given the
 /// parameter sets that were in force where it starts.
+#[must_use]
 pub fn extract_parameter_sets(annexb: &[u8], codec: NalMuxCodec) -> Vec<u8> {
     let mut out = Vec::new();
     for nal in split_annexb_nals(annexb) {
@@ -150,6 +156,7 @@ pub fn extract_parameter_sets(annexb: &[u8], codec: NalMuxCodec) -> Vec<u8> {
 
 /// Split an Annex-B buffer into its NAL units (payloads, start codes removed).
 /// Handles both 3-byte (`00 00 01`) and 4-byte (`00 00 00 01`) start codes.
+#[must_use]
 pub fn split_annexb_nals(data: &[u8]) -> Vec<&[u8]> {
     let mut nals = Vec::new();
     let n = data.len();
@@ -162,14 +169,11 @@ pub fn split_annexb_nals(data: &[u8]) -> Vec<&[u8]> {
         // `find_start_code` reports a 4-byte start code at its first `00`, so the
         // NAL ends exactly at the next start code — legitimate trailing zero
         // bytes in the slice RBSP (cabac_zero_words, rbsp trailing) are kept.
-        let (next_pos, next_len) = match find_start_code(data, cursor) {
-            Some(x) => x,
-            None => {
-                if n > cursor {
-                    nals.push(&data[cursor..n]); // last NAL runs to the end
-                }
-                break;
+        let Some((next_pos, next_len)) = find_start_code(data, cursor) else {
+            if n > cursor {
+                nals.push(&data[cursor..n]); // last NAL runs to the end
             }
+            break;
         };
         if next_pos > cursor {
             nals.push(&data[cursor..next_pos]);
@@ -241,6 +245,7 @@ pub struct NalSampleWriter {
 }
 
 impl NalSampleWriter {
+    #[must_use]
     pub fn new(codec: NalMuxCodec) -> Self {
         Self {
             codec,
@@ -255,6 +260,7 @@ impl NalSampleWriter {
 
     /// Inline-parameter-set mode (for the multi-GPU stitch). Keeps SPS/PPS/VPS
     /// inline in each access unit AND records the first set for the config box.
+    #[must_use]
     pub fn new_inline(codec: NalMuxCodec) -> Self {
         Self {
             codec,
@@ -272,6 +278,10 @@ impl NalSampleWriter {
     /// **length-prefixed** mdat sample *per access unit*. Access units are
     /// delimited by the AUD NAL (a packet with no AUD is treated as one unit).
     /// SPS/PPS/VPS are captured (for the config box) and stripped from samples.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "`units` starts with one unit and only grows"
+    )]
     pub fn push_packet(&mut self, annexb: &[u8]) -> Vec<AuSample> {
         // Group NALs into access units. A new unit begins at an AUD, or — when
         // the encoder emits no AUD (QSV H.265) — at the first VCL slice of a new
@@ -363,17 +373,20 @@ impl NalSampleWriter {
     /// Whether the samples carry parameter sets in band — inline mode, or an
     /// out-of-band stream that changed a set under its id. The sample entry
     /// is `avc3`/`hev1` when it does, `avc1`/`hvc1` when it does not.
+    #[must_use]
     pub fn in_band(&self) -> bool {
         self.inline_param_sets || self.changed
     }
 
     /// Whether the stream has re-sent a parameter set under its id with
     /// different contents — the config box cannot describe it alone.
+    #[must_use]
     pub fn param_sets_changed(&self) -> bool {
         self.changed
     }
 
     /// Whether the parameter sets needed for the config box have been seen.
+    #[must_use]
     pub fn has_param_sets(&self) -> bool {
         let vps_ok = matches!(self.codec, NalMuxCodec::H264) || !self.vps.is_empty();
         vps_ok && !self.sps.is_empty() && !self.pps.is_empty()
@@ -936,7 +949,7 @@ mod tests {
         w.push_packet(&au(&[&H264_SPS, &h264_pps(0, 0), &H264_IDR]));
         assert!(!w.param_sets_changed());
         w.push_packet(&au(&[&h264_pps(0, 4), &H264_P]));
-        assert!(w.conflicts.is_empty());
+        assert_eq!(w.conflicts, [] as [(crate::nal_mux::NalClass, u32); 0]);
         assert!(w.param_sets_changed());
         assert_eq!(w.pps, vec![h264_pps(0, 0)]);
     }
@@ -1035,7 +1048,7 @@ mod tests {
             assert_eq!(w.vps, vec![vps(0), vps(1)]);
             assert_eq!(w.sps, vec![sps0, sps1], "{sub_layers} sub-layers");
             assert_eq!(w.pps, vec![pps(0), pps(1)]);
-            assert!(w.conflicts.is_empty());
+            assert_eq!(w.conflicts, [] as [(crate::nal_mux::NalClass, u32); 0]);
             assert_eq!(
                 s[0].data,
                 length_prefixed(&[&idr]),

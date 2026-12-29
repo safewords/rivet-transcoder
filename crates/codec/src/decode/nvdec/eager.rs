@@ -55,7 +55,7 @@ impl NvdecDecoder {
     /// inside `CallbackState.collector`, and `decode_next` pops one
     /// frame per call. Peak heap is bounded by (one bitstream sample) +
     /// (CUVID's internal DPB which is GPU-side, not RSS) +
-    /// (reorder-window-bounded VecDeque, ≤ B-pyramid depth ≈ 16
+    /// (reorder-window-bounded `VecDeque`, ≤ B-pyramid depth ≈ 16
     /// frames). The eager `NvdecDecoder::new_with_pts` constructor +
     /// the lazy-flush `NvdecPushDecoder` wrapper are retained as
     /// library code (smoke tests + future bench reference) but the
@@ -99,7 +99,17 @@ impl NvdecDecoder {
     /// accumulated sample run. External callers should construct the
     /// push wrapper via `NvdecDecoder::new(info, gpu_index)` and feed
     /// samples through the `Decoder` trait.
+    ///
+    /// # Errors
+    ///
+    /// When the NVIDIA libraries cannot be loaded, the card has no such
+    /// decoder, or the samples do not decode.
+    ///
+    /// # Panics
+    ///
+    /// When a parser callback panicked while it held the frames.
     #[allow(clippy::new_ret_no_self)]
+    #[allow(clippy::needless_pass_by_value, reason = "a public signature")]
     pub fn new_with_pts(
         samples_with_pts: Vec<(Vec<u8>, u64)>,
         info: StreamInfo,
@@ -130,7 +140,7 @@ impl NvdecDecoder {
 
             let cu_device_get: libloading::Symbol<FnCuDeviceGet> = cuda_lib.get(b"cuDeviceGet")?;
             let mut device: CUdevice = 0;
-            if cu_device_get(&mut device, gpu_index as c_int) != 0 {
+            if cu_device_get(&raw mut device, gpu_index as c_int) != 0 {
                 bail!("cuDeviceGet failed for GPU {gpu_index}");
             }
 
@@ -143,7 +153,7 @@ impl NvdecDecoder {
             let cu_ctx_pop: libloading::Symbol<FnCuCtxPopCurrent> =
                 cuda_lib.get(b"cuCtxPopCurrent_v2")?;
             let mut ctx: CUcontext = ptr::null_mut();
-            if cu_ctx_create(&mut ctx, 0, device) != 0 {
+            if cu_ctx_create(&raw mut ctx, 0, device) != 0 {
                 bail!("cuCtxCreate failed");
             }
 
@@ -202,7 +212,7 @@ impl NvdecDecoder {
                 error: None,
                 typed_error: None,
             });
-            let state_ptr: *mut c_void = (&mut *state) as *mut CallbackState as *mut c_void;
+            let state_ptr: *mut c_void = (&raw mut *state).cast::<c_void>();
 
             // ─── Parser setup ──────────────────────────────────────
             let mut parser_params: CuVideoParserParams = std::mem::zeroed();
@@ -233,7 +243,7 @@ impl NvdecDecoder {
             parser_params.pfn_get_operating_point = Some(get_operating_point_callback);
 
             let mut parser: CUvideoparser = ptr::null_mut();
-            let create_rc = cuvid_create_parser(&mut parser, &mut parser_params);
+            let create_rc = cuvid_create_parser(&raw mut parser, &raw mut parser_params);
             if create_rc != 0 {
                 cu_ctx_destroy(ctx);
                 bail!("cuvidCreateVideoParser failed: {create_rc}");
@@ -281,7 +291,7 @@ impl NvdecDecoder {
                         // packet sets it.
                         packet.flags = CUVID_PKT_TIMESTAMP | flags;
 
-                        let rc = cuvid_parse_data(parser, &mut packet);
+                        let rc = cuvid_parse_data(parser, &raw mut packet);
                         // Non-zero rc is not fatal per the SDK — the parser
                         // may skip corrupted NALUs and keep going. Only log
                         // the first occurrence per stream to avoid log spam.
@@ -301,7 +311,7 @@ impl NvdecDecoder {
                 // Flush any buffered frames out of the parser.
                 let mut eos_packet: CuVideoSourceDataPacket = std::mem::zeroed();
                 eos_packet.flags = CUVID_PKT_ENDOFSTREAM;
-                cuvid_parse_data(parser, &mut eos_packet);
+                cuvid_parse_data(parser, &raw mut eos_packet);
                 Ok(())
             })();
 
@@ -438,6 +448,7 @@ impl NvdecDecoder {
     /// on macOS) into the library handles so the Drop order matches
     /// the production path even though no FFI fn pointers are captured.
     #[doc(hidden)]
+    #[must_use]
     pub fn test_new_from_frames(
         frames: Vec<(Vec<u8>, u32, u32, u8, u64)>,
         info: StreamInfo,

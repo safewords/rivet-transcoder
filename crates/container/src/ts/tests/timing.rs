@@ -88,8 +88,8 @@ fn h264_au(nal_type: u8) -> Vec<u8> {
     vec![0, 0, 0, 1, 0x60 | nal_type, 0x88, 0x84, 0x21]
 }
 
-/// An HEVC access unit: one slice NAL of `nal_type` (19 = IDR_W_RADL,
-/// 21 = CRA, 6 = RADL_N, 8 = RASL_N, 1 = TRAIL_R).
+/// An HEVC access unit: one slice NAL of `nal_type` (19 = `IDR_W_RADL`,
+/// 21 = CRA, 6 = `RADL_N`, 8 = `RASL_N`, 1 = `TRAIL_R`).
 fn hevc_au(nal_type: u8) -> Vec<u8> {
     vec![0, 0, 0, 1, nal_type << 1, 0x01, 0xAF, 0x09]
 }
@@ -164,6 +164,10 @@ fn starts(ts: &[u8]) -> (u64, Option<AudioEdit>) {
     (video, audio)
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "compared with the Option the readers return"
+)]
 fn late(delay: u64) -> Option<AudioEdit> {
     Some(AudioEdit {
         delay,

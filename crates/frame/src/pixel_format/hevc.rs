@@ -62,9 +62,7 @@ fn find_hevc_sps(data: &[u8]) -> Option<&[u8]> {
         if nal_unit_type == 33 {
             // Skip the 2-byte NAL header; RBSP starts after.
             let start = nal_byte + 2;
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             return Some(&data[start..end]);
         }
         i += start_len;
@@ -119,6 +117,10 @@ pub(super) fn skip_hevc_profile_tier_level(
 /// output luma dimensions = `pic_width_in_luma_samples - SubWidthC *
 /// (conf_win_left + conf_win_right)` (and analogously for height).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct HevcSpsInfo {
     pub sps_video_parameter_set_id: u8,
     pub sps_seq_parameter_set_id: u8,
@@ -147,7 +149,7 @@ pub struct HevcSpsInfo {
     pub amp_enabled_flag: bool,
     pub sample_adaptive_offset_enabled_flag: bool,
     pub pcm_enabled_flag: bool,
-    /// Only meaningful when pcm_enabled_flag is set; defaults to false.
+    /// Only meaningful when `pcm_enabled_flag` is set; defaults to false.
     pub pcm_loop_filter_disabled_flag: bool,
     pub num_short_term_ref_pic_sets: u8,
     pub long_term_ref_pics_present_flag: bool,
@@ -156,7 +158,7 @@ pub struct HevcSpsInfo {
     pub profile_idc: u8,
     pub level_idc: u8,
     pub tier_flag: bool,
-    /// Sub-layer DPB management triple, one per sub-layer. Index 0..=sps_max_sub_layers_minus1
+    /// Sub-layer DPB management triple, one per sub-layer. Index `0..=sps_max_sub_layers_minus1`
     /// are populated; indices above are left at defaults. Vulkan Video
     /// requires these to be conveyed via `StdVideoH265DecPicBufMgr`.
     pub max_dec_pic_buffering_minus1: [u8; 7],
@@ -174,7 +176,7 @@ pub struct HevcSpsInfo {
     pub general_constraint_flags: u64,
 }
 
-/// Parsed HEVC VPS — minimum fields needed for StdVideoH265VideoParameterSet.
+/// Parsed HEVC VPS — minimum fields needed for `StdVideoH265VideoParameterSet`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct H265VpsInfo {
     pub vps_video_parameter_set_id: u8,
@@ -187,6 +189,10 @@ pub struct H265VpsInfo {
 
 /// Parsed HEVC PPS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct H265PpsInfo {
     pub pps_pic_parameter_set_id: u8,
     pub pps_seq_parameter_set_id: u8,
@@ -230,8 +236,12 @@ pub struct H265PpsInfo {
     pub pps_extension_present_flag: bool,
 }
 
-/// HEVC slice header — subset needed for StdVideoDecodeH265PictureInfo.
+/// HEVC slice header — subset needed for `StdVideoDecodeH265PictureInfo`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct H265SliceHeader {
     pub first_slice_segment_in_pic_flag: bool,
     pub nal_unit_type: u8,
@@ -240,9 +250,9 @@ pub struct H265SliceHeader {
     pub pic_order_cnt_lsb: u32,
     pub short_term_ref_pic_set_sps_flag: bool,
     pub short_term_ref_pic_set_idx: Option<u8>,
-    /// True for IRAP pictures (IDR / CRA / BLA): nal_unit_type ∈ 16..=23.
+    /// True for IRAP pictures (IDR / CRA / BLA): `nal_unit_type` ∈ 16..=23.
     pub is_irap: bool,
-    /// True for IDR specifically: nal_unit_type ∈ 19..=20.
+    /// True for IDR specifically: `nal_unit_type` ∈ 19..=20.
     pub is_idr: bool,
 }
 
@@ -268,8 +278,9 @@ impl H265SliceType {
 
 /// Full HEVC SPS walker — see H.265 §7.3.2.2.1 + §7.4.3.2.1. Consumes
 /// `profile_tier_level` via the existing `skip_hevc_profile_tier_level`
-/// helper, then reads pic_width_in_luma_samples + pic_height_in_luma_samples
+/// helper, then reads `pic_width_in_luma_samples` + `pic_height_in_luma_samples`
 /// and applies the conformance window crop if present.
+#[must_use]
 pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
     let sps = find_hevc_sps(sample)?;
     let rbsp = remove_h264_rbsp_stuffing(sps);
@@ -289,8 +300,8 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
     // general_constraint_indicator_flags (48 bits) — captured for the hvc1.*
     // codec string's trailing constraint bytes. Read as two halves because
     // BitReader::read_bits returns a u32.
-    let constraint_hi = br.read_bits(24)? as u64;
-    let constraint_lo = br.read_bits(24)? as u64;
+    let constraint_hi = u64::from(br.read_bits(24)?);
+    let constraint_lo = u64::from(br.read_bits(24)?);
     let general_constraint_flags = (constraint_hi << 24) | constraint_lo;
     let level_idc = br.read_bits(8)? as u8;
     // Skip sub-layer profile/level blocks — matches
@@ -319,11 +330,7 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
 
     let sps_seq_parameter_set_id = br.read_ue()? as u8;
     let chroma_format_idc = br.read_ue()? as u8;
-    let separate_colour_plane_flag = if chroma_format_idc == 3 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    let separate_colour_plane_flag = chroma_format_idc == 3 && br.read_bits(1)? == 1;
     let pic_width = br.read_ue()?;
     let pic_height = br.read_ue()?;
     let conformance_window_flag = br.read_bits(1)?;
@@ -356,8 +363,8 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
         let nro = br.read_ue()?;
         let latency = br.read_ue()?;
         let idx = (i as usize).min(6);
-        max_dec_pic_buffering_minus1[idx] = dec.min(u8::MAX as u32) as u8;
-        max_num_reorder_pics[idx] = nro.min(u8::MAX as u32) as u8;
+        max_dec_pic_buffering_minus1[idx] = dec.min(u32::from(u8::MAX)) as u8;
+        max_num_reorder_pics[idx] = nro.min(u32::from(u8::MAX)) as u8;
         max_latency_increase_plus1[idx] = latency;
     }
     // Fill unsignalled lower sub-layers with the top-layer values.
@@ -425,11 +432,9 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
         chroma_format_idc
     };
     let (sub_w, sub_h) = match chroma_array_type {
-        0 => (1u32, 1u32),
-        1 => (2, 2),
-        2 => (2, 1),
-        3 => (1, 1),
-        _ => (1, 1),
+        1 => (2u32, 2u32), // 4:2:0
+        2 => (2, 1),       // 4:2:2
+        _ => (1, 1),       // 4:4:4, monochrome
     };
     let width = pic_width.saturating_sub(sub_w.saturating_mul(cl.saturating_add(cr)));
     let height = pic_height.saturating_sub(sub_h.saturating_mul(ct.saturating_add(cb)));
@@ -478,18 +483,16 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
     })
 }
 
-/// Skip HEVC scaling_list_data() syntax — §7.3.4. Four size IDs,
+/// Skip HEVC `scaling_list_data()` syntax — §7.3.4. Four size IDs,
 /// each size 4..=64 depending on sizeId + matrixId. For Std SPS
 /// construction we skip the values; they're only needed when we
-/// convey them in StdVideoH265ScalingLists (not currently wired).
+/// convey them in `StdVideoH265ScalingLists` (not currently wired).
 fn skip_hevc_scaling_list_data(br: &mut BitReader) -> Option<()> {
     for size_id in 0..4 {
         let matrix_count = if size_id == 3 { 2 } else { 6 };
         for _matrix_id in 0..matrix_count {
             let scaling_list_pred_mode_flag = br.read_bits(1)? == 1;
-            if !scaling_list_pred_mode_flag {
-                let _scaling_list_pred_matrix_id_delta = br.read_ue()?;
-            } else {
+            if scaling_list_pred_mode_flag {
                 let coef_num: usize = (1 << (4 + (size_id << 1))).min(64);
                 if size_id > 1 {
                     let _scaling_list_dc_coef_minus8 = br.read_se()?;
@@ -497,21 +500,19 @@ fn skip_hevc_scaling_list_data(br: &mut BitReader) -> Option<()> {
                 for _ in 0..coef_num {
                     let _scaling_list_delta_coef = br.read_se()?;
                 }
+            } else {
+                let _scaling_list_pred_matrix_id_delta = br.read_ue()?;
             }
         }
     }
     Some(())
 }
 
-/// Skip HEVC short_term_ref_pic_set(stRpsIdx) — §7.3.7. Complex;
+/// Skip HEVC `short_term_ref_pic_set(stRpsIdx)` — §7.3.7. Complex;
 /// we advance past the bits without populating state (we don't
 /// need the values to build Std SPS).
 fn skip_hevc_short_term_rps(br: &mut BitReader, st_rps_idx: u8, num_st_rps: u8) -> Option<()> {
-    let inter_ref_pic_set_prediction_flag = if st_rps_idx != 0 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    let inter_ref_pic_set_prediction_flag = st_rps_idx != 0 && br.read_bits(1)? == 1;
     if inter_ref_pic_set_prediction_flag {
         if st_rps_idx == num_st_rps {
             let _delta_idx_minus1 = br.read_ue()?;
@@ -546,6 +547,7 @@ fn skip_hevc_short_term_rps(br: &mut BitReader, st_rps_idx: u8, num_st_rps: u8) 
 // ─── VPS parser ────────────────────────────────────────────────────
 
 /// Parse the HEVC VPS (NAL type 32). Minimum fields for Std VPS.
+#[must_use]
 pub fn parse_h265_vps(sample: &[u8]) -> Option<H265VpsInfo> {
     let nal = find_hevc_nal_by_type(sample, 32)?;
     let rbsp = remove_h264_rbsp_stuffing(nal);
@@ -578,6 +580,7 @@ pub fn parse_h265_vps(sample: &[u8]) -> Option<H265VpsInfo> {
 // ─── PPS parser ────────────────────────────────────────────────────
 
 /// Parse the HEVC PPS (NAL type 34). Subset needed for Std PPS.
+#[must_use]
 pub fn parse_h265_pps(sample: &[u8]) -> Option<H265PpsInfo> {
     let nal = find_hevc_nal_by_type(sample, 34)?;
     let rbsp = remove_h264_rbsp_stuffing(nal);
@@ -706,9 +709,10 @@ pub fn parse_h265_pps(sample: &[u8]) -> Option<H265PpsInfo> {
 
 // ─── Slice header parser ───────────────────────────────────────────
 
-/// Parse the HEVC slice header — subset needed for StdVideoDecodeH265PictureInfo.
+/// Parse the HEVC slice header — subset needed for `StdVideoDecodeH265PictureInfo`.
 /// `sps` / `pps` provide context for bit-width of POC lsb and branch
 /// predicates.
+#[must_use]
 pub fn parse_h265_slice_header(
     sample: &[u8],
     sps: &HevcSpsInfo,
@@ -723,12 +727,9 @@ pub fn parse_h265_slice_header(
         let _no_output_of_prior_pics_flag = br.read_bits(1)?;
     }
     let slice_pic_parameter_set_id = br.read_ue()? as u8;
-    let dependent_slice_segment_flag =
-        if !first_slice_segment_in_pic_flag && pps.dependent_slice_segments_enabled_flag {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+    let dependent_slice_segment_flag = !first_slice_segment_in_pic_flag
+        && pps.dependent_slice_segments_enabled_flag
+        && br.read_bits(1)? == 1;
     if !first_slice_segment_in_pic_flag {
         // slice_segment_address — ceil(log2(PicSizeInCtbsY)) bits.
         // For our purposes this is a skip; we don't need the value.
@@ -752,26 +753,26 @@ pub fn parse_h265_slice_header(
         let _colour_plane_id = br.read_bits(2)?;
     }
 
-    let (pic_order_cnt_lsb, short_term_ref_pic_set_sps_flag, short_term_ref_pic_set_idx) =
-        if !is_idr {
-            let lsb_bits = (sps.log2_max_pic_order_cnt_lsb_minus4 as usize) + 4;
-            let lsb = br.read_bits(lsb_bits)?;
-            let sps_flag = br.read_bits(1)? == 1;
-            let idx = if sps_flag {
-                if sps.num_short_term_ref_pic_sets > 1 {
-                    let bits =
-                        ((sps.num_short_term_ref_pic_sets as f64).log2().ceil() as usize).max(1);
-                    Some(br.read_bits(bits)? as u8)
-                } else {
-                    Some(0)
-                }
+    let (pic_order_cnt_lsb, short_term_ref_pic_set_sps_flag, short_term_ref_pic_set_idx) = if is_idr
+    {
+        (0, false, None)
+    } else {
+        let lsb_bits = (sps.log2_max_pic_order_cnt_lsb_minus4 as usize) + 4;
+        let lsb = br.read_bits(lsb_bits)?;
+        let sps_flag = br.read_bits(1)? == 1;
+        let idx = if sps_flag {
+            if sps.num_short_term_ref_pic_sets > 1 {
+                let bits =
+                    (f64::from(sps.num_short_term_ref_pic_sets).log2().ceil() as usize).max(1);
+                Some(br.read_bits(bits)? as u8)
             } else {
-                None
-            };
-            (lsb, sps_flag, idx)
+                Some(0)
+            }
         } else {
-            (0, false, None)
+            None
         };
+        (lsb, sps_flag, idx)
+    };
 
     Some(H265SliceHeader {
         first_slice_segment_in_pic_flag,
@@ -806,9 +807,7 @@ fn find_hevc_nal_by_type(data: &[u8], target: u8) -> Option<&[u8]> {
         let nal_unit_type = (data[nal_byte] >> 1) & 0x3F;
         if nal_unit_type == target {
             let start = nal_byte + 2; // 2-byte NAL header
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             return Some(&data[start..end]);
         }
         i += start_len;
@@ -820,6 +819,7 @@ fn find_hevc_nal_by_type(data: &[u8], target: u8) -> Option<&[u8]> {
 /// the start of `data`, where the first coded-slice NAL begins (the
 /// byte AFTER the start code). Vulkan `slice_segment_offsets` wants
 /// offsets to NAL-unit first bytes, not to start codes.
+#[must_use]
 pub fn hevc_first_slice_nal_offset(data: &[u8]) -> Option<u32> {
     let mut i = 0;
     while i + 4 < data.len() {
@@ -844,7 +844,7 @@ pub fn hevc_first_slice_nal_offset(data: &[u8]) -> Option<u32> {
 }
 
 /// Find the first HEVC coded-slice NAL: types 0..=9 (regular slices)
-/// or 16..=23 (IRAP slices). Returns (nal_unit_type, RBSP bytes).
+/// or 16..=23 (IRAP slices). Returns (`nal_unit_type`, RBSP bytes).
 fn find_hevc_slice_nal(data: &[u8]) -> Option<(u8, Vec<u8>)> {
     let mut i = 0;
     while i + 4 < data.len() {
@@ -862,9 +862,7 @@ fn find_hevc_slice_nal(data: &[u8]) -> Option<(u8, Vec<u8>)> {
         let t = (data[nal_byte] >> 1) & 0x3F;
         if (0..=9).contains(&t) || (16..=23).contains(&t) {
             let start = nal_byte + 2;
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             return Some((t, remove_h264_rbsp_stuffing(&data[start..end])));
         }
         i += start_len;

@@ -1,4 +1,4 @@
-//! Unit tests for pixel_format parsers and detectors.
+//! Unit tests for `pixel_format` parsers and detectors.
 //! Declared by `#[cfg(test)] mod tests;` in mod.rs — this file is the
 //! inner content only (no outer wrapper needed).
 
@@ -111,7 +111,7 @@ impl BitWriter {
         self.write_bit(1);
         if z > 0 {
             let suffix = (v + 1) - (1u32 << z);
-            self.write_bits(suffix as u64, z);
+            self.write_bits(u64::from(suffix), z);
         }
     }
     fn bytes(self) -> Vec<u8> {
@@ -120,8 +120,8 @@ impl BitWriter {
 }
 
 /// Build a minimal H.264 baseline SPS RBSP for the given dims with
-/// no scaling lists, no pic_order_cnt_type==1 branch, no cropping.
-/// Profile=66 skips the chroma_format / bit_depth / scaling_matrix
+/// no scaling lists, no `pic_order_cnt_type==1` branch, no cropping.
+/// Profile=66 skips the `chroma_format` / `bit_depth` / `scaling_matrix`
 /// block entirely per §7.3.2.1.1. `width_in_mbs` / `height_in_mbs`
 /// are the `pic_width_in_mbs_minus1 + 1` and
 /// `pic_height_in_map_units_minus1 + 1` values — the helper
@@ -228,10 +228,10 @@ fn parse_h264_sps_high_profile_422_returns_chroma_even_without_dims() {
     // width/height may be None here — we truncated the SPS; that's OK.
 }
 
-/// Build a minimal HEVC SPS at given pic_width / pic_height with
-/// chroma_format_idc=1 (4:2:0), bit_depth=8, no conformance window.
-/// profile_tier_level is a default Main 8-bit profile with
-/// max_sub_layers_minus1=0 (no sub-layer loop).
+/// Build a minimal HEVC SPS at given `pic_width` / `pic_height` with
+/// `chroma_format_idc=1` (4:2:0), `bit_depth=8`, no conformance window.
+/// `profile_tier_level` is a default Main 8-bit profile with
+/// `max_sub_layers_minus1=0` (no sub-layer loop).
 fn build_hevc_sps(pic_width: u32, pic_height: u32) -> Vec<u8> {
     build_hevc_sps_full(pic_width, pic_height, false, 0, 0, 0, 0)
 }
@@ -353,8 +353,8 @@ fn parse_mpeg2_sequence_header_with_extension_upgrades_to_14bit() {
     bytes.extend_from_slice(&[0x00, 0x00, 0x01, 0xB5]);
     bytes.extend_from_slice(&w.bytes());
     let info = parse_mpeg2_sequence_header(&bytes).expect("parse");
-    assert_eq!(info.width, 1920 | (1 << 12)); // 6016
-    assert_eq!(info.height, 1080 | (2 << 12)); // 9272
+    assert_eq!(info.width, 1920 + (1 << 12)); // 6016
+    assert_eq!(info.height, 1080 + (2 << 12)); // 9272
 }
 
 #[test]
@@ -478,12 +478,12 @@ fn parse_h264_pps_returns_none_when_no_pps_in_sample() {
 }
 
 /// Build a minimal H.264 slice NAL (type 5 for IDR) with:
-/// - first_mb_in_slice = 0
-/// - slice_type = I (codeNum 2)
-/// - pic_parameter_set_id = 0
-/// - frame_num = 0 (4 bits, since log2_max_frame_num_minus4 = 0)
-/// - idr_pic_id = 0 (only when is_idr)
-/// - pic_order_cnt_lsb = 0 (4 bits, since log2_max_pic_order_cnt_lsb_minus4 = 0)
+/// - `first_mb_in_slice` = 0
+/// - `slice_type` = I (codeNum 2)
+/// - `pic_parameter_set_id` = 0
+/// - `frame_num` = 0 (4 bits, since `log2_max_frame_num_minus4` = 0)
+/// - `idr_pic_id` = 0 (only when `is_idr`)
+/// - `pic_order_cnt_lsb` = 0 (4 bits, since `log2_max_pic_order_cnt_lsb_minus4` = 0)
 fn build_h264_idr_slice_header_rbsp() -> Vec<u8> {
     let mut w = BitWriter::new();
     w.write_ue(0); // first_mb_in_slice
@@ -564,12 +564,7 @@ fn parse_h264_slice_type_ue_mapping_covers_both_halves() {
         (4, H264SliceType::SI),
         (9, H264SliceType::SI),
     ] {
-        assert_eq!(
-            H264SliceType::from_ue(code),
-            Some(expected),
-            "code {}",
-            code
-        );
+        assert_eq!(H264SliceType::from_ue(code), Some(expected), "code {code}");
     }
 }
 
@@ -585,9 +580,7 @@ fn bit_reader_read_se_exp_golomb_mapping() {
         assert_eq!(
             br.read_se(),
             Some(expected),
-            "codeNum={} expected={}",
-            code,
-            expected
+            "codeNum={code} expected={expected}"
         );
     }
 }

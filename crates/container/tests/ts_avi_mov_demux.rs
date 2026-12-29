@@ -1,12 +1,12 @@
 //! Integration tests for the three new container routes added under
-//! task #71: MPEG-TS, AVI, and the MOV → ProRes fourcc plumbing.
+//! task #71: MPEG-TS, AVI, and the MOV → `ProRes` fourcc plumbing.
 //!
 //! All three tests build synthetic byte streams in-process — no
 //! `test_media/` dependency. The shape of the synthetic input is just
 //! enough to exercise the public `demux::demux()` dispatcher, the
 //! magic-byte detector, and the per-format demuxer's happy path.
 //! Heavier real-media coverage lives in
-//! `crates/codec/tests/decode_integration.rs` (gated on test_media/).
+//! `crates/codec/tests/decode_integration.rs` (gated on `test_media/`).
 
 use container::demux;
 
@@ -217,13 +217,11 @@ fn dispatcher_surfaces_aac_audio_track_from_ts() {
         assert_eq!(
             audio.samples[i].len(),
             16,
-            "frame {} payload after 7-byte ADTS strip",
-            i
+            "frame {i} payload after 7-byte ADTS strip"
         );
         assert!(
             audio.samples[i].iter().all(|b| b == fill),
-            "frame {} payload not preserved",
-            i
+            "frame {i} payload not preserved"
         );
     }
     assert_eq!(
@@ -234,7 +232,7 @@ fn dispatcher_surfaces_aac_audio_track_from_ts() {
 }
 
 /// Real-media end-to-end TS+AAC demux test. Gracefully skips when the
-/// asset isn't on the host (test_media/ is gitignored). When the file
+/// asset isn't on the host (`test_media/` is gitignored). When the file
 /// IS present, asserts the AAC audio track is surfaced with a non-empty
 /// ASC and a sensible sample count — proving the synthetic-bitstream
 /// path matches a conformant encoder's wire format.
@@ -461,9 +459,9 @@ fn dispatcher_routes_ts_with_ac3_audio_to_passthrough_track() {
 // AVI
 // ---------------------------------------------------------------------------
 
-fn riff_chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+fn riff_chunk(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(8 + payload.len() + 1);
-    out.extend_from_slice(fourcc);
+    out.extend_from_slice(&fourcc);
     out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     out.extend_from_slice(payload);
     if out.len() & 1 == 1 {
@@ -472,16 +470,16 @@ fn riff_chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     out
 }
 
-fn riff_list(list_type: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+fn riff_list(list_type: [u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut body = Vec::with_capacity(4 + payload.len());
-    body.extend_from_slice(list_type);
+    body.extend_from_slice(&list_type);
     body.extend_from_slice(payload);
-    riff_chunk(b"LIST", &body)
+    riff_chunk(*b"LIST", &body)
 }
 
 fn video_strl(
-    handler: &[u8; 4],
-    compression: &[u8; 4],
+    handler: [u8; 4],
+    compression: [u8; 4],
     w: u32,
     h: u32,
     rate: u32,
@@ -489,12 +487,12 @@ fn video_strl(
 ) -> Vec<u8> {
     let mut strh = Vec::with_capacity(56);
     strh.extend_from_slice(b"vids");
-    strh.extend_from_slice(handler);
+    strh.extend_from_slice(&handler);
     strh.extend_from_slice(&[0u8; 12]); // flags/priority/lang/initialFrames
     strh.extend_from_slice(&scale.to_le_bytes());
     strh.extend_from_slice(&rate.to_le_bytes());
     strh.extend_from_slice(&[0u8; 24]); // start..rect
-    let strh_chunk = riff_chunk(b"strh", &strh);
+    let strh_chunk = riff_chunk(*b"strh", &strh);
 
     let mut strf = Vec::with_capacity(40);
     strf.extend_from_slice(&40u32.to_le_bytes());
@@ -502,28 +500,28 @@ fn video_strl(
     strf.extend_from_slice(&(h as i32).to_le_bytes());
     strf.extend_from_slice(&1u16.to_le_bytes());
     strf.extend_from_slice(&24u16.to_le_bytes());
-    strf.extend_from_slice(compression);
+    strf.extend_from_slice(&compression);
     strf.extend_from_slice(&[0u8; 20]);
-    let strf_chunk = riff_chunk(b"strf", &strf);
+    let strf_chunk = riff_chunk(*b"strf", &strf);
 
     let mut strl_body = Vec::new();
     strl_body.extend_from_slice(&strh_chunk);
     strl_body.extend_from_slice(&strf_chunk);
-    riff_list(b"strl", &strl_body)
+    riff_list(*b"strl", &strl_body)
 }
 
-fn build_minimal_avi(handler: &[u8; 4], compression: &[u8; 4]) -> Vec<u8> {
+fn build_minimal_avi(handler: [u8; 4], compression: [u8; 4]) -> Vec<u8> {
     let mut hdrl_body = Vec::new();
-    hdrl_body.extend_from_slice(&riff_chunk(b"avih", &[0u8; 56]));
+    hdrl_body.extend_from_slice(&riff_chunk(*b"avih", &[0u8; 56]));
     hdrl_body.extend_from_slice(&video_strl(handler, compression, 640, 360, 25, 1));
-    let hdrl = riff_list(b"hdrl", &hdrl_body);
+    let hdrl = riff_list(*b"hdrl", &hdrl_body);
 
     let mut movi_body = Vec::new();
-    movi_body.extend_from_slice(&riff_chunk(b"00dc", b"sample-frame-1"));
-    movi_body.extend_from_slice(&riff_chunk(b"00dc", b"sample-frame-2-bytes"));
-    movi_body.extend_from_slice(&riff_chunk(b"01wb", b"audio-payload-ignored"));
-    movi_body.extend_from_slice(&riff_chunk(b"00dc", b"sample-frame-3"));
-    let movi = riff_list(b"movi", &movi_body);
+    movi_body.extend_from_slice(&riff_chunk(*b"00dc", b"sample-frame-1"));
+    movi_body.extend_from_slice(&riff_chunk(*b"00dc", b"sample-frame-2-bytes"));
+    movi_body.extend_from_slice(&riff_chunk(*b"01wb", b"audio-payload-ignored"));
+    movi_body.extend_from_slice(&riff_chunk(*b"00dc", b"sample-frame-3"));
+    let movi = riff_list(*b"movi", &movi_body);
 
     let mut riff_body = Vec::new();
     riff_body.extend_from_slice(b"AVI ");
@@ -539,7 +537,7 @@ fn build_minimal_avi(handler: &[u8; 4], compression: &[u8; 4]) -> Vec<u8> {
 
 #[test]
 fn dispatcher_routes_avi_xvid_to_mpeg4_codec() {
-    let avi = build_minimal_avi(b"XVID", b"XVID");
+    let avi = build_minimal_avi(*b"XVID", *b"XVID");
     let result = demux::demux(&avi).expect("demux must accept synthetic AVI");
     assert_eq!(result.codec, "mpeg4", "XVID handler → mpeg4 (Part 2)");
     assert_eq!(result.info.width, 640);
@@ -553,10 +551,10 @@ fn dispatcher_routes_avi_xvid_to_mpeg4_codec() {
 fn dispatcher_routes_avi_h264_to_h264_codec() {
     // AVI with H.264 fourcc — rare in the wild but a real path for
     // legacy GoPro / hardware-encoder workflows.
-    let avi = build_minimal_avi(b"H264", b"H264");
+    let avi = build_minimal_avi(*b"H264", *b"H264");
     let result = demux::demux(&avi).expect("demux H264-AVI");
     assert_eq!(result.codec, "h264", "H264 handler → h264 codec label");
-    assert!(!result.samples.is_empty());
+    assert_ne!(result.samples, [] as [Vec<u8>; 0]);
 }
 
 #[test]
@@ -564,7 +562,7 @@ fn avi_handles_divx_family_fourccs() {
     // Spot-check the most common DivX/Xvid descendants — all should
     // route to the unified `mpeg4` decoder label.
     for fcc in [b"DIVX", b"DX50", b"XviD", b"MP4V", b"M4S2"] {
-        let avi = build_minimal_avi(fcc, fcc);
+        let avi = build_minimal_avi(*fcc, *fcc);
         let result =
             demux::demux(&avi).unwrap_or_else(|e| panic!("demux failed for fourcc {fcc:?}: {e:#}"));
         assert_eq!(

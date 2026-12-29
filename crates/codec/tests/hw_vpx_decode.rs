@@ -3,7 +3,7 @@
 //! Every hardware VP9 decoder this build has — AMF (`amd`), QSV (`qsv`),
 //! NVDEC (`nvidia`) — is run on the streams below, and every frame it returns
 //! is compared with what rivet's own decoder (`crates/vp9`, bit-exact on the
-//! WebM project's test vectors) makes of the same stream. VP9 fixes the
+//! `WebM` project's test vectors) makes of the same stream. VP9 fixes the
 //! reconstruction exactly, so a conformant decoder is bit-exact and anything
 //! else is a bug: a wrong plane pitch, a missed `>> 6` on P010, a frame lost
 //! at the flush, a superframe's hidden frame shown.
@@ -13,9 +13,9 @@
 //! - clips made here by rivet's own VP9 encoder, profile 0 (8-bit) and
 //!   profile 2 (10-bit), handed to the decoder packet by packet as the
 //!   encoder emitted them;
-//! - the WebM project's VP9 test vectors committed in `crates/vp9/tests/data`
+//! - the `WebM` project's VP9 test vectors committed in `crates/vp9/tests/data`
 //!   that are 4:2:0 at 8 or 10 bits (the only formats a hardware tier here is
-//!   asked to decode), read from their WebM / IVF files;
+//!   asked to decode), read from their `WebM` / IVF files;
 //! - with `RIVET_VP9_VECTORS=<dir>`, every 4:2:0 profile 0 / 2 vector in that
 //!   directory (`crates/vp9/tools/fetch-vectors.sh` downloads the full set).
 //!
@@ -39,7 +39,7 @@ use bytes::Bytes;
 use codec::decode::Decoder;
 use codec::decode::vp9_hw_guard::{self, Vp9HwPolicy};
 use codec::encode::{EncoderBackend, EncoderConfig, select_encoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 const W: u32 = 352;
 const H: u32 = 288;
@@ -80,7 +80,7 @@ fn info(codec: &str, w: u32, h: u32, format: PixelFormat) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -177,12 +177,12 @@ fn hardware_shaped(name: &str) -> bool {
         && !name.contains("yuv422")
 }
 
-/// A test vector file as a [`Stream`]: WebM through rivet's demuxer, IVF
+/// A test vector file as a [`Stream`]: `WebM` through rivet's demuxer, IVF
 /// through the VP9 crate's reader.
 fn vector(path: &Path) -> Option<Stream> {
     let name = path.file_name()?.to_str()?.to_string();
     let data = std::fs::read(path).ok()?;
-    if name.ends_with(".ivf") {
+    if path.extension().is_some_and(|e| e == "ivf") {
         let reader = vp9::ivf::IvfReader::new(&data).ok()?;
         let (w, h) = (
             u32::from(reader.header().width),
@@ -213,7 +213,7 @@ fn vector(path: &Path) -> Option<Stream> {
     Some(Stream {
         name,
         info,
-        samples: demuxed.samples.iter().map(|s| s.to_vec()).collect(),
+        samples: demuxed.samples.clone(),
     })
 }
 
@@ -235,7 +235,7 @@ fn vectors() -> Vec<Stream> {
             let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            if !(name.ends_with(".webm") || name.ends_with(".ivf")) || !hardware_shaped(name) {
+            if !p.extension().is_some_and(|e| e == "webm" || e == "ivf") || !hardware_shaped(name) {
                 continue;
             }
             if out.iter().any(|s| s.name == name) {
@@ -629,6 +629,7 @@ fn guarded_pass(
 
 /// The RFC 6386 test vectors committed in `crates/vp8/tests/data`
 /// (`vp80-00-comprehensive-*.ivf`).
+#[cfg(feature = "nvidia")]
 fn vp8_vectors() -> Vec<Stream> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../vp8/tests/data");
     let Ok(entries) = std::fs::read_dir(&dir) else {

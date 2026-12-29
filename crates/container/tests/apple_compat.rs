@@ -1,4 +1,4 @@
-//! Apple QuickTime / iOS Safari compatibility tests for `Av1Mp4Muxer` output.
+//! Apple `QuickTime` / iOS Safari compatibility tests for `Av1Mp4Muxer` output.
 //!
 //! Covers the three Apple-compat fixes that landed with audio (Squad-18):
 //!   1. `ftyp` `compatible_brands` lists `av01` (REQUIRED per AV1-ISOBMFF
@@ -31,11 +31,11 @@ fn opaque_packet(size: usize) -> Bytes {
     Bytes::from(vec![0xAA; size])
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-fn count_fourcc(data: &[u8], tag: &[u8; 4]) -> usize {
+fn count_fourcc(data: &[u8], tag: [u8; 4]) -> usize {
     data.windows(4).filter(|w| *w == tag).count()
 }
 
@@ -52,7 +52,7 @@ fn build_video_only(packets: u32, fps: f64, packet_size: usize) -> Bytes {
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("packet");
@@ -101,18 +101,18 @@ fn output_video_sample_entry_uses_av01_fourcc() {
     // in `ftyp.compatible_brands`, so there are exactly two occurrences in
     // the file: one in ftyp, one as the sample entry inside stsd.
     assert!(
-        find_fourcc(&out, b"av01").is_some(),
+        find_fourcc(&out, *b"av01").is_some(),
         "AV1 sample entry must use 'av01' fourcc per AV1-ISOBMFF"
     );
     assert_eq!(
-        count_fourcc(&out, b"av01"),
+        count_fourcc(&out, *b"av01"),
         2,
         "expected 'av01' once in ftyp.compatible_brands and once as the stsd sample entry; \
          got {}",
-        count_fourcc(&out, b"av01")
+        count_fourcc(&out, *b"av01")
     );
     // Also assert the sample entry one specifically lives inside stsd.
-    let stsd_pos = find_fourcc(&out, b"stsd").expect("stsd missing");
+    let stsd_pos = find_fourcc(&out, *b"stsd").expect("stsd missing");
     let stsd_size = u32::from_be_bytes([
         out[stsd_pos - 4],
         out[stsd_pos - 3],
@@ -133,7 +133,7 @@ fn output_video_sample_entry_uses_av01_fourcc() {
     // (its presence alone proves the av01 entry decoded the OBU stream
     // correctly during build).
     assert!(
-        find_fourcc(&out, b"av1C").is_some(),
+        find_fourcc(&out, *b"av1C").is_some(),
         "av1C decoder config record should be nested inside av01"
     );
 }
@@ -141,7 +141,7 @@ fn output_video_sample_entry_uses_av01_fourcc() {
 #[test]
 fn output_includes_colr_nclx_atom_with_default_bt709() {
     let out = build_video_only(30, 30.0, 256);
-    let colr_pos = find_fourcc(&out, b"colr")
+    let colr_pos = find_fourcc(&out, *b"colr")
         .expect("colr atom missing — Apple silently assumes BT.709 limited otherwise");
     // Layout: size(4) | 'colr' | colour_type[4] | u16 cp | u16 tc | u16 mc | packed range byte
     assert_eq!(
@@ -175,13 +175,11 @@ fn faststart_moov_precedes_mdat() {
     // is required for HLS / progressive playback, and the project's CLAUDE.md
     // states it's already done — guard against regression.
     let out = build_video_only(30, 30.0, 256);
-    let moov_pos = find_fourcc(&out, b"moov").expect("moov missing");
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat missing");
+    let moov_pos = find_fourcc(&out, *b"moov").expect("moov missing");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat missing");
     assert!(
         moov_pos < mdat_pos,
-        "moov ({}) must precede mdat ({}) for faststart / progressive playback",
-        moov_pos,
-        mdat_pos
+        "moov ({moov_pos}) must precede mdat ({mdat_pos}) for faststart / progressive playback"
     );
 }
 
@@ -211,7 +209,7 @@ fn mdat_largesize_header_layout_is_correct() {
             .expect("packet");
     }
     let out = muxer.finalize().expect("finalize");
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat missing");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat missing");
     // Largesize mdat layout per ISO/IEC 14496-12 §4.2:
     //   [pos-4..pos]   size = 0x00000001 (sentinel)
     //   [pos..pos+4]   type = 'mdat'
@@ -274,14 +272,14 @@ fn mdat_largesize_offsets_account_for_16_byte_header() {
             .expect("packet");
     }
     let out = muxer.finalize().expect("finalize");
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat present");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat present");
     // Payload starts at mdat_pos + 4 (type) + 8 (largesize) = mdat_pos + 12.
     // mdat_pos itself is offset of the type field, which is at file offset
     // (mdat_pos - 4) + 4 = mdat_pos, so payload offset is mdat_pos + 12.
     let expected_first_sample_offset = (mdat_pos as u64) + 12;
 
     // Find stco — this is a small file so use_co64 is off.
-    let stco_pos = find_fourcc(&out, b"stco").expect("stco present");
+    let stco_pos = find_fourcc(&out, *b"stco").expect("stco present");
     let count = u32::from_be_bytes([
         out[stco_pos + 8],
         out[stco_pos + 9],
@@ -289,17 +287,16 @@ fn mdat_largesize_offsets_account_for_16_byte_header() {
         out[stco_pos + 11],
     ]);
     assert!(count >= 1, "expected at least one stco entry");
-    let first_offset = u32::from_be_bytes([
+    let first_offset = u64::from(u32::from_be_bytes([
         out[stco_pos + 12],
         out[stco_pos + 13],
         out[stco_pos + 14],
         out[stco_pos + 15],
-    ]) as u64;
+    ]));
     assert_eq!(
         first_offset, expected_first_sample_offset,
         "first chunk offset must point past the 16-byte largesize header: \
-         expected {}, got {}",
-        expected_first_sample_offset, first_offset
+         expected {expected_first_sample_offset}, got {first_offset}"
     );
 }
 
@@ -309,7 +306,7 @@ fn mdat_short_header_used_for_small_payloads() {
     // form (size + type) — switching to largesize on every output would
     // waste 8 bytes and confuse fragmented players.
     let out = build_video_only(15, 30.0, 100);
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat missing");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat missing");
     let size_field = u32::from_be_bytes([
         out[mdat_pos - 4],
         out[mdat_pos - 3],
@@ -324,14 +321,13 @@ fn mdat_short_header_used_for_small_payloads() {
     );
     assert!(
         size_field > 8,
-        "short-header size must include header (8 bytes) plus payload; got {}",
-        size_field
+        "short-header size must include header (8 bytes) plus payload; got {size_field}"
     );
 }
 
 // ---- Squad-20: HDR atoms (mdcv + clli) end-to-end through Av1Mp4Muxer ----
 
-/// Build a video-only output with a populated HDR10 ColorMetadata
+/// Build a video-only output with a populated HDR10 `ColorMetadata`
 /// (BT.2020 primaries, PQ transfer, mastering display, content light
 /// level). Used to assert mdcv/clli round-trip through the muxer's
 /// public surface (`set_color_metadata`).
@@ -371,7 +367,7 @@ fn build_video_only_hdr10(packets: u32, fps: f64, packet_size: usize) -> Bytes {
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("packet");
@@ -382,7 +378,7 @@ fn build_video_only_hdr10(packets: u32, fps: f64, packet_size: usize) -> Bytes {
 #[test]
 fn output_includes_mdcv_atom_when_hdr_metadata_set() {
     let out = build_video_only_hdr10(30, 30.0, 256);
-    let mdcv_pos = find_fourcc(&out, b"mdcv")
+    let mdcv_pos = find_fourcc(&out, *b"mdcv")
         .expect("mdcv atom missing — HDR mastering display lost in mux output");
     // size sits at mdcv_pos - 4; box-type 'mdcv' at mdcv_pos..mdcv_pos+4
     let size = u32::from_be_bytes([
@@ -432,7 +428,7 @@ fn output_includes_mdcv_atom_when_hdr_metadata_set() {
 fn output_includes_clli_atom_when_hdr_metadata_set() {
     let out = build_video_only_hdr10(30, 30.0, 256);
     let clli_pos =
-        find_fourcc(&out, b"clli").expect("clli atom missing — HDR CLL lost in mux output");
+        find_fourcc(&out, *b"clli").expect("clli atom missing — HDR CLL lost in mux output");
     let size = u32::from_be_bytes([
         out[clli_pos - 4],
         out[clli_pos - 3],
@@ -457,11 +453,11 @@ fn hdr_atoms_absent_for_default_sdr_metadata() {
     // applying PQ/HLG tone mapping to BT.709 SDR pixels.
     let out = build_video_only(30, 30.0, 256);
     assert!(
-        find_fourcc(&out, b"mdcv").is_none(),
+        find_fourcc(&out, *b"mdcv").is_none(),
         "SDR output must not emit mdcv atom (would corrupt SDR rendering)"
     );
     assert!(
-        find_fourcc(&out, b"clli").is_none(),
+        find_fourcc(&out, *b"clli").is_none(),
         "SDR output must not emit clli atom"
     );
 }
@@ -471,42 +467,36 @@ fn hdr_atoms_nest_inside_av01_after_colr() {
     // Spec order is colr → mdcv → clli inside the av01 sample entry.
     // Verify the byte positions follow that order in a real muxed file.
     let out = build_video_only_hdr10(30, 30.0, 256);
-    let av01_pos = find_fourcc(&out, b"av01")
+    let av01_pos = find_fourcc(&out, *b"av01")
         .filter(|&p| {
             // The 4cc 'av01' appears in ftyp.compatible_brands too — the
             // sample-entry one lives inside stsd. Walk to the second
             // occurrence (the first is in ftyp).
-            let stsd = find_fourcc(&out, b"stsd").expect("stsd missing");
+            let stsd = find_fourcc(&out, *b"stsd").expect("stsd missing");
             p > stsd
         })
         .or_else(|| {
             // Fall back: search past any earlier 'av01' (in ftyp brands).
-            let stsd = find_fourcc(&out, b"stsd").expect("stsd missing");
+            let stsd = find_fourcc(&out, *b"stsd").expect("stsd missing");
             out[stsd..]
                 .windows(4)
                 .position(|w| w == b"av01")
                 .map(|rel| stsd + rel)
         })
         .expect("av01 sample entry inside stsd");
-    let colr_pos = find_fourcc(&out, b"colr").expect("colr missing");
-    let mdcv_pos = find_fourcc(&out, b"mdcv").expect("mdcv missing");
-    let clli_pos = find_fourcc(&out, b"clli").expect("clli missing");
+    let colr_pos = find_fourcc(&out, *b"colr").expect("colr missing");
+    let mdcv_pos = find_fourcc(&out, *b"mdcv").expect("mdcv missing");
+    let clli_pos = find_fourcc(&out, *b"clli").expect("clli missing");
     assert!(
         av01_pos < colr_pos,
-        "av01 ({}) must precede colr ({})",
-        av01_pos,
-        colr_pos
+        "av01 ({av01_pos}) must precede colr ({colr_pos})"
     );
     assert!(
         colr_pos < mdcv_pos,
-        "colr ({}) must precede mdcv ({})",
-        colr_pos,
-        mdcv_pos
+        "colr ({colr_pos}) must precede mdcv ({mdcv_pos})"
     );
     assert!(
         mdcv_pos < clli_pos,
-        "mdcv ({}) must precede clli ({})",
-        mdcv_pos,
-        clli_pos
+        "mdcv ({mdcv_pos}) must precede clli ({clli_pos})"
     );
 }

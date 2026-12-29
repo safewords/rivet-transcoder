@@ -5,7 +5,7 @@
 //! it came from:
 //! - `flac`: the metadata blocks, STREAMINFO first and the last one flagged
 //!   — the body of an MP4 `dfLa` box after its version and flags, a
-//!   Matroska `A_FLAC` CodecPrivate after its `fLaC` marker, a native
+//!   Matroska `A_FLAC` `CodecPrivate` after its `fLaC` marker, a native
 //!   stream's header after its marker.
 //! - `alac`: the 24-byte `ALACSpecificConfig` (magic cookie).
 //!
@@ -48,7 +48,7 @@ pub(crate) fn alac_stream_params(cookie: &[u8]) -> Option<(u32, u16, u32)> {
 }
 
 /// The 24-byte cookie out of the wrappings it travels in: bare, after a
-/// FullBox version/flags, or inside a whole `alac` atom.
+/// `FullBox` version/flags, or inside a whole `alac` atom.
 pub(crate) fn normalize_alac_cookie(raw: &[u8]) -> Option<Vec<u8>> {
     match raw.len() {
         24 => Some(raw.to_vec()),
@@ -63,7 +63,7 @@ pub(crate) fn normalize_alac_cookie(raw: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The STREAMINFO block out of a Matroska `A_FLAC` CodecPrivate (`fLaC` +
+/// The STREAMINFO block out of a Matroska `A_FLAC` `CodecPrivate` (`fLaC` +
 /// blocks) or a `dfLa` body (version/flags + blocks), flagged last.
 ///
 /// The other blocks go: Vorbis comments, pictures and application data are
@@ -128,7 +128,7 @@ pub(crate) fn alac_frame_samples(frame: &[u8], frame_length: u32) -> u32 {
 /// `fLaC` (with `dfLa`) or `alac` (with its `alac` cookie box).
 pub(crate) fn extract_mp4_lossless(data: &[u8]) -> Option<AudioTrack> {
     let (codec, private, rate, channels) =
-        if let Some(dfla) = super::ac3::extract_mp4_audio_config_body(data, b"fLaC", b"dfLa") {
+        if let Some(dfla) = super::ac3::extract_mp4_audio_config_body(data, *b"fLaC", *b"dfLa") {
             let blocks = normalize_flac_blocks(&dfla).or_else(|| {
                 tracing::warn!("MP4 fLaC: dfLa holds no STREAMINFO; dropping audio");
                 None
@@ -136,7 +136,7 @@ pub(crate) fn extract_mp4_lossless(data: &[u8]) -> Option<AudioTrack> {
             let (rate, channels, _, _) = flac_stream_params(&blocks)?;
             ("flac", blocks, rate, channels)
         } else {
-            let raw = super::ac3::extract_mp4_audio_config_body(data, b"alac", b"alac")?;
+            let raw = super::ac3::extract_mp4_audio_config_body(data, *b"alac", *b"alac")?;
             let cookie = normalize_alac_cookie(&raw).or_else(|| {
                 tracing::warn!(
                     len = raw.len(),
@@ -207,7 +207,7 @@ pub(crate) fn frame_durations(
 }
 
 /// A native FLAC stream (`fLaC` + metadata blocks + frames), cut into one
-/// packet per frame. An ID3v2 tag in front of the marker is skipped.
+/// packet per frame. An `ID3v2` tag in front of the marker is skipped.
 pub fn read_native_flac(data: &[u8]) -> Result<AudioTrack> {
     let start = native_flac_offset(data).context("not a native FLAC stream (no fLaC marker)")?;
     let body = &data[start + 4..];
@@ -254,7 +254,7 @@ pub fn read_native_flac(data: &[u8]) -> Result<AudioTrack> {
     })
 }
 
-/// Where the `fLaC` marker is: at the start, or after an ID3v2 tag.
+/// Where the `fLaC` marker is: at the start, or after an `ID3v2` tag.
 pub(crate) fn native_flac_offset(data: &[u8]) -> Option<usize> {
     if data.starts_with(b"fLaC") {
         return Some(0);
@@ -285,9 +285,8 @@ fn split_flac_frames(data: &[u8]) -> Vec<&[u8]> {
         header_len(&data[i..]).is_some_and(|n| crc8(&data[i..i + n - 1]) == data[i + n - 1])
     };
     let mut frames = Vec::new();
-    let mut start = match (0..data.len()).find(|&i| is_header(i)) {
-        Some(s) => s,
-        None => return frames,
+    let Some(mut start) = (0..data.len()).find(|&i| is_header(i)) else {
+        return frames;
     };
     let mut i = start + 2;
     while i < data.len() {
@@ -438,7 +437,7 @@ mod tests {
     }
 
     /// A source's tags, cover art and application data are not the stream's:
-    /// only STREAMINFO survives, flagged last, from a Matroska CodecPrivate
+    /// only STREAMINFO survives, flagged last, from a Matroska `CodecPrivate`
     /// or a `dfLa` body alike.
     #[test]
     fn only_streaminfo_is_kept_of_a_tagged_stream() {

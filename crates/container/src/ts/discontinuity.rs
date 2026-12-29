@@ -32,7 +32,7 @@ pub(super) fn pcr_pid(
     (0..packets).find_map(|i| {
         let start = i * packet_stride + prefix_len;
         let pkt = &data[start..start + TS_PACKET];
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pkt[0] != TS_SYNC || pid != pmt_pid || pkt[1] & 0x40 == 0 {
             return None;
         }
@@ -85,7 +85,7 @@ pub(super) fn time_base_breaks(
     for i in 0..packets {
         let start = i * packet_stride + prefix_len;
         let pkt = &data[start..start + TS_PACKET];
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pkt[0] != TS_SYNC || pid != pcr_pid {
             continue;
         }

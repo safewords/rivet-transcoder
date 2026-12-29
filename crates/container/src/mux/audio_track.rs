@@ -24,7 +24,7 @@ pub(super) fn build_audio_trak(
     let tkhd = build_audio_tkhd(duration_in_movie_ts);
     let mdia = build_audio_mdia(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&tkhd);
     if let Some(edts) = edts {
         b.extend(edts);
@@ -34,7 +34,7 @@ pub(super) fn build_audio_trak(
 }
 
 fn build_audio_tkhd(duration_in_movie_ts: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0x03]); // flags: track_enabled | track_in_movie
     b.u32(0); // creation_time
@@ -59,7 +59,7 @@ fn build_audio_mdia(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
     let hdlr = build_audio_hdlr();
     let minf = build_audio_minf(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&mdhd);
     b.extend(&hdlr);
     b.extend(&minf);
@@ -67,7 +67,7 @@ fn build_audio_mdia(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
 }
 
 fn build_audio_hdlr() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"hdlr");
+    let mut b = BoxBuilder::new(*b"hdlr");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(0); // pre_defined
@@ -84,7 +84,7 @@ fn build_audio_minf(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
     let dinf = build_dinf();
     let stbl = build_audio_stbl(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     b.extend(&smhd);
     b.extend(&dinf);
     b.extend(&stbl);
@@ -92,7 +92,7 @@ fn build_audio_minf(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
 }
 
 fn build_smhd() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"smhd");
+    let mut b = BoxBuilder::new(*b"smhd");
     b.u8(0);
     b.extend(&[0, 0, 0]); // flags
     b.u16(0); // balance (0 = center)
@@ -111,7 +111,7 @@ fn build_audio_stbl(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
         build_stco(chunk_offsets)
     };
 
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&stsd);
     b.extend(&stts);
     b.extend(&stsc);
@@ -138,7 +138,7 @@ pub(crate) fn build_audio_stsd(info: &AudioInfo) -> Vec<u8> {
         AudioCodecKind::Flac => super::lossless::build_flac_sample_entry(info),
         AudioCodecKind::Alac => super::lossless::build_alac_sample_entry(info),
     };
-    let mut b = BoxBuilder::new(b"stsd");
+    let mut b = BoxBuilder::new(*b"stsd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(1); // entry_count
@@ -146,7 +146,7 @@ pub(crate) fn build_audio_stsd(info: &AudioInfo) -> Vec<u8> {
     b.finish()
 }
 
-/// AudioSampleEntryV0 per ISO/IEC 14496-12 §8.5.2.2, followed by the esds
+/// `AudioSampleEntryV0` per ISO/IEC 14496-12 §8.5.2.2, followed by the esds
 /// descriptor tree per ISO/IEC 14496-14 / 14496-1 §7.2.6.5.
 ///
 /// `channelcount` reflects the actual decoded-output channel count as
@@ -154,10 +154,10 @@ pub(crate) fn build_audio_stsd(info: &AudioInfo) -> Vec<u8> {
 /// upmixes to 2; for 5.1 / 7.1 the AAC channelConfiguration is passed
 /// straight through (Squad-25). When channels ≥ 3, an Apple `chan`
 /// (Channel Layout) box is appended after `esds` so iOS Safari /
-/// QuickTime / AVFoundation render the correct multichannel layout
+/// `QuickTime` / `AVFoundation` render the correct multichannel layout
 /// rather than defaulting to L+R downmix.
 pub(super) fn build_mp4a(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mp4a");
+    let mut b = BoxBuilder::new(*b"mp4a");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -184,7 +184,7 @@ pub(super) fn build_mp4a(info: &AudioInfo) -> Vec<u8> {
     b.finish()
 }
 
-/// Apple Channel Layout (`chan`) box for multichannel AAC. Per the QuickTime
+/// Apple Channel Layout (`chan`) box for multichannel AAC. Per the `QuickTime`
 /// File Format Specification, §"Channel Layout Atom", and CoreAudioBaseTypes.h
 /// (`AudioChannelLayout`), a full box:
 ///
@@ -198,14 +198,14 @@ pub(super) fn build_mp4a(info: &AudioInfo) -> Vec<u8> {
 ///     is `kAudioChannelLayoutTag_UseChannelDescriptions`.
 ///
 /// Total payload: 16 bytes. Box size: 24 bytes (8-byte header + 16-byte body).
-/// The version and flags are load-bearing: the QuickTime File Format
+/// The version and flags are load-bearing: the `QuickTime` File Format
 /// Specification defines `chan` as "a full atom followed by a big-endian
 /// audio channel layout structure as defined by Apple's Core Audio
 /// framework", so a reader skips four bytes before the layout and a box
 /// without them is misread. (ISO/IEC 14496-12 has no `chan`; its own
 /// channel layout box is `chnl`, §12.2.4, which this writer does not emit.)
 ///
-/// The layout comes from the stream's AudioSpecificConfig — its
+/// The layout comes from the stream's `AudioSpecificConfig` — its
 /// `channelConfiguration`, or the PCE for 0 ([`speaker_order`]) — never from
 /// the channel count: three layouts have eight channels (configurations 7,
 /// 12 and 14) and a PCE can describe any of them, and each puts different
@@ -228,7 +228,7 @@ pub(crate) fn build_chan_box(asc: &[u8]) -> Option<Vec<u8>> {
         .iter()
         .find(|(_, speakers)| *speakers == order.as_slice())?;
     let tag = *tag;
-    let mut b = BoxBuilder::new(b"chan");
+    let mut b = BoxBuilder::new(*b"chan");
     b.u32(0); // version (u8) = 0, flags (u24) = 0
     b.u32(tag); // mChannelLayoutTag
     b.u32(0); // mChannelBitmap
@@ -250,7 +250,7 @@ pub(crate) fn build_chan_box(asc: &[u8]) -> Option<Vec<u8>> {
 /// the ITU-R BS.775 side surrounds. A wrong tag would make Apple's players
 /// map channels to the wrong speakers.
 pub(crate) const AAC_LAYOUT_TAGS: &[(u32, &[Speaker])] = {
-    use Speaker::*;
+    use Speaker::{C, Cs, L, Lc, Lfe, Ls, R, Rc, Rls, Rrs, Rs, Vhl, Vhr};
     &[
         ((149 << 16) | 2, &[C, Lfe]),                         // AC3_1_0_1
         ((114 << 16) | 3, &[C, L, R]),                        // MPEG_3_0_B = AAC_3_0
@@ -278,18 +278,18 @@ pub(crate) const AAC_LAYOUT_TAGS: &[(u32, &[Speaker])] = {
     ]
 };
 
-/// `Opus` sample entry per RFC 7845 §4.4. Same generic AudioSampleEntry v0
+/// `Opus` sample entry per RFC 7845 §4.4. Same generic `AudioSampleEntry` v0
 /// layout as `mp4a` (per ISO/IEC 14496-12 §8.5.2.2) followed by the
 /// Opus-Specific Box `dOps`.
 ///
 /// 4-cc is `Opus` exactly — capital O lowercase pus, that spelling is
 /// load-bearing per RFC 7845 §4.4 ("the four-character code shall be set
 /// to 'Opus'"). Lowercase variants like `opus` will be rejected by
-/// strict players (e.g. macOS / iOS AVFoundation).
+/// strict players (e.g. macOS / iOS `AVFoundation`).
 ///
-/// `samplerate` field at the AudioSampleEntry level is set to
+/// `samplerate` field at the `AudioSampleEntry` level is set to
 /// 48000 << 16 (16.16 fixed-point form of 48000) to match the
-/// `InputSampleRate` we emit inside dOps. Apple's AVFoundation reads this
+/// `InputSampleRate` we emit inside dOps. Apple's `AVFoundation` reads this
 /// field; storing the source's nominal rate (e.g. 44100) would mismatch
 /// the dOps body and confuse strict validators.
 ///
@@ -297,7 +297,7 @@ pub(crate) const AAC_LAYOUT_TAGS: &[(u32, &[Speaker])] = {
 /// (matches `OutputChannelCount` in dOps for ChannelMappingFamily=0).
 pub(super) fn build_opus_sample_entry(info: &AudioInfo) -> Vec<u8> {
     // RFC 7845 §4.4: 4-cc is exactly 'Opus' (capital O).
-    let mut b = BoxBuilder::new(b"Opus");
+    let mut b = BoxBuilder::new(*b"Opus");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -327,21 +327,21 @@ pub(super) fn build_opus_sample_entry(info: &AudioInfo) -> Vec<u8> {
 ///   - `InputSampleRate` u32 BE
 ///   - `OutputGain` i16 BE (Q8 dB; 0 = no gain)
 ///   - `ChannelMappingFamily` u8
-///   - (when family != 0: StreamCount u8 + CoupledCount u8 + ChannelMapping[N])
+///   - (when family != 0: `StreamCount` u8 + `CoupledCount` u8 + `ChannelMapping`[N])
 ///
-/// Byte-order conversion: the source `codec_private` carries the OpusHead
-/// body in **Ogg / WebM little-endian** convention (PreSkip / InputSampleRate
-/// / OutputGain are LE) — that's what falls out of WebM/MKV `CodecPrivate`
+/// Byte-order conversion: the source `codec_private` carries the `OpusHead`
+/// body in **Ogg / `WebM` little-endian** convention (`PreSkip` / `InputSampleRate`
+/// / `OutputGain` are LE) — that's what falls out of WebM/MKV `CodecPrivate`
 /// directly, and what an Opus encoder library (libopusenc) emits when
-/// asked for OpusHead. RFC 7845 §4.5 mandates **big-endian** for the same
+/// asked for `OpusHead`. RFC 7845 §4.5 mandates **big-endian** for the same
 /// fields inside `dOps`. We translate field-by-field rather than copying
 /// bytes verbatim.
 ///
-/// `Version`: OpusHead carries Version=1 (its own encoding); RFC 7845 §4.5
+/// `Version`: `OpusHead` carries Version=1 (its own encoding); RFC 7845 §4.5
 /// requires Version=0 in dOps (this is THE box version, not the Opus
 /// stream version). We force-write 0 here regardless of what the input
 /// `codec_private[0]` says.
-/// The `dOps` InputSampleRate: the rate of the sample entry (see
+/// The `dOps` `InputSampleRate`: the rate of the sample entry (see
 /// [`build_dops`]).
 pub(super) const OPUS_DOPS_INPUT_RATE: u32 = 48_000;
 
@@ -378,7 +378,7 @@ pub(super) fn build_dops(info: &AudioInfo) -> Vec<u8> {
     let output_gain = i16::from_le_bytes([p[8], p[9]]);
     let channel_mapping_family = p[10];
 
-    let mut b = BoxBuilder::new(b"dOps");
+    let mut b = BoxBuilder::new(*b"dOps");
     b.u8(0); // Version (RFC 7845 §4.5: MUST be 0)
     b.u8(output_channels); // OutputChannelCount
     b.u16(pre_skip); // PreSkip (BE — was LE in OpusHead)
@@ -437,22 +437,22 @@ pub(super) fn build_dops(info: &AudioInfo) -> Vec<u8> {
 //   - E-AC-3 single independent substream (num_ind_sub=0 wire encoding,
 //     num_dep_sub=0). Vanilla 5.1 is the dominant case in the wild.
 
-/// `ac-3` AudioSampleEntry per ETSI TS 102 366 §F.2. Same generic
-/// AudioSampleEntry v0 layout (per ISO/IEC 14496-12 §8.5.2.2) as `mp4a` /
+/// `ac-3` `AudioSampleEntry` per ETSI TS 102 366 §F.2. Same generic
+/// `AudioSampleEntry` v0 layout (per ISO/IEC 14496-12 §8.5.2.2) as `mp4a` /
 /// `Opus` — 28-byte fixed body after the box header — followed by the
 /// `dac3` Config Box.
 ///
 /// 4cc is `ac-3` exactly (with the hyphen, ASCII bytes 0x61 0x63 0x2D
 /// 0x33). NOT `ac3` — strict players reject the dehyphenated form.
 ///
-/// `samplerate` field at the AudioSampleEntry level is set to
+/// `samplerate` field at the `AudioSampleEntry` level is set to
 /// `info.sample_rate << 16`. AC-3 samples are 32 / 44.1 / 48 kHz.
 ///
 /// `channelcount` carries the actual decoded output channel count
 /// (acmod-derived) — informational; players use the dac3 body for the
 /// authoritative channel layout.
 pub(super) fn build_ac3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ac-3");
+    let mut b = BoxBuilder::new(*b"ac-3");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -470,10 +470,10 @@ pub(super) fn build_ac3_sample_entry(info: &AudioInfo) -> Vec<u8> {
     b.finish()
 }
 
-/// `ec-3` AudioSampleEntry per ETSI TS 102 366 §F.5. Mirrors `ac-3` with a
+/// `ec-3` `AudioSampleEntry` per ETSI TS 102 366 §F.5. Mirrors `ac-3` with a
 /// different 4cc and a `dec3` (rather than `dac3`) child config box.
 pub(super) fn build_ec3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ec-3");
+    let mut b = BoxBuilder::new(*b"ec-3");
     for _ in 0..6 {
         b.u8(0);
     }
@@ -512,7 +512,7 @@ pub(super) fn build_dac3(info: &AudioInfo) -> Vec<u8> {
         3,
         "with_audio gate must enforce dac3 body == 3 bytes"
     );
-    let mut b = BoxBuilder::new(b"dac3");
+    let mut b = BoxBuilder::new(*b"dac3");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -546,7 +546,7 @@ pub(super) fn build_dec3(info: &AudioInfo) -> Vec<u8> {
         info.codec_private.len() >= 5,
         "with_audio gate must enforce dec3 body >= 5 bytes"
     );
-    let mut b = BoxBuilder::new(b"dec3");
+    let mut b = BoxBuilder::new(*b"dec3");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -555,15 +555,16 @@ pub(super) fn build_dec3(info: &AudioInfo) -> Vec<u8> {
 /// by the demuxer (derive from first frame) and by tests.
 ///
 /// Bit layout per ETSI TS 102 366 §F.4 (fscod 2 | bsid 5 | bsmod 3 |
-/// acmod 3 | lfeon 1 | bit_rate_code 5 | reserved 5).
+/// acmod 3 | lfeon 1 | `bit_rate_code` 5 | reserved 5).
+#[must_use]
 pub fn dac3_body_from_sync(s: &Ac3SyncInfo) -> [u8; 3] {
     let mut bw = MsbBitWriter::new();
-    bw.put(2, s.fscod as u32);
-    bw.put(5, s.bsid as u32);
-    bw.put(3, s.bsmod as u32);
-    bw.put(3, s.acmod as u32);
-    bw.put(1, if s.lfeon { 1 } else { 0 });
-    bw.put(5, s.bit_rate_code as u32);
+    bw.put(2, u32::from(s.fscod));
+    bw.put(5, u32::from(s.bsid));
+    bw.put(3, u32::from(s.bsmod));
+    bw.put(3, u32::from(s.acmod));
+    bw.put(1, u32::from(s.lfeon));
+    bw.put(5, u32::from(s.bit_rate_code));
     bw.put(5, 0); // reserved
     let bytes = bw.finish();
     // Exactly 24 bits = 3 bytes (compile-time invariant of the layout).
@@ -578,6 +579,7 @@ pub fn dac3_body_from_sync(s: &Ac3SyncInfo) -> [u8; 3] {
 /// `(frmsiz + 1) * fs / (numblks * 16)`, fs in kHz): 384 for 5.1 48 kHz
 /// E-AC-3 at 384 kbps. (It was written as kbps / 2 from memory before the
 /// text was checked.)
+#[must_use]
 pub fn dec3_body_from_sync(s: &Eac3SyncInfo, data_rate_kbps: u16) -> [u8; 5] {
     let mut bw = MsbBitWriter::new();
     // Header: data_rate (13b) + num_ind_sub - 1 (3b). num_ind_sub = 1 in
@@ -585,13 +587,13 @@ pub fn dec3_body_from_sync(s: &Eac3SyncInfo, data_rate_kbps: u16) -> [u8; 5] {
     bw.put(13, u32::from(data_rate_kbps.min(0x1FFF)));
     bw.put(3, 0); // num_ind_sub - 1 = 0
     // Per-independent-substream block (3 bytes for the no-dep-sub case).
-    bw.put(2, s.fscod as u32);
+    bw.put(2, u32::from(s.fscod));
     bw.put(5, 16); // bsid pinned to 16 per §F.6
     bw.put(1, 0); // reserved
     bw.put(1, 0); // asvc — Squad-26 doesn't carry alternate-stream signalling
-    bw.put(3, s.bsmod as u32);
-    bw.put(3, s.acmod as u32);
-    bw.put(1, if s.lfeon { 1 } else { 0 });
+    bw.put(3, u32::from(s.bsmod));
+    bw.put(3, u32::from(s.acmod));
+    bw.put(1, u32::from(s.lfeon));
     bw.put(3, 0); // reserved
     bw.put(4, 0); // num_dep_sub = 0 (Squad-26 scope)
     let bytes = bw.finish();
@@ -609,6 +611,7 @@ pub fn dec3_body_from_sync(s: &Eac3SyncInfo, data_rate_kbps: u16) -> [u8; 5] {
 /// `substreamid`, which read literally is 0 for a single dependent (ids
 /// start at 0) and would drop `chan_loc` under the syntax's
 /// `if num_dep_sub > 0`, so the count is the reading the syntax admits.
+#[must_use]
 pub fn dec3_body_from_programme(
     p: &crate::ac3_sync::Eac3Programme,
     data_rate_kbps: u16,
@@ -617,12 +620,12 @@ pub fn dec3_body_from_programme(
     let mut bw = MsbBitWriter::new();
     bw.put(13, u32::from(data_rate_kbps.min(0x1FFF)));
     bw.put(3, 0); // num_ind_sub - 1
-    bw.put(2, s.fscod as u32);
+    bw.put(2, u32::from(s.fscod));
     bw.put(5, 16); // bsid
     bw.put(1, 0); // reserved
     bw.put(1, 0); // asvc
-    bw.put(3, s.bsmod as u32);
-    bw.put(3, s.acmod as u32);
+    bw.put(3, u32::from(s.bsmod));
+    bw.put(3, u32::from(s.acmod));
     bw.put(1, u32::from(s.lfeon));
     bw.put(3, 0); // reserved
     let deps = p.dependents.len().min(15) as u32;
@@ -639,6 +642,7 @@ pub fn dec3_body_from_programme(
 /// the sample rate and the channel count (the dependent substreams'
 /// locations counted). `data_rate` is the whole programme's, every
 /// substream's bytes counted.
+#[must_use]
 pub fn eac3_config_from_access_unit(au: &[u8]) -> Option<(Vec<u8>, u32, u16)> {
     let p = crate::ac3_sync::parse_eac3_programme(au).ok()?;
     let s = &p.independent;
@@ -689,14 +693,14 @@ impl MsbBitWriter {
 }
 
 /// MP3 in an `mp4a` sample entry (ISO/IEC 14496-14 §3.1.2; what ffmpeg
-/// and Apple write): the same AudioSampleEntry as AAC, with an `esds` whose
+/// and Apple write): the same `AudioSampleEntry` as AAC, with an `esds` whose
 /// objectTypeIndication names the MPEG audio standard — 0x6B (ISO/IEC
 /// 11172-3) at the MPEG-1 rates, 0x69 (13818-3) at the MPEG-2 half rates —
-/// and no DecoderSpecificInfo, because every frame header carries its own
+/// and no `DecoderSpecificInfo`, because every frame header carries its own
 /// configuration. The `codecs` string that goes with it is
 /// [`MP3_CODEC_STRING`].
 pub(super) fn build_mp3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mp4a");
+    let mut b = BoxBuilder::new(*b"mp4a");
     for _ in 0..6 {
         b.u8(0);
     } // reserved[6] = 0
@@ -713,6 +717,7 @@ pub(super) fn build_mp3_sample_entry(info: &AudioInfo) -> Vec<u8> {
 }
 
 /// The `esds` objectTypeIndication for MP3 at `sample_rate`.
+#[must_use]
 pub fn mp3_object_type(sample_rate: u32) -> u8 {
     if sample_rate >= 32_000 { 0x6B } else { 0x69 }
 }
@@ -727,11 +732,11 @@ pub fn mp3_object_type(sample_rate: u32) -> u8 {
 /// `mp3` is the string both play from.
 pub const MP3_CODEC_STRING: &str = "mp3";
 
-/// Emit `esds` box = FullBox(v=0 f=0) + ES_Descriptor tree per 14496-1.
+/// Emit `esds` box = FullBox(v=0 f=0) + `ES_Descriptor` tree per 14496-1.
 /// See task spec for layout — we materialise each child into a temp Vec
 /// first to compute exact lengths, then wrap the parent descriptors in
 /// variable-length headers via `write_descriptor_length`. `dsi_payload` is
-/// the DecoderSpecificInfo (AAC's AudioSpecificConfig); `None` writes none,
+/// the `DecoderSpecificInfo` (AAC's `AudioSpecificConfig`); `None` writes none,
 /// as MP3 has none.
 fn build_esds(object_type: u8, dsi_payload: Option<&[u8]>) -> Vec<u8> {
     // Innermost: DecoderSpecificInfo (tag 0x05) payload = ASC bytes verbatim.
@@ -779,7 +784,7 @@ fn build_esds(object_type: u8, dsi_payload: Option<&[u8]>) -> Vec<u8> {
     es.extend_from_slice(&es_payload);
 
     // FullBox(0)
-    let mut b = BoxBuilder::new(b"esds");
+    let mut b = BoxBuilder::new(*b"esds");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.extend(&es);
@@ -811,7 +816,7 @@ pub(super) fn write_descriptor_length(buf: &mut Vec<u8>, len: u32) {
 /// single (count, delta) entry, but we handle runs defensively — some
 /// demuxed streams have a shorter tail sample.
 pub(super) fn build_audio_stts(durations: &[u32]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stts");
+    let mut b = BoxBuilder::new(*b"stts");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     // First pass: count runs.
@@ -835,7 +840,7 @@ pub(super) fn build_audio_stts(durations: &[u32]) -> Vec<u8> {
 
 // ─── DTS passthrough (`dtsc` + `ddts`) ───────────────────────────────────────
 
-/// `dtsc` AudioSampleEntry — DTS Coherent Acoustics carried into MP4 verbatim.
+/// `dtsc` `AudioSampleEntry` — DTS Coherent Acoustics carried into MP4 verbatim.
 ///
 /// A DTS track can be copied through untouched the same way AC-3 and E-AC-3
 /// are (decoding it is the codec crate's business). `dtsc` is the 4cc for a
@@ -843,7 +848,7 @@ pub(super) fn build_audio_stts(durations: &[u32]) -> Vec<u8> {
 /// flavours, which passthrough doesn't need to since the payload is
 /// byte-identical either way.
 pub(super) fn build_dts_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"dtsc");
+    let mut b = BoxBuilder::new(*b"dtsc");
     for _ in 0..6 {
         b.u8(0);
     } // reserved[6]
@@ -859,7 +864,7 @@ pub(super) fn build_dts_sample_entry(info: &AudioInfo) -> Vec<u8> {
     b.finish()
 }
 
-/// `ddts` DTSSpecificBox (DTS 9302J81100 / ETSI TS 102 114 Annex E).
+/// `ddts` `DTSSpecificBox` (DTS 9302J81100 / ETSI TS 102 114 Annex E).
 ///
 /// `codec_private` carries the 20-byte body, built by
 /// [`ddts_body_from_sync`] from the first frame's core header:
@@ -883,7 +888,7 @@ pub(super) fn build_dts_sample_entry(info: &AudioInfo) -> Vec<u8> {
 ///   Reserved               5 bits
 /// ```
 pub(super) fn build_ddts(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ddts");
+    let mut b = BoxBuilder::new(*b"ddts");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -892,6 +897,7 @@ pub(super) fn build_ddts(info: &AudioInfo) -> Vec<u8> {
 ///
 /// `core_size` is the core frame's byte length; `hd` marks a DTS-HD extension
 /// substream following it, which changes `StreamConstruction`.
+#[must_use]
 pub fn ddts_body_from_sync(s: &crate::dts_sync::DtsSyncInfo, hd: bool) -> Vec<u8> {
     let mut v = Vec::with_capacity(20);
     v.extend_from_slice(&s.sample_rate.to_be_bytes());
@@ -916,10 +922,10 @@ pub fn ddts_body_from_sync(s: &crate::dts_sync::DtsSyncInfo, hd: bool) -> Vec<u8
     let stream_construction: u8 = if hd { 18 } else { 1 };
 
     let mut bw = BitWriter::default();
-    bw.push(frame_duration as u32, 2);
-    bw.push(stream_construction as u32, 5);
+    bw.push(u32::from(frame_duration), 2);
+    bw.push(u32::from(stream_construction), 5);
     bw.push(u32::from(s.lfe), 1);
-    bw.push(s.amode as u32, 6);
+    bw.push(u32::from(s.amode), 6);
     bw.push(s.frame_size.min(0x3FFF) as u32, 14);
     bw.push(0, 1); // StereoDownmix — no embedded downmix advertised
     bw.push(0b100, 3); // RepresentationType: audio asset
@@ -940,6 +946,10 @@ pub fn ddts_body_from_sync(s: &crate::dts_sync::DtsSyncInfo, hd: bool) -> Vec<u8
 /// are described; anything else falls back to the front pair so the field is
 /// never garbage.
 fn channel_layout_mask(s: &crate::dts_sync::DtsSyncInfo) -> u32 {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "one arm per AMODE, then the default for a reserved one"
+    )]
     let mut mask = match s.amode {
         0 => 0x0001,      // mono: centre
         1..=4 => 0x0002,  // stereo variants: L/R

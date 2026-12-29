@@ -32,6 +32,11 @@ use crate::output_fs::{OutputFs, StdFs};
 /// every parameter set in the segments is one the config box holds, `avc3` /
 /// `hev1` when one is not. `None` for an entry with no parameter sets to
 /// settle (`av01`). The file is rewritten only when the entry changes.
+///
+/// # Errors
+///
+/// When a file cannot be read or written, the init segment has no sample
+/// entry or no readable config box, or a segment's NAL units cannot be walked.
 pub fn settle_video_sample_entry(
     init_path: &Path,
     segments: &[PathBuf],
@@ -41,6 +46,14 @@ pub fn settle_video_sample_entry(
 
 /// [`settle_video_sample_entry`], reading and rewriting through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// As [`settle_video_sample_entry`].
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "a four-byte slice always converts to a four-byte array"
+)]
 pub fn settle_video_sample_entry_with(
     out: &dyn OutputFs,
     init_path: &Path,
@@ -177,7 +190,7 @@ struct ConfigRecord {
     /// Every parameter set NAL unit the record holds.
     sets: Vec<Vec<u8>>,
     /// `hvcC` only: offset into the record body of each array's header byte
-    /// (array_completeness | NAL_unit_type).
+    /// (`array_completeness` | `NAL_unit_type`).
     array_headers: Vec<usize>,
 }
 

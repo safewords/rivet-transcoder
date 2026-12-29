@@ -63,6 +63,11 @@ pub struct ThumbnailOutput {
 /// frames and encode it as AVIF at `quality` (1-100). Returns the encoded
 /// bytes and the frame's dimensions. `_speed` is not read (see
 /// [`DEFAULT_THUMBNAIL_SPEED`]).
+///
+/// # Errors
+///
+/// The source cannot be demuxed or decoded, yields no frame, or the frame
+/// cannot be converted or encoded.
 pub fn generate_thumbnail(
     input_data: &Bytes,
     fraction: f64,
@@ -189,17 +194,16 @@ pub(crate) fn capture_frames(
 
     'decode: loop {
         if !finished {
-            match demuxer
+            if let Some(sample) = demuxer
                 .next_video_sample()
                 .context("demuxing next video sample for thumbnail")?
             {
-                Some(sample) => decoder
+                decoder
                     .push_sample(&sample.data)
-                    .context("pushing sample to thumbnail decoder")?,
-                None => {
-                    decoder.finish().context("decoder finish for thumbnail")?;
-                    finished = true;
-                }
+                    .context("pushing sample to thumbnail decoder")?;
+            } else {
+                decoder.finish().context("decoder finish for thumbnail")?;
+                finished = true;
             }
         }
         let mut produced = false;
@@ -426,11 +430,11 @@ fn planar_to_rgb8(
     // works in, which is what the ladder's own downsample does too.
     let sample = move |plane: &[u8], idx: usize| -> f32 {
         match depth {
-            Depth::Eight => plane[idx] as f32,
+            Depth::Eight => f32::from(plane[idx]),
             Depth::Wide { bits } => {
-                let lo = plane[idx * 2] as u16;
-                let hi = plane[idx * 2 + 1] as u16;
-                ((lo | (hi << 8)) >> (bits - 8)) as f32
+                let lo = u16::from(plane[idx * 2]);
+                let hi = u16::from(plane[idx * 2 + 1]);
+                f32::from((lo | (hi << 8)) >> (bits - 8))
             }
         }
     };
@@ -467,7 +471,12 @@ fn nv_to_rgb8(data: &[u8], w: usize, h: usize, cb_first: bool, matrix: YuvMatrix
             } else {
                 (c_plane[base + 1], c_plane[base])
             };
-            matrix.push(&mut rgb, y_plane[row * w + col] as f32, u as f32, v as f32);
+            matrix.push(
+                &mut rgb,
+                f32::from(y_plane[row * w + col]),
+                f32::from(u),
+                f32::from(v),
+            );
         }
     }
     rgb
@@ -491,7 +500,7 @@ pub(crate) struct SourceColor {
 /// assumes —
 /// but that is a statement about the AVIF we produce, not about how to
 /// read the source. The matrix here is a *decode* step: it turns the
-/// source's Y'CbCr back into RGB, and it has to be the matrix the
+/// source's `Y'CbCr` back into RGB, and it has to be the matrix the
 /// source was encoded with. Applying BT.709 coefficients to BT.601
 /// content does not make the result more standards-compliant, it just
 /// decodes it wrong — the error lands mostly on reds and skin tones.
@@ -602,7 +611,7 @@ mod tests {
 
     fn expected_rgb() -> [u8; 3] {
         let mut v = Vec::new();
-        studio_bt709().push(&mut v, Y8 as f32, U8_ as f32, V8 as f32);
+        studio_bt709().push(&mut v, f32::from(Y8), f32::from(U8_), f32::from(V8));
         [v[0], v[1], v[2]]
     }
 
@@ -644,7 +653,7 @@ mod tests {
 
     /// Widen an 8-bit sample into a `bits`-deep little-endian u16.
     fn wide(sample: u8, bits: u32) -> [u8; 2] {
-        ((sample as u16) << (bits - 8)).to_le_bytes()
+        (u16::from(sample) << (bits - 8)).to_le_bytes()
     }
 
     #[test]
@@ -876,7 +885,7 @@ mod tests {
     ///
     /// ISO/IEC 14496-12 §8.3.2: `tkhd` is `size|type|version|flags`, then
     /// 20 bytes (v0) or 32 (v1) of times/id/duration, then 16 bytes of
-    /// reserved/layer/alternate_group/volume, then the 9-word matrix.
+    /// `reserved`, `layer`, `alternate_group` and `volume`, then the 9-word matrix.
     /// A wrong offset here cannot pass silently — the test asserts the
     /// demuxer reads 180 back out.
     fn with_180_display_matrix(data: &[u8]) -> Vec<u8> {

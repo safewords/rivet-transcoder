@@ -88,7 +88,7 @@ const FULL: SampleRange = SampleRange {
 ///
 /// Operates in-place on three planes (Y, Cb, Cr). Chroma planes are
 /// half-width / half-height of luma (4:2:0 subsampling). The matrix
-/// couples chroma into luma (Y709 depends on ΔCb, ΔCr), so for each
+/// couples chroma into luma (Y709 depends on `ΔCb`, `ΔCr`), so for each
 /// luma sample we read the Cb/Cr sample covering it via the 2:1
 /// subsampling grid (chroma-centered between luma rows/cols, but for
 /// this pipeline we use the standard "shared per 2×2 block" mapping
@@ -122,9 +122,9 @@ fn bt601_to_bt709_scalar_in(
         let cy = yi >> 1;
         for xi in 0..width {
             let cx = xi >> 1;
-            let cbl = cb[cy * cw + cx] as i32 - 128;
-            let crl = cr[cy * cw + cx] as i32 - 128;
-            let y_orig = y[yi * width + xi] as i32;
+            let cbl = i32::from(cb[cy * cw + cx]) - 128;
+            let crl = i32::from(cr[cy * cw + cx]) - 128;
+            let y_orig = i32::from(y[yi * width + xi]);
             let delta = (range.m_y_cb * cbl + range.m_y_cr * crl + super::Q15_ROUND) >> super::Q15;
             y[yi * width + xi] = (y_orig + delta).clamp(range.y.0, range.y.1) as u8;
         }
@@ -133,8 +133,8 @@ fn bt601_to_bt709_scalar_in(
     // Chroma: no luma coupling. Pure 2×2 chroma → chroma transform.
     for v in cb.iter_mut().zip(cr.iter_mut()) {
         let (cbp, crp) = v;
-        let cbl = *cbp as i32 - 128;
-        let crl = *crp as i32 - 128;
+        let cbl = i32::from(*cbp) - 128;
+        let crl = i32::from(*crp) - 128;
         let new_cb = (super::M_CB_CB * cbl + super::M_CB_CR * crl + super::Q15_ROUND) >> super::Q15;
         let new_cr = (super::M_CR_CB * cbl + super::M_CR_CR * crl + super::Q15_ROUND) >> super::Q15;
         *cbp = (new_cb + 128).clamp(range.c.0, range.c.1) as u8;
@@ -203,7 +203,12 @@ unsafe fn bt601_to_bt709_avx2(
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
-        use std::arch::x86_64::*;
+        use std::arch::x86_64::{
+            _mm_loadu_si128, _mm_storeu_si128, _mm256_add_epi16, _mm256_castsi256_si128,
+            _mm256_cvtepu8_epi16, _mm256_extracti128_si256, _mm256_loadu_si256, _mm256_max_epi16,
+            _mm256_min_epi16, _mm256_mulhrs_epi16, _mm256_packus_epi16, _mm256_permute4x64_epi64,
+            _mm256_set1_epi16, _mm256_storeu_si256, _mm256_sub_epi16,
+        };
 
         let cw = width / 2;
         let ch = height / 2;
@@ -246,8 +251,8 @@ unsafe fn bt601_to_bt709_avx2(
             let mut cx = 0usize;
             while cx + 16 <= cw {
                 // Load 16 Cb/Cr, compute per-chroma delta.
-                let cb_u8 = _mm_loadu_si128(cb.as_ptr().add(c_row + cx) as *const _);
-                let cr_u8 = _mm_loadu_si128(cr.as_ptr().add(c_row + cx) as *const _);
+                let cb_u8 = _mm_loadu_si128(cb.as_ptr().add(c_row + cx).cast());
+                let cr_u8 = _mm_loadu_si128(cr.as_ptr().add(c_row + cx).cast());
                 let cb_i16 = _mm256_cvtepu8_epi16(cb_u8);
                 let cr_i16 = _mm256_cvtepu8_epi16(cr_u8);
                 let cbl = _mm256_sub_epi16(cb_i16, v_128);
@@ -279,7 +284,7 @@ unsafe fn bt601_to_bt709_avx2(
                 // maintainability; revisit if this function ever shows up
                 // at the top of a pprof.
                 let mut dy_luma = [0i16; 32];
-                _mm256_storeu_si256(dy_luma.as_mut_ptr().add(0) as *mut _, dy_chroma);
+                _mm256_storeu_si256(dy_luma.as_mut_ptr().add(0).cast(), dy_chroma);
                 // Above stored 16 chroma deltas. Now expand in-register.
                 // Actually simpler: use a second aligned buffer with pair
                 // duplication done by indexing.
@@ -288,14 +293,14 @@ unsafe fn bt601_to_bt709_avx2(
                     dy_luma_pair[i * 2] = dy_luma[i];
                     dy_luma_pair[i * 2 + 1] = dy_luma[i];
                 }
-                let dy_luma_lo = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(0) as *const _);
-                let dy_luma_hi = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(16) as *const _);
+                let dy_luma_lo = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(0).cast());
+                let dy_luma_hi = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(16).cast());
 
                 // Process both luma rows for this chroma row. Both share
                 // dy_luma_* because chroma is 4:2:0.
                 for row_off in [y_row0, y_row1] {
                     // Load 32 luma pixels.
-                    let y_u8 = _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2) as *const _);
+                    let y_u8 = _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2).cast());
                     // Widen low 16 bytes and high 16 bytes to i16.
                     let y_lo = _mm256_cvtepu8_epi16(_mm256_castsi256_si128(y_u8));
                     let y_hi = _mm256_cvtepu8_epi16(_mm256_extracti128_si256::<1>(y_u8));
@@ -314,7 +319,7 @@ unsafe fn bt601_to_bt709_avx2(
                     // packus interleaves lanes; permute to
                     // [lo[0..7], hi[0..7], lo[8..15], hi[8..15]] → lane order.
                     let packed = _mm256_permute4x64_epi64::<0b11_01_10_00>(packed);
-                    _mm256_storeu_si256(y.as_mut_ptr().add(row_off + cx * 2) as *mut _, packed);
+                    _mm256_storeu_si256(y.as_mut_ptr().add(row_off + cx * 2).cast(), packed);
                 }
 
                 cx += 16;
@@ -323,15 +328,15 @@ unsafe fn bt601_to_bt709_avx2(
             // Scalar tail for luma of this chroma row.
             while cx < cw {
                 let cb_idx = c_row + cx;
-                let cbl = cb[cb_idx] as i32 - 128;
-                let crl = cr[cb_idx] as i32 - 128;
+                let cbl = i32::from(cb[cb_idx]) - 128;
+                let crl = i32::from(cr[cb_idx]) - 128;
                 let delta =
                     (super::M_Y_CB * cbl + super::M_Y_CR * crl + super::Q15_ROUND) >> super::Q15;
                 let xi = cx * 2;
                 for row_off in [y_row0, y_row1] {
                     for sub in 0..2 {
                         let idx = row_off + xi + sub;
-                        y[idx] = clamp_y(y[idx] as i32 + delta);
+                        y[idx] = clamp_y(i32::from(y[idx]) + delta);
                     }
                 }
                 cx += 1;
@@ -343,8 +348,8 @@ unsafe fn bt601_to_bt709_avx2(
         let total_c = cb.len();
         let mut i = 0usize;
         while i + 16 <= total_c {
-            let cb_u8 = _mm_loadu_si128(cb.as_ptr().add(i) as *const _);
-            let cr_u8 = _mm_loadu_si128(cr.as_ptr().add(i) as *const _);
+            let cb_u8 = _mm_loadu_si128(cb.as_ptr().add(i).cast());
+            let cr_u8 = _mm_loadu_si128(cr.as_ptr().add(i).cast());
             let cb_i16 = _mm256_cvtepu8_epi16(cb_u8);
             let cr_i16 = _mm256_cvtepu8_epi16(cr_u8);
             let cbl = _mm256_sub_epi16(cb_i16, v_128);
@@ -372,11 +377,11 @@ unsafe fn bt601_to_bt709_avx2(
             let cb_packed = _mm256_permute4x64_epi64::<0b00_00_10_00>(cb_packed);
             let cr_packed = _mm256_permute4x64_epi64::<0b00_00_10_00>(cr_packed);
             _mm_storeu_si128(
-                cb.as_mut_ptr().add(i) as *mut _,
+                cb.as_mut_ptr().add(i).cast(),
                 _mm256_castsi256_si128(cb_packed),
             );
             _mm_storeu_si128(
-                cr.as_mut_ptr().add(i) as *mut _,
+                cr.as_mut_ptr().add(i).cast(),
                 _mm256_castsi256_si128(cr_packed),
             );
 
@@ -385,8 +390,8 @@ unsafe fn bt601_to_bt709_avx2(
 
         // Scalar tail for chroma.
         while i < total_c {
-            let cbl = cb[i] as i32 - 128;
-            let crl = cr[i] as i32 - 128;
+            let cbl = i32::from(cb[i]) - 128;
+            let crl = i32::from(cr[i]) - 128;
             let new_cb =
                 (super::M_CB_CB * cbl + super::M_CB_CR * crl + super::Q15_ROUND) >> super::Q15;
             let new_cr =
@@ -418,11 +423,7 @@ pub(super) fn recolor_yuv420p_bt601_to_bt709(
         );
     }
     if !w.is_multiple_of(2) || !h.is_multiple_of(2) {
-        bail!(
-            "BT.601→BT.709 requires even dimensions for 4:2:0 subsampling; got {}x{}",
-            w,
-            h
-        );
+        bail!("BT.601→BT.709 requires even dimensions for 4:2:0 subsampling; got {w}x{h}");
     }
 
     let mut y = frame.data[..y_size].to_vec();

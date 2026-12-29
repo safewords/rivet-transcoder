@@ -20,7 +20,7 @@ use crate::frame::ColorSpace;
 pub struct DecodedFrame {
     /// Raw NV12 bytes (8-bit, 1 byte/sample) or P016 bytes (10/12-bit,
     /// 2 bytes/sample in the high bits). Deinterleave to planar at
-    /// drain time — see NvdecDecoder::decode_next.
+    /// drain time — see `NvdecDecoder::decode_next`.
     pub nv12: Vec<u8>,
     pub width: u32,
     pub height: u32,
@@ -29,10 +29,10 @@ pub struct DecodedFrame {
     pub picture_width: u32,
     pub picture_height: u32,
     /// 0 = 8-bit (NV12 / Yuv420p), 2 = 10-bit (P016 / Yuv420p10le).
-    /// Captured from the sequence_callback's CUVIDEOFORMAT so each
+    /// Captured from the `sequence_callback`'s CUVIDEOFORMAT so each
     /// frame carries its own format if the stream renegotiates.
     pub bit_depth_minus8: u8,
-    /// ColorSpace derived from the SPS VUI matrix_coefficients, carried
+    /// `ColorSpace` derived from the SPS VUI `matrix_coefficients`, carried
     /// per-frame so the encoder / colorspace converter sees the
     /// source's primaries without re-parsing the SPS.
     pub color_space: ColorSpace,
@@ -47,7 +47,7 @@ pub struct DecodedFrame {
 /// and `decode_next` (reader). For the eager `NvdecDecoder::new_with_pts`
 /// path the entire run lands here in one pass and the reader drains
 /// after parser teardown — `VecDeque` is interchangeable with `Vec` for
-/// that pattern (push_back + sequential pop_front in display order).
+/// that pattern (`push_back` + sequential `pop_front` in display order).
 ///
 /// For the streaming `NvdecStreamingDecoder` path (Squad-36) the writer
 /// fires per `cuvidParseVideoData(per-sample)` invocation and the reader
@@ -84,30 +84,30 @@ pub struct CallbackState {
     pub picture_width: u32,
     pub picture_height: u32,
     pub codec_type: c_int,
-    /// Copied from CUVIDEOFORMAT.bit_depth_luma_minus8 in sequence_callback
-    /// so display_callback knows whether to memcpy NV12 (1 byte/sample)
-    /// or P016 (2 bytes/sample) and decode_next knows which PixelFormat
-    /// to tag on the emitted VideoFrame.
+    /// Copied from `CUVIDEOFORMAT.bit_depth_luma_minus8` in `sequence_callback`
+    /// so `display_callback` knows whether to memcpy NV12 (1 byte/sample)
+    /// or P016 (2 bytes/sample) and `decode_next` knows which `PixelFormat`
+    /// to tag on the emitted `VideoFrame`.
     pub bit_depth_luma_minus8: u8,
-    /// Derived from CUVIDEOFORMAT.video_signal_description in
-    /// sequence_callback. Propagated to every DecodedFrame so downstream
-    /// colorspace conversion knows the source's matrix_coefficients
+    /// Derived from `CUVIDEOFORMAT.video_signal_description` in
+    /// `sequence_callback`. Propagated to every `DecodedFrame` so downstream
+    /// colorspace conversion knows the source's `matrix_coefficients`
     /// (BT.601/709/2020) without re-parsing the SPS.
     pub color_space: ColorSpace,
-    /// Raw H.273 values captured from the SPS VUI so StreamInfo can
+    /// Raw H.273 values captured from the SPS VUI so `StreamInfo` can
     /// round-trip them to the mux's `colr nclx` box. Populated in
-    /// sequence_callback, read once after the parse loop finishes
-    /// to update the outer NvdecDecoder.info.color_metadata.
+    /// `sequence_callback`, read once after the parse loop finishes
+    /// to update the outer `NvdecDecoder.info.color_metadata`.
     pub vui_colour_primaries: u8,
     pub vui_transfer_characteristics: u8,
     pub vui_matrix_coefficients: u8,
     pub vui_full_range_flag: bool,
     pub error: Option<String>,
-    /// Typed reject reason captured in sequence_callback. Propagated up
+    /// Typed reject reason captured in `sequence_callback`. Propagated up
     /// to `NvdecDecoder::new_with_pts`'s Err path so the caller can
     /// `.downcast_ref::<NvdecError>()` and steer fallback / abort
     /// policy (codec-review-2 HIGH-1). Only set when a `set_error`
-    /// was caused by an NvdecError variant; plain driver failures
+    /// was caused by an `NvdecError` variant; plain driver failures
     /// continue through the string path.
     pub typed_error: Option<NvdecError>,
 }
@@ -133,12 +133,13 @@ impl CallbackState {
     /// match on the cause. If a typed error was already latched,
     /// subsequent calls are ignored (first-wins).
     pub fn set_typed_error(&mut self, err: NvdecError) {
+        let text = err.to_string();
         if self.typed_error.is_none() {
-            self.typed_error = Some(err.clone());
+            self.typed_error = Some(err);
         }
         // Keep the string channel in sync so log lines / generic
         // "NVDEC produced no frames: <err>" messages stay populated.
-        self.set_error(err.to_string());
+        self.set_error(text);
     }
 }
 
@@ -170,7 +171,7 @@ impl Drop for CtxScope {
     fn drop(&mut self) {
         let mut popped: CUcontext = ptr::null_mut();
         unsafe {
-            (self.pop)(&mut popped);
+            (self.pop)(&raw mut popped);
         }
     }
 }

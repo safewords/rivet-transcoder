@@ -38,6 +38,7 @@ pub const STREAM_BITRATE_MAX: u32 = 510_000;
 
 /// The default bit rate for `channels`: 96 kb/s per coupled stream of the
 /// family 0 / 1 layout, 64 kb/s per mono one.
+#[must_use]
 pub fn default_bitrate(channels: u8) -> u32 {
     match ::opus::family1_layout(channels) {
         Some((streams, coupled, _)) => {
@@ -50,6 +51,7 @@ pub fn default_bitrate(channels: u8) -> u32 {
 
 /// The total bit rates `channels` can be coded at: every stream of the
 /// layout between 6 and 510 kb/s.
+#[must_use]
 pub fn bitrate_range(channels: u8) -> (u32, u32) {
     let streams = ::opus::family1_layout(channels).map_or(1, |(s, _, _)| u32::from(s));
     (STREAM_BITRATE_MIN * streams, STREAM_BITRATE_MAX * streams)
@@ -81,6 +83,13 @@ pub struct OpusEncoder {
 }
 
 impl OpusEncoder {
+    /// An Opus encoder. A bit rate of 0 is the default for the channel count.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not Opus, the channel count is not 1 to 8, the sample
+    /// rate is 0, or the bit rate is outside the range for that many channels.
+    #[allow(clippy::needless_pass_by_value, reason = "a public signature")]
     pub fn new(config: AudioEncoderConfig) -> Result<Self, AudioError> {
         if config.codec != AudioCodec::Opus {
             return Err(AudioError::Encode(format!(
@@ -212,7 +221,7 @@ impl AudioEncoder for OpusEncoder {
         self.drain()
     }
 
-    /// The encoder's lookahead, in 48 kHz samples (the `OpusHead` PreSkip).
+    /// The encoder's lookahead, in 48 kHz samples (the `OpusHead` `PreSkip`).
     fn pre_skip(&self) -> u16 {
         self.pre_skip
     }
@@ -297,7 +306,7 @@ mod tests {
         for ch in 1..=8u8 {
             let enc = OpusEncoder::new(config(44_100, ch, 0)).unwrap();
             let d = enc.extra_data();
-            let family = if ch <= 2 { 0 } else { 1 };
+            let family = u8::from(ch > 2);
             assert_eq!(
                 d.len(),
                 if ch <= 2 { 11 } else { 13 + usize::from(ch) },

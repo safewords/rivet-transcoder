@@ -9,16 +9,16 @@
 //! timeline its stream header gives it (see `avi/audio.rs`); further audio streams are
 //! ignored, as MP4 and MKV ignore theirs.
 //!
-//! OpenDML 1.0 super-indexes (Squad-38, 2026-04-17): files >1 GiB use
+//! `OpenDML` 1.0 super-indexes (Squad-38, 2026-04-17): files >1 GiB use
 //! multiple `LIST movi` chunks (one per ~1 GiB RIFF segment) plus an
 //! `indx` superindex chunk per stream that points at per-LIST `ix##`
 //! standard indexes. Detection happens at construction: presence of an
 //! `indx` chunk inside the video stream's `LIST strl` triggers the
-//! OpenDML path, which precomputes a sample chunk-offset list from the
+//! `OpenDML` path, which precomputes a sample chunk-offset list from the
 //! `indx` → `ix##` chain and `next_video_sample()` consumes that. When
 //! `indx` is absent we fall back to the legacy single-`movi` cursor walk.
 //! `dmlh.dwTotalFrames` from the `LIST odml` (sibling of `strl` LISTs in
-//! `hdrl`) supersedes `avih.dwTotalFrames` for OpenDML files because
+//! `hdrl`) supersedes `avih.dwTotalFrames` for `OpenDML` files because
 //! `avih` is a 32-bit field and gets truncated for clips longer than
 //! `2^32 / fps` frames.
 //!
@@ -44,7 +44,7 @@ pub(crate) use streaming::demux_avi_streaming_init;
 
 use crate::demux::DemuxResult;
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 use opendml::read_dmlh_total_frames;
 use riff::{
     ascii, collect_movi_samples, find_video_stream, fourcc_to_codec, frames_per_second,
@@ -85,13 +85,13 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     let video = find_video_stream(&data[hdrl_start..hdrl_end])
         .context("AVI: no video stream found in hdrl")?;
 
-    let codec = fourcc_to_codec(&video.handler)
-        .or_else(|| fourcc_to_codec(&video.compression))
+    let codec = fourcc_to_codec(video.handler)
+        .or_else(|| fourcc_to_codec(video.compression))
         .with_context(|| {
             format!(
                 "AVI: unsupported video fourcc {:?}/{:?}",
-                ascii(&video.handler),
-                ascii(&video.compression)
+                ascii(video.handler),
+                ascii(video.compression)
             )
         })?;
 
@@ -100,7 +100,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     // for 'db'. E.g. stream 0 gives `00dc` (compressed DIB frame) or
     // `00db` (uncompressed DIB frame).
     let stream_idx = video.stream_index;
-    let prefix = format!("{:02}", stream_idx);
+    let prefix = format!("{stream_idx:02}");
 
     // Walk every movi LIST in file order (OpenDML splits one logical
     // movi across multiple RIFF AVIX segments). For each LIST, pull
@@ -115,10 +115,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     }
 
     if samples.is_empty() {
-        bail!(
-            "AVI: movi LIST contained no video samples for stream {:02}",
-            stream_idx
-        );
+        bail!("AVI: movi LIST contained no video samples for stream {stream_idx:02}");
     }
 
     // Length-prefixed H.264 (an avcC record in `strf`, as `-c copy` out of
@@ -126,7 +123,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     // and MKV demuxers use. An Annex-B stream is left exactly as it is.
     if let Some(lp) = riff::length_prefixed(&codec, &video.extradata) {
         let mut tracker = lp.tracker();
-        for sample in samples.iter_mut() {
+        for sample in &mut samples {
             let annexb = lp.to_annexb(sample, &mut tracker);
             *sample = annexb;
         }
@@ -166,7 +163,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
         // this once a codec-level parse runs.
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
         total_frames,
         // AVI's dwRate/dwScale in strh gives a bps for audio, not
         // video. Real video bitrate requires codec-level inspection,
@@ -192,7 +189,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     // beside it are the source's colour.
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         head.as_ref().map(|head| head.annexb.as_slice()),

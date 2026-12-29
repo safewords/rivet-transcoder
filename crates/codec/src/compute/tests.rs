@@ -223,7 +223,7 @@ unsafe extern "C" fn copy_htod(
     queue(
         "cuMemcpyHtoDAsync",
         Box::new(move || unsafe {
-            std::ptr::copy_nonoverlapping(src.cast::<u8>(), dst as *mut u8, len)
+            std::ptr::copy_nonoverlapping(src.cast::<u8>(), dst as *mut u8, len);
         }),
     )
 }
@@ -236,7 +236,7 @@ unsafe extern "C" fn copy_dtoh(
     queue(
         "cuMemcpyDtoHAsync",
         Box::new(move || unsafe {
-            std::ptr::copy_nonoverlapping(src as *const u8, dst.cast::<u8>(), len)
+            std::ptr::copy_nonoverlapping(src as *const u8, dst.cast::<u8>(), len);
         }),
     )
 }
@@ -618,7 +618,7 @@ fn the_amd_objects_are_up_to_date() {
     }
 }
 
-/// So was the SPIR-V for OpenCL, and it is SPIR-V 1.2.
+/// So was the SPIR-V for `OpenCL`, and it is SPIR-V 1.2.
 #[cfg(any(feature = "qsv", feature = "amd"))]
 #[test]
 fn the_spirv_is_up_to_date() {

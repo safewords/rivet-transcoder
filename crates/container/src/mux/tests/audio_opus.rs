@@ -10,9 +10,9 @@ use crate::AudioInfo;
 
 // ---- local fixtures -------------------------------------------------------
 
-/// Standard OpusHead body for stereo @ 48 kHz with PreSkip = 312
+/// Standard `OpusHead` body for stereo @ 48 kHz with `PreSkip` = 312
 /// (the typical libopus encoder lookahead at 48 kHz). Output gain = 0,
-/// ChannelMappingFamily = 0 (stereo).
+/// `ChannelMappingFamily` = 0 (stereo).
 ///
 /// Layout (post-magic body, 11 bytes; LE numeric fields per RFC 7845
 /// §5.1):
@@ -44,7 +44,7 @@ fn opus_info_stereo_48k() -> AudioInfo {
     }
 }
 
-/// Build an OpusHead body for an N-channel surround layout per
+/// Build an `OpusHead` body for an N-channel surround layout per
 /// RFC 7845 §5.1. Layout matches what Squad-28's
 /// `OpusEncoder::extra_data()` emits and what an MKV/WebM
 /// `CodecPrivate` carries verbatim. All multi-byte fields LE.
@@ -90,7 +90,7 @@ fn opus_info_5_1() -> AudioInfo {
 /// `dOps` body layout per RFC 7845 §4.5: 11-byte minimum. Box wrapper
 /// adds 8-byte ISOBMFF header → total 19 bytes for ChannelMappingFamily=0.
 /// Numeric fields are big-endian (NOT the little-endian convention of
-/// the OpusHead source bytes).
+/// the `OpusHead` source bytes).
 #[test]
 fn dops_box_11_byte_payload_layout() {
     let info = opus_info_stereo_48k();
@@ -119,7 +119,7 @@ fn dops_box_11_byte_payload_layout() {
     assert_eq!(dops[18], 0, "ChannelMappingFamily = 0 (mono/stereo)");
 }
 
-/// The byte-order conversion between OpusHead (LE) and dOps (BE) is
+/// The byte-order conversion between `OpusHead` (LE) and dOps (BE) is
 /// the load-bearing piece — easy to mess up. PreSkip=312 in LE is
 /// `38 01`; in BE it must come back out as `01 38`.
 #[test]
@@ -141,7 +141,7 @@ fn dops_byte_order_flipped_from_opushead() {
     );
 }
 
-/// `Opus` sample entry per RFC 7845 §4.4. Same generic AudioSampleEntry
+/// `Opus` sample entry per RFC 7845 §4.4. Same generic `AudioSampleEntry`
 /// preamble as `mp4a` (36 bytes including header) plus the dOps child.
 /// Total = 36 + 19 = 55 bytes for the minimum-channel-count case.
 /// 4-cc is `Opus` exactly (capital O).
@@ -183,16 +183,15 @@ fn opus_sample_entry_samplerate_is_48000_q16() {
     assert_eq!(
         sr_q16,
         48_000u32 << 16,
-        "samplerate field MUST be 48000<<16 (Q16); got 0x{:08X}",
-        sr_q16
+        "samplerate field MUST be 48000<<16 (Q16); got 0x{sr_q16:08X}"
     );
 }
 
-/// A 44.1 kHz source encoded to Opus carries 44100 as its OpusHead
-/// InputSampleRate. `dOps` must still say 48000, the sample entry's rate:
-/// Chrome refuses the pair otherwise ("Opus AudioSampleEntry sample rate
-/// mismatches OpusSpecificBox"), and every audio append failed (lewd.net
-/// post 9843, a Vorbis WebM).
+/// A 44.1 kHz source encoded to Opus carries 44100 as its `OpusHead`
+/// `InputSampleRate`. `dOps` must still say 48000, the sample entry's rate:
+/// Chrome refuses the pair otherwise ("Opus `AudioSampleEntry` sample rate
+/// mismatches `OpusSpecificBox`"), and every audio append failed (lewd.net
+/// post 9843, a Vorbis `WebM`).
 #[test]
 fn dops_input_rate_matches_the_sample_entry_for_a_44k_source() {
     let mut head = opus_head_stereo_48k_preskip_312();
@@ -217,8 +216,8 @@ fn dops_input_rate_matches_the_sample_entry_for_a_44k_source() {
     );
 }
 
-/// `dOps` must nest inside the `Opus` sample entry. The build_audio_stsd
-/// dispatcher routes Opus → build_opus_sample_entry → dOps child.
+/// `dOps` must nest inside the `Opus` sample entry. The `build_audio_stsd`
+/// dispatcher routes Opus → `build_opus_sample_entry` → dOps child.
 #[test]
 fn dops_nests_inside_opus_sample_entry() {
     let info = opus_info_stereo_48k();
@@ -230,8 +229,7 @@ fn dops_nests_inside_opus_sample_entry() {
     // dOps must come AFTER the 36-byte AudioSampleEntry preamble.
     assert!(
         dops_pos > 28,
-        "dOps must come after the AudioSampleEntry preamble; got pos={}",
-        dops_pos
+        "dOps must come after the AudioSampleEntry preamble; got pos={dops_pos}"
     );
 }
 
@@ -301,7 +299,7 @@ fn dops_handles_negative_output_gain() {
     );
 }
 
-/// PreSkip from the encoder's actual `OPUS_GET_LOOKAHEAD` (often
+/// `PreSkip` from the encoder's actual `OPUS_GET_LOOKAHEAD` (often
 /// non-default like 156, 312, 480) must round-trip verbatim — we
 /// don't normalize to 312.
 #[test]
@@ -315,7 +313,7 @@ fn dops_preserves_arbitrary_preskip() {
         };
         let dops = build_dops(&info);
         let got = u16::from_be_bytes([dops[10], dops[11]]);
-        assert_eq!(got, expected, "PreSkip {} must survive LE→BE", expected);
+        assert_eq!(got, expected, "PreSkip {expected} must survive LE→BE");
     }
 }
 
@@ -380,9 +378,13 @@ fn dops_box_7_1_payload_is_21_bytes_total_29() {
 /// Hex-dump the 5.1 dOps box for the deliverables report.
 #[test]
 fn dops_box_5_1_hex_dump() {
+    use std::fmt::Write as _;
     let info = opus_info_5_1();
     let dops = build_dops(&info);
-    let hex: String = dops.iter().map(|b| format!("{b:02x} ")).collect();
+    let hex = dops.iter().fold(String::new(), |mut s, x| {
+        let _ = write!(s, "{x:02x} ");
+        s
+    });
     println!("5.1 dOps box hex (27 bytes total): {}", hex.trim_end());
 }
 
@@ -426,11 +428,10 @@ fn with_audio_rejects_family_1_with_truncated_codec_private() {
     let mut info = opus_info_5_1();
     // Truncate so the channel-mapping table is missing.
     info.codec_private.truncate(13); // header + 2 stream/coupled, no mapping
-    let err = match muxer.with_audio(info) {
-        Ok(_) => panic!("truncated family=1 codec_private must reject"),
-        Err(e) => e,
+    let Err(err) = muxer.with_audio(info) else {
+        panic!("truncated family=1 codec_private must reject")
     };
-    let msg = format!("{}", err);
+    let msg = format!("{err}");
     assert!(
         msg.contains("≥") && msg.contains("preamble"),
         "error message must explain the size requirement; got: {msg}"
@@ -534,23 +535,26 @@ fn with_audio_rejects_9_channel_opus() {
 // ---- Squad-25: Apple `chan` (Channel Layout) box -------------------------
 
 /// A plain AAC-LC ASC at 48 kHz for `channelConfiguration` `cfg`:
-/// AOT=2 (5 bits) | SFI=3 (4) | cfg (4) | GASpecificConfig 000 (3).
+/// AOT=2 (5 bits) | SFI=3 (4) | cfg (4) | `GASpecificConfig` 000 (3).
 fn asc_for_configuration(cfg: u8) -> Vec<u8> {
     let bits: u16 = (2 << 11) | (3 << 7) | ((u16::from(cfg) & 0x0F) << 3);
     bits.to_be_bytes().to_vec()
 }
 
 /// An AAC-LC ASC at 48 kHz described by a PCE (`channelConfiguration = 0`),
-/// written here bit by bit from ISO/IEC 14496-3 (1.6.2.1 AudioSpecificConfig,
-/// 4.4.1.1 program_config_element) rather than by rivet's own PCE writer:
+/// written here bit by bit from ISO/IEC 14496-3 (1.6.2.1 `AudioSpecificConfig`,
+/// 4.4.1.1 `program_config_element`) rather than by rivet's own PCE writer:
 /// `front` / `side` / `back` as `S` (single channel) / `P` (pair) in listed
 /// order, `lfe` LFE elements, element tags numbered per kind in that order, a
 /// comment field, and an SBR sync extension (0x2B7, SBR absent) after it.
-/// Every arrangement below is one an encoder was seen to write (FFmpeg's,
+/// Every arrangement below is one an encoder was seen to write (`FFmpeg`'s,
 /// 2026-09): except for `2.1` (a front pair and an LFE) the front pair comes
 /// before the centre, and `5.1(side)`, `6.1` and `7.1(wide)` carry no LFE
 /// element but a single side channel.
 fn front_pair_first_asc(layout: &str) -> Vec<u8> {
+    fn put(bits: &mut Vec<u8>, v: u32, n: u32) {
+        (0..n).rev().for_each(|i| bits.push(((v >> i) & 1) as u8));
+    }
     let (front, side, back, lfe) = match layout {
         "2.1" => ("P", "", "", 1),
         "3.1" => ("PS", "", "", 1),
@@ -565,9 +569,6 @@ fn front_pair_first_asc(layout: &str) -> Vec<u8> {
         "octagonal" => ("PS", "P", "PS", 0),
         other => panic!("no arrangement for {other}"),
     };
-    fn put(bits: &mut Vec<u8>, v: u32, n: u32) {
-        (0..n).rev().for_each(|i| bits.push(((v >> i) & 1) as u8));
-    }
     let mut bits: Vec<u8> = Vec::new();
     put(&mut bits, 2, 5); // audioObjectType: AAC LC
     put(&mut bits, 3, 4); // samplingFrequencyIndex: 48 kHz
@@ -804,9 +805,9 @@ fn front_pair_first_pce_arrangements_are_not_guessed() {
     }
 }
 
-/// 5.1 → kAudioChannelLayoutTag_AAC_5_1 (MPEG_5_1_D) = (124 << 16) | 6 =
+/// 5.1 → `kAudioChannelLayoutTag_AAC_5_1` (`MPEG_5_1_D`) = (124 << 16) | 6 =
 /// 0x007C0006. Body layout: version u8 + flags u24 (4) | tag u32 (4) |
-/// bitmap u32 (4) | num_descriptions u32 (4) = 16 bytes. Total box = 8-byte
+/// bitmap u32 (4) | `num_descriptions` u32 (4) = 16 bytes. Total box = 8-byte
 /// header + 16-byte body = 24 bytes.
 #[test]
 fn chan_box_5_1_layout_and_size() {
@@ -914,8 +915,8 @@ fn chan_box_reads_back_as_aacs_own_layout_by_apples_tag_definitions() {
     }
 }
 
-/// `chan` nests inside the `mp4a` AudioSampleEntry (alongside `esds`)
-/// per QuickTime File Format Spec. Multichannel mp4a should contain
+/// `chan` nests inside the `mp4a` `AudioSampleEntry` (alongside `esds`)
+/// per `QuickTime` File Format Spec. Multichannel mp4a should contain
 /// both an esds AND a chan child.
 #[test]
 fn chan_nests_inside_mp4a_for_5_1() {
@@ -941,9 +942,7 @@ fn chan_nests_inside_mp4a_for_5_1() {
     // chan should come AFTER esds (we append chan last in build_mp4a).
     assert!(
         chan_pos > esds_pos,
-        "chan should come after esds in mp4a (esds @ {}, chan @ {})",
-        esds_pos,
-        chan_pos
+        "chan should come after esds in mp4a (esds @ {esds_pos}, chan @ {chan_pos})"
     );
 }
 

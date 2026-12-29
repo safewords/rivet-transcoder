@@ -19,7 +19,7 @@ use super::{
 use crate::filter::{assemble, bps, planes};
 use crate::frame::VideoFrame;
 
-/// A loaded DRUNet with its σ, device and tiling, applied per frame by
+/// A loaded `DRUNet` with its σ, device and tiling, applied per frame by
 /// [`FilterChain::apply`](crate::filter::FilterChain::apply).
 pub struct PreparedDpir {
     sigma: f32,
@@ -125,6 +125,11 @@ pub(super) fn default_tile(device: &Device) -> usize {
 impl PreparedDpir {
     /// Resolve the model file (see [`super::model_path`]), pick the device
     /// ([`ENV_DEVICE`]), load the weights, and log what was chosen.
+    ///
+    /// # Errors
+    ///
+    /// When `sigma` is out of range, the model file is missing or does not
+    /// load, or the device or tile size asked for cannot be used.
     pub fn prepare(sigma: f32, color: bool) -> Result<Self> {
         validate_sigma(sigma)?;
         let model = DpirModel::for_color(color);
@@ -192,12 +197,18 @@ impl PreparedDpir {
     }
 
     /// The device the network runs on, as a label (`cpu`, `cuda:0`).
+    #[must_use]
     pub fn device_name(&self) -> String {
         device_label(&self.device)
     }
 
     /// Denoise one 8-bit or 10-bit 4:2:0 frame. Gray: luma through the
     /// network, chroma copied. Colour: YUV → R'G'B' → network → YUV.
+    ///
+    /// # Errors
+    ///
+    /// When the frame is neither `Yuv420p` nor `Yuv420p10le`, has too little
+    /// data, or the network fails on the device.
     pub fn apply(&self, frame: &VideoFrame) -> Result<VideoFrame> {
         let t0 = Instant::now();
         let out = self.apply_inner(frame)?;
@@ -229,9 +240,9 @@ impl PreparedDpir {
                     frame,
                     frame.width,
                     frame.height,
-                    f32_to_plane(&y, bps, lv.max),
-                    up.to_vec(),
-                    vp.to_vec(),
+                    &f32_to_plane(&y, bps, lv.max),
+                    up,
+                    vp,
                 ))
             }
             DpirModel::Color => {
@@ -248,9 +259,9 @@ impl PreparedDpir {
                     frame,
                     frame.width,
                     frame.height,
-                    f32_to_plane(&y, bps, lv.max),
-                    f32_to_plane(&u, bps, lv.max),
-                    f32_to_plane(&v, bps, lv.max),
+                    &f32_to_plane(&y, bps, lv.max),
+                    &f32_to_plane(&u, bps, lv.max),
+                    &f32_to_plane(&v, bps, lv.max),
                 ))
             }
         }
@@ -313,7 +324,7 @@ pub(super) fn load_state_dict(path: &Path, device: &Device) -> Result<HashMap<St
 fn select_device(pref: Option<&str>) -> Result<(Device, String)> {
     let pref = pref.map(|p| p.trim().to_ascii_lowercase());
     match pref.as_deref() {
-        None | Some("") | Some("auto") => {
+        None | Some("" | "auto") => {
             #[cfg(feature = "dpir-cuda")]
             match Device::new_cuda(0) {
                 Ok(d) => return Ok((d, "cuda:0".into())),

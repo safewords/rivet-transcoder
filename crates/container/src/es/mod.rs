@@ -4,7 +4,7 @@
 //! - **H.264 / HEVC Annex B** ([`annexb`]): NAL units behind start codes
 //!   (ITU-T H.264 Annex B, H.265 Annex B), cut into access units the way
 //!   the standards define them (H.264 §7.4.1.2.3, H.265 §7.4.2.4.4).
-//! - **IVF** ([`ivf`]): the WebM project's simple frame file — a 32-byte
+//! - **IVF** ([`ivf`]): the `WebM` project's simple frame file — a 32-byte
 //!   `DKIF` header, then each frame behind its size and timestamp. VP8, VP9
 //!   and AV1.
 //! - **AV1 OBU streams** ([`obu`]): the low-overhead bitstream format of the
@@ -40,7 +40,7 @@ mod tests;
 
 use anyhow::{Result, bail};
 use bytes::Bytes;
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::AudioTrack;
 use crate::sniff::ContainerKind;
@@ -168,7 +168,7 @@ fn build(data: Bytes, ix: Indexed) -> Result<EsStreamingDemuxer> {
         } else {
             0
         },
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
     info.pixel_format = frame::pixel_format::detect(codec, std::slice::from_ref(&first));
     // The colour and the sample shape are the bitstream's: there is nothing
@@ -187,8 +187,7 @@ fn build(data: Bytes, ix: Indexed) -> Result<EsStreamingDemuxer> {
     );
     let head_au = head
         .as_ref()
-        .map(|h| h.annexb.clone())
-        .unwrap_or_else(|| first.clone());
+        .map_or_else(|| first.clone(), |h| h.annexb.clone());
     let sample_aspect = crate::demux::aspect::resolve(
         None,
         || crate::demux::aspect::from_bitstream(codec, &[], Some(&head_au), width, height),
@@ -196,26 +195,23 @@ fn build(data: Bytes, ix: Indexed) -> Result<EsStreamingDemuxer> {
     );
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         codec,
         &[],
         Some(&head_au),
         label,
     );
 
-    let (timescale, frame_ticks, stamps) = match pts {
-        Some((stamps, timescale)) => {
-            let ticks = (f64::from(timescale) / frame_rate).round().max(1.0) as u32;
-            (timescale, ticks, stamps)
-        }
-        None => {
-            const TIMESCALE: u32 = 90_000;
-            let ticks = f64::from(TIMESCALE) / frame_rate;
-            let stamps = (0..samples.len())
-                .map(|i| (i as f64 * ticks).round() as i64)
-                .collect();
-            (TIMESCALE, ticks.round().max(1.0) as u32, stamps)
-        }
+    let (timescale, frame_ticks, stamps) = if let Some((stamps, timescale)) = pts {
+        let ticks = (f64::from(timescale) / frame_rate).round().max(1.0) as u32;
+        (timescale, ticks, stamps)
+    } else {
+        const TIMESCALE: u32 = 90_000;
+        let ticks = f64::from(TIMESCALE) / frame_rate;
+        let stamps = (0..samples.len())
+            .map(|i| (i as f64 * ticks).round() as i64)
+            .collect();
+        (TIMESCALE, ticks.round().max(1.0) as u32, stamps)
     };
     tracing::info!(
         container = label,

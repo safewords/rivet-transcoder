@@ -1,4 +1,4 @@
-//! Matroska / WebM demux, Colour element parsing, EBML raw scanner, and the
+//! Matroska / `WebM` demux, Colour element parsing, EBML raw scanner, and the
 //! `MkvStreamingDemuxer` implementation (Squad streaming-migration-55 P1).
 
 mod colour;
@@ -32,6 +32,12 @@ pub(crate) use ebml::{read_id_vint, read_size_vint};
 // Public demux entry point
 // ---------------------------------------------------------------------------
 
+/// Read a whole Matroska / `WebM` file: every video sample, and the audio.
+///
+/// # Errors
+///
+/// When the file does not parse as Matroska, has no video track, has an AVC or
+/// HEVC track with no readable `CodecPrivate`, or a frame cannot be read.
 pub fn demux_mkv(data: &[u8]) -> Result<DemuxResult> {
     let cursor = Cursor::new(data);
     let mut mkv =
@@ -134,7 +140,7 @@ pub fn demux_mkv(data: &[u8]) -> Result<DemuxResult> {
             color_metadata,
             color_info,
             // The Colour element's say per field, for the bitstream fallback.
-            video.colour().map(container_colour).unwrap_or_default(),
+            video.colour().map_or_default(container_colour),
             default_duration_ns,
         )
     };
@@ -169,13 +175,13 @@ pub fn demux_mkv(data: &[u8]) -> Result<DemuxResult> {
         color_info.max_fall = fix.max_fall;
         if fix.max_cll.is_some() || fix.max_fall.is_some() {
             color_metadata.content_light_level = Some(ContentLightLevel {
-                max_cll: fix.max_cll.unwrap_or(0).min(u16::MAX as u32) as u16,
-                max_fall: fix.max_fall.unwrap_or(0).min(u16::MAX as u32) as u16,
+                max_cll: fix.max_cll.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
+                max_fall: fix.max_fall.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
             });
         }
         // Re-fold the recovered y-chromaticities (HEVC SEI D.2.28 wire
         // domain: 0.00002 increments → multiply by 50_000, saturate to u16).
-        let chrom = |v: f64| (v * 50_000.0).round().clamp(0.0, u16::MAX as f64) as u16;
+        let chrom = |v: f64| (v * 50_000.0).round().clamp(0.0, f64::from(u16::MAX)) as u16;
         if let Some(md) = color_metadata.mastering_display.as_mut() {
             if let Some(y) = fix.primary_r_chromaticity_y {
                 md.primaries_r_y = chrom(y);
@@ -343,7 +349,7 @@ pub fn demux_mkv(data: &[u8]) -> Result<DemuxResult> {
 // Streaming demuxer
 // ---------------------------------------------------------------------------
 
-/// MKV / WebM streaming demuxer. Wraps `MatroskaFile` whose `next_frame`
+/// MKV / `WebM` streaming demuxer. Wraps `MatroskaFile` whose `next_frame`
 /// API is already pull-shaped, so the streaming impl is a thin wrapper:
 /// pull next frame, filter to the video track, AVCC→Annex-B convert if
 /// AVC/HEVC, surface as a `Sample`.
@@ -457,7 +463,7 @@ pub(crate) fn demux_mkv_streaming_init(data: bytes::Bytes) -> Result<MkvStreamin
             color_metadata,
             color_info,
             // The Colour element's say per field, for the bitstream fallback.
-            video.colour().map(container_colour).unwrap_or_default(),
+            video.colour().map_or_default(container_colour),
             default_duration_ns,
             mkv_sample_aspect(video, w, h),
         )
@@ -483,11 +489,11 @@ pub(crate) fn demux_mkv_streaming_init(data: bytes::Bytes) -> Result<MkvStreamin
         color_info.max_fall = fix.max_fall;
         if fix.max_cll.is_some() || fix.max_fall.is_some() {
             color_metadata.content_light_level = Some(ContentLightLevel {
-                max_cll: fix.max_cll.unwrap_or(0).min(u16::MAX as u32) as u16,
-                max_fall: fix.max_fall.unwrap_or(0).min(u16::MAX as u32) as u16,
+                max_cll: fix.max_cll.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
+                max_fall: fix.max_fall.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
             });
         }
-        let chrom = |v: f64| (v * 50_000.0).round().clamp(0.0, u16::MAX as f64) as u16;
+        let chrom = |v: f64| (v * 50_000.0).round().clamp(0.0, f64::from(u16::MAX)) as u16;
         if let Some(md) = color_metadata.mastering_display.as_mut() {
             if let Some(y) = fix.primary_r_chromaticity_y {
                 md.primaries_r_y = chrom(y);
@@ -565,9 +571,7 @@ pub(crate) fn demux_mkv_streaming_init(data: bytes::Bytes) -> Result<MkvStreamin
         track_default_duration_ns,
         timestamp_frame_rate(&owned, track_number, timestamp_scale),
     );
-    let frame_rate = track_default_duration_ns
-        .map(|dd_ns| 1_000_000_000.0 / dd_ns as f64)
-        .unwrap_or(30.0);
+    let frame_rate = track_default_duration_ns.map_or(30.0, |dd_ns| 1_000_000_000.0 / dd_ns as f64);
 
     // Pixel format detection requires a sample. AVC / HEVC take it from the
     // first frame below, the one the colour is read from; the other codecs
@@ -711,7 +715,7 @@ fn video_colour_window(
 /// 30 fps, enough to average out a millisecond timestamp's rounding.
 const TIMESTAMP_PROBE_FRAMES: usize = 600;
 
-/// How far DefaultDuration's rate may stray from the timestamps' before the
+/// How far `DefaultDuration`'s rate may stray from the timestamps' before the
 /// timestamps win: a variable-rate phone recording can average a few percent
 /// off its nominal rate, a misread one is off by orders of magnitude.
 const DEFAULT_DURATION_TOLERANCE: f64 = 0.15;
@@ -744,12 +748,12 @@ fn timestamp_frame_rate(data: &[u8], track_number: u64, timestamp_scale: u64) ->
     Some((stamps.len() - 1) as f64 * 1_000_000_000.0 / span_ns as f64)
 }
 
-/// The track's DefaultDuration (`default_ns`) if the timestamps' frame rate
+/// The track's `DefaultDuration` (`default_ns`) if the timestamps' frame rate
 /// (`timestamp_fps`) agrees with it within [`DEFAULT_DURATION_TOLERANCE`],
 /// else the duration those timestamps give.
 ///
 /// ffmpeg, remuxing a stream whose rate it does not know (a yt-dlp download
-/// of a YouTube WebM, for one), writes DefaultDuration as one tick of the
+/// of a `YouTube` `WebM`, for one), writes `DefaultDuration` as one tick of the
 /// millisecond timebase: 1 000 000 ns, read as 1000 fps. Every rung was then
 /// encoded at that rate and dropped nearly all of its frames.
 pub(crate) fn checked_default_duration(
@@ -815,8 +819,7 @@ impl StreamingDemuxer for MkvStreamingDemuxer {
                     let duration_ticks = frame
                         .duration
                         .or(self.default_duration_ns)
-                        .map(|ns| ns.min(u32::MAX as u64) as u32)
-                        .unwrap_or(0);
+                        .map_or(0, |ns| ns.min(u64::from(u32::MAX)) as u32);
                     return Ok(Some(Sample {
                         data,
                         pts_ticks,
@@ -848,10 +851,11 @@ impl StreamingDemuxer for MkvStreamingDemuxer {
 
 /// Re-open an MKV container solely to extract the extended Colour
 /// sub-elements that don't fit on `StreamInfo.color_metadata`
-/// (MaxCLL / MaxFALL / SMPTE-2086 mastering primaries / bits_per_channel /
+/// (`MaxCLL` / `MaxFALL` / SMPTE-2086 mastering primaries / `bits_per_channel` /
 /// chroma siting). Intended for downstream paths that need HDR10 side
 /// data for muxing; returns `None` when the file has no video track,
 /// no `Colour` element, or isn't a well-formed MKV.
+#[must_use]
 pub fn probe_mkv_color_info(data: &[u8]) -> Option<MkvColorInfo> {
     let cursor = Cursor::new(data);
     let mkv = MatroskaFile::open(cursor).ok()?;
@@ -900,9 +904,9 @@ pub fn probe_mkv_color_info(data: &[u8]) -> Option<MkvColorInfo> {
 // Codec-ID helpers
 // ---------------------------------------------------------------------------
 
-/// True for MKV CodecIDs whose samples are length-prefixed (AVCC/HVCC) and
-/// require SPS/PPS pulled from the track's CodecPrivate to feed a decoder
-/// that expects Annex-B. demux_mkv bails on these until the Annex-B path is
+/// True for MKV `CodecIDs` whose samples are length-prefixed (AVCC/HVCC) and
+/// require SPS/PPS pulled from the track's `CodecPrivate` to feed a decoder
+/// that expects Annex-B. `demux_mkv` bails on these until the Annex-B path is
 /// wired — currently only VP8/VP9/AV1 are safe through MKV.
 /// A Matroska video `CodecID` as rivet's codec label, and what its frames
 /// need before a decoder takes them (the Matroska codec mappings, RFC 9559
@@ -913,10 +917,10 @@ pub fn probe_mkv_color_info(data: &[u8]) -> Option<MkvColorInfo> {
 ///   none of its own.
 /// - `V_MPEG4/ISO/SP`, `/ASP`, `/AP`: MPEG-4 Part 2; `CodecPrivate` is the
 ///   VOS / VO / VOL, put ahead of the first frame likewise.
-/// - `V_PRORES`: ProRes, whose frames Matroska stores without their first
+/// - `V_PRORES`: `ProRes`, whose frames Matroska stores without their first
 ///   eight bytes (the frame size and `icpf`), restored here.
 /// - `V_MS/VFW/FOURCC`: a `BITMAPINFOHEADER` naming the codec by its AVI
-///   FourCC (Xvid, DivX, …); the bytes after the 40-byte header are the
+///   `FourCC` (Xvid, `DivX`, …); the bytes after the 40-byte header are the
 ///   codec's configuration, put ahead of the first frame as above.
 ///
 /// Anything else keeps the lowercase `CodecID` as its label, as before.
@@ -947,7 +951,7 @@ pub(super) fn map_video_codec(
         "V_MS/VFW/FOURCC" => {
             let bih = codec_private.unwrap_or(&[]);
             let fourcc: Option<[u8; 4]> = bih.get(16..20).and_then(|b| b.try_into().ok());
-            match fourcc.and_then(|f| crate::avi::riff::fourcc_to_codec(&f)) {
+            match fourcc.and_then(crate::avi::riff::fourcc_to_codec) {
                 Some(codec) => config(&codec, bih.get(40..)),
                 None => (codec_id.to_lowercase(), FrameFixup::None),
             }
@@ -960,7 +964,7 @@ pub(super) fn map_video_codec(
 #[derive(Debug)]
 pub(super) enum FrameFixup {
     None,
-    /// Restore the eight bytes Matroska strips from a ProRes frame: its size
+    /// Restore the eight bytes Matroska strips from a `ProRes` frame: its size
     /// (big-endian, the eight included) and `icpf`.
     ProresHeader,
     /// Put the configuration headers ahead of the first frame when it has
@@ -998,7 +1002,7 @@ pub(super) fn mkv_codec_needs_annexb(codec_id: &str) -> bool {
     matches!(codec_id, "V_MPEG4/ISO/AVC" | "V_MPEGH/ISO/HEVC")
 }
 
-/// Whether a Matroska / WebM file has a video track at all — what tells an
+/// Whether a Matroska / `WebM` file has a video track at all — what tells an
 /// audio-only file from one whose video the demuxer refused.
 pub(crate) fn has_video_track(data: &[u8]) -> Result<bool> {
     let mkv = MatroskaFile::open(std::io::Cursor::new(data))

@@ -170,6 +170,7 @@ impl Stage {
     ];
 
     /// The stage's name in listings and reports.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Stage::Source => "source",
@@ -185,6 +186,7 @@ impl Stage {
     }
 
     /// The frame stages: handed frames from a running decode, sampled.
+    #[must_use]
     pub fn is_sampled(self) -> bool {
         matches!(self, Stage::DecodedFrame | Stage::EncoderFrame)
     }
@@ -230,26 +232,32 @@ impl StageSet {
     pub const NONE: StageSet = StageSet(0);
     pub const ALL: StageSet = StageSet(u16::MAX);
 
+    #[must_use]
     pub fn of(stages: &[Stage]) -> Self {
         Self(stages.iter().fold(0, |acc, s| acc | s.bit()))
     }
 
+    #[must_use]
     pub fn contains(self, stage: Stage) -> bool {
         self.0 & stage.bit() != 0
     }
 
+    #[must_use]
     pub fn with(self, stage: Stage) -> Self {
         Self(self.0 | stage.bit())
     }
 
+    #[must_use]
     pub fn union(self, other: StageSet) -> Self {
         Self(self.0 | other.0)
     }
 
+    #[must_use]
     pub fn intersect(self, other: StageSet) -> Self {
         Self(self.0 & other.0)
     }
 
+    #[must_use]
     pub fn is_empty(self) -> bool {
         self.0 == 0
     }
@@ -264,6 +272,10 @@ impl StageSet {
     }
 
     /// `source,decoded-frame` → the set. `all` is every stage.
+    ///
+    /// # Errors
+    ///
+    /// A name is not a stage, or the list names none.
     pub fn parse(list: &str) -> Result<Self> {
         let mut set = StageSet::NONE;
         for part in list.split([',', '+', ' ']).filter(|p| !p.trim().is_empty()) {
@@ -308,6 +320,7 @@ pub enum JobKind {
 }
 
 impl JobKind {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             JobKind::Transcode => "transcode",
@@ -352,6 +365,7 @@ pub enum Subject {
 }
 
 impl Subject {
+    #[must_use]
     pub fn to_json(&self) -> Value {
         match self {
             Subject::Job => json!({ "type": "job" }),
@@ -436,6 +450,7 @@ pub struct MediaSummary {
 
 impl MediaSummary {
     /// From what [`crate::probe`] reports.
+    #[must_use]
     pub fn of_media_info(info: &crate::probe::MediaInfo, still: bool) -> Self {
         Self {
             container: info.container.clone(),
@@ -450,6 +465,7 @@ impl MediaSummary {
         }
     }
 
+    #[must_use]
     pub fn to_json(&self) -> Value {
         json!({
             "container": self.container,
@@ -541,11 +557,13 @@ pub struct AudioEvent {
 
 impl AudioEvent {
     /// Samples per channel.
+    #[must_use]
     pub fn frames(&self) -> usize {
         self.samples.len() / usize::from(self.channels.max(1))
     }
 
     /// The chunk's length in seconds.
+    #[must_use]
     pub fn duration(&self) -> f64 {
         if self.sample_rate == 0 {
             0.0
@@ -755,6 +773,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             Verdict::Continue => "continue",
@@ -779,6 +798,7 @@ pub struct HookOutcome {
 
 impl HookOutcome {
     /// Carry on, nothing to record.
+    #[must_use]
     pub fn proceed() -> Self {
         Self {
             verdict: Verdict::Continue,
@@ -797,6 +817,7 @@ impl HookOutcome {
     }
 
     /// Record `key = value` with the outcome.
+    #[must_use]
     pub fn annotate(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
         self.annotations.push(Annotation {
             key: key.into(),
@@ -806,6 +827,7 @@ impl HookOutcome {
     }
 
     /// The same outcome rejecting, keeping its annotations.
+    #[must_use]
     pub fn rejecting(mut self, reason: impl Into<String>) -> Self {
         self.verdict = Verdict::Reject {
             reason: reason.into(),
@@ -826,6 +848,7 @@ pub struct HookRejection {
 }
 
 impl HookRejection {
+    #[must_use]
     pub fn to_json(&self) -> Value {
         json!({
             "hook": self.hook,
@@ -851,6 +874,7 @@ impl std::error::Error for HookRejection {}
 
 /// The [`HookRejection`] anywhere in `err`'s chain: `Some` when a hook stopped
 /// the job, `None` when it failed for any other reason.
+#[must_use]
 pub fn rejection_of(err: &anyhow::Error) -> Option<&HookRejection> {
     err.chain().find_map(|e| e.downcast_ref::<HookRejection>())
 }
@@ -885,6 +909,7 @@ impl Default for FrameSampling {
 
 impl FrameSampling {
     /// Every frame.
+    #[must_use]
     pub fn all() -> Self {
         Self {
             every_frames: None,
@@ -893,6 +918,7 @@ impl FrameSampling {
         }
     }
 
+    #[must_use]
     pub fn every_frames(n: u64) -> Self {
         Self {
             every_frames: Some(n.max(1)),
@@ -901,6 +927,7 @@ impl FrameSampling {
         }
     }
 
+    #[must_use]
     pub fn every_seconds(s: f64) -> Self {
         Self {
             every_frames: None,
@@ -909,6 +936,7 @@ impl FrameSampling {
         }
     }
 
+    #[must_use]
     pub fn max_frames(self, n: u64) -> Self {
         Self {
             max_frames: Some(n),
@@ -918,6 +946,7 @@ impl FrameSampling {
 
     /// Whether frame `index` of a stream at `fps` is selected (before
     /// `max_frames`, which the session counts).
+    #[must_use]
     pub fn selects(&self, index: u64, fps: f64) -> bool {
         if index == 0 {
             return true;
@@ -934,6 +963,7 @@ impl FrameSampling {
         }
     }
 
+    #[must_use]
     pub fn to_json(&self) -> Value {
         json!({
             "every_frames": self.every_frames,
@@ -972,6 +1002,7 @@ impl Default for AudioDelivery {
 
 impl AudioDelivery {
     /// Chunks of `seconds`, at the decoded rate and channel count.
+    #[must_use]
     pub fn chunks_of(seconds: f64) -> Self {
         Self {
             chunk_seconds: seconds,
@@ -980,6 +1011,7 @@ impl AudioDelivery {
     }
 
     /// 16 kHz mono: what speech models take.
+    #[must_use]
     pub fn speech() -> Self {
         Self {
             chunk_seconds: 30.0,
@@ -988,6 +1020,7 @@ impl AudioDelivery {
         }
     }
 
+    #[must_use]
     pub fn sample_rate(self, rate: u32) -> Self {
         Self {
             sample_rate: Some(rate),
@@ -995,10 +1028,12 @@ impl AudioDelivery {
         }
     }
 
+    #[must_use]
     pub fn mono(self) -> Self {
         Self { mono: true, ..self }
     }
 
+    #[must_use]
     pub fn to_json(&self) -> Value {
         json!({
             "chunk_seconds": self.chunk_seconds,
@@ -1035,6 +1070,11 @@ pub trait Hook: Send + Sync {
     }
 
     /// Answer one event.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`]'s to say.
     fn call(&self, ctx: &HookContext, event: &HookEvent) -> Result<HookOutcome>;
 
     /// A one-line description for listings (`GET /v1/hooks`).
@@ -1061,6 +1101,7 @@ pub struct FnHook<F> {
 }
 
 impl<F> FnHook<F> {
+    #[must_use]
     pub fn sampling(mut self, sampling: FrameSampling) -> Self {
         self.sampling = sampling;
         self
@@ -1172,6 +1213,7 @@ impl Default for HookPolicy {
 }
 
 impl HookPolicy {
+    #[must_use]
     pub fn background() -> Self {
         Self {
             mode: HookMode::Background,
@@ -1179,6 +1221,7 @@ impl HookPolicy {
         }
     }
 
+    #[must_use]
     pub fn fail_closed(self) -> Self {
         Self {
             on_error: OnError::Reject,
@@ -1186,6 +1229,7 @@ impl HookPolicy {
         }
     }
 
+    #[must_use]
     pub fn optional(self) -> Self {
         Self {
             required: false,
@@ -1235,6 +1279,7 @@ impl fmt::Debug for Hooks {
 }
 
 impl Hooks {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -1242,12 +1287,14 @@ impl Hooks {
     /// Add a general `hook` under `name`, with the default [`HookPolicy`].
     /// Prefer the method for the hook's kind ([`source`](Self::source),
     /// [`decoded_frames`](Self::decoded_frames), ...).
+    #[must_use]
     pub fn with(self, name: impl Into<String>, hook: impl Hook + 'static) -> Self {
         self.with_policy(name, Arc::new(hook), HookPolicy::default())
     }
 
     /// Add `hook` under `name` with `policy`. A name already taken is
     /// replaced.
+    #[must_use]
     pub fn with_policy(
         mut self,
         name: impl Into<String>,
@@ -1273,6 +1320,7 @@ impl Hooks {
 
     /// Every hook in `other` added to this set (a name in both takes
     /// `other`'s).
+    #[must_use]
     pub fn merged(mut self, other: &Hooks) -> Self {
         for e in other.entries.iter() {
             self = self.with_policy(e.name.clone(), Arc::clone(&e.hook), e.policy);
@@ -1280,20 +1328,24 @@ impl Hooks {
         self
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// The registered names, in the order they run.
+    #[must_use]
     pub fn names(&self) -> Vec<String> {
         self.entries.iter().map(|e| e.name.clone()).collect()
     }
 
     /// Each hook's name, kind, stages, policy and description — for listings.
+    #[must_use]
     pub fn describe(&self) -> Vec<Value> {
         self.entries
             .iter()
@@ -1318,6 +1370,10 @@ impl Hooks {
     /// The hooks a job runs: every required one, and the optional ones it
     /// names. Naming a hook that is not registered is an error, so a typo is
     /// not a silently skipped hook.
+    ///
+    /// # Errors
+    ///
+    /// A name is not that of a registered hook.
     pub fn select(&self, names: &[String]) -> Result<Hooks> {
         for n in names {
             if !self.entries.iter().any(|e| &e.name == n) {
@@ -1340,6 +1396,7 @@ impl Hooks {
     }
 
     /// Whether any hook runs at `stage`.
+    #[must_use]
     pub fn wants(&self, stage: Stage) -> bool {
         self.entries.iter().any(|e| e.stages.contains(stage))
     }
@@ -1348,6 +1405,7 @@ impl Hooks {
 
     /// This set with a fresh session for job `job_id`. Keep a clone to read
     /// the [`report`](Self::report) whatever the job returns.
+    #[must_use]
     pub fn session(&self, job_id: impl Into<String>, kind: JobKind) -> Hooks {
         Hooks {
             entries: Arc::clone(&self.entries),
@@ -1361,6 +1419,7 @@ impl Hooks {
 
     /// This set with its session, starting one (with a generated id) when it
     /// has none. What the engine calls at the top of a job.
+    #[must_use]
     pub fn ensure_session(&self, kind: JobKind) -> Hooks {
         match &self.session {
             Some(_) => self.clone(),
@@ -1369,11 +1428,17 @@ impl Hooks {
     }
 
     /// The session's job id, when there is a session.
+    #[must_use]
     pub fn job_id(&self) -> Option<&str> {
         self.session.as_deref().map(|s| s.job_id.as_str())
     }
 
     /// Everything the session's hooks said so far. Empty with no session.
+    ///
+    /// # Panics
+    ///
+    /// A thread panicked while it held the session's lock.
+    #[must_use]
     pub fn report(&self) -> HookReport {
         match &self.session {
             Some(s) => HookReport {
@@ -1386,6 +1451,11 @@ impl Hooks {
     }
 
     /// The session's rejection so far, when a hook stopped the job.
+    ///
+    /// # Panics
+    ///
+    /// A thread panicked while it held the session's lock.
+    #[must_use]
     pub fn rejection(&self) -> Option<HookRejection> {
         self.session
             .as_deref()
@@ -1393,6 +1463,7 @@ impl Hooks {
     }
 
     /// Whether every frame hook has been handed its `max_frames`.
+    #[must_use]
     pub fn frames_exhausted(&self) -> bool {
         let Some(s) = &self.session else { return true };
         self.entries
@@ -1410,6 +1481,10 @@ impl Hooks {
 
     /// `Err` with the session's rejection when there is one — what every stage
     /// checks first, so one rejection stops every thread at its next stage.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job.
     pub fn check(&self) -> Result<()> {
         match self.rejection() {
             Some(r) => Err(anyhow::Error::new(r)),
@@ -1418,6 +1493,10 @@ impl Hooks {
     }
 
     /// The source bytes of source `clip`, to the source hooks.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_source(&self, clip: usize, bytes: &Bytes) -> Result<()> {
         if !self.wants(Stage::Source) {
             return self.check();
@@ -1434,6 +1513,10 @@ impl Hooks {
     }
 
     /// The description of source `clip`, to the probe hooks.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_probe(&self, clip: usize, media: MediaSummary) -> Result<()> {
         if !self.wants(Stage::Probe) {
             return self.check();
@@ -1445,6 +1528,10 @@ impl Hooks {
     /// selects it. `index` is its place in its source (presentation order);
     /// `fps` the source's rate, which turns the index into seconds and drives
     /// interval sampling.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_decoded_frame(
         &self,
         clip: usize,
@@ -1457,6 +1544,10 @@ impl Hooks {
 
     /// A video frame as the encoders receive it, to the encoder-frame hooks
     /// whose sampling selects it.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_encoder_frame(
         &self,
         clip: usize,
@@ -1488,6 +1579,10 @@ impl Hooks {
     }
 
     /// A still picture, to every still hook.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_still(
         &self,
         clip: usize,
@@ -1510,6 +1605,10 @@ impl Hooks {
     }
 
     /// One output, to the artifact hooks that accept its kind.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_artifact(&self, event: ArtifactEvent) -> Result<()> {
         if !self.wants(Stage::Artifact) {
             return self.check();
@@ -1523,6 +1622,10 @@ impl Hooks {
     /// The job made everything: waits for the background hooks, then runs the
     /// completed hooks. `Err` when a hook rejected the job along the way
     /// (a background one included) or rejects it here.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_completed(&self, artifacts: usize) -> Result<()> {
         let Some(session) = self.session.clone() else {
             return Ok(());
@@ -1644,7 +1747,7 @@ impl Hooks {
                         Ok(()) => self
                             .offload(move |h| h.emit_completed(count))
                             .await
-                            .map(|_| out),
+                            .map(|()| out),
                         Err(e) => Err(e),
                     }
                 }
@@ -1916,8 +2019,7 @@ fn generate_job_id() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos() as u64);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     format!("{:016x}-{:04x}-{:x}", nanos, std::process::id() & 0xffff, n)
 }
@@ -1977,6 +2079,7 @@ impl HookRecord {
     }
 
     /// The annotation under `key`, if this record has one.
+    #[must_use]
     pub fn annotation(&self, key: &str) -> Option<&Value> {
         self.annotations
             .iter()
@@ -1997,10 +2100,12 @@ pub struct HookReport {
 }
 
 impl HookReport {
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records.is_empty() && self.rejection.is_none()
     }
 
+    #[must_use]
     pub fn is_rejected(&self) -> bool {
         self.rejection.is_some()
     }

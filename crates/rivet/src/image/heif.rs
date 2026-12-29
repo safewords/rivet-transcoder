@@ -113,8 +113,7 @@ pub(crate) fn read_header(data: &[u8]) -> Result<Header> {
         .unwrap_or(heif.primary);
     let pixel_format = heif
         .config(first_coded)
-        .map(|c| format!("{:?}", c.pixel_format))
-        .unwrap_or_default();
+        .map_or_default(|c| format!("{:?}", c.pixel_format));
     Ok(Header {
         width: if turned { h } else { w },
         height: if turned { w } else { h },
@@ -157,7 +156,7 @@ pub(crate) fn decode(data: &[u8], format: SourceFormat) -> Result<Picture> {
                 "the alpha plane is not the picture's size; the picture is used opaque"
             ),
             Err(e) => {
-                tracing::warn!(error = %e, "the alpha plane could not be decoded; the picture is used opaque")
+                tracing::warn!(error = %e, "the alpha plane could not be decoded; the picture is used opaque");
             }
         }
     }
@@ -332,10 +331,10 @@ impl<'a> Heif<'a> {
         })
     }
 
-    fn refs(&self, kind: &[u8; 4], from: u32) -> Vec<u32> {
+    fn refs(&self, kind: [u8; 4], from: u32) -> Vec<u32> {
         self.references
             .iter()
-            .filter(|r| &r.kind == kind && r.from == from)
+            .filter(|r| r.kind == kind && r.from == from)
             .flat_map(|r| r.to.iter().copied())
             .collect()
     }
@@ -344,7 +343,7 @@ impl<'a> Heif<'a> {
     fn coded_items(&self, id: u32) -> Result<Vec<u32>> {
         match &self.item(id)?.kind {
             b"grid" => {
-                let tiles = self.refs(b"dimg", id);
+                let tiles = self.refs(*b"dimg", id);
                 if tiles.is_empty() {
                     bail!("the HEIF grid names no tiles");
                 }
@@ -559,7 +558,7 @@ impl<'a> Heif<'a> {
             color_space: ColorSpace::Bt601,
             total_frames: ids.len() as u64,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: codec::frame::ColorMetadata::default(),
         };
         let frames = decode_samples(
             config.coding,
@@ -751,9 +750,9 @@ fn to_rgba(frame: &VideoFrame, w: u32, h: u32, plane: Plane) -> Result<RgbaImage
     }
     let sample = |plane: &[u8], idx: usize| -> f32 {
         if bps == 2 {
-            (u16::from_le_bytes([plane[idx * 2], plane[idx * 2 + 1]]) >> (depth - 8)) as f32
+            f32::from(u16::from_le_bytes([plane[idx * 2], plane[idx * 2 + 1]]) >> (depth - 8))
         } else {
-            plane[idx] as f32
+            f32::from(plane[idx])
         }
     };
     let (yp, up, vp) = (
@@ -877,7 +876,7 @@ fn boxes(data: &[u8]) -> impl Iterator<Item = Result<BmffBox<'_>>> {
         if failed || at + 8 > data.len() {
             return None;
         }
-        let size = u32::from_be_bytes(data[at..at + 4].try_into().unwrap()) as u64;
+        let size = u64::from(u32::from_be_bytes(data[at..at + 4].try_into().unwrap()));
         let kind: [u8; 4] = data[at + 4..at + 8].try_into().unwrap();
         let (header, size) = match size {
             0 => (8, (data.len() - at) as u64),
@@ -1015,7 +1014,7 @@ fn parse_iprp(body: &[u8]) -> Result<(Vec<Property<'_>>, Associations)> {
         match &b.kind {
             b"ipco" => {
                 for p in boxes(b.body) {
-                    properties.push(parse_property(p?));
+                    properties.push(parse_property(&p?));
                 }
             }
             b"ipma" => {
@@ -1046,8 +1045,8 @@ fn parse_iprp(body: &[u8]) -> Result<(Vec<Property<'_>>, Associations)> {
     Ok((properties, associations))
 }
 
-fn parse_property(b: BmffBox<'_>) -> Property<'_> {
-    let parsed = (|| -> Result<Property<'_>> {
+fn parse_property<'a>(b: &BmffBox<'a>) -> Property<'a> {
+    let parsed = (|| -> Result<Property<'a>> {
         Ok(match &b.kind {
             b"ispe" => {
                 let mut r = Reader::new(full_box(b.body)?.1);
@@ -1138,14 +1137,14 @@ impl<'a> Reader<'a> {
 mod tests {
     use super::*;
 
-    fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
         let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
-        b.extend_from_slice(kind);
+        b.extend_from_slice(&kind);
         b.extend_from_slice(body);
         b
     }
 
-    fn full(kind: &[u8; 4], version: u8, body: &[u8]) -> Vec<u8> {
+    fn full(kind: [u8; 4], version: u8, body: &[u8]) -> Vec<u8> {
         let mut b = vec![version, 0, 0, 0];
         b.extend_from_slice(body);
         bx(kind, &b)
@@ -1186,7 +1185,7 @@ mod tests {
             b.extend_from_slice(&[0, 0]);
             b.extend_from_slice(kind);
             b.push(0);
-            full(b"infe", 2, &b)
+            full(*b"infe", 2, &b)
         };
         let mut iinf = ((tiles.len() + 1) as u16).to_be_bytes().to_vec();
         for &t in &tiles {
@@ -1219,9 +1218,9 @@ mod tests {
         let ispe = |w: u32, h: u32| {
             let mut b = w.to_be_bytes().to_vec();
             b.extend_from_slice(&h.to_be_bytes());
-            full(b"ispe", 0, &b)
+            full(*b"ispe", 0, &b)
         };
-        let mut ipco = bx(b"hvcC", &hvcc);
+        let mut ipco = bx(*b"hvcC", &hvcc);
         ipco.extend(ispe(tw, th));
         ipco.extend(ispe(u32::from(out_w), out_h));
         for t in transforms {
@@ -1238,22 +1237,22 @@ mod tests {
         for i in 0..transforms.len() {
             ipma.push(0x80 | (4 + i as u8));
         }
-        let mut iprp = bx(b"ipco", &ipco);
-        iprp.extend(full(b"ipma", 0, &ipma));
+        let mut iprp = bx(*b"ipco", &ipco);
+        iprp.extend(full(*b"ipma", 0, &ipma));
 
         let mut hdlr = vec![0; 4];
         hdlr.extend_from_slice(b"pict");
         hdlr.extend_from_slice(&[0; 13]);
-        let mut meta = full(b"hdlr", 0, &hdlr);
-        meta.extend(full(b"pitm", 0, &grid_id.to_be_bytes()));
-        meta.extend(full(b"iinf", 0, &iinf));
-        meta.extend(full(b"iloc", 1, &iloc));
-        meta.extend(full(b"iref", 0, &bx(b"dimg", &dimg)));
-        meta.extend(bx(b"iprp", &iprp));
-        meta.extend(bx(b"idat", &idat));
+        let mut meta = full(*b"hdlr", 0, &hdlr);
+        meta.extend(full(*b"pitm", 0, &grid_id.to_be_bytes()));
+        meta.extend(full(*b"iinf", 0, &iinf));
+        meta.extend(full(*b"iloc", 1, &iloc));
+        meta.extend(full(*b"iref", 0, &bx(*b"dimg", &dimg)));
+        meta.extend(bx(*b"iprp", &iprp));
+        meta.extend(bx(*b"idat", &idat));
 
-        let mut file = bx(b"ftyp", b"heic\0\0\0\0mif1heic");
-        file.extend(full(b"meta", 0, &meta));
+        let mut file = bx(*b"ftyp", b"heic\0\0\0\0mif1heic");
+        file.extend(full(*b"meta", 0, &meta));
         file
     }
 
@@ -1280,7 +1279,7 @@ mod tests {
     fn irot_and_imir_turn_the_picture_upright() {
         // A quarter turn anticlockwise: the top-left corner goes to the
         // bottom-left, and the second tile's corner above it.
-        let turned = gridded(2, 120, &[bx(b"irot", &[1])]);
+        let turned = gridded(2, 120, &[bx(*b"irot", &[1])]);
         let h = read_header(&turned).unwrap();
         assert_eq!(
             (h.width, h.height, h.stored_width, h.stored_height),
@@ -1293,7 +1292,7 @@ mod tests {
         assert!(!is_red(&picture.rgba, 44, 3));
 
         // Mirrored about the vertical axis: the corner is top-right.
-        let mirrored = gridded(1, 64, &[bx(b"imir", &[0])]);
+        let mirrored = gridded(1, 64, &[bx(*b"imir", &[0])]);
         let picture = decode(&mirrored, SourceFormat::Heic).unwrap();
         assert!(is_red(&picture.rgba, 60, 3));
         assert!(!is_red(&picture.rgba, 3, 3));

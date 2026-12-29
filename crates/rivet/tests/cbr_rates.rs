@@ -419,7 +419,7 @@ mod shared_rung {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: codec::frame::ColorMetadata::default(),
         };
         let stream: Vec<_> = first.iter().chain(second).collect();
         let cpu: Box<dyn Decoder> = match codec {

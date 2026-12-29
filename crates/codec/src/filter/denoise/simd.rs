@@ -75,9 +75,9 @@ impl Tier {
     /// than silently downgrading.
     pub(crate) fn cap(host: Tier, env: Option<&str>) -> Tier {
         match env.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
-            None | Some("") | Some("avx2") => host,
-            Some("sse41") | Some("sse4.1") | Some("sse") => host.min(Tier::Sse41),
-            Some("none") | Some("scalar") | Some("0") => Tier::Scalar,
+            None | Some("" | "avx2") => host,
+            Some("sse41" | "sse4.1" | "sse") => host.min(Tier::Sse41),
+            Some("none" | "scalar" | "0") => Tier::Scalar,
             Some(other) => {
                 tracing::warn!(
                     value = other,
@@ -251,7 +251,18 @@ mod avx2_impl {
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        __m128i, __m256, __m256i, _CMP_GE_OQ, _mm_cvtsi128_si32, _mm_extract_epi32,
+        _mm_loadl_epi64, _mm_loadu_si128, _mm_set_ps, _mm_storel_epi64, _mm256_abs_epi32,
+        _mm256_add_epi16, _mm256_add_epi32, _mm256_add_ps, _mm256_and_ps, _mm256_blendv_ps,
+        _mm256_castsi256_si128, _mm256_cmp_ps, _mm256_cvtepi32_ps, _mm256_cvtepu8_epi16,
+        _mm256_cvtepu8_epi32, _mm256_cvtps_epi32, _mm256_cvttps_epi32, _mm256_div_ps,
+        _mm256_extracti128_si256, _mm256_floor_ps, _mm256_i32gather_ps, _mm256_loadu_ps,
+        _mm256_loadu_si256, _mm256_max_epu8, _mm256_max_ps, _mm256_min_epu8, _mm256_min_ps,
+        _mm256_mul_ps, _mm256_mulhi_epu16, _mm256_packus_epi16, _mm256_packus_epi32,
+        _mm256_set_m128, _mm256_set1_epi16, _mm256_set1_epi32, _mm256_set1_ps, _mm256_storeu_ps,
+        _mm256_storeu_si256, _mm256_sub_epi32, _mm256_sub_ps,
+    };
 
     use super::{Avx2, Simd};
 
@@ -287,8 +298,8 @@ mod avx2_impl {
                 let b = _mm256_packus_epi16(h, h);
                 let lo = _mm_cvtsi128_si32(_mm256_castsi256_si128(b));
                 let hi = _mm_cvtsi128_si32(_mm256_extracti128_si256::<1>(b));
-                (p as *mut i32).write_unaligned(lo);
-                (p.add(4) as *mut i32).write_unaligned(hi);
+                p.cast::<i32>().write_unaligned(lo);
+                p.add(4).cast::<i32>().write_unaligned(hi);
             }
         }
         #[inline(always)]
@@ -367,7 +378,7 @@ mod avx2_impl {
         }
         #[inline(always)]
         unsafe fn load_i32(p: *const i32) -> __m256i {
-            unsafe { _mm256_loadu_si256(p as *const __m256i) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn set1_i32(x: i32) -> __m256i {
@@ -380,7 +391,7 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8_i32(p: *const u8) -> __m256i {
-            unsafe { _mm256_cvtepu8_epi32(_mm_loadl_epi64(p as *const __m128i)) }
+            unsafe { _mm256_cvtepu8_epi32(_mm_loadl_epi64(p.cast())) }
         }
         #[inline(always)]
         unsafe fn sub_i32(a: __m256i, b: __m256i) -> __m256i {
@@ -393,15 +404,15 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8_u16(p: *const u8) -> __m256i {
-            unsafe { _mm256_cvtepu8_epi16(_mm_loadu_si128(p as *const __m128i)) }
+            unsafe { _mm256_cvtepu8_epi16(_mm_loadu_si128(p.cast())) }
         }
         #[inline(always)]
         unsafe fn load_u16(p: *const u16) -> __m256i {
-            unsafe { _mm256_loadu_si256(p as *const __m256i) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u16(p: *mut u16, v: __m256i) {
-            unsafe { _mm256_storeu_si256(p as *mut __m256i, v) }
+            unsafe { _mm256_storeu_si256(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn store_u16_u8(p: *mut u8, v: __m256i) {
@@ -409,8 +420,8 @@ mod avx2_impl {
                 // Pack within each 128-bit half; the first eight bytes of each
                 // half are that half's lanes.
                 let b = _mm256_packus_epi16(v, v);
-                _mm_storel_epi64(p as *mut __m128i, _mm256_castsi256_si128(b));
-                _mm_storel_epi64(p.add(8) as *mut __m128i, _mm256_extracti128_si256::<1>(b));
+                _mm_storel_epi64(p.cast(), _mm256_castsi256_si128(b));
+                _mm_storel_epi64(p.add(8).cast(), _mm256_extracti128_si256::<1>(b));
             }
         }
         #[inline(always)]
@@ -428,11 +439,11 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8(p: *const u8) -> __m256i {
-            unsafe { _mm256_loadu_si256(p as *const __m256i) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u8(p: *mut u8, v: __m256i) {
-            unsafe { _mm256_storeu_si256(p as *mut __m256i, v) }
+            unsafe { _mm256_storeu_si256(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn min_u8(a: __m256i, b: __m256i) -> __m256i {
@@ -457,7 +468,15 @@ mod sse41_impl {
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        __m128, __m128i, _mm_abs_epi32, _mm_add_epi16, _mm_add_epi32, _mm_add_ps, _mm_and_ps,
+        _mm_blendv_ps, _mm_cmpge_ps, _mm_cvtepi32_ps, _mm_cvtepu8_epi16, _mm_cvtepu8_epi32,
+        _mm_cvtps_epi32, _mm_cvtsi32_si128, _mm_cvtsi128_si32, _mm_cvttps_epi32, _mm_div_ps,
+        _mm_extract_epi32, _mm_floor_ps, _mm_loadl_epi64, _mm_loadu_ps, _mm_loadu_si128,
+        _mm_max_epu8, _mm_max_ps, _mm_min_epu8, _mm_min_ps, _mm_mul_ps, _mm_mulhi_epu16,
+        _mm_packus_epi16, _mm_packus_epi32, _mm_set_ps, _mm_set1_epi16, _mm_set1_epi32,
+        _mm_set1_ps, _mm_storel_epi64, _mm_storeu_ps, _mm_storeu_si128, _mm_sub_epi32, _mm_sub_ps,
+    };
 
     use super::{Simd, Sse41};
 
@@ -488,7 +507,7 @@ mod sse41_impl {
                 let i = _mm_cvtps_epi32(v);
                 let h = _mm_packus_epi32(i, i);
                 let b = _mm_packus_epi16(h, h);
-                (p as *mut i32).write_unaligned(_mm_cvtsi128_si32(b));
+                p.cast::<i32>().write_unaligned(_mm_cvtsi128_si32(b));
             }
         }
         #[inline(always)]
@@ -565,7 +584,7 @@ mod sse41_impl {
         }
         #[inline(always)]
         unsafe fn load_i32(p: *const i32) -> __m128i {
-            unsafe { _mm_loadu_si128(p as *const __m128i) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn set1_i32(x: i32) -> __m128i {
@@ -578,7 +597,7 @@ mod sse41_impl {
 
         #[inline(always)]
         unsafe fn load_u8_i32(p: *const u8) -> __m128i {
-            unsafe { _mm_cvtepu8_epi32(_mm_cvtsi32_si128((p as *const i32).read_unaligned())) }
+            unsafe { _mm_cvtepu8_epi32(_mm_cvtsi32_si128(p.cast::<i32>().read_unaligned())) }
         }
         #[inline(always)]
         unsafe fn sub_i32(a: __m128i, b: __m128i) -> __m128i {
@@ -591,19 +610,19 @@ mod sse41_impl {
 
         #[inline(always)]
         unsafe fn load_u8_u16(p: *const u8) -> __m128i {
-            unsafe { _mm_cvtepu8_epi16(_mm_loadl_epi64(p as *const __m128i)) }
+            unsafe { _mm_cvtepu8_epi16(_mm_loadl_epi64(p.cast())) }
         }
         #[inline(always)]
         unsafe fn load_u16(p: *const u16) -> __m128i {
-            unsafe { _mm_loadu_si128(p as *const __m128i) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u16(p: *mut u16, v: __m128i) {
-            unsafe { _mm_storeu_si128(p as *mut __m128i, v) }
+            unsafe { _mm_storeu_si128(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn store_u16_u8(p: *mut u8, v: __m128i) {
-            unsafe { _mm_storel_epi64(p as *mut __m128i, _mm_packus_epi16(v, v)) }
+            unsafe { _mm_storel_epi64(p.cast(), _mm_packus_epi16(v, v)) }
         }
         #[inline(always)]
         unsafe fn set1_u16(x: u16) -> __m128i {
@@ -620,11 +639,11 @@ mod sse41_impl {
 
         #[inline(always)]
         unsafe fn load_u8(p: *const u8) -> __m128i {
-            unsafe { _mm_loadu_si128(p as *const __m128i) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u8(p: *mut u8, v: __m128i) {
-            unsafe { _mm_storeu_si128(p as *mut __m128i, v) }
+            unsafe { _mm_storeu_si128(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn min_u8(a: __m128i, b: __m128i) -> __m128i {

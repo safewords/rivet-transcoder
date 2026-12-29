@@ -6,7 +6,7 @@
 //!
 //! A hardware VP9 decoder that takes a stream can still decode parts of it
 //! wrongly, and silently. Measured on the AMF decoder (Ryzen 9 9950X iGPU,
-//! `tests/hw_vpx_decode.rs`, against the WebM project's test vectors):
+//! `tests/hw_vpx_decode.rs`, against the `WebM` project's test vectors):
 //!
 //! - a `show_existing_frame` packet produces no picture: a stream that
 //!   re-shows a reference comes out with frames missing
@@ -47,6 +47,10 @@ use crate::vp9_header::{self, CodedFrame, FrameHeader, RefSizes};
 
 /// What a hardware VP9 decoder has been shown to decode bit-exactly, beyond
 /// streams of one frame size coded without any of these.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent features of the stream, public by name"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Vp9HwPolicy {
     /// `show_existing_frame` packets produce their picture.
@@ -70,7 +74,7 @@ pub struct Vp9HwPolicy {
     /// rivet's own decoder. Two — a hidden frame and the frame that shows —
     /// is the usual alt-ref shape and decodes bit-exact on AMF; the
     /// "big superframe" stress vectors (eight frames in one packet) hung the
-    /// AMD iGPU's video engine (LiveKernelEvent 141 / a2000002) after
+    /// AMD iGPU's video engine (`LiveKernelEvent` 141 / a2000002) after
     /// `AMF_RESOLUTION_CHANGED` and three wrong pictures.
     pub max_frames_per_packet: usize,
     /// Frames whose width or height is odd come out right. NVDEC resamples
@@ -98,6 +102,7 @@ impl Vp9HwPolicy {
     };
 
     /// Which of `header`'s features this policy does not trust, by name.
+    #[must_use]
     pub fn untrusted(&self, header: &CodedFrame) -> Option<&'static str> {
         if header.error_resilient && !self.error_resilient {
             Some("error_resilient_mode")
@@ -113,7 +118,7 @@ impl Vp9HwPolicy {
 
 /// AMF — used only with `RIVET_AMF_VP9=1` (the dispatcher's `amf_takes`:
 /// the iGPU's video engine timed out during these runs, once on input
-/// nothing here could screen). Measured on a Ryzen 9 9950X iGPU against the WebM project's VP9
+/// nothing here could screen). Measured on a Ryzen 9 9950X iGPU against the `WebM` project's VP9
 /// vectors (`tests/hw_vpx_decode.rs`): no feature trusted, and at most a
 /// hidden frame plus the frame that shows in one packet. A
 /// `show_existing_frame` produces no picture; frames of another size come out
@@ -123,7 +128,7 @@ impl Vp9HwPolicy {
 /// frames are answered `AMF_RESOLUTION_CHANGED`; an eight-frame superframe
 /// (`vp90-2-07-frame_parallel_big_superframe`) was answered
 /// `AMF_RESOLUTION_CHANGED` after three wrong pictures, and the video engine
-/// timed out (LiveKernelEvent 141). Error-resilient streams without those
+/// timed out (`LiveKernelEvent` 141). Error-resilient streams without those
 /// decoded bit-exact in the vector runs, but are not trusted until shown safe
 /// on their own. 8- and 10-bit 4:2:0 up to 8192x8192 — "VP9 8,10b: 8K" for
 /// every VCN in AMD's AMF wiki table (GPU and APU HW Features and Support) —
@@ -134,7 +139,7 @@ pub const AMF_POLICY: Vp9HwPolicy = Vp9HwPolicy {
     ..Vp9HwPolicy::BASELINE
 };
 /// QSV, measured on the Intel CI runner (Arc A750, oneVPL GPU runtime; the
-/// bare decoder on every one of the WebM project's 343 profile 0 / 2
+/// bare decoder on every one of the `WebM` project's 343 profile 0 / 2
 /// vectors): error-resilient streams, segmentation, `show_existing_frame`,
 /// `intra_only` frames and superframes of up to eight frames all bit-exact
 /// (`vp90-2-07-frame_parallel_*big_superframe`, `vp90-2-10-show-existing-*`,
@@ -165,7 +170,7 @@ pub const QSV_POLICY: Vp9HwPolicy = Vp9HwPolicy {
 /// also has `show_existing_frame`, so it could not be tested alone; size
 /// changes — not given to the bare decoder at all, which is created once at
 /// the first size; odd sizes, which it resamples ([`Vp9HwPolicy::odd_sizes`]).
-/// Through the guard, all 341 of the WebM project's profile 0 / 2 4:2:0
+/// Through the guard, all 341 of the `WebM` project's profile 0 / 2 4:2:0
 /// vectors bit-exact. VP9 from 128x128 to 8192x8192 (NVDEC Programming
 /// Guide, NVDEC capabilities); 10-bit where `cuvidGetDecoderCaps` says so,
 /// which the decoder asks before it creates a session.
@@ -229,6 +234,7 @@ pub struct Vp9HardwareGuard {
 
 impl Vp9HardwareGuard {
     /// Guard `hw`, a hardware decoder for the VP9 stream `info`.
+    #[must_use]
     pub fn new(
         label: &'static str,
         hw: Box<dyn Decoder>,
@@ -269,17 +275,20 @@ impl Vp9HardwareGuard {
     /// done before the decoder can be handed the frame. A size change at an
     /// inter frame (scaled references) is not a restart: it still goes to
     /// rivet's own decoder unless the policy trusts size changes.
+    #[must_use]
     pub fn with_rebuild(mut self, rebuild: Rebuild) -> Self {
         self.rebuild = Some(rebuild);
         self
     }
 
     /// Hardware restarts at a resizing key frame so far.
+    #[must_use]
     pub fn restarts(&self) -> u32 {
         self.restarts
     }
 
     /// Whether the guard has handed the stream to rivet's own decoder.
+    #[must_use]
     pub fn switched(&self) -> bool {
         self.sw.is_some()
     }
@@ -514,7 +523,7 @@ impl Vp9HardwareGuard {
                     }
                 },
                 Err(e) => {
-                    tracing::debug!(error = %format!("{e:#}"), "hardware VP9 decoder failed to drain for a switch")
+                    tracing::debug!(error = %format!("{e:#}"), "hardware VP9 decoder failed to drain for a switch");
                 }
             }
         }
@@ -692,7 +701,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 
@@ -752,7 +761,7 @@ mod tests {
             return;
         };
         let demuxed = container::demux::demux(&data).expect("demux");
-        let packets: Vec<Vec<u8>> = demuxed.samples.iter().map(|s| s.to_vec()).collect();
+        let packets: Vec<Vec<u8>> = demuxed.samples.clone();
         let want = all(
             Box::new(crate::decode::vp9_sw::Vp9Decoder::new(info()).unwrap()),
             &packets,
@@ -962,19 +971,6 @@ mod tests {
     /// hardware: the guard switches at it, and the pictures are rivet's.
     #[test]
     fn a_big_superframe_goes_to_software() {
-        let (w, h) = (64u32, 48u32);
-        let mut enc = vp9::Encoder::new(vp9::Config::new(w, h));
-        let frame = vp9::Frame::new(w, h, 8, vp9::ChromaFormat::Yuv420);
-        let key = enc.encode(&frame).unwrap();
-        let inter: Vec<Vec<u8>> = (0..3).map(|_| enc.encode(&frame).unwrap()).collect();
-        // Three shown frames in one packet: not a stream a decoder shows
-        // correctly, but enough to count frames — the guard must not hand
-        // it to the hardware, whatever is in it.
-        let big = vp9::superframe::join(&[&inter[0], &inter[1], &inter[2]]);
-        let trusting = Vp9HwPolicy {
-            error_resilient: true,
-            ..Vp9HwPolicy::BASELINE
-        };
         struct Refuses;
         impl Decoder for Refuses {
             fn stream_info(&self) -> &StreamInfo {
@@ -994,6 +990,20 @@ mod tests {
                 Ok(None)
             }
         }
+
+        let (w, h) = (64u32, 48u32);
+        let mut enc = vp9::Encoder::new(vp9::Config::new(w, h));
+        let frame = vp9::Frame::new(w, h, 8, vp9::ChromaFormat::Yuv420);
+        let key = enc.encode(&frame).unwrap();
+        let inter: Vec<Vec<u8>> = (0..3).map(|_| enc.encode(&frame).unwrap()).collect();
+        // Three shown frames in one packet: not a stream a decoder shows
+        // correctly, but enough to count frames — the guard must not hand
+        // it to the hardware, whatever is in it.
+        let big = vp9::superframe::join(&[&inter[0], &inter[1], &inter[2]]);
+        let trusting = Vp9HwPolicy {
+            error_resilient: true,
+            ..Vp9HwPolicy::BASELINE
+        };
         let mut guard = Vp9HardwareGuard::new("test", Box::new(Refuses), info(), trusting);
         guard.push_sample(&key).unwrap();
         assert!(!guard.switched());

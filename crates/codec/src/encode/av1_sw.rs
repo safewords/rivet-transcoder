@@ -117,6 +117,7 @@ pub struct Av1Encoder {
 }
 
 /// The H.273 colour description of the job, as the encoder writes it.
+#[must_use]
 pub fn color_info(m: &ColorMetadata) -> av1::ColorInfo {
     let transfer = match m.transfer {
         TransferFn::Bt709 => 1,
@@ -138,6 +139,7 @@ pub fn color_info(m: &ColorMetadata) -> av1::ColorInfo {
 /// The job's HDR10 metadata in AV1's units: chromaticities from ST 2086's
 /// 0.00002 steps to 0.16 fixed point, luminance from 0.0001 cd/m² to 24.8
 /// (maximum) and 18.14 (minimum) fixed point.
+#[must_use]
 pub fn hdr_metadata(m: &ColorMetadata) -> av1::HdrMetadata {
     let xy = |v: u16| ((u64::from(v) * 65_536 + 25_000) / 50_000).min(65_535) as u16;
     av1::HdrMetadata {
@@ -167,6 +169,7 @@ pub fn hdr_metadata(m: &ColorMetadata) -> av1::HdrMetadata {
 /// largest power of two no more than the threads and no narrower than 256
 /// pixels a tile; `asked` names a count (rounded up to a power of two)
 /// either way. The encoder adds columns a frame wider than 4096 needs.
+#[must_use]
 pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront: bool) -> u32 {
     if let Some(n) = asked {
         return n.max(1).next_power_of_two().trailing_zeros();
@@ -175,7 +178,7 @@ pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront:
         return 0;
     }
     let n = (threads.max(1) as u32).min((width / 256).max(1));
-    31 - n.leading_zeros()
+    n.ilog2()
 }
 
 /// The preset whose tools a device's encoder is given: one with alt-ref
@@ -190,6 +193,13 @@ pub type MakeDevice =
 #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
 type MakeDevice = std::convert::Infallible;
 
+#[cfg_attr(
+    not(any(feature = "nvidia", feature = "amd", feature = "qsv")),
+    allow(
+        clippy::unnecessary_wraps,
+        reason = "only a build with a device can fail here"
+    )
+)]
 fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::Encoder> {
     match device {
         None => Ok(av1::Encoder::new(cfg.clone())),
@@ -208,17 +218,33 @@ fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::En
 
 impl Av1Encoder {
     /// Build an encoder for `config` (codec AV1, `yuv420p` or `yuv420p10le`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not AV1, the format is neither `yuv420p` nor
+    /// `yuv420p10le`, or the size, the colour description or the rate is one
+    /// the encoder does not take.
     pub fn new(config: EncoderConfig) -> Result<Self> {
         Self::build(config, None)
     }
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not AV1, the format is neither `yuv420p` nor
+    /// `yuv420p10le`, or the size, the colour description or the rate is one
+    /// the encoder does not take, or the device does not start.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "what the public constructors take, handed on"
+    )]
     fn build(config: EncoderConfig, device: Option<MakeDevice>) -> Result<Self> {
         if config.codec != VideoCodec::Av1 {
             bail!("the AV1 encoder encodes AV1, not {}", config.codec.label());
@@ -247,10 +273,10 @@ impl Av1Encoder {
         let rate = average_rate("software AV1", &config)?;
         let rung = tuning::RungContext::standalone(config.width, config.height);
         let p = tuning::av1_sw_params_with(config.target, config.tier, &rung, &config.overrides);
-        let quantizer = if config.quality != AUTO_FROM_TARGET {
-            (u32::from(config.quality) * 4).clamp(1, 255)
-        } else {
+        let quantizer = if config.quality == AUTO_FROM_TARGET {
             p.quantizer
+        } else {
+            (u32::from(config.quality) * 4).clamp(1, 255)
         };
         let threads = if config.threads == 0 {
             std::thread::available_parallelism().map_or(1, |n| n.get())
@@ -341,8 +367,8 @@ impl Av1Encoder {
             inner,
             device,
             cfg,
-            ready: Default::default(),
-            pending_pts: Default::default(),
+            ready: std::collections::VecDeque::new(),
+            pending_pts: std::collections::VecDeque::new(),
         })
     }
 
@@ -365,6 +391,7 @@ impl Av1Encoder {
     }
 
     /// The settings the encoder was built with.
+    #[must_use]
     pub fn config(&self) -> &av1::Config {
         &self.cfg
     }
@@ -754,7 +781,7 @@ mod tests {
             seed = seed
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
-            let x = (i as u32 % w) as u64;
+            let x = u64::from(i as u32 % w);
             *v = ((x * 2 + n * 3) % 160 + 40) as u8 ^ ((seed >> 59) as u8);
         }
         VideoFrame::new(

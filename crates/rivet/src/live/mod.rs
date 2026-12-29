@@ -77,6 +77,10 @@ pub trait LiveSource: Send {
     /// The next event, waiting up to `timeout`; `None` when nothing came.
     /// An error ends the job: [`SourceLost`] as the source going away (what
     /// was made is kept), anything else as a failure.
+    ///
+    /// # Errors
+    ///
+    /// The source went away ([`SourceLost`]) or failed.
     fn next_event(&mut self, timeout: Duration) -> Result<Option<LiveEvent>>;
 
     /// The source's name, for messages and default output names.
@@ -125,6 +129,11 @@ impl std::error::Error for SourceLost {}
 
 /// Open the live source `uri` names, waiting up to `wait` for it to appear.
 /// The `ndi` feature opens `ndi://` sources; a build without it says so.
+///
+/// # Errors
+///
+/// `uri` is not a live URI, the build has no `ndi` feature, or the source does
+/// not appear or cannot be opened.
 pub fn open_source(uri: &str, wait: Duration) -> Result<Box<dyn LiveSource>> {
     match LiveUri::parse(uri)? {
         LiveUri::Ndi(endpoint) => open_ndi(&endpoint, wait),
@@ -178,6 +187,10 @@ const AUDIO_GRACE: Duration = Duration::from_millis(500);
 /// a probe describes a file — size, rate, pixel format, colour, its audio —
 /// for the spec builder ([`TranscodeSettings::into_spec_for`](crate::TranscodeSettings::into_spec_for)).
 /// The source comes back with every event the probe read still to come.
+///
+/// # Errors
+///
+/// The source fails, or sends no picture within `wait`.
 pub fn probe_source<S: LiveSource>(
     mut source: S,
     wait: Duration,

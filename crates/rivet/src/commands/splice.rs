@@ -85,7 +85,7 @@ impl SpliceArgs {
     }
 }
 
-pub(crate) fn run(args: SpliceArgs) -> Result<()> {
+pub(crate) fn run(args: &SpliceArgs) -> Result<()> {
     let parsed = args
         .clips
         .iter()

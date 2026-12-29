@@ -10,6 +10,11 @@
 //! from ordinary memory would make the driver wait for the stream, and the
 //! caller could not have its memory back until then.
 
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the table of driver calls and its types"
+)]
+
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CString, c_void};
 use std::ptr::null_mut;
@@ -51,7 +56,7 @@ pub enum Image {
     /// Machine code for each family of AMD chips: a clang offload bundle,
     /// compressed with zlib. HIP picks the card's from it.
     Bundle(&'static [u8]),
-    /// For OpenCL: SPIR-V, which the driver compiles, and for an AMD driver
+    /// For `OpenCL`: SPIR-V, which the driver compiles, and for an AMD driver
     /// that takes none the bundle (empty in a build without AMD's cards). Both
     /// are compressed with zlib.
     OpenCl {
@@ -95,12 +100,17 @@ impl Drop for Current<'_> {
     fn drop(&mut self) {
         let mut popped = null_mut();
         // SAFETY: pops what `Context::current` pushed.
-        unsafe { (self.0.api.ctx_pop)(&mut popped) };
+        unsafe { (self.0.api.ctx_pop)(&raw mut popped) };
     }
 }
 
 impl Context {
     /// The context for card `ordinal` (the driver's numbering).
+    ///
+    /// # Errors
+    ///
+    /// When the runtime cannot be loaded, or the card has no such number or
+    /// gives no context.
     pub fn on(runtime: Runtime, ordinal: u32) -> Result<Arc<Self>> {
         type Open = ((Runtime, u32), Weak<Context>);
         static OPEN: Mutex<Vec<Open>> = Mutex::new(Vec::new());
@@ -135,14 +145,17 @@ impl Context {
         unsafe {
             api.check("cuInit", (api.init)(0))?;
             let mut dev = 0;
-            api.check("cuDeviceGet", (api.device_get)(&mut dev, ordinal as i32))
-                .with_context(|| format!("GPU {ordinal}"))?;
+            api.check(
+                "cuDeviceGet",
+                (api.device_get)(&raw mut dev, ordinal as i32),
+            )
+            .with_context(|| format!("GPU {ordinal}"))?;
             let flags = CTX_SCHED_BLOCKING_SYNC | CTX_LMEM_RESIZE_TO_MAX;
-            api.check("cuCtxCreate", (api.ctx_create)(&mut raw, flags, dev))?;
+            api.check("cuCtxCreate", (api.ctx_create)(&raw mut raw, flags, dev))?;
             // Creating it made it current on this thread; `Current` does that
             // from here on.
             let mut popped = null_mut();
-            (api.ctx_pop)(&mut popped);
+            (api.ctx_pop)(&raw mut popped);
         }
         Ok(Arc::new(Context {
             api,
@@ -177,6 +190,10 @@ impl Context {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "it frees the memory, so nobody may keep the block"
+    )]
     unsafe fn drop_block(&self, b: Block) {
         unsafe {
             (self.api.host_free)(b.ptr.cast());
@@ -192,7 +209,7 @@ impl Context {
     }
 
     /// The module of `kernels`, loaded for this card on its first use.
-    fn module(&self, kernels: Kernels) -> Result<CUmodule> {
+    fn module(&self, kernels: &Kernels) -> Result<CUmodule> {
         let mut modules = self.modules.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(m) = modules.get(kernels.name) {
             return Ok(m.raw as CUmodule);
@@ -202,11 +219,11 @@ impl Context {
             Image::Ptx(text) => CString::new(text)
                 .context("PTX with a NUL in it")?
                 .into_bytes_with_nul(),
-            Image::Bundle(z) => unpack(z, &kernels)?,
+            Image::Bundle(z) => unpack(z, kernels)?,
             Image::OpenCl { spirv, bundle } => {
                 let native = !super::ocl::takes_spirv(self.raw) && !bundle.is_empty();
                 // Neither says how long it is.
-                let words = unpack(if native { bundle } else { spirv }, &kernels)?;
+                let words = unpack(if native { bundle } else { spirv }, kernels)?;
                 let mut image = (words.len() as u64).to_ne_bytes().to_vec();
                 image.extend_from_slice(&words);
                 image
@@ -214,13 +231,13 @@ impl Context {
         };
         let mut log = vec![0u8; 8192];
         let mut options = [JIT_ERROR_LOG_BUFFER, JIT_ERROR_LOG_BUFFER_SIZE];
-        let mut values = [log.as_mut_ptr() as *mut c_void, log.len() as *mut c_void];
+        let mut values = [log.as_mut_ptr().cast::<c_void>(), log.len() as *mut c_void];
         let mut module = null_mut();
         let start = std::time::Instant::now();
         // SAFETY: the option arrays have the count given, the log its size.
         let rc = unsafe {
             (self.api.module_load)(
-                &mut module,
+                &raw mut module,
                 image.as_ptr().cast(),
                 options.len() as u32,
                 options.as_mut_ptr(),
@@ -346,17 +363,22 @@ fn size_class(len: usize) -> usize {
 
 impl ComputeDevice {
     /// A stream on card `ordinal` with `kernels`.
+    ///
+    /// # Errors
+    ///
+    /// When the card or its driver cannot be used, or does not load the
+    /// kernels.
     pub fn new(runtime: Runtime, ordinal: u32, kernels: Kernels) -> Result<Self> {
         Self::in_context(Context::on(runtime, ordinal)?, kernels)
     }
 
     pub(super) fn in_context(ctx: Arc<Context>, kernels: Kernels) -> Result<Self> {
-        let module = ctx.module(kernels)?;
+        let module = ctx.module(&kernels)?;
         let mut stream = null_mut();
         {
             let _current = ctx.current()?;
             // SAFETY: the context is current.
-            let rc = unsafe { (ctx.api.stream_create)(&mut stream, 0) };
+            let rc = unsafe { (ctx.api.stream_create)(&raw mut stream, 0) };
             ctx.api.check("cuStreamCreate", rc)?;
         }
         Ok(ComputeDevice {
@@ -380,6 +402,7 @@ impl ComputeDevice {
     }
 
     /// What has been asked of the card so far.
+    #[must_use]
     pub fn counts(&self) -> Counts {
         self.counts
     }
@@ -395,8 +418,11 @@ impl ComputeDevice {
         }
         let (mut ptr, mut done) = (null_mut(), null_mut());
         unsafe {
-            api.check("cuEventCreate", (api.event_create)(&mut done, EVENT_FLAGS))?;
-            let rc = (api.host_alloc)(&mut ptr, len, 0);
+            api.check(
+                "cuEventCreate",
+                (api.event_create)(&raw mut done, EVENT_FLAGS),
+            )?;
+            let rc = (api.host_alloc)(&raw mut ptr, len, 0);
             if let Err(e) = api.check("cuMemHostAlloc", rc) {
                 (api.event_destroy)(done);
                 return Err(e);
@@ -467,6 +493,11 @@ impl ComputeDevice {
         Ok(ptr + offset as u64)
     }
 
+    /// A buffer of at least `len` bytes, zeroed when it is a new one.
+    ///
+    /// # Errors
+    ///
+    /// When the card has not that much memory left, or the driver fails.
     pub fn alloc(&mut self, len: usize) -> Result<CUdeviceptr> {
         let size = size_class(len);
         if let Some(ptr) = self.pool.get_mut(&size).and_then(Vec::pop) {
@@ -478,11 +509,11 @@ impl ComputeDevice {
         let _current = ctx.current()?;
         let mut ptr = 0;
         // SAFETY: the context is current.
-        let mut rc = unsafe { (ctx.api.mem_alloc)(&mut ptr, size) };
+        let mut rc = unsafe { (ctx.api.mem_alloc)(&raw mut ptr, size) };
         if rc == OUT_OF_MEMORY && self.pooled > 0 {
             self.release_pool()?;
             // SAFETY: as above.
-            rc = unsafe { (ctx.api.mem_alloc)(&mut ptr, size) };
+            rc = unsafe { (ctx.api.mem_alloc)(&raw mut ptr, size) };
         }
         ctx.api
             .check("cuMemAlloc", rc)
@@ -527,6 +558,12 @@ impl ComputeDevice {
         }
     }
 
+    /// Copies `data` into the buffer of `size` bytes at `ptr`, from `offset`.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
     pub fn upload(
         &mut self,
         ptr: CUdeviceptr,
@@ -551,6 +588,11 @@ impl ComputeDevice {
         ctx.api.check("cuMemcpyHtoDAsync", rc)
     }
 
+    /// Sets `len` bytes of the buffer of `size` bytes at `ptr`, from `offset`.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses.
     pub fn fill(
         &mut self,
         ptr: CUdeviceptr,
@@ -569,6 +611,17 @@ impl ComputeDevice {
         self.ctx.api.check("cuMemsetD8Async", rc)
     }
 
+    /// Copies out of the buffer of `size` bytes at `ptr`, from `offset`, and
+    /// waits for it.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
+    ///
+    /// # Panics
+    ///
+    /// Never: the block it reads was set just before.
     pub fn download(
         &mut self,
         ptr: CUdeviceptr,
@@ -606,6 +659,11 @@ impl ComputeDevice {
 
     /// Begins a copy of `len` bytes out of a buffer: its number, for
     /// [`Self::take`].
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
     pub fn read(
         &mut self,
         ptr: CUdeviceptr,
@@ -644,6 +702,10 @@ impl ComputeDevice {
     }
 
     /// Whether a copy [`Self::read`] began has been made.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, or the driver reports a failure.
     pub fn arrived(&mut self, id: u64) -> Result<bool> {
         let block = self.reads.get(&id).context("no such copy")?;
         let _current = self.ctx.current()?;
@@ -655,6 +717,11 @@ impl ComputeDevice {
     }
 
     /// Waits for a copy [`Self::read`] began, and not for what came after it.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, the driver reports a failure, or `out` is
+    /// not the length that was copied.
     pub fn take(&mut self, id: u64, out: &mut [u8]) -> Result<()> {
         let block = self.reads.remove(&id).context("no such copy")?;
         let ctx = self.ctx.clone();
@@ -686,10 +753,10 @@ impl ComputeDevice {
         let mut max = 0;
         // SAFETY: a loaded module, and results written to locals.
         unsafe {
-            let rc = (api.module_function)(&mut raw, self.module, symbol.as_ptr());
+            let rc = (api.module_function)(&raw mut raw, self.module, symbol.as_ptr());
             api.check("cuModuleGetFunction", rc)
                 .with_context(|| format!("kernel {name}"))?;
-            let rc = (api.func_attribute)(&mut max, FUNC_MAX_THREADS_PER_BLOCK, raw);
+            let rc = (api.func_attribute)(&raw mut max, FUNC_MAX_THREADS_PER_BLOCK, raw);
             api.check("cuFuncGetAttribute", rc)?;
         }
         if self.ctx.api.runtime == Runtime::Hip && max < BLOCK as i32 {
@@ -704,6 +771,12 @@ impl ComputeDevice {
         Ok(f)
     }
 
+    /// Runs the kernel `name` on items `first..first + count`.
+    ///
+    /// # Errors
+    ///
+    /// When the kernels have none of that name, or the driver refuses the
+    /// launch.
     pub fn run(
         &mut self,
         name: &'static str,
@@ -761,13 +834,12 @@ impl ComputeDevice {
         // SAFETY: the caller has the context current; the events are this
         // decoder's.
         unsafe {
-            let mark = match self.idle.pop() {
-                Some(e) => e,
-                None => {
-                    let mut e = null_mut();
-                    api.check("cuEventCreate", (api.event_create)(&mut e, EVENT_FLAGS))?;
-                    e
-                }
+            let mark = if let Some(e) = self.idle.pop() {
+                e
+            } else {
+                let mut e = null_mut();
+                api.check("cuEventCreate", (api.event_create)(&raw mut e, EVENT_FLAGS))?;
+                e
             };
             self.marks.push_back(mark);
             api.check("cuEventRecord", (api.event_record)(mark, self.stream))?;
@@ -781,6 +853,11 @@ impl ComputeDevice {
         Ok(())
     }
 
+    /// Waits for everything asked of the stream.
+    ///
+    /// # Errors
+    ///
+    /// When the driver reports a failure of the work before.
     pub fn finish(&mut self) -> Result<()> {
         let _current = self.ctx.current()?;
         // SAFETY: this decoder's stream.

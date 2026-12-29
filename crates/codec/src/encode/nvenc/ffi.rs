@@ -47,10 +47,10 @@ pub(super) struct NvEncOpenEncodeSessionExParams {
 ///     for the two NEW u32 fields above. Total struct size unchanged at
 ///     1800 bytes — the new fields steal trailing reserved space.
 ///
-/// The override block in NvencEncoder::new only sets `enable_encode_async = 0`
+/// The override block in `NvencEncoder::new` only sets `enable_encode_async = 0`
 /// and `enable_ptd = 1`, so the bitfield rewrite is a no-op for our caller
-/// (every other flag was already implicitly zero via mem::zeroed). New helpers
-/// AV1_INIT_BIT_* below are provided for completeness in case a future caller
+/// (every other flag was already implicitly zero via `mem::zeroed`). New helpers
+/// `AV1_INIT_BIT_*` below are provided for completeness in case a future caller
 /// wants to set splitEncodeMode etc.
 #[repr(C)]
 pub(super) struct NvEncInitializeParams {
@@ -65,7 +65,7 @@ pub(super) struct NvEncInitializeParams {
     pub(super) frame_rate_den: u32,
     pub(super) enable_encode_async: u32,
     pub(super) enable_ptd: u32,
-    /// Bitfield word collapsing 11 boolean / packed flags. See INIT_BIT_*
+    /// Bitfield word collapsing 11 boolean / packed flags. See `INIT_BIT_*`
     /// constants below for the layout.
     pub(super) flags: u32,
     pub(super) priv_data_size: u32,
@@ -85,7 +85,7 @@ pub(super) struct NvEncInitializeParams {
     /// Always 0 (= single state buffer = our use case).
     pub(super) num_state_buffers: u32,
     /// NEW in SDK 13: granularity for encoded-frame output stats. Always 0
-    /// (= NV_ENC_OUTPUT_STATS_NONE). Pairs with the new `enableOutputStats`
+    /// (= `NV_ENC_OUTPUT_STATS_NONE`). Pairs with the new `enableOutputStats`
     /// bit (bit 9 in the flags word above) which we leave at 0.
     pub(super) output_stats_level: u32,
     pub(super) reserved1: [u32; 284],
@@ -233,16 +233,16 @@ pub(super) struct NvEncRcParams {
     pub(super) reserved: [u32; 4],
 }
 
-/// AV1-specific codec config. Lives inside NV_ENC_CONFIG's
+/// AV1-specific codec config. Lives inside `NV_ENC_CONFIG`'s
 /// encodeCodecConfig union. SDK 13.0 layout — see
 /// vendor/nvidia/nvEncodeAPI.h `_NV_ENC_CONFIG_AV1`.
 ///
 /// MAJOR LAYOUT CHANGE FROM SDK 12.2: all the boolean enable_*
 /// fields collapsed into ONE 32-bit bitfield word at offset 16. The
-/// override block in NvencEncoder::new now sets that bitfield via
+/// override block in `NvencEncoder::new` now sets that bitfield via
 /// shifts/masks. Three new groups of fields appended after the
 /// original layout: outputBitDepth/inputBitDepth (replaced
-/// pixel_bit_depth_minus_8), numFwdRefs/numBwdRefs typed enums,
+/// `pixel_bit_depth_minus_8`), numFwdRefs/numBwdRefs typed enums,
 /// ltrNumFrames/numTemporalLayers/tfLevel temporal-layer config.
 #[repr(C)]
 pub(super) struct NvEncConfigAv1 {
@@ -250,11 +250,11 @@ pub(super) struct NvEncConfigAv1 {
     pub(super) tier: u32,
     pub(super) min_part_size: u32,
     pub(super) max_part_size: u32,
-    /// Bitfield word — see ::AV1_BIT_* constants. The SDK declares
+    /// Bitfield word — see `AV1_BIT_*` constants. The SDK declares
     /// these as C bitfields; we mirror as a single u32 + helpers
     /// because Rust doesn't have C-style bitfield syntax. Bit
     /// layout (LSB first):
-    ///   bit  0:    outputAnnexBFormat (0 = LOB / MP4-friendly, 1 = AnnexB)
+    ///   bit  0:    outputAnnexBFormat (0 = LOB / MP4-friendly, 1 = `AnnexB`)
     ///   bit  1:    enableTimingInfo
     ///   bit  2:    enableDecoderModelInfo
     ///   bit  3:    enableFrameIdNumbers
@@ -360,8 +360,8 @@ pub(super) const AV1_CHROMA_FORMAT_IDC_420: u32 = 1 << 7;
 ///
 /// 2026-05-01 audit (#2): the `encodeCodecConfig` slot is the C
 /// `NV_ENC_CODEC_CONFIG` UNION whose `sizeof` is driven by the LARGEST
-/// variant — NV_ENC_CONFIG_H264 at 1792 bytes (HEVC=1560, AV1=1552).
-/// Our previous mirror sized the slot to NV_ENC_CONFIG_AV1 (1552)
+/// variant — `NV_ENC_CONFIG_H264` at 1792 bytes (HEVC=1560, AV1=1552).
+/// Our previous mirror sized the slot to `NV_ENC_CONFIG_AV1` (1552)
 /// only, so the struct was 240 bytes shorter than the C ABI expected.
 /// The driver then read/wrote 240 bytes past the end of our
 /// stack-allocated `enc_config` during `NvEncInitializeEncoder` /
@@ -404,7 +404,7 @@ pub(super) struct NvEncConfig {
 /// reserved1 from 255 → 256):
 ///   u32 version
 ///   u32 reserved   ← NEW in SDK 13
-///   NV_ENC_CONFIG presetCfg
+///   `NV_ENC_CONFIG` presetCfg
 ///   u32 reserved1[256]   ← was [255] in 12.2
 ///   void* reserved2[64]
 #[repr(C)]

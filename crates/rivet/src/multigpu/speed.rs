@@ -27,7 +27,7 @@
 //!   life of the process ([`record_rate`]), so a long-lived server's second
 //!   job starts from what the first one learnt.
 //! - **Expected**: a relative weight from the device's properties — its
-//!   memory size and the PCIe link to the CPU ([`codec::gpu::pcie_report`]) —
+//!   memory size and the `PCIe` link to the CPU ([`codec::gpu::pcie_report`]) —
 //!   bounded so a prior alone never rates one card below
 //!   [`MIN_PRIOR_RATIO`] of another: a prior decides the very first units
 //!   and is replaced as soon as there is a measurement.
@@ -104,7 +104,7 @@ pub(crate) fn record_rate(role: &str, key: DeviceKey, rate: f64) {
 
 /// A device's expected speed relative to others, from what can be read off
 /// it without running anything: its memory (bigger cards are faster cards,
-/// across vendors, far more often than not) and how narrow its PCIe link is
+/// across vendors, far more often than not) and how narrow its `PCIe` link is
 /// (every frame crosses it — the A380's 3.0 x2 against the A750's 4.0 x16).
 /// `1.0` for a device the host does not describe.
 pub(crate) fn static_weight(key: DeviceKey) -> f64 {

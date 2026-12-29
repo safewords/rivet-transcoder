@@ -272,7 +272,7 @@ fn synthetic_seq_header_packet() -> Vec<u8> {
     vec![header_byte, 0x01, 0xAA]
 }
 
-fn find_box<'a>(buf: &'a [u8], box_type: &[u8; 4]) -> Option<&'a [u8]> {
+fn find_box(buf: &[u8], box_type: [u8; 4]) -> Option<&[u8]> {
     let mut pos = 0;
     while pos + 8 <= buf.len() {
         let size = read_be_u32(buf, pos) as usize;
@@ -308,7 +308,7 @@ fn init_segment_video_lists_cmfc_and_av01_brands() {
         &synthetic_seq_header_packet(),
         &ColorMetadata::default(),
     );
-    let ftyp = find_box(&init, b"ftyp").expect("init has ftyp");
+    let ftyp = find_box(&init, *b"ftyp").expect("init has ftyp");
     let brands = ftyp_compatible_brands(ftyp);
     assert!(
         brands.contains(&b"cmfc".as_slice()),
@@ -330,7 +330,7 @@ fn init_segment_audio_lists_cmfa_brand() {
     // channelConfiguration=2 (stereo).
     let info = AudioInfo::aac_lc(48000, 2, vec![0x11, 0x90]);
     let init = build_init_segment_audio(&info);
-    let ftyp = find_box(&init, b"ftyp").expect("init has ftyp");
+    let ftyp = find_box(&init, *b"ftyp").expect("init has ftyp");
     let brands = ftyp_compatible_brands(ftyp);
     assert!(
         brands.contains(&b"cmfa".as_slice()),
@@ -351,14 +351,14 @@ fn init_segment_video_moov_contains_mvex_with_trex() {
         &synthetic_seq_header_packet(),
         &ColorMetadata::default(),
     );
-    let moov = find_box(&init, b"moov").expect("init has moov");
-    let mvex = find_box(&moov[8..], b"mvex").expect("moov has mvex");
+    let moov = find_box(&init, *b"moov").expect("init has moov");
+    let mvex = find_box(&moov[8..], *b"mvex").expect("moov has mvex");
     assert!(
-        find_box(&mvex[8..], b"trex").is_some(),
+        find_box(&mvex[8..], *b"trex").is_some(),
         "mvex must contain trex"
     );
     assert!(
-        find_box(&mvex[8..], b"mehd").is_some(),
+        find_box(&mvex[8..], *b"mehd").is_some(),
         "mvex must contain mehd"
     );
 }
@@ -372,14 +372,14 @@ fn init_segment_video_stbl_has_empty_sample_tables() {
         &synthetic_seq_header_packet(),
         &ColorMetadata::default(),
     );
-    let moov = find_box(&init, b"moov").expect("init has moov");
-    let trak = find_box(&moov[8..], b"trak").expect("moov has trak");
-    let mdia = find_box(&trak[8..], b"mdia").expect("trak has mdia");
-    let minf = find_box(&mdia[8..], b"minf").expect("mdia has minf");
-    let stbl = find_box(&minf[8..], b"stbl").expect("minf has stbl");
+    let moov = find_box(&init, *b"moov").expect("init has moov");
+    let trak = find_box(&moov[8..], *b"trak").expect("moov has trak");
+    let mdia = find_box(&trak[8..], *b"mdia").expect("trak has mdia");
+    let minf = find_box(&mdia[8..], *b"minf").expect("mdia has minf");
+    let stbl = find_box(&minf[8..], *b"stbl").expect("minf has stbl");
 
     // stsz: sample_size=0 (variable), sample_count=0 (no samples in init)
-    let stsz = find_box(&stbl[8..], b"stsz").expect("stbl has stsz");
+    let stsz = find_box(&stbl[8..], *b"stsz").expect("stbl has stsz");
     // 8 (header) + 1 (version) + 3 (flags) + 4 (sample_size) + 4 (sample_count) = 20.
     assert_eq!(stsz.len(), 20);
     assert_eq!(read_be_u32(stsz, 12), 0); // sample_size
@@ -387,7 +387,7 @@ fn init_segment_video_stbl_has_empty_sample_tables() {
 
     // stts/stsc/stco: entry_count=0
     for box_type in [b"stts", b"stsc", b"stco"] {
-        let bx = find_box(&stbl[8..], box_type).expect("stbl has empty full box");
+        let bx = find_box(&stbl[8..], *box_type).expect("stbl has empty full box");
         assert_eq!(
             bx.len(),
             16,
@@ -398,7 +398,7 @@ fn init_segment_video_stbl_has_empty_sample_tables() {
     }
 
     // stsd has exactly one entry — the av01 sample entry.
-    let stsd = find_box(&stbl[8..], b"stsd").expect("stbl has stsd");
+    let stsd = find_box(&stbl[8..], *b"stsd").expect("stbl has stsd");
     assert_eq!(read_be_u32(stsd, 12), 1); // entry_count
     // First sample entry should be av01.
     let av01 = &stsd[16..];
@@ -644,8 +644,8 @@ fn cmaf_video_muxer_offset_base_decode_time_propagates_to_tfdt() {
     let bytes = std::fs::read(&info.path).unwrap();
     let moof_size = read_be_u32(&bytes, 0) as usize;
     let moof = &bytes[..moof_size];
-    let traf = find_box(&moof[8..], b"traf").expect("moof has traf");
-    let tfdt = find_box(&traf[8..], b"tfdt").expect("traf has tfdt");
+    let traf = find_box(&moof[8..], *b"traf").expect("moof has traf");
+    let tfdt = find_box(&traf[8..], *b"tfdt").expect("traf has tfdt");
     let version = tfdt[8];
     assert_eq!(version, 1, "tfdt should be version 1 (u64 decode time)");
     let dt = u64::from_be_bytes([
@@ -874,17 +874,17 @@ fn cmaf_audio_muxer_places_its_edit_in_tfdt_and_the_init_elst() {
     // The first segment's decode time is the delay.
     let bytes = std::fs::read(&seg.path).unwrap();
     let moof = &bytes[..read_be_u32(&bytes, 0) as usize];
-    let traf = find_box(&moof[8..], b"traf").expect("moof has traf");
-    let tfdt = find_box(&traf[8..], b"tfdt").expect("traf has tfdt");
+    let traf = find_box(&moof[8..], *b"traf").expect("moof has traf");
+    let tfdt = find_box(&traf[8..], *b"tfdt").expect("traf has tfdt");
     assert_eq!(read_be_u64(tfdt, 12), 24_000);
 
     // init.mp4: moov > trak > edts > elst, one media edit from 1024 to the end,
     // read back through the demuxer's own parser.
     let init = std::fs::read(dir.path().join("init.mp4")).unwrap();
-    let moov = find_box(&init, b"moov").expect("moov");
-    let trak = find_box(&moov[8..], b"trak").expect("trak");
-    let edts = find_box(&trak[8..], b"edts").expect("the track carries an edit list");
-    let elst = find_box(&edts[8..], b"elst").expect("elst");
+    let moov = find_box(&init, *b"moov").expect("moov");
+    let trak = find_box(&moov[8..], *b"trak").expect("trak");
+    let edts = find_box(&trak[8..], *b"edts").expect("the track carries an edit list");
+    let elst = find_box(&edts[8..], *b"elst").expect("elst");
     let entries = crate::demux::mp4::edit_list::parse_elst(&elst[8..]).unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(

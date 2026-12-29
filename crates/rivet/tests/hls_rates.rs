@@ -162,7 +162,7 @@ fn an_hls_bitrate_ladder_spends_its_targets_and_declares_its_renditions() {
         let names: Vec<String> = std::fs::read_to_string(dir.join("playlist.m3u8"))
             .unwrap()
             .lines()
-            .filter(|l| l.ends_with(".m4s"))
+            .filter(|l| Path::new(l).extension().is_some_and(|e| e == "m4s"))
             .map(str::to_string)
             .collect();
         assert_eq!(names.len(), video.len());

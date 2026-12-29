@@ -32,7 +32,7 @@ use super::sample_entry::{
 // FragSample — per-sample offset record for fragmented MP4
 // ---------------------------------------------------------------------------
 
-/// Per-sample (file_offset, size, pts, duration) record resolved from the
+/// Per-sample (`file_offset`, size, pts, duration) record resolved from the
 /// moof → traf → trun chain. Fields are `pub(crate)` so `demux/audio.rs`
 /// can iterate the returned `Vec<FragSample>` and read the fields after
 /// calling `build_fragmented_sample_table` via `super::mp4::…`.
@@ -60,10 +60,10 @@ pub(crate) struct FragSample {
 /// of an adjacent `moof` box) from `read_sample` on fragmented inputs
 /// — affects BOTH video and audio tracks. Side-stepping `read_sample`
 /// for fragmented input by pre-computing sample
-/// (file_offset, size, pts, duration) from the moof->traf->trun chain
+/// (`file_offset`, size, pts, duration) from the moof->traf->trun chain
 /// produces correct bytes regardless of track kind. The track filter
 /// is `track_id` (parameter on the walker chain) — generic across
-/// video/audio/anything else with a track_id.
+/// video/audio/anything else with a `track_id`.
 ///
 /// Bug history: the audio-extraction path WAS originally claimed to
 /// "walk boxes itself" (per a prior comment here) but in fact it
@@ -73,7 +73,7 @@ pub(crate) struct FragSample {
 /// `00 00 NN NN 6d 6f 6f 66`, every following AU mid-box-tree)
 /// passed dedup hash unchanged because they're size-deterministic
 /// per source, MSE rejected them with `Number of bands exceeds limit`
-/// → SourceBuffer error → MediaSource readyState ended → all video
+/// → `SourceBuffer` error → `MediaSource` readyState ended → all video
 /// appendBuffer calls failed.
 pub struct Mp4StreamingDemuxer {
     // Owned for the box-tree slice walkers (extract_*); the reader's
@@ -97,7 +97,7 @@ pub struct Mp4StreamingDemuxer {
     length_size: u8,
     tracker: Option<ParamSetTracker>,
     /// `Some` when the input is fragmented MP4. Each entry is a
-    /// (file_offset, size, pts, duration) tuple resolved from
+    /// (`file_offset`, size, pts, duration) tuple resolved from
     /// moof/traf/trun. `next_video_sample` reads bytes directly from
     /// `self.data` at these offsets instead of going through the mp4
     /// crate's `read_sample`.
@@ -121,6 +121,10 @@ enum Edits {
     Ignore,
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every container's streaming reader takes the shared buffer this way"
+)]
 fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
     // Same lenient pre-pass as `demux_mp4` — see comment there for
     // the iPhone / QuickTime `wave` atom rationale. This one rewrites box
@@ -166,13 +170,13 @@ fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
     let config_prefix = mp4v_config(&owned)
         .map(|(_, dsi)| dsi)
         .filter(|dsi| !dsi.is_empty());
-    let width = video_track.width() as u32;
-    let height = video_track.height() as u32;
+    let width = u32::from(video_track.width());
+    let height = u32::from(video_track.height());
     let sample_count = video_track.sample_count();
     let duration = video_track.duration().as_secs_f64();
     let video_track_timescale = video_track.timescale();
     let frame_rate = super::mp4_frame_rate(video_track, duration);
-    let bitrate = video_track.bitrate() as u64;
+    let bitrate = u64::from(video_track.bitrate());
 
     let mp4_color = super::super::hdr::extract_mp4_visual_color_metadata(&owned);
     let initial_color_metadata = ColorMetadata {
@@ -189,7 +193,7 @@ fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
         duration,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        total_frames: sample_count as u64,
+        total_frames: u64::from(sample_count),
         bitrate,
         color_metadata: initial_color_metadata,
     };
@@ -229,20 +233,20 @@ fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
     // on the parameter sets (Annex-B) when present; fall back to the first
     // sample for hev1 / avc3 (in-band) and AV1 / VP9 (sequence header in band).
     if sample_count > 0 {
-        let detect_input: Vec<u8> = if !sps_pps.is_empty() {
-            let mut buf = Vec::new();
-            for ps in &sps_pps {
-                buf.extend_from_slice(&[0, 0, 0, 1]);
-                buf.extend_from_slice(ps);
-            }
-            buf
-        } else {
+        let detect_input: Vec<u8> = if sps_pps.is_empty() {
             let mut probe_for_pf = Mp4Reader::read_header(Cursor::new(&owned[..]), size)
                 .context("re-reading MP4 for pixel-format probe")?;
             match probe_for_pf.read_sample(track_id, 1) {
                 Ok(Some(s)) => s.bytes.to_vec(),
                 _ => Vec::new(),
             }
+        } else {
+            let mut buf = Vec::new();
+            for ps in &sps_pps {
+                buf.extend_from_slice(&[0, 0, 0, 1]);
+                buf.extend_from_slice(ps);
+            }
+            buf
         };
         if !detect_input.is_empty() {
             info.pixel_format = frame::pixel_format::detect(&codec, &[detect_input]);
@@ -325,9 +329,9 @@ fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
         && !table.is_empty()
         && video_track_timescale > 0
     {
-        let total_ticks: u64 = table.iter().map(|s| s.duration_ticks as u64).sum();
+        let total_ticks: u64 = table.iter().map(|s| u64::from(s.duration_ticks)).sum();
         if total_ticks > 0 {
-            let total_seconds = total_ticks as f64 / video_track_timescale as f64;
+            let total_seconds = total_ticks as f64 / f64::from(video_track_timescale);
             let avg_fps = table.len() as f64 / total_seconds;
             let (moov_duration, moov_frame_rate) = (info.duration, info.frame_rate);
             info.frame_rate = avg_fps.clamp(1.0, 240.0);
@@ -625,7 +629,7 @@ impl Mp4StreamingDemuxer {
 // ---------------------------------------------------------------------------
 
 /// Walk top-level `moof` boxes in `data`, gather per-sample
-/// (file_offset, size, pts, duration) tuples for the track id matching
+/// (`file_offset`, size, pts, duration) tuples for the track id matching
 /// `track_id` (works for video, audio, or any other track kind).
 /// Returns `Some(table)` when the input is fragmented (at least one
 /// top-level moof exists), `None` otherwise. An empty `Some(vec![])`
@@ -845,7 +849,7 @@ fn walk_traf(
             } else {
                 let bmdt =
                     u32::from_be_bytes(data[pos + 12..pos + 16].try_into().unwrap_or([0; 4]));
-                tfdt_base_pts = Some(bmdt as i64);
+                tfdt_base_pts = Some(i64::from(bmdt));
             }
         }
         pos += size as usize;
@@ -997,11 +1001,11 @@ fn walk_trun(
             samples.push(FragSample {
                 offset: current_offset,
                 size: sz,
-                pts_ticks: accumulated_pts.saturating_add(cto as i64),
+                pts_ticks: accumulated_pts.saturating_add(i64::from(cto)),
                 duration_ticks: dur,
             });
         }
-        current_offset = current_offset.saturating_add(sz as u64);
-        *accumulated_pts = accumulated_pts.saturating_add(dur as i64);
+        current_offset = current_offset.saturating_add(u64::from(sz));
+        *accumulated_pts = accumulated_pts.saturating_add(i64::from(dur));
     }
 }

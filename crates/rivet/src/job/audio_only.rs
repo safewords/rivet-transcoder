@@ -12,7 +12,6 @@
 //! carries its delay and end padding, so a gapless player presents exactly
 //! the source's samples. An Ogg file's granule positions do the same.
 
-use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -63,10 +62,10 @@ pub(super) fn as_audio_only(input: &Bytes, spec: &OutputSpec) -> Option<Result<O
     Some(audio.validate().map(|()| audio))
 }
 
-pub(super) async fn run(
-    input: Bytes,
+pub(super) fn run(
+    input: &Bytes,
     spec: &OutputSpec,
-    sink: Arc<dyn ProgressSink>,
+    sink: &dyn ProgressSink,
     started: Instant,
 ) -> Result<JobOutput> {
     spec.validate().context("invalid OutputSpec")?;
@@ -106,7 +105,7 @@ pub(super) async fn run(
             frames_total: None,
             bytes_out: bytes,
             ..RungProgress::pending(0, AUDIO_ONLY_LABEL, 0, 0)
-        })
+        });
     };
     report(RungStatus::Running, 0, 0);
     if let Some(e) = src.edit
@@ -172,7 +171,7 @@ pub(super) async fn run(
         bytes: bytes.len() as u64,
         artifact: RungArtifact::File(bytes),
     }];
-    super::keep_metadata(&input, spec, &mut rungs)?;
+    super::keep_metadata(input, spec, &mut rungs)?;
     let nbytes = rungs[0].bytes;
     report(RungStatus::Completed, packets, nbytes);
     sink.on_event(JobEvent::Finished {

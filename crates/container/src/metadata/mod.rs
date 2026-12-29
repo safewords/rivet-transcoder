@@ -2,7 +2,7 @@
 //! made it (device), when (capture time), and what it is called (descriptive
 //! tags).
 //!
-//! [`read`] finds it in a source or an output: QuickTime / MP4 `udta`, `meta`
+//! [`read`] finds it in a source or an output: `QuickTime` / MP4 `udta`, `meta`
 //! (`mdta` keys and iTunes `ilst`), `mvhd` / `tkhd` / `mdhd` times and timed
 //! metadata tracks (`mebx`, `gpmd`, `camm`, `tmcd`, `rtmd`); Matroska `Info`
 //! and `Tags`; EXIF and XMP in JPEG, PNG, WebP, TIFF and HEIF / AVIF items;
@@ -12,7 +12,7 @@
 //! an output is clean can refuse what it does not understand.
 //!
 //! [`write`] carries a kept subset into an output: MP4 `meta` keys and
-//! `udta`, FLAC Vorbis comments, an ID3v2 tag, or an EXIF block for a still.
+//! `udta`, FLAC Vorbis comments, an `ID3v2` tag, or an EXIF block for a still.
 //!
 //! Orientation, colour and the codec's own headers are not metadata here:
 //! they describe how to show the picture, not who took it or where.
@@ -55,6 +55,7 @@ impl Category {
     ];
 
     /// The name the settings and the reports use.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Category::Location => "location",
@@ -64,6 +65,7 @@ impl Category {
         }
     }
 
+    #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
         Category::ALL
             .into_iter()
@@ -83,23 +85,28 @@ impl Categories {
     pub const NONE: Categories = Categories(0);
     pub const ALL: Categories = Categories(0b1111);
 
+    #[must_use]
     pub fn contains(self, c: Category) -> bool {
         self.0 & c.bit() != 0
     }
     pub fn insert(&mut self, c: Category) {
         self.0 |= c.bit();
     }
+    #[must_use]
     pub fn with(mut self, c: Category) -> Self {
         self.insert(c);
         self
     }
+    #[must_use]
     pub fn is_empty(self) -> bool {
         self.0 == 0
     }
+    #[must_use]
     pub fn union(self, other: Categories) -> Categories {
         Categories(self.0 | other.0)
     }
     /// What is in `self` and not in `other`.
+    #[must_use]
     pub fn minus(self, other: Categories) -> Categories {
         Categories(self.0 & !other.0)
     }
@@ -112,6 +119,10 @@ impl Categories {
 
     /// A comma-separated list of category names; `none` or empty is the
     /// empty set, `all` every category.
+    ///
+    /// # Errors
+    ///
+    /// When a word names no category.
     pub fn parse_list(s: &str) -> Result<Categories, String> {
         let mut set = Categories::NONE;
         for word in s.split(',').map(str::trim).filter(|w| !w.is_empty()) {
@@ -204,6 +215,7 @@ impl Keep {
     };
 
     /// The categories kept at all.
+    #[must_use]
     pub fn categories(&self) -> Categories {
         let mut c = Categories::NONE;
         if self.location != LocationKeep::Strip {
@@ -221,6 +233,7 @@ impl Keep {
         c
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Keep::NONE
     }
@@ -229,6 +242,10 @@ impl Keep {
     /// (`location,descriptive`); `category:level` keeps less or more
     /// (`location:approximate`, `capture_time:date`, `device:all`); `all`
     /// keeps everything; `none` or nothing keeps nothing.
+    ///
+    /// # Errors
+    ///
+    /// When a word names no category, or a level its category does not have.
     pub fn parse(s: &str) -> Result<Keep, String> {
         let mut k = Keep::NONE;
         for word in s.split(',').map(str::trim).filter(|w| !w.is_empty()) {
@@ -240,13 +257,13 @@ impl Keep {
                 ("none", _, None) => {}
                 ("all", _, None) => k = Keep::ALL,
                 (_, Some(Category::Location), None | Some("keep")) => {
-                    k.location = LocationKeep::Keep
+                    k.location = LocationKeep::Keep;
                 }
                 (_, Some(Category::Location), Some("approximate")) => {
-                    k.location = LocationKeep::Approximate
+                    k.location = LocationKeep::Approximate;
                 }
                 (_, Some(Category::CaptureTime), None | Some("keep")) => {
-                    k.capture_time = TimeKeep::Keep
+                    k.capture_time = TimeKeep::Keep;
                 }
                 (_, Some(Category::CaptureTime), Some("date")) => k.capture_time = TimeKeep::Date,
                 (_, Some(Category::Device), None | Some("keep")) => k.device = DeviceKeep::Keep,
@@ -304,6 +321,7 @@ pub struct Location {
 }
 
 impl Location {
+    #[must_use]
     pub fn coordinates(latitude: f64, longitude: f64, altitude: Option<f64>) -> Self {
         Location {
             latitude: Some(latitude),
@@ -320,6 +338,7 @@ impl Location {
         }
     }
 
+    #[must_use]
     pub fn has_coordinates(&self) -> bool {
         self.latitude.is_some() && self.longitude.is_some()
     }
@@ -339,6 +358,7 @@ pub struct Device {
 }
 
 impl Device {
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.make.is_none()
             && self.model.is_none()
@@ -363,6 +383,7 @@ pub enum TimedTrackKind {
 }
 
 impl TimedTrackKind {
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             TimedTrackKind::Location => "location",
@@ -377,7 +398,7 @@ impl TimedTrackKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimedTrack {
     pub kind: TimedTrackKind,
-    /// What it is, for a person: "Apple location track", "GoPro telemetry
+    /// What it is, for a person: "Apple location track", "`GoPro` telemetry
     /// (GPMF)".
     pub label: String,
     /// The categories it can hold.
@@ -412,6 +433,7 @@ pub struct Metadata {
 impl Metadata {
     /// Every category this file carries, from values, timed tracks and
     /// presence alone.
+    #[must_use]
     pub fn categories(&self) -> Categories {
         let mut set = self.present;
         if self.location.is_some() {
@@ -435,6 +457,7 @@ impl Metadata {
         set
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.categories().is_empty() && self.unclassified.is_empty()
     }
@@ -443,6 +466,7 @@ impl Metadata {
     /// location rounded, a date without its time, a device without its
     /// serial numbers and owner unless all of it is kept; no timed tracks,
     /// no presence-only categories, nothing unclassified, no encoder names.
+    #[must_use]
     pub fn kept(&self, keep: Keep) -> Metadata {
         let location = match keep.location {
             LocationKeep::Strip => None,
@@ -494,6 +518,7 @@ impl Metadata {
     /// the date is kept, a serial or owner where all of the device is not, a
     /// timed track, an encoder name not in `allowed_software`, or an item
     /// that fits no category. Empty when the file keeps to `keep`.
+    #[must_use]
     pub fn violations(&self, keep: Keep, allowed_software: &[String]) -> Vec<String> {
         let mut out = Vec::new();
         // Encoder names in the audio are judged on their own below: the ones
@@ -522,8 +547,9 @@ impl Metadata {
         if keep.capture_time == TimeKeep::Date
             && let Some(t) = &self.capture_time
             && t.len() > 10
-            && !t[10..].starts_with("T00:00:00")
-            && !t[10..].starts_with(" 00:00:00")
+            && !t
+                .get(10..)
+                .is_some_and(|rest| rest.starts_with("T00:00:00") || rest.starts_with(" 00:00:00"))
         {
             out.push(format!(
                 "carries a time of day ({t}) where only the date is kept"
@@ -628,7 +654,7 @@ impl Metadata {
         }
     }
 
-    /// A text item by a common tag name (the vocabulary QuickTime keys,
+    /// A text item by a common tag name (the vocabulary `QuickTime` keys,
     /// Matroska tags, Vorbis comments and PNG text share, give or take case).
     /// Returns false when the name means nothing here.
     fn set_by_name(&mut self, name: &str, value: &str) -> bool {
@@ -636,7 +662,7 @@ impl Metadata {
         let key = lower.replace([' ', '-'], "_");
         match key.as_str() {
             "location" | "recording_location" | "location_iso6709" | "iso6709" | "gps" | "xyz" => {
-                self.set_location_text(value)
+                self.set_location_text(value);
             }
             "make" | "manufacturer" => self.set_device(DeviceField::Make, value),
             "model" | "camera_model" => self.set_device(DeviceField::Model, value),
@@ -653,12 +679,12 @@ impl Metadata {
             | "device_identifier"
             | "unique_id" => self.set_device(DeviceField::Serial, value),
             "owner" | "owner_name" | "camera_owner_name" => {
-                self.set_device(DeviceField::Owner, value)
+                self.set_device(DeviceField::Owner, value);
             }
             "date" | "creation_time" | "creationdate" | "creation_date" | "date_recorded"
             | "date_released" | "date_encoded" | "date_tagged" | "date_time_original"
             | "datetime" | "year" | "recorded_date" | "date_time" | "time" => {
-                self.set_capture_time(value)
+                self.set_capture_time(value);
             }
             "title" | "name" | "displayname" | "display_name" | "artist" | "author" | "album"
             | "album_artist" | "albumartist" | "performer" | "composer" | "copyright"
@@ -667,7 +693,7 @@ impl Metadata {
             | "subject" | "summary" | "synopsis" | "disclaimer" | "warning" | "collection_name"
             | "encoded_by" | "lyrics" | "grouping" | "tracknumber" | "track" | "discnumber"
             | "rating" | "credits" | "artist_url" | "url" | "isrc" | "label" => {
-                self.set_descriptive(&key, value)
+                self.set_descriptive(&key, value);
             }
             _ => return false,
         }
@@ -686,6 +712,7 @@ enum DeviceField {
 }
 
 /// The identifying metadata in `data`, whatever the container.
+#[must_use]
 pub fn read(data: &[u8]) -> Metadata {
     let mut m = Metadata::default();
     if data.len() < 12 {
@@ -748,6 +775,7 @@ fn date_only(t: &str) -> Option<String> {
 /// A date as RFC 3339 where it has a recognisable form: EXIF's
 /// `YYYY:MM:DD HH:MM:SS`, ISO 8601 with a `-hhmm` offset, or a bare year.
 pub(crate) fn normalize_date(raw: &str) -> String {
+    use std::fmt::Write as _;
     let s = raw.trim();
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| {
@@ -786,16 +814,14 @@ pub(crate) fn normalize_date(raw: &str) -> String {
                 let r = rest.as_bytes();
                 if matches!(r.first(), Some(b'+' | b'-')) {
                     let hh = rest.get(1..3);
-                    let mm = rest.get(3..).map(|m| m.trim_start_matches(':'));
+                    let mm = rest
+                        .get(3..)
+                        .and_then(|m| m.trim_start_matches(':').get(..2));
                     if let (Some(hh), Some(mm)) = (hh, mm)
                         && hh.len() == 2
-                        && mm.len() >= 2
-                        && hh
-                            .bytes()
-                            .chain(mm[..2].bytes())
-                            .all(|c| c.is_ascii_digit())
+                        && hh.bytes().chain(mm.bytes()).all(|c| c.is_ascii_digit())
                     {
-                        out.push_str(&format!("{}{hh}:{}", &rest[..1], &mm[..2]));
+                        let _ = write!(out, "{}{hh}:{mm}", &rest[..1]);
                     }
                 }
             }
@@ -805,9 +831,9 @@ pub(crate) fn normalize_date(raw: &str) -> String {
     s.to_string()
 }
 
-/// Seconds since 1904-01-01 (the QuickTime epoch) as RFC 3339 UTC.
+/// Seconds since 1904-01-01 (the `QuickTime` epoch) as RFC 3339 UTC.
 pub(crate) fn quicktime_time(secs: u64) -> String {
-    unix_time((secs as i64) - 2_082_844_800)
+    unix_time((secs as i64).saturating_sub(2_082_844_800))
 }
 
 /// Seconds since 1970-01-01 as RFC 3339 UTC.

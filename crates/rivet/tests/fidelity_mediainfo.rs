@@ -1,15 +1,15 @@
-//! An independent reader's view of rivet's MP4s: MediaInfo smoke test.
+//! An independent reader's view of rivet's MP4s: `MediaInfo` smoke test.
 //!
 //! Produces small MP4s through the production encoder + muxer paths — AV1
 //! (when this build/host has an AV1 encoder), H.264 and H.265 (this
-//! workspace's software encoders) — and asks MediaInfo (MediaArea's
+//! workspace's software encoders) — and asks `MediaInfo` (`MediaArea`'s
 //! `mediainfo` command-line tool, a stranger to this codebase with its own
 //! ISOBMFF and bitstream parsers) what it sees. This catches the class of
 //! bugs where our muxer happens to satisfy our own demuxer but a
 //! third-party reader — which is what Apple, Chrome, etc. effectively are —
 //! reads the file differently or refuses it.
 //!
-//! MediaInfo is not a dependency of rivet: the test skips with a line saying
+//! `MediaInfo` is not a dependency of rivet: the test skips with a line saying
 //! so when it is not found (`MEDIAINFO`, else `mediainfo` on PATH), unless
 //! `RIVET_REQUIRE_MEDIAINFO=1` is set, as in CI, where a missing tool is a
 //! failure.
@@ -35,7 +35,7 @@ const H: u32 = 240;
 const FPS: f64 = 30.0;
 const N_FRAMES: u32 = 10;
 
-/// The MediaInfo binary, or `None` (said so) where there is none.
+/// The `MediaInfo` binary, or `None` (said so) where there is none.
 fn mediainfo() -> Option<String> {
     let bin = std::env::var("MEDIAINFO").unwrap_or_else(|_| "mediainfo".into());
     let ok = Command::new(&bin)
@@ -83,7 +83,7 @@ fn build_mp4(codec: VideoCodec, mut encoder: Box<dyn codec::encode::Encoder>) ->
     let mut muxer = Av1Mp4Muxer::new_with_codec(W, H, FPS, codec).expect("muxer");
     let mut packets = 0usize;
     for pts in 0..N_FRAMES {
-        let f = make_textured_frame(W, H, pts as u64);
+        let f = make_textured_frame(W, H, u64::from(pts));
         encoder.send_frame(&f).expect("send_frame");
         while let Some(p) = encoder.receive_packet().expect("receive") {
             packets += 1;
@@ -112,7 +112,7 @@ fn config(codec: VideoCodec) -> EncoderConfig {
     }
 }
 
-/// MediaInfo's JSON for `mp4`.
+/// `MediaInfo`'s JSON for `mp4`.
 fn mediainfo_json(bin: &str, mp4: &[u8], name: &str) -> String {
     let path =
         std::env::temp_dir().join(format!("rivet-mediainfo-{}-{name}.mp4", std::process::id()));
@@ -132,7 +132,7 @@ fn mediainfo_json(bin: &str, mp4: &[u8], name: &str) -> String {
 }
 
 /// The fields of the track whose `@type` is `kind`, as a flat
-/// `"key": "value"` lookup (MediaInfo writes every value as a string).
+/// `"key": "value"` lookup (`MediaInfo` writes every value as a string).
 fn track<'a>(json: &'a str, kind: &str) -> &'a str {
     let at = json
         .find(&format!("\"@type\":\"{kind}\""))

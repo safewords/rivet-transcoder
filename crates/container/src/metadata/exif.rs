@@ -181,8 +181,9 @@ pub(crate) fn read_tiff(data: &[u8], m: &mut Metadata) {
         match e.tag {
             TAG_MAKE => m.set_device(DeviceField::Make, &ascii(e.value)),
             TAG_MODEL => m.set_device(DeviceField::Model, &ascii(e.value)),
-            TAG_SOFTWARE => m.set_device(DeviceField::Software, &ascii(e.value)),
-            TAG_HOST_COMPUTER => m.set_device(DeviceField::Software, &ascii(e.value)),
+            TAG_SOFTWARE | TAG_HOST_COMPUTER => {
+                m.set_device(DeviceField::Software, &ascii(e.value));
+            }
             TAG_DATE_TIME => date_other = Some(ascii(e.value)),
             TAG_ARTIST => m.set_descriptive("artist", &ascii(e.value)),
             TAG_COPYRIGHT => m.set_descriptive("copyright", &ascii(e.value)),
@@ -208,7 +209,7 @@ pub(crate) fn read_tiff(data: &[u8], m: &mut Metadata) {
                         }
                         TAG_CAMERA_OWNER_NAME => m.set_device(DeviceField::Owner, &ascii(x.value)),
                         TAG_BODY_SERIAL_NUMBER | TAG_LENS_SERIAL_NUMBER => {
-                            m.set_device(DeviceField::Serial, &ascii(x.value))
+                            m.set_device(DeviceField::Serial, &ascii(x.value));
                         }
                         TAG_IMAGE_UNIQUE_ID => m.set_device(DeviceField::Serial, &ascii(x.value)),
                         TAG_LENS_MODEL => m.set_device(DeviceField::Lens, &ascii(x.value)),
@@ -534,7 +535,8 @@ fn exif_date(t: &str) -> Option<(String, Option<String>)> {
     if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b' ') {
         return None;
     }
-    let date = format!("{}:{}:{} {}", &t[0..4], &t[5..7], &t[8..10], &t[11..19]);
+    let time = t.get(11..19)?;
+    let date = format!("{}:{}:{} {time}", &t[0..4], &t[5..7], &t[8..10]);
     let tail = t[19..].trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
     let offset = match tail {
         "Z" | "z" => Some("+00:00".to_string()),

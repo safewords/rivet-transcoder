@@ -111,6 +111,7 @@ pub struct SampleFlags {
 
 impl SampleFlags {
     /// Pack into the wire-format u32. See module docs for bit layout.
+    #[must_use]
     pub fn pack(self) -> u32 {
         // For sync samples: sample_depends_on=2 (no other samples needed
         // to decode — i.e. independent), sample_is_non_sync_sample=0.
@@ -125,9 +126,11 @@ impl SampleFlags {
         }
     }
 
+    #[must_use]
     pub fn keyframe() -> Self {
         Self { is_sync: true }
     }
+    #[must_use]
     pub fn delta_frame() -> Self {
         Self { is_sync: false }
     }
@@ -187,9 +190,10 @@ pub struct CmafTrackManifest {
 
 impl CmafTrackManifest {
     /// Total duration across all segments, in seconds.
+    #[must_use]
     pub fn duration_seconds(&self) -> f64 {
         let total_ticks: u64 = self.segments.iter().map(|s| s.duration_ticks).sum();
-        total_ticks as f64 / self.timescale as f64
+        total_ticks as f64 / f64::from(self.timescale)
     }
 
     /// Total bytes across all media segments.
@@ -203,6 +207,7 @@ impl CmafTrackManifest {
     /// bitrate by the duration; the muxer has counted every byte it wrote, so
     /// the estimate was strictly worse information that happened to be
     /// available.
+    #[must_use]
     pub fn byte_size(&self) -> u64 {
         self.segments.iter().map(|s| s.byte_size).sum()
     }
@@ -276,7 +281,7 @@ impl Default for CmafVideoMuxerOptions {
 ///    (written lazily on the first `flush_segment` call).
 /// 3. Call `flush_segment` whenever a CMAF fragment boundary is
 ///    reached (the orchestrator decides when based on accumulated
-///    duration + the segment_duration knob).
+///    duration + the `segment_duration` knob).
 /// 4. After the last packet is added and flushed, call `finalize`
 ///    to consume the muxer and get the [`CmafTrackManifest`].
 ///
@@ -316,6 +321,7 @@ pub struct CmafVideoMuxer {
 impl CmafVideoMuxer {
     /// Store this muxer's files through `fs` instead of the plain filesystem.
     /// Call before the first packet is flushed.
+    #[must_use]
     pub fn with_output_fs(mut self, fs: SharedOutputFs) -> Self {
         self.output_fs = fs;
         self
@@ -325,6 +331,10 @@ impl CmafVideoMuxer {
     /// `output_dir`. Creates the directory if it doesn't exist.
     ///
     /// Equivalent to `new_with_options(..., CmafVideoMuxerOptions::default())`.
+    ///
+    /// # Errors
+    ///
+    /// When the output directory cannot be created.
     pub fn new(
         output_dir: impl AsRef<Path>,
         width: u32,
@@ -349,6 +359,14 @@ impl CmafVideoMuxer {
     /// the helper's muxer starts numbering segments at the helper's
     /// claim range start, advances `tfdt` to the corresponding decode
     /// time, and skips the init segment write that the primary owns.
+    ///
+    /// # Errors
+    ///
+    /// When the output directory cannot be created.
+    ///
+    /// # Panics
+    ///
+    /// When `options.first_segment_index` is 0: segments count from 1.
     pub fn new_with_options(
         output_dir: impl AsRef<Path>,
         width: u32,
@@ -374,6 +392,16 @@ impl CmafVideoMuxer {
     /// (each segment self-describes — robust across the multi-GPU helper path).
     /// A rendition whose segments came from more than one encoder is checked
     /// once they are all written: [`settle_video_sample_entry`].
+    ///
+    /// # Errors
+    ///
+    /// When the output directory cannot be created, or CMAF has no binding for `codec`
+    /// (VP8, MPEG-2, MPEG-4 and `ProRes`).
+    ///
+    /// # Panics
+    ///
+    /// When `options.first_segment_index` is 0: segments count from 1.
+    #[allow(clippy::needless_pass_by_value, reason = "the public signature")]
     pub fn new_with_codec_options(
         output_dir: impl AsRef<Path>,
         width: u32,
@@ -450,6 +478,11 @@ impl CmafVideoMuxer {
     /// (frame numbers do). With B pictures the two orders differ, and at
     /// flush the segment's `trun` carries each sample's composition offset
     /// from the rank of its `pts` within the segment — see `crate::reorder`.
+    ///
+    /// # Errors
+    ///
+    /// When the first AV1 packet holds no sequence header, or an H.264 / H.265
+    /// packet holds more than one access unit.
     pub fn add_packet(
         &mut self,
         payload: Vec<u8>,
@@ -519,6 +552,7 @@ impl CmafVideoMuxer {
     /// CMAF requires every segment to begin with a sync sample
     /// (§7.3.2.1), so the orchestrator should ensure this invariant
     /// before calling `flush_segment`.
+    #[must_use]
     pub fn first_pending_is_keyframe(&self) -> bool {
         self.pending.first().is_some_and(|s| s.is_keyframe)
     }
@@ -526,8 +560,9 @@ impl CmafVideoMuxer {
     /// Total duration of pending samples in track-timescale ticks. The
     /// orchestrator uses this to decide when a segment has reached
     /// its target duration.
+    #[must_use]
     pub fn pending_duration_ticks(&self) -> u64 {
-        self.pending.iter().map(|s| s.duration as u64).sum()
+        self.pending.iter().map(|s| u64::from(s.duration)).sum()
     }
 
     /// View of segments already flushed to disk. Each entry's
@@ -537,6 +572,7 @@ impl CmafVideoMuxer {
     /// between `add_packet` calls to detect "did the last add
     /// trigger an auto-flush?" — when `segments().len()` grows, the
     /// last entry is the newly-flushed segment.
+    #[must_use]
     pub fn segments(&self) -> &[SegmentInfo] {
         &self.segments
     }
@@ -564,6 +600,13 @@ impl CmafVideoMuxer {
     /// segment's metadata and clears the pending buffer.
     ///
     /// No-op if `pending` is empty.
+    ///
+    /// # Errors
+    ///
+    /// When the first pending sample is not a key frame or is not the earliest
+    /// presented, two samples share a `pts`, the payload does not fit a 32-bit
+    /// `mdat`, the parameter sets the init segment needs were never seen, or a
+    /// file cannot be written.
     pub fn flush_segment(&mut self) -> Result<Option<SegmentInfo>> {
         if self.pending.is_empty() {
             return Ok(None);
@@ -619,7 +662,7 @@ impl CmafVideoMuxer {
                 composition_offset,
             })
             .collect();
-        let segment_duration: u64 = samples_meta.iter().map(|s| s.duration as u64).sum();
+        let segment_duration: u64 = samples_meta.iter().map(|s| u64::from(s.duration)).sum();
         if is_reordered(&offsets) {
             tracing::debug!(
                 segment = seq,
@@ -633,18 +676,17 @@ impl CmafVideoMuxer {
 
         let payload_total: u64 = self.pending.iter().map(|s| s.payload.len() as u64).sum();
         let mdat_box_size: u64 = 8 + payload_total;
-        if mdat_box_size > u32::MAX as u64 {
+        if mdat_box_size > u64::from(u32::MAX) {
             // Above u32::MAX we'd need a `largesize` mdat (16-byte header).
             // For 4-second segments at sane bitrates this is impossible; if
             // we ever hit it, bail with a clear error rather than silently
             // overflowing.
             anyhow::bail!(
-                "CMAF media segment payload {} bytes exceeds 32-bit mdat size limit",
-                payload_total
+                "CMAF media segment payload {payload_total} bytes exceeds 32-bit mdat size limit"
             );
         }
 
-        let path = self.output_dir.join(format!("seg-{:05}.m4s", seq));
+        let path = self.output_dir.join(format!("seg-{seq:05}.m4s"));
         let bytes = assemble_segment(
             &moof.bytes,
             mdat_box_size,
@@ -669,10 +711,15 @@ impl CmafVideoMuxer {
     }
 
     /// Finalize the muxer: ensures the init segment is on disk (covers
-    /// the edge case where add_packet was called but flush_segment
+    /// the edge case where `add_packet` was called but `flush_segment`
     /// never was — e.g. an empty source), drops any non-flushed
     /// pending samples (caller should have flushed them), and returns
     /// the manifest.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::flush_segment`], for what is still pending and for the init
+    /// segment.
     pub fn finalize(mut self) -> Result<CmafTrackManifest> {
         if !self.pending.is_empty() {
             // Flush whatever's left. The caller should have done this
@@ -720,9 +767,9 @@ impl CmafVideoMuxer {
                 // avcC. A set changed under its id already → avc3.
                 // `settle_video_sample_entry` checks the segments written after.
                 let fourcc = if w.param_sets_changed() {
-                    b"avc3"
+                    *b"avc3"
                 } else {
-                    b"avc1"
+                    *b"avc1"
                 };
                 let entry =
                     build_avc1(self.width, self.height, &avcc, &self.color_metadata, fourcc);
@@ -747,7 +794,7 @@ impl CmafVideoMuxer {
                 // hvc1 sample entry with complete arrays, as for avc1 above.
                 let changed = w.param_sets_changed();
                 let hvcc = build_hvcc(&w.vps, &w.sps, &w.pps, !changed);
-                let fourcc = if changed { b"hev1" } else { b"hvc1" };
+                let fourcc = if changed { *b"hev1" } else { *b"hvc1" };
                 let entry =
                     build_hvc1(self.width, self.height, &hvcc, &self.color_metadata, fourcc);
                 build_init_segment_video_with_entry(
@@ -776,7 +823,7 @@ impl CmafVideoMuxer {
                     &self.color_metadata,
                 );
                 let entry = crate::mux::build_vpx_entry(
-                    b"vp09",
+                    *b"vp09",
                     self.width,
                     self.height,
                     &config.vpcc_box(),
@@ -849,11 +896,18 @@ pub struct CmafAudioMuxer {
 impl CmafAudioMuxer {
     /// Store this muxer's files through `fs` instead of the plain filesystem.
     /// Call before the first packet is flushed.
+    #[must_use]
     pub fn with_output_fs(mut self, fs: SharedOutputFs) -> Self {
         self.output_fs = fs;
         self
     }
 
+    /// An audio muxer that writes `init.mp4` and segments to `output_dir`,
+    /// creating the directory if it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When the output directory cannot be created.
     pub fn new(output_dir: impl AsRef<Path>, info: AudioInfo) -> Result<Self> {
         let output_dir = output_dir.as_ref().to_path_buf();
         fs::create_dir_all(&output_dir)
@@ -879,6 +933,10 @@ impl CmafAudioMuxer {
     /// late by its decode time, which is where segmented-media players look —
     /// and its `media_time` / `duration` an `elst` in the init segment. Call
     /// before the first segment is flushed; after it, the timeline is written.
+    ///
+    /// # Errors
+    ///
+    /// When a segment, or the init segment, has already been written.
     pub fn set_edit(&mut self, edit: crate::edit::TrackEdit) -> Result<()> {
         if self.init_written || self.sequence_number > 0 {
             anyhow::bail!(
@@ -891,31 +949,48 @@ impl CmafAudioMuxer {
         Ok(())
     }
 
+    /// Add one encoded audio packet, `duration` ticks of the track's timescale
+    /// long, to the pending segment.
+    ///
+    /// # Errors
+    ///
+    /// Never at present: the packet is only queued.
     pub fn add_packet(&mut self, payload: Vec<u8>, duration: u32) -> Result<()> {
         self.pending.push(PendingAudioSample { payload, duration });
         Ok(())
     }
 
+    #[must_use]
     pub fn pending_duration_ticks(&self) -> u64 {
-        self.pending.iter().map(|s| s.duration as u64).sum()
+        self.pending.iter().map(|s| u64::from(s.duration)).sum()
     }
 
     /// The segments flushed so far, in order — what a live playlist lists
     /// while the track is still being written.
+    #[must_use]
     pub fn segments(&self) -> &[SegmentInfo] {
         &self.segments
     }
 
     /// The track's timescale (its `AudioInfo::timescale`).
+    #[must_use]
     pub fn timescale(&self) -> u32 {
         self.info.timescale
     }
 
     /// Where the init segment is (written with the first segment).
+    #[must_use]
     pub fn init_path(&self) -> &Path {
         &self.init_path
     }
 
+    /// Write the pending packets as one media segment, and `init.mp4` first if
+    /// it is not there yet. `None` when nothing is pending.
+    ///
+    /// # Errors
+    ///
+    /// When the payload does not fit a 32-bit `mdat`, or a file cannot be
+    /// written.
     pub fn flush_segment(&mut self) -> Result<Option<SegmentInfo>> {
         if self.pending.is_empty() {
             return Ok(None);
@@ -934,21 +1009,20 @@ impl CmafAudioMuxer {
                 composition_offset: 0,
             })
             .collect();
-        let segment_duration: u64 = samples_meta.iter().map(|s| s.duration as u64).sum();
+        let segment_duration: u64 = samples_meta.iter().map(|s| u64::from(s.duration)).sum();
 
         let mut moof = build_moof_audio(seq, self.track_id, self.base_decode_time, &samples_meta);
         moof.patch_default_no_gap();
 
         let payload_total: u64 = self.pending.iter().map(|s| s.payload.len() as u64).sum();
         let mdat_box_size: u64 = 8 + payload_total;
-        if mdat_box_size > u32::MAX as u64 {
+        if mdat_box_size > u64::from(u32::MAX) {
             anyhow::bail!(
-                "CMAF audio media segment payload {} bytes exceeds 32-bit mdat size limit",
-                payload_total
+                "CMAF audio media segment payload {payload_total} bytes exceeds 32-bit mdat size limit"
             );
         }
 
-        let path = self.output_dir.join(format!("seg-{:05}.m4s", seq));
+        let path = self.output_dir.join(format!("seg-{seq:05}.m4s"));
         let bytes = assemble_segment(
             &moof.bytes,
             mdat_box_size,
@@ -972,6 +1046,12 @@ impl CmafAudioMuxer {
         Ok(Some(info))
     }
 
+    /// Flush what is pending, make sure the init segment is written, and return
+    /// the manifest.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::flush_segment`].
     pub fn finalize(mut self) -> Result<CmafTrackManifest> {
         if !self.pending.is_empty() {
             self.flush_segment()?;

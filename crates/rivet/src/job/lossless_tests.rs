@@ -50,7 +50,7 @@ fn alac_m4a(pcm: &[i32], channels: u8, bits: u8) -> Vec<u8> {
         u16::from(channels),
         enc.cookie().to_bytes().to_vec(),
     );
-    container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap()
+    container::mux::write_audio_mp4(&info, &frames, container::edit::TrackEdit::default()).unwrap()
 }
 
 fn audio_track(file: &[u8]) -> container::demux::AudioTrack {
@@ -159,7 +159,7 @@ fn tagged_flac_m4a(pcm: &[i32]) -> Vec<u8> {
     blocks.extend(block(6, false, &picture));
     blocks.extend(block(2, true, b"applxyz"));
     let info = container::AudioInfo::flac(48_000, 2, blocks);
-    container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap()
+    container::mux::write_audio_mp4(&info, &frames, container::edit::TrackEdit::default()).unwrap()
 }
 
 fn contains(hay: &[u8], needle: &[u8]) -> bool {

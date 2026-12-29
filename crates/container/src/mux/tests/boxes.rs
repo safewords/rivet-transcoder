@@ -27,7 +27,7 @@ fn leb128_roundtrip() {
 
 #[test]
 fn box_builder_sizes_correctly() {
-    let mut b = BoxBuilder::new(b"test");
+    let mut b = BoxBuilder::new(*b"test");
     b.u32(0xDEADBEEF);
     let out = b.finish();
     assert_eq!(out.len(), 12);
@@ -37,7 +37,7 @@ fn box_builder_sizes_correctly() {
 
 // ---- stsc chunk-run tests -------------------------------------------------
 
-/// Parse a `stsc` box bytes → Vec<(first_chunk, samples_per_chunk, sdi)>.
+/// Parse a `stsc` box bytes → `Vec<(first_chunk, samples_per_chunk, sdi)>`.
 fn parse_stsc_entries(stsc: &[u8]) -> Vec<(u32, u32, u32)> {
     assert_eq!(&stsc[4..8], b"stsc");
     // size(4) type(4) ver(1) flags(3) count(4)
@@ -99,7 +99,7 @@ fn compute_chunk_offsets_single_chunk() {
 
 #[test]
 fn build_stco_emits_32bit_offsets() {
-    let offs = vec![8u64, 1_000_000, u32::MAX as u64];
+    let offs = vec![8u64, 1_000_000, u64::from(u32::MAX)];
     let box_bytes = build_stco(&offs);
     assert_eq!(&box_bytes[4..8], b"stco");
     let count = u32::from_be_bytes([box_bytes[12], box_bytes[13], box_bytes[14], box_bytes[15]]);
@@ -112,7 +112,7 @@ fn build_stco_emits_32bit_offsets() {
 
 #[test]
 fn build_co64_emits_64bit_offsets() {
-    let big = (u32::MAX as u64) + 100;
+    let big = u64::from(u32::MAX) + 100;
     let offs = vec![8u64, big, big + 1_000_000];
     let box_bytes = build_co64(&offs);
     assert_eq!(&box_bytes[4..8], b"co64");
@@ -167,7 +167,7 @@ fn moov_with_use_co64_true_emits_co64_not_stco() {
     let sample_sizes = vec![1000u32; 120];
     // Offsets span past u32::MAX — representative of a 5 GiB file.
     let chunk_offsets: Vec<u64> = (0..5)
-        .map(|i| (u32::MAX as u64) + i * 1_000_000_000)
+        .map(|i| u64::from(u32::MAX) + i * 1_000_000_000)
         .collect();
     // Minimal config_obus — content is opaque to stbl layout.
     let config_obus = vec![0x0Au8, 0x03, 0x00, 0x00, 0x00];
@@ -184,11 +184,11 @@ fn moov_with_use_co64_true_emits_co64_not_stco() {
         24,
         true,
     );
-    assert!(find_fourcc(&moov, b"co64").is_some(), "co64 box missing");
+    assert!(find_fourcc(&moov, *b"co64").is_some(), "co64 box missing");
     // NB: must check for standalone `stco` not a substring — `stco` can
     // appear in payload or other labels. Use exact 4-byte box-type match.
     assert!(
-        find_fourcc(&moov, b"stco").is_none(),
+        find_fourcc(&moov, *b"stco").is_none(),
         "stco present when co64 chosen"
     );
 }
@@ -211,9 +211,9 @@ fn moov_with_use_co64_false_emits_stco_not_co64() {
         24,
         false,
     );
-    assert!(find_fourcc(&moov, b"stco").is_some(), "stco box missing");
+    assert!(find_fourcc(&moov, *b"stco").is_some(), "stco box missing");
     assert!(
-        find_fourcc(&moov, b"co64").is_none(),
+        find_fourcc(&moov, *b"co64").is_none(),
         "co64 present when stco chosen"
     );
 }

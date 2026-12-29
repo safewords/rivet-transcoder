@@ -49,6 +49,12 @@ pub struct SegmentChunkQueue {
 }
 
 impl SegmentChunkQueue {
+    /// A queue that takes `capacity` chunks before a push waits.
+    ///
+    /// # Panics
+    ///
+    /// `capacity` is 0.
+    #[must_use]
     pub fn new(capacity: usize) -> Self {
         assert!(capacity > 0, "SegmentChunkQueue capacity must be > 0");
         Self {
@@ -80,6 +86,10 @@ impl SegmentChunkQueue {
 
     /// Push one segment chunk. Awaits capacity. Returns `false` if
     /// closed before the chunk could be enqueued.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub async fn push(&self, chunk: SegmentChunk) -> bool {
         let mut chunk_slot = Some(chunk);
         loop {
@@ -105,6 +115,10 @@ impl SegmentChunkQueue {
 
     /// Pop one chunk. Blocks until one is available. Returns `None`
     /// only once the queue is closed and drained.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub async fn pop(&self) -> Option<SegmentChunk> {
         loop {
             let waker = self.push_notify.notified();
@@ -156,7 +170,7 @@ impl SegmentChunkQueue {
     /// stalls when *any* rung's queue is full, so draining the fullest first is
     /// what stops one slow rung from halting the decode for all of them.
     pub fn depth(&self) -> usize {
-        self.inner.lock().map(|q| q.len()).unwrap_or(0)
+        self.inner.lock().map_or(0, |q| q.len())
     }
 
     /// Put a chunk back at the FRONT of the queue. Bypasses capacity
@@ -167,15 +181,14 @@ impl SegmentChunkQueue {
     /// worker. Decrements `popped_segments` so the dispatcher's
     /// `pushed > popped` predicate still reflects work-remaining.
     ///
-    /// Returns `false` if the queue is closed AND no other consumer
-    /// can pick the chunk up — in which case the caller should treat
-    /// this chunk as orphaned and the run will fail coverage.
+    /// A closed queue takes it back too: a consumer that is still popping
+    /// drains it. If none is, the chunk stays there and the run fails its
+    /// coverage check. Always returns `true`.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub fn push_front(&self, chunk: SegmentChunk) -> bool {
-        if self.closed.load(Ordering::Acquire) {
-            // Closed: still re-queue if there are popped-but-not-yet-
-            // -finished consumers that might come back; the queue
-            // drains FIFO, so the chunk lands at head.
-        }
         let mut q = self.inner.lock().unwrap();
         q.push_front(chunk);
         // The caller had popped this chunk before, so `popped_segments`
@@ -304,7 +317,7 @@ mod tests {
         for h in handles {
             all.extend(h.await.unwrap());
         }
-        all.sort();
+        all.sort_unstable();
         assert_eq!(all, vec![0, 1, 2, 3, 4, 5]);
     }
 

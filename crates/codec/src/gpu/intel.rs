@@ -1,6 +1,8 @@
 //! Intel GPU detection — Windows via WMI, Linux via `/sys/bus/pci/devices`.
 
-use super::types::{GpuDevice, GpuVendor};
+use super::types::GpuDevice;
+#[cfg(any(windows, target_os = "linux"))]
+use super::types::GpuVendor;
 
 pub(super) fn detect_intel() -> Vec<GpuDevice> {
     // Windows: enumerate Intel (PCI vendor 0x8086) via WMI.
@@ -29,8 +31,7 @@ pub(super) fn detect_intel() -> Vec<GpuDevice> {
                         // and silently route every job to the software encoder.
                         let device_id_str = std::fs::read_to_string(&device_path)
                             .ok()
-                            .map(|s| s.trim().to_string())
-                            .unwrap_or_default();
+                            .map_or_default(|s| s.trim().to_string());
                         let name = intel_label_from_device_id(&device_id_str);
                         let pci_id = if device_id_str.starts_with("0x") {
                             format!("0x8086:{device_id_str}")
@@ -47,9 +48,7 @@ pub(super) fn detect_intel() -> Vec<GpuDevice> {
                         let vram_mib = if live_vram > 0 {
                             live_vram
                         } else {
-                            intel_vram_mib_from_device_id(&device_id_str)
-                                .map(u64::from)
-                                .unwrap_or(0)
+                            intel_vram_mib_from_device_id(&device_id_str).map_or(0, u64::from)
                         };
                         let generation = intel_generation_from_device_id(&device_id_str);
                         let host_pci_address =
@@ -86,6 +85,7 @@ pub(super) fn detect_intel() -> Vec<GpuDevice> {
 /// Intel generation lookup. Mirrors `intel_label_from_device_id` —
 /// stays in lockstep so the inventory page's manufacturer / generation
 /// rollup agrees with the per-row name shown elsewhere.
+#[cfg(any(windows, target_os = "linux"))]
 pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
     let id_u16 = device_id
         .strip_prefix("0x")
@@ -108,24 +108,14 @@ pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
     }
 }
 
-/// Map an Intel PCI device id (`0xNNNN`) to a human-readable label.
-/// Discrete Arc GPUs (Alchemist DG2, Battlemage BMG) are SKU-specific
-/// where the device id is well-known so admins can tell A310 from A750
-/// in the inventory log; family-level for unknown variants. Meteor Lake
-/// / Lunar Lake / Arrow Lake iGPUs are family-level only (the AV1 QSV
-/// silicon is a property of the family, not the SKU).
-///
-/// Device-id table cross-checked against
-/// `i915_pci_ids.h` / `xe_pci.c` in upstream kernel
-/// (`drivers/gpu/drm/i915/i915_pciids.h` for DG2 + BMG entries).
 /// Catalog VRAM total in MiB for known Intel discrete SKUs. The
 /// i915 driver on the dev box's kernel doesn't expose
 /// `/sys/class/drm/card*/device/mem_info_vram_total` — that path was
 /// added later — so the live read returns zero for both Arc cards.
 /// Fall back to a static SKU table so the inventory page can at least
 /// display "this is a 4 GB card vs an 8 GB card" without depending on
-/// kernel introspection. Live `mem_used_mib` stays 0 until i915_pmu /
-/// intel_gpu_top wiring lands; that's a separate task.
+/// kernel introspection. Live `mem_used_mib` stays 0 until `i915_pmu` /
+/// `intel_gpu_top` wiring lands; that's a separate task.
 ///
 /// A770 has both 8 GB and 16 GB Limited Edition variants under the
 /// same PCI device id (0x56a0). Discriminating requires the subsystem
@@ -135,6 +125,7 @@ pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
 /// Linux only: its one caller is the sysfs walk; Windows names Intel devices
 /// through WMI instead.
 #[cfg(target_os = "linux")]
+#[allow(clippy::match_same_arms, reason = "a table: one row for each card")]
 fn intel_vram_mib_from_device_id(device_id: &str) -> Option<u32> {
     let id_u16 = device_id
         .strip_prefix("0x")
@@ -159,6 +150,16 @@ fn intel_vram_mib_from_device_id(device_id: &str) -> Option<u32> {
     })
 }
 
+/// Map an Intel PCI device id (`0xNNNN`) to a human-readable label.
+/// Discrete Arc GPUs (Alchemist DG2, Battlemage BMG) are SKU-specific
+/// where the device id is well-known so admins can tell A310 from A750
+/// in the inventory log; family-level for unknown variants. Meteor Lake
+/// / Lunar Lake / Arrow Lake iGPUs are family-level only (the AV1 QSV
+/// silicon is a property of the family, not the SKU).
+///
+/// Device-id table cross-checked against
+/// `i915_pci_ids.h` / `xe_pci.c` in upstream kernel
+/// (`drivers/gpu/drm/i915/i915_pciids.h` for DG2 + BMG entries).
 #[cfg(target_os = "linux")] // one caller: the Linux sysfs walk above
 fn intel_label_from_device_id(device_id: &str) -> String {
     let id_u16 = device_id

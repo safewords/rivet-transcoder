@@ -3,7 +3,7 @@
 //! Only the driver: no CUDA toolkit, no NVRTC. The entry points are a table
 //! of function pointers rather than linked symbols, as for every GPU runtime
 //! here, so that a test can stand in for the driver (`tests.rs`), and so that
-//! AMD's HIP, which has the same calls, and Intel's OpenCL, which has like ones,
+//! AMD's HIP, which has the same calls, and Intel's `OpenCL`, which has like ones,
 //! can fill the same table (`hip.rs`, `ocl.rs`).
 
 use std::ffi::{CStr, c_char, c_void};
@@ -145,7 +145,7 @@ impl Api {
         let mut name: *const c_char = std::ptr::null();
         // SAFETY: the driver points `name` at a static string, or leaves it.
         let name = unsafe {
-            if (self.error_name)(rc, &mut name) == 0 && !name.is_null() {
+            if (self.error_name)(rc, &raw mut name) == 0 && !name.is_null() {
                 CStr::from_ptr(name).to_string_lossy().into_owned()
             } else {
                 "unknown error".into()

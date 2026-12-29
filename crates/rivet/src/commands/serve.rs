@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 
 /// `jobs`: `--jobs`, the most jobs run at once (`None`: `RIVET_SERVER_JOBS`,
 /// else no limit).
-pub(crate) fn run(addr: String, jobs: Option<usize>) -> Result<()> {
+pub(crate) fn run(addr: &str, jobs: Option<usize>) -> Result<()> {
     let addr: std::net::SocketAddr = addr.parse().context("parsing --addr")?;
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

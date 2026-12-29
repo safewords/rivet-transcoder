@@ -196,8 +196,8 @@ fn describe_diff(a: &[u8], b: &[u8], w: usize, h: usize, ten_bit: bool) -> Strin
     let n = luma.min(a.len()).min(b.len());
     if ten_bit {
         for i in (0..n).step_by(2) {
-            let x = u16::from_le_bytes([a[i], a[i + 1]]) as i64;
-            let y = u16::from_le_bytes([b[i], b[i + 1]]) as i64;
+            let x = i64::from(u16::from_le_bytes([a[i], a[i + 1]]));
+            let y = i64::from(u16::from_le_bytes([b[i], b[i + 1]]));
             max = max.max((x - y).abs());
             se += ((x - y) * (x - y)) as f64;
         }
@@ -208,7 +208,7 @@ fn describe_diff(a: &[u8], b: &[u8], w: usize, h: usize, ten_bit: bool) -> Strin
         )
     } else {
         for i in 0..n {
-            let d = a[i] as i64 - b[i] as i64;
+            let d = i64::from(a[i]) - i64::from(b[i]);
             max = max.max(d.abs());
             se += (d * d) as f64;
         }
@@ -274,8 +274,7 @@ fn amf_decode_is_bit_exact_against_the_software_decoders() {
         if !caps.contains(&clip.codec) {
             let err = amf
                 .err()
-                .map(|e| format!("{e:#}"))
-                .unwrap_or_else(|| "(constructed!)".into());
+                .map_or_else(|| "(constructed!)".into(), |e| format!("{e:#}"));
             eprintln!(
                 "  {}: this GPU has no AMF {} decoder; AmfDecoder::new -> {err}",
                 clip.name, clip.codec
@@ -333,13 +332,12 @@ fn amf_decode_is_bit_exact_against_the_software_decoders() {
                 clip.name
             );
             assert_eq!(f.data.len(), frame_bytes, "{}: frame {i} size", clip.name);
-            if f.data[..] != r.data[..] {
-                panic!(
-                    "{}: frame {i} differs from the software decoder: {}",
-                    clip.name,
-                    describe_diff(&f.data, &r.data, w, h, ten_bit)
-                );
-            }
+            assert!(
+                f.data[..] == r.data[..],
+                "{}: frame {i} differs from the software decoder: {}",
+                clip.name,
+                describe_diff(&f.data, &r.data, w, h, ten_bit)
+            );
         }
         eprintln!(
             "  {}: {} frames bit-exact vs the software decoder",

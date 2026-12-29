@@ -20,9 +20,9 @@ use bytes::Bytes;
 /// (royalty-clean); H.264 / H.265 are selectable for compatibility with
 /// legacy players (they carry patent-licensing obligations — see the docs).
 ///
-/// VP8, VP9, MPEG-2, MPEG-4 Part 2 and ProRes are encoded by this
+/// VP8, VP9, MPEG-2, MPEG-4 Part 2 and `ProRes` are encoded by this
 /// workspace's own clean-room codecs (`crates/{vp8,vp9,mpeg2,mpeg4,prores}`),
-/// in software: no hardware backend here encodes them. ProRes carries its
+/// in software: no hardware backend here encodes them. `ProRes` carries its
 /// profile, because the profile is what the container's sample entry names
 /// (`apco` … `ap4x`) — the bitstream does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -40,27 +40,27 @@ pub enum VideoCodec {
     /// MPEG-4 Part 2 Visual, Simple (or Advanced Simple with B-VOPs) Profile:
     /// 8-bit 4:2:0.
     Mpeg4,
-    /// Apple ProRes (SMPTE RDD 36) in one of its six profiles. Intra-only.
+    /// Apple `ProRes` (SMPTE RDD 36) in one of its six profiles. Intra-only.
     ProRes(ProresProfile),
 }
 
-/// The six Apple ProRes profiles. They share one bitstream syntax and differ
+/// The six Apple `ProRes` profiles. They share one bitstream syntax and differ
 /// in chroma format and target bit rate; the container's sample entry code
 /// ([`Self::fourcc`]) is what names the profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ProresProfile {
-    /// ProRes 422 Proxy (`apco`).
+    /// `ProRes` 422 Proxy (`apco`).
     Proxy,
-    /// ProRes 422 LT (`apcs`).
+    /// `ProRes` 422 LT (`apcs`).
     Lt,
-    /// ProRes 422 (`apcn`) — the profile `prores` alone means.
+    /// `ProRes` 422 (`apcn`) — the profile `prores` alone means.
     #[default]
     Standard,
-    /// ProRes 422 HQ (`apch`).
+    /// `ProRes` 422 HQ (`apch`).
     Hq,
-    /// ProRes 4444 (`ap4h`): 4:4:4.
+    /// `ProRes` 4444 (`ap4h`): 4:4:4.
     P4444,
-    /// ProRes 4444 XQ (`ap4x`): 4:4:4.
+    /// `ProRes` 4444 XQ (`ap4x`): 4:4:4.
     P4444Xq,
 }
 
@@ -75,7 +75,8 @@ impl ProresProfile {
         ProresProfile::P4444Xq,
     ];
 
-    /// The QuickTime sample entry code.
+    /// The `QuickTime` sample entry code.
+    #[must_use]
     pub fn fourcc(self) -> &'static str {
         match self {
             ProresProfile::Proxy => "apco",
@@ -88,6 +89,7 @@ impl ProresProfile {
     }
 
     /// The settings word: `proxy`, `lt`, `422`, `hq`, `4444`, `4444xq`.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ProresProfile::Proxy => "proxy",
@@ -101,6 +103,7 @@ impl ProresProfile {
 
     /// A profile by its settings word (see [`Self::name`]; `standard` is
     /// `422`) or its sample entry code (`apch`), any case.
+    #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.trim().to_ascii_lowercase();
         Self::ALL
@@ -114,6 +117,7 @@ impl ProresProfile {
     }
 
     /// Whether the profile is 4:4:4 (4444, 4444 XQ) rather than 4:2:2.
+    #[must_use]
     pub fn is_444(self) -> bool {
         matches!(self, ProresProfile::P4444 | ProresProfile::P4444Xq)
     }
@@ -122,6 +126,7 @@ impl ProresProfile {
 impl VideoCodec {
     /// Short lowercase label (`"av1"` / `"h264"` / `"h265"` / `"vp8"` /
     /// `"vp9"` / `"mpeg2"` / `"mpeg4"` / `"prores"`).
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             VideoCodec::Av1 => "av1",
@@ -136,7 +141,8 @@ impl VideoCodec {
     }
 
     /// The ISOBMFF visual sample-entry fourcc (`av01` / `avc1` / `hvc1` /
-    /// `vp08` / `vp09` / `mp4v` / the ProRes profile's code).
+    /// `vp08` / `vp09` / `mp4v` / the `ProRes` profile's code).
+    #[must_use]
     pub fn sample_entry_fourcc(self) -> &'static str {
         match self {
             VideoCodec::Av1 => "av01",
@@ -149,13 +155,15 @@ impl VideoCodec {
         }
     }
 
-    /// Whether every picture of the codec is a key frame (ProRes).
+    /// Whether every picture of the codec is a key frame (`ProRes`).
+    #[must_use]
     pub fn is_intra_only(self) -> bool {
         matches!(self, VideoCodec::ProRes(_))
     }
 
     /// Whether the codec is one of the web set — AV1, H.264, H.265 — that
     /// the hardware backends encode and CMAF / HLS carries everywhere.
+    #[must_use]
     pub fn is_web_set(self) -> bool {
         matches!(self, VideoCodec::Av1 | VideoCodec::H264 | VideoCodec::H265)
     }
@@ -169,12 +177,12 @@ pub enum PixelFormat {
     Yuv422p,
     Yuv422p10le,
     /// 12-bit 4:2:2, u16 LE samples in 0..=4095. Emitted by the native HEVC
-    /// decoder for RExt 4:2:2 12 streams; the colorspace layer narrows it
+    /// decoder for `RExt` 4:2:2 12 streams; the colorspace layer narrows it
     /// to 10 (or 8) bits and 4:2:0 before any encoder sees it.
     Yuv422p12le,
     Yuv444p,
     Yuv444p10le,
-    /// 12-bit 4:4:4, u16 LE samples in 0..=4095 (HEVC RExt 4:4:4 12).
+    /// 12-bit 4:4:4, u16 LE samples in 0..=4095 (HEVC `RExt` 4:4:4 12).
     Yuv444p12le,
     /// 4-plane 10-bit 4:4:4 with alpha. Y/Cb/Cr stored as u16 LE in the
     /// 0..=1023 range (10-bit sample domain). Alpha stored as u16 LE in
@@ -183,7 +191,7 @@ pub enum PixelFormat {
     /// than re-quantize down to 10-bit). Matches the ffmpeg
     /// `yuva444p10le` naming convention but the alpha plane is
     /// effectively 16-bit — documented limitation for downstream pipeline
-    /// consumers (which today only accept 8-bit YUV420p; roadmap item #5
+    /// consumers (which today only accept 8-bit `YUV420p`; roadmap item #5
     /// tracks 10-bit end-to-end, after which a further extension can
     /// carry alpha too).
     Yuva444p10le,
@@ -194,6 +202,8 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
+    #[must_use]
+    #[allow(clippy::match_same_arms, reason = "one arm per plane layout")]
     pub fn bytes_per_frame(&self, width: u32, height: u32) -> usize {
         let pixels = (width as usize) * (height as usize);
         match self {
@@ -214,6 +224,7 @@ impl PixelFormat {
     /// ffmpeg-compatible string. Used in probe payloads so downstream
     /// consumers (Laravel, validators) see the same names the Python
     /// implementation emitted.
+    #[must_use]
     pub fn as_ffmpeg_str(&self) -> &'static str {
         match self {
             Self::Yuv420p => "yuv420p",
@@ -233,6 +244,11 @@ impl PixelFormat {
         }
     }
 
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "the table is complete, and the last arm a default for anything else"
+    )]
     pub fn from_chroma_and_depth(chroma_idc: u8, bit_depth: u8) -> Self {
         match (chroma_idc, bit_depth) {
             (1, 8) => Self::Yuv420p,
@@ -254,9 +270,9 @@ pub enum ColorSpace {
     Bt601,
     Bt709,
     /// Covers both Bt2020 non-constant luminance and constant luminance
-    /// matrix variants (ITU-T H.273 matrix_coefficients 9 and 10). The
+    /// matrix variants (ITU-T H.273 `matrix_coefficients` 9 and 10). The
     /// distinction rarely matters at the decode interface — downstream
-    /// mux writes it into the `colr nclx` box's matrix_coefficients
+    /// mux writes it into the `colr nclx` box's `matrix_coefficients`
     /// field which is carried separately on `StreamInfo` via the raw
     /// `matrix_coefficients` u8, not re-derived from this enum.
     Bt2020,
@@ -292,6 +308,7 @@ impl TransferFn {
     /// Map an H.273 `transfer_characteristics` value to the subset of
     /// transfers this pipeline knows about. Unknown values collapse
     /// to `Unspecified`.
+    #[must_use]
     pub fn from_h273(value: u8) -> Self {
         match value {
             1 | 6 | 14 | 15 => Self::Bt709, // Rec.709 family
@@ -348,7 +365,7 @@ pub struct StreamInfo {
     /// HDR-relevant metadata. Bundled into one sub-struct that defaults
     /// to SDR BT.709 so every existing `StreamInfo { ... }` literal in
     /// the codebase compiles unchanged via `..Default::default()` or
-    /// direct field init; only HDR-aware sites (nvdec sequence_callback,
+    /// direct field init; only HDR-aware sites (nvdec `sequence_callback`,
     /// HEVC/AV1 SPS/VUI parsers, MP4 mux `colr nclx` writer) populate
     /// non-default values.
     pub color_metadata: ColorMetadata,
@@ -356,16 +373,16 @@ pub struct StreamInfo {
 
 /// HDR / wide-gamut metadata carried from SPS VUI through the pipeline
 /// to the MP4 mux `colr nclx` box. All values default to an SDR
-/// BT.709 baseline so un-annotated StreamInfo constructions stay
+/// BT.709 baseline so un-annotated `StreamInfo` constructions stay
 /// backward-compatible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColorMetadata {
     /// Transfer function per ITU-T H.273. Defaults to Bt709 for SDR.
     /// HDR10 streams populate this with St2084 (PQ); HLG broadcasts
-    /// with AribStdB67.
+    /// with `AribStdB67`.
     pub transfer: TransferFn,
     /// Raw H.273 `matrix_coefficients` (0–255). Preserves the ncl/cl
-    /// distinction the ColorSpace enum collapses: 9 = BT.2020 NCL,
+    /// distinction the `ColorSpace` enum collapses: 9 = BT.2020 NCL,
     /// 10 = BT.2020 CL. Mux writes this verbatim into `colr nclx`.
     pub matrix_coefficients: u8,
     /// Raw H.273 `colour_primaries` (0–255). Written verbatim into
@@ -375,7 +392,7 @@ pub struct ColorMetadata {
     /// true = full-range (0..255). HEVC SPS VUI exposes this directly.
     pub full_range: bool,
     /// HDR10 mastering display color volume (SMPTE ST 2086, HEVC SEI 137,
-    /// AV1 metadata OBU type 2 HDR_MDCV, MP4 `mdcv` box, MKV
+    /// AV1 metadata OBU type 2 `HDR_MDCV`, MP4 `mdcv` box, MKV
     /// `MasteringMetadata`). `None` for SDR sources or when the
     /// upstream did not signal it. Carried to the MP4 mux's `mdcv` box
     /// per ISO/IEC 14496-12 §12.1.6 / AV1-ISOBMFF v1.3.0 (Squad-20).
@@ -385,7 +402,7 @@ pub struct ColorMetadata {
     /// `colr nclx` signals BT.2020.
     pub mastering_display: Option<MasteringDisplay>,
     /// HDR10 content light level info (CTA-861.3, HEVC SEI 144, AV1
-    /// metadata OBU type 1 HDR_CLL, MP4 `clli`, MKV `MaxCLL` +
+    /// metadata OBU type 1 `HDR_CLL`, MP4 `clli`, MKV `MaxCLL` +
     /// `MaxFALL`). `None` for SDR or unsignalled HDR. Carried to the
     /// MP4 mux's `clli` box per ISO/IEC 14496-12 §12.1.6 / AV1-ISOBMFF
     /// v1.3.0 (Squad-20). Populated by Squad-21 from HEVC SEI 144 / AV1
@@ -442,7 +459,7 @@ pub struct MasteringDisplay {
 }
 
 /// HDR10 Content Light Level Information per CTA-861.3 / HEVC SEI 144
-/// (content_light_level_info) / AV1 Metadata OBU
+/// (`content_light_level_info`) / AV1 Metadata OBU
 /// `METADATA_TYPE_HDR_CLL`. Wire-encoded into the MP4 `clli` box as
 /// 2 × u16 BE, total 4 bytes payload.
 ///

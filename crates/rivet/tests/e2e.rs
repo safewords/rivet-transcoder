@@ -72,7 +72,7 @@ fn synthetic_encode_and_mux_produces_valid_av1_mp4() {
     let mut packet_count = 0usize;
 
     for pts in 0..TEST_FRAMES {
-        let frame = make_gradient_frame(TEST_WIDTH, TEST_HEIGHT, pts as u64);
+        let frame = make_gradient_frame(TEST_WIDTH, TEST_HEIGHT, u64::from(pts));
         encoder.send_frame(&frame).expect("send_frame");
         while let Some(pkt) = encoder.receive_packet().expect("receive_packet") {
             packet_count += 1;
@@ -97,8 +97,8 @@ fn synthetic_encode_and_mux_produces_valid_av1_mp4() {
     assert_valid_av1_mp4(&output, packet_count);
 
     // Faststart ordering: moov must appear before mdat in the byte stream.
-    let moov_pos = find_fourcc(&output, b"moov").expect("moov");
-    let mdat_pos = find_fourcc(&output, b"mdat").expect("mdat");
+    let moov_pos = find_fourcc(&output, *b"moov").expect("moov");
+    let mdat_pos = find_fourcc(&output, *b"mdat").expect("mdat");
     assert!(moov_pos < mdat_pos, "moov must precede mdat for faststart");
 }
 
@@ -129,13 +129,13 @@ fn assert_valid_av1_mp4(data: &[u8], expected_sample_count: usize) {
     assert!(saw_mdat, "no mdat box");
 
     // Confirm av01 sample entry and av1C box exist somewhere
-    let av01_pos = find_fourcc(data, b"av01");
+    let av01_pos = find_fourcc(data, *b"av01");
     assert!(av01_pos.is_some(), "no av01 sample entry");
-    let av1c_pos = find_fourcc(data, b"av1C");
+    let av1c_pos = find_fourcc(data, *b"av1C");
     assert!(av1c_pos.is_some(), "no av1C configuration box");
 
     // Stsz reports sample_count equal to our packet count
-    let stsz_pos = find_fourcc(data, b"stsz").expect("stsz box");
+    let stsz_pos = find_fourcc(data, *b"stsz").expect("stsz box");
     // stsz body: version(1) flags(3) sample_size(4) sample_count(4) ...
     // fourcc is at stsz_pos; box header is 4 size bytes BEFORE that.
     let sample_count_off = stsz_pos + 4 /*stsz*/ + 4 /*ver+flags*/ + 4 /*sample_size*/;
@@ -151,7 +151,10 @@ fn assert_valid_av1_mp4(data: &[u8], expected_sample_count: usize) {
     );
 }
 
-fn find_fourcc(data: &[u8], fourcc: &[u8; 4]) -> Option<usize> {
+/// Cap the real-media tests at a handful of frames so CI runs fast.
+const MAX_FRAMES: usize = 30;
+
+fn find_fourcc(data: &[u8], fourcc: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == fourcc)
 }
 
@@ -188,18 +191,18 @@ fn real_media_pipeline_if_sample_exists() {
         let path = test_media_dir.join(name);
         eprintln!("e2e: checking {}", path.display());
         if !path.exists() {
-            eprintln!("skipping {} (not present)", name);
+            eprintln!("skipping {name} (not present)");
             continue;
         }
         ran_any = true;
 
-        eprintln!("e2e: reading {}", name);
+        eprintln!("e2e: reading {name}");
         let data = std::fs::read(&path).expect("read sample");
         eprintln!("e2e: read {} bytes, demuxing", data.len());
         let demuxed = match demux::demux(&data) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("skip {}: demux failed: {}", name, e);
+                eprintln!("skip {name}: demux failed: {e}");
                 continue;
             }
         };
@@ -218,18 +221,17 @@ fn real_media_pipeline_if_sample_exists() {
         let mut decoder = match decode::create_decoder(&demuxed.codec, demuxed.info.clone()) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("skip {}: decoder init failed: {}", name, e);
+                eprintln!("skip {name}: decoder init failed: {e}");
                 continue;
             }
         };
         for s in &demuxed.samples {
             if let Err(e) = decoder.push_sample(s) {
-                eprintln!("skip {}: push_sample failed: {}", name, e);
-                continue;
+                eprintln!("skip {name}: push_sample failed: {e}");
             }
         }
         if let Err(e) = decoder.finish() {
-            eprintln!("skip {}: finish failed: {}", name, e);
+            eprintln!("skip {name}: finish failed: {e}");
             continue;
         }
         eprintln!("e2e: create_decoder done");
@@ -255,14 +257,12 @@ fn real_media_pipeline_if_sample_exists() {
         let mut fed = 0usize;
         let mut decoder_failed = false;
 
-        // Cap the real-media test at a handful of frames so CI runs fast.
-        const MAX_FRAMES: usize = 30;
         while fed < MAX_FRAMES {
             let frame = match decoder.decode_next() {
                 Ok(Some(f)) => f,
                 Ok(None) => break,
                 Err(e) => {
-                    eprintln!("skip {}: decoder error at frame {}: {}", name, fed, e);
+                    eprintln!("skip {name}: decoder error at frame {fed}: {e}");
                     decoder_failed = true;
                     break;
                 }
@@ -270,7 +270,7 @@ fn real_media_pipeline_if_sample_exists() {
             let normalized = match colorspace::convert_to_yuv420p_bt709(&frame) {
                 Ok(n) => n,
                 Err(e) => {
-                    eprintln!("skip {}: colorspace error: {}", name, e);
+                    eprintln!("skip {name}: colorspace error: {e}");
                     decoder_failed = true;
                     break;
                 }
@@ -296,13 +296,13 @@ fn real_media_pipeline_if_sample_exists() {
         let output = match muxer.finalize() {
             Ok(o) => o,
             Err(e) => {
-                eprintln!("skip {}: mux failed: {}", name, e);
+                eprintln!("skip {name}: mux failed: {e}");
                 continue;
             }
         };
-        assert!(!output.is_empty(), "{}: empty mux output", name);
+        assert!(!output.is_empty(), "{name}: empty mux output");
         assert_eq!(&output[4..8], b"ftyp");
-        assert!(find_fourcc(&output, b"av01").is_some(), "{}: no av01", name);
+        assert!(find_fourcc(&output, *b"av01").is_some(), "{name}: no av01");
         eprintln!(
             "{}: pipeline OK, {} frames fed, output {} bytes",
             name,
@@ -337,7 +337,7 @@ fn audio_passthrough_real_media_if_sample_exists() {
     for name in samples_with_audio {
         let path = test_media_dir.join(name);
         if !path.exists() {
-            eprintln!("skipping {} (not present)", name);
+            eprintln!("skipping {name} (not present)");
             continue;
         }
 
@@ -345,18 +345,15 @@ fn audio_passthrough_real_media_if_sample_exists() {
         let demuxed = match demux::demux(&data) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("skip {}: demux failed: {}", name, e);
+                eprintln!("skip {name}: demux failed: {e}");
                 continue;
             }
         };
 
         // Sample must carry an audio track for this test to be meaningful.
-        let audio_in = match demuxed.audio {
-            Some(a) => a,
-            None => {
-                eprintln!("skip {}: no audio track", name);
-                continue;
-            }
+        let Some(audio_in) = demuxed.audio else {
+            eprintln!("skip {name}: no audio track");
+            continue;
         };
         eprintln!(
             "audio e2e: {} codec={} asc={}b ch={} sr={}Hz samples={}",
@@ -373,18 +370,17 @@ fn audio_passthrough_real_media_if_sample_exists() {
         let mut decoder = match decode::create_decoder(&demuxed.codec, demuxed.info.clone()) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("skip {}: decoder init failed: {}", name, e);
+                eprintln!("skip {name}: decoder init failed: {e}");
                 continue;
             }
         };
         for s in &demuxed.samples {
             if let Err(e) = decoder.push_sample(s) {
-                eprintln!("skip {}: push_sample failed: {}", name, e);
-                continue;
+                eprintln!("skip {name}: push_sample failed: {e}");
             }
         }
         if let Err(e) = decoder.finish() {
-            eprintln!("skip {}: finish failed: {}", name, e);
+            eprintln!("skip {name}: finish failed: {e}");
             continue;
         }
         let target_width = 320u32;
@@ -406,13 +402,12 @@ fn audio_passthrough_real_media_if_sample_exists() {
 
         let mut fed = 0usize;
         let mut decoder_failed = false;
-        const MAX_FRAMES: usize = 30;
         while fed < MAX_FRAMES {
             let frame = match decoder.decode_next() {
                 Ok(Some(f)) => f,
                 Ok(None) => break,
                 Err(e) => {
-                    eprintln!("skip {}: decoder error: {}", name, e);
+                    eprintln!("skip {name}: decoder error: {e}");
                     decoder_failed = true;
                     break;
                 }
@@ -420,7 +415,7 @@ fn audio_passthrough_real_media_if_sample_exists() {
             let normalized = match colorspace::convert_to_yuv420p_bt709(&frame) {
                 Ok(n) => n,
                 Err(e) => {
-                    eprintln!("skip {}: colorspace error: {}", name, e);
+                    eprintln!("skip {name}: colorspace error: {e}");
                     decoder_failed = true;
                     break;
                 }
@@ -456,19 +451,18 @@ fn audio_passthrough_real_media_if_sample_exists() {
             muxer
                 .add_audio_sample(sample, pts, *dur)
                 .expect("add_audio_sample");
-            pts = pts.saturating_add(*dur as u64);
+            pts = pts.saturating_add(u64::from(*dur));
         }
 
         let output = muxer.finalize().expect("mux finalize");
         assert!(!output.is_empty(), "empty mux output");
         assert_eq!(&output[4..8], b"ftyp");
-        assert!(find_fourcc(&output, b"av01").is_some(), "{}: no av01", name);
+        assert!(find_fourcc(&output, *b"av01").is_some(), "{name}: no av01");
         assert!(
-            find_fourcc(&output, b"mp4a").is_some(),
-            "{}: no mp4a audio entry",
-            name
+            find_fourcc(&output, *b"mp4a").is_some(),
+            "{name}: no mp4a audio entry"
         );
-        assert!(find_fourcc(&output, b"esds").is_some(), "{}: no esds", name);
+        assert!(find_fourcc(&output, *b"esds").is_some(), "{name}: no esds");
 
         // Apple-compat structural assertions on the real-media output:
         // (a) ftyp.compatible_brands lists 'av01' (per AV1-ISOBMFF §2.1)
@@ -477,7 +471,7 @@ fn audio_passthrough_real_media_if_sample_exists() {
         //     BT.709 limited fallback.
         let ftyp_size = u32::from_be_bytes([output[0], output[1], output[2], output[3]]) as usize;
         let major = &output[8..12];
-        assert_eq!(major, b"iso6", "{}: major_brand should be iso6", name);
+        assert_eq!(major, b"iso6", "{name}: major_brand should be iso6");
         let compat = &output[16..ftyp_size];
         let brands: Vec<[u8; 4]> = compat
             .as_chunks::<4>()
@@ -487,18 +481,15 @@ fn audio_passthrough_real_media_if_sample_exists() {
             .collect();
         assert!(
             brands.iter().any(|b| b == b"av01"),
-            "{}: compatible_brands missing 'av01'",
-            name
+            "{name}: compatible_brands missing 'av01'"
         );
         assert!(
             brands.iter().any(|b| b == b"iso6"),
-            "{}: compatible_brands missing 'iso6'",
-            name
+            "{name}: compatible_brands missing 'iso6'"
         );
         assert!(
-            find_fourcc(&output, b"colr").is_some(),
-            "{}: colr atom missing — Apple will silently apply BT.709 limited",
-            name
+            find_fourcc(&output, *b"colr").is_some(),
+            "{name}: colr atom missing — Apple will silently apply BT.709 limited"
         );
 
         // Re-demux and assert the audio survived.

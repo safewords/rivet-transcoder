@@ -234,23 +234,20 @@ fn place_audio(
         }
         let t = stamp + shift;
         // How far after `due` the packet plays, track ticks.
-        let off = match against.filter(|_| placing) {
-            Some(segment) => to_ticks(video.place(segment, t)) - due,
-            None => {
-                let own = t - expect;
-                if own < -length(duration) / 2 {
-                    dropped += 1;
-                    continue;
-                }
-                if own > length(duration) / 2 {
-                    // A hole in the audio: as long as the video's pictures
-                    // across it last.
-                    to_ticks(
-                        against.map_or(own as f64, |s| video.place(s, t) - video.place(s, expect)),
-                    )
-                } else {
-                    0
-                }
+        let off = if let Some(segment) = against.filter(|_| placing) {
+            to_ticks(video.place(segment, t)) - due
+        } else {
+            let own = t - expect;
+            if own < -length(duration) / 2 {
+                dropped += 1;
+                continue;
+            }
+            if own > length(duration) / 2 {
+                // A hole in the audio: as long as the video's pictures
+                // across it last.
+                to_ticks(against.map_or(own as f64, |s| video.place(s, t) - video.place(s, expect)))
+            } else {
+                0
             }
         };
         if off < -nominal / 2 {

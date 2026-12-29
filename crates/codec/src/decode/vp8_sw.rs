@@ -4,7 +4,7 @@
 //!
 //! The software tier for VP8: NVDEC takes it first where there is one, and
 //! this is what decodes it everywhere else. Each sample is one compressed
-//! frame (an IVF frame, a WebM block, an MP4 sample); a hidden frame (an
+//! frame (an IVF frame, a `WebM` block, an MP4 sample); a hidden frame (an
 //! altref) produces nothing. Output is 8-bit 4:2:0, BT.601 (VP8 has no other
 //! colour space).
 //!
@@ -22,6 +22,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the VP8 tier serves.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(codec_lower, "vp8" | "vp08")
 }
@@ -35,12 +36,21 @@ pub struct Vp8Decoder {
 }
 
 impl Vp8Decoder {
+    /// A decoder that has the machine to itself.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than VP8.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once: a `1/share` part of the
     /// machine's threads ([`sw_decode_threads`](super::sw_decode_threads)).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than VP8.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -109,7 +119,7 @@ mod tests {
             color_space: ColorSpace::Bt601,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

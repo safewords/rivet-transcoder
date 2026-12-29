@@ -143,13 +143,13 @@ fn write_u16le_vec(out: &mut Vec<u8>, samples: &[u16]) {
 /// - `Yuv420p10le` → passthrough
 /// - `Yuv420p12le` / `Yuv422p12le` / `Yuv444p12le` → rounded 12 → 10-bit
 ///   narrowing (`depth`), then the 10-bit chroma-layout path above; the
-///   native HEVC decoder emits these for Main 12 and the RExt 12-bit
+///   native HEVC decoder emits these for Main 12 and the `RExt` 12-bit
 ///   profiles and no encoder in the tree takes more than 10 bits
 ///
 /// HDR-aware variant. When the source `ColorMetadata` indicates a PQ /
 /// HLG transfer function, the 10-bit input is tonemapped to 8-bit BT.709
 /// limited via the Hable filmic curve (`crate::tonemap`). For SDR
-/// sources (transfer Bt709 / Bt470Bg / Linear / Unspecified), behaviour
+/// sources (transfer Bt709 / `Bt470Bg` / Linear / Unspecified), behaviour
 /// is identical to `convert_to_yuv420p_bt709` — including the existing
 /// 10-bit BT.709 passthrough.
 ///
@@ -157,6 +157,11 @@ fn write_u16le_vec(out: &mut Vec<u8>, samples: &[u16]) {
 /// the source's `ColorMetadata`. Existing 8-bit-only callers that only
 /// have a frame in scope can continue to use `convert_to_yuv420p_bt709`
 /// directly; SDR semantics there are unchanged.
+///
+/// # Errors
+///
+/// When the frame has too little data for its format and size, or the size is
+/// one the conversion or the tonemap does not take.
 pub fn convert_to_sdr_bt709(
     frame: &VideoFrame,
     color_metadata: &ColorMetadata,
@@ -227,7 +232,7 @@ fn full_range_to_studio_10bit(frame: &VideoFrame) -> Result<VideoFrame> {
         .iter()
         .enumerate()
     {
-        let v = u16::from_le_bytes([pair[0], pair[1]]) as f32;
+        let v = f32::from(u16::from_le_bytes([pair[0], pair[1]]));
         let studio = if i < luma {
             64.0 + 876.0 * v / 1023.0
         } else {
@@ -255,8 +260,16 @@ fn full_range_to_studio_10bit(frame: &VideoFrame) -> Result<VideoFrame> {
 ///
 /// RGB is not a YUV layout and is refused here — `convert_to_yuv420p_bt709`
 /// is the entry that matrixes it.
+///
+/// # Errors
+///
+/// When the frame is RGB, has too little data for its format and size, or is
+/// 4:4:4 with a dimension of 0.
 pub fn normalize_layout_to_420(frame: &VideoFrame) -> Result<VideoFrame> {
-    use PixelFormat::*;
+    use PixelFormat::{
+        Nv12, Nv21, Rgb24, Rgba32, Yuv420p, Yuv420p10le, Yuv420p12le, Yuv422p, Yuv422p10le,
+        Yuv422p12le, Yuv444p, Yuv444p10le, Yuv444p12le, Yuva444p10le,
+    };
     match frame.format {
         Yuv420p | Yuv420p10le => Ok(frame.clone()),
         Yuv420p12le => convert_bit_depth_frame(frame, 10),
@@ -281,6 +294,11 @@ pub fn normalize_layout_to_420(frame: &VideoFrame) -> Result<VideoFrame> {
 }
 
 /// [`convert_to_yuv420p_bt709_in_range`] for a studio-range source.
+///
+/// # Errors
+///
+/// When the frame has too little data for its format and size, or an odd
+/// dimension or one of 0 where its conversion does not take that.
 pub fn convert_to_yuv420p_bt709(frame: &VideoFrame) -> Result<VideoFrame> {
     convert_to_yuv420p_bt709_in_range(frame, false)
 }
@@ -290,11 +308,19 @@ pub fn convert_to_yuv420p_bt709(frame: &VideoFrame) -> Result<VideoFrame> {
 /// range keeps its scale: a full-range frame comes out full range, re-matrixed
 /// with the full-range coefficients (the studio ones are 2 % off on the luma
 /// row's chroma terms there).
+///
+/// # Errors
+///
+/// When the frame has too little data for its format and size, or an odd
+/// dimension or one of 0 where its conversion does not take that.
 pub fn convert_to_yuv420p_bt709_in_range(
     frame: &VideoFrame,
     full_range: bool,
 ) -> Result<VideoFrame> {
-    use PixelFormat::*;
+    use PixelFormat::{
+        Nv12, Nv21, Rgb24, Rgba32, Yuv420p, Yuv420p10le, Yuv420p12le, Yuv422p, Yuv422p10le,
+        Yuv422p12le, Yuv444p, Yuv444p10le, Yuv444p12le, Yuva444p10le,
+    };
 
     // ── 10-bit / wide-gamut path ──────────────────────────────────────
     // HDR / wide-gamut passthrough on the matrix axis. Chroma layout

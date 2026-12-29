@@ -16,10 +16,14 @@ impl NdiSink {
     /// Announce `stream_name` (in the endpoint's groups). With `clock_video`
     /// the runtime paces the pictures at their frame rate — what a file
     /// played out needs; a live source relayed is paced by its own arrival.
+    ///
+    /// # Errors
+    ///
+    /// The NDI runtime cannot be loaded, or refuses to make the sender.
     pub fn new(endpoint: &NdiEndpoint, stream_name: &str, clock_video: bool) -> Result<Self> {
         let runtime = ndi::Ndi::load()?;
         let mut options = ndi::SenderOptions::new(stream_name);
-        options.groups = endpoint.groups.clone();
+        options.groups.clone_from(&endpoint.groups);
         options.clock_video = clock_video;
         let sender = runtime.sender(&options)?;
         tracing::info!(name = stream_name, runtime = %runtime.version(), "NDI source announced");
@@ -27,11 +31,17 @@ impl NdiSink {
     }
 
     /// The stream name receivers see after the machine's.
+    #[must_use]
     pub fn name(&self) -> &str {
         self.sender.name()
     }
 
     /// One picture, 8-bit as I420 or 10-bit as P216.
+    ///
+    /// # Errors
+    ///
+    /// The frame is not 8- or 10-bit planar 4:2:0, or the sender refuses the
+    /// picture.
     pub fn send_frame(&mut self, frame: &VideoFrame, frame_rate: (u32, u32)) -> Result<()> {
         let layout = match frame.format {
             PixelFormat::Yuv420p => ndi::Layout::Yuv420p,
@@ -49,6 +59,10 @@ impl NdiSink {
     }
 
     /// Interleaved float audio.
+    ///
+    /// # Errors
+    ///
+    /// The sender refuses the samples.
     pub fn send_audio(&mut self, frame: &AudioFrame) -> Result<()> {
         if frame.samples.is_empty() {
             return Ok(());

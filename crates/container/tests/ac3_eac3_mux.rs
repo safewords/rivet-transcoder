@@ -2,7 +2,7 @@
 //! (Squad-26).
 //!
 //! Covers:
-//!   1. `with_audio` accepts AudioInfo with codec="ac3" / "eac3" and the
+//!   1. `with_audio` accepts `AudioInfo` with codec="ac3" / "eac3" and the
 //!      right shape.
 //!   2. `ac-3` + `dac3` boxes appear in the muxed MP4 in the right
 //!      nesting order, with no `mp4a` / `Opus` leakage.
@@ -101,11 +101,11 @@ fn synth_ac3_frame(
     let mut bw = BitWriter::new();
     bw.put(16, 0x0B77);
     bw.put(16, 0); // crc1
-    bw.put(2, fscod as u32);
-    bw.put(6, (bit_rate_code as u32) << 1); // frmsizecod (bit_rate_code << 1)
-    bw.put(5, bsid as u32);
-    bw.put(3, bsmod as u32);
-    bw.put(3, acmod as u32);
+    bw.put(2, u32::from(fscod));
+    bw.put(6, u32::from(bit_rate_code) << 1); // frmsizecod (bit_rate_code << 1)
+    bw.put(5, u32::from(bsid));
+    bw.put(3, u32::from(bsmod));
+    bw.put(3, u32::from(acmod));
     if (acmod & 0x01) != 0 && acmod != 0x01 {
         bw.put(2, 0);
     }
@@ -115,7 +115,7 @@ fn synth_ac3_frame(
     if acmod == 0x02 {
         bw.put(2, 0);
     }
-    bw.put(1, if lfeon { 1 } else { 0 });
+    bw.put(1, u32::from(lfeon));
     while bw.bytes.len() < 12 {
         bw.put(8, 0);
     }
@@ -149,7 +149,7 @@ fn sync_parser_recognises_canonical_5_1_ac3() {
             assert_eq!(ac3_sample_rate_hz(s.fscod), 48_000);
             assert_eq!(ac3_bit_rate_kbps(s.bit_rate_code), 384);
         }
-        _ => panic!("expected AC-3"),
+        SyncInfo::Eac3(_) => panic!("expected AC-3"),
     }
 }
 
@@ -254,7 +254,7 @@ fn eac3_with_audio_rejects_short_dec3() {
 
 // ---- Mux: sample-entry presence in finalised MP4 -----------------------
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
@@ -274,23 +274,23 @@ fn ac3_finalize_writes_ac_3_sample_entry_and_dac3() {
     }
     let bytes = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&bytes, b"ac-3").is_some(),
+        find_fourcc(&bytes, *b"ac-3").is_some(),
         "output must contain 'ac-3' sample entry"
     );
     assert!(
-        find_fourcc(&bytes, b"dac3").is_some(),
+        find_fourcc(&bytes, *b"dac3").is_some(),
         "output must contain 'dac3' config box"
     );
     assert!(
-        find_fourcc(&bytes, b"mp4a").is_none(),
+        find_fourcc(&bytes, *b"mp4a").is_none(),
         "output must NOT contain mp4a"
     );
     assert!(
-        find_fourcc(&bytes, b"Opus").is_none(),
+        find_fourcc(&bytes, *b"Opus").is_none(),
         "output must NOT contain Opus"
     );
     assert!(
-        find_fourcc(&bytes, b"esds").is_none(),
+        find_fourcc(&bytes, *b"esds").is_none(),
         "output must NOT contain esds"
     );
 }
@@ -312,23 +312,23 @@ fn eac3_finalize_writes_ec_3_sample_entry_and_dec3() {
     }
     let bytes = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&bytes, b"ec-3").is_some(),
+        find_fourcc(&bytes, *b"ec-3").is_some(),
         "output must contain 'ec-3' sample entry"
     );
     assert!(
-        find_fourcc(&bytes, b"dec3").is_some(),
+        find_fourcc(&bytes, *b"dec3").is_some(),
         "output must contain 'dec3' config box"
     );
     assert!(
-        find_fourcc(&bytes, b"mp4a").is_none(),
+        find_fourcc(&bytes, *b"mp4a").is_none(),
         "output must NOT contain mp4a"
     );
     assert!(
-        find_fourcc(&bytes, b"Opus").is_none(),
+        find_fourcc(&bytes, *b"Opus").is_none(),
         "output must NOT contain Opus"
     );
     assert!(
-        find_fourcc(&bytes, b"dac3").is_none(),
+        find_fourcc(&bytes, *b"dac3").is_none(),
         "E-AC-3 stsd MUST NOT contain dac3"
     );
 }
@@ -377,9 +377,9 @@ fn ac3_mux_demux_roundtrip_preserves_samples() {
 // ---- Hex-dump regression: dac3 + dec3 bodies for canned 5.1 inputs -----
 
 /// dac3 body for canonical 5.1 48 kHz 384 kbps AC-3 (bsid=8, acmod=7,
-/// lfeon=1, bit_rate_code=14, fscod=0). MSB-first packed bits:
+/// lfeon=1, `bit_rate_code=14`, fscod=0). MSB-first packed bits:
 ///   fscod=00 | bsid=01000 | bsmod=000 | acmod=111 | lfeon=1 |
-///   bit_rate_code=01110 | reserved=00000
+///   `bit_rate_code=01110` | reserved=00000
 /// Concatenated: 00 01000 000 111 1 01110 00000
 /// Regrouped into 8-bit chunks (MSB-first):
 ///   0001 0000  0011 1101  1100 0000
@@ -398,16 +398,15 @@ fn dac3_canonical_5_1_384k_hex_dump() {
     assert_eq!(
         body,
         [0x10, 0x3D, 0xC0],
-        "dac3 body (3 bytes) must hex-match {:02X?}",
-        body
+        "dac3 body (3 bytes) must hex-match {body:02X?}"
     );
 }
 
 /// dec3 body for canonical 5.1 48 kHz 384 kbps E-AC-3 (single
-/// independent substream, num_ind_sub=1 / wire encoding 0, num_dep_sub=0).
+/// independent substream, `num_ind_sub=1` / wire encoding 0, `num_dep_sub=0`).
 ///
 /// Wire layout (40 bits total = 5 bytes), MSB-first within each byte:
-///   data_rate=384 (kbps)   (13 bits) → 0_0001_1000_0000   (bit pos 0..13)
+///   `data_rate=384` (kbps)   (13 bits) → `0_0001_1000_0000`   (bit pos 0..13)
 ///   num_ind_sub-1=0        ( 3 bits) → 000                (pos 13..16)
 ///   per-independent-substream:
 ///     fscod=00             ( 2 bits)                       (pos 16..18)
@@ -418,15 +417,15 @@ fn dac3_canonical_5_1_384k_hex_dump() {
 ///     acmod=111 (=7)       ( 3 bits)                       (pos 28..31)
 ///     lfeon=1              ( 1 bit )                       (pos 31..32)
 ///     reserved=000         ( 3 bits)                       (pos 32..35)
-///     num_dep_sub=0000     ( 4 bits)                       (pos 35..39)
+///     `num_dep_sub=0000`     ( 4 bits)                       (pos 35..39)
 ///     (bit 39 → final reserved 0 bit, dropped — pad up to byte boundary)
 ///
 /// Regrouped into 8-bit chunks (MSB-first within each byte):
-///   pos  0.. 8: 0_0001_100 → 0000_1100 = 0x0C
-///   pos  8..16: 0_000_0000 → 0000_0000 = 0x00
-///   pos 16..24: 00_10000_0 → 0010_0000 = 0x20
-///   pos 24..32: 0_000_111_1 → 0000_1111 = 0x0F
-///   pos 32..40: 000_0000_0 → 0000_0000 = 0x00
+///   pos  0.. 8: `0_0001_100` → `0000_1100` = 0x0C
+///   pos  8..16: `0_000_0000` → `0000_0000` = 0x00
+///   pos 16..24: `00_10000_0` → `0010_0000` = 0x20
+///   pos 24..32: `0_000_111_1` → `0000_1111` = 0x0F
+///   pos 32..40: `000_0000_0` → `0000_0000` = 0x00
 ///
 /// → full body: 0C 00 20 0F 00
 #[test]
@@ -448,8 +447,7 @@ fn dec3_canonical_5_1_384k_hex_dump() {
     assert_eq!(
         body,
         [0x0C, 0x00, 0x20, 0x0F, 0x00],
-        "dec3 body (5 bytes) must hex-match {:02X?}",
-        body
+        "dec3 body (5 bytes) must hex-match {body:02X?}"
     );
 }
 

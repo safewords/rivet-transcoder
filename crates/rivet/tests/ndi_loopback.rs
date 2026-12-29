@@ -8,7 +8,7 @@
 //! - Out: a file is played out to `ndi://NAME` by the live path, and a
 //!   receiver on this machine counts what arrives.
 //!
-//! Needs the NDI runtime (https://ndi.video/tools/). Without one each test
+//! Needs the NDI runtime (<https://ndi.video/tools/>). Without one each test
 //! prints SKIP and passes; `RIVET_REQUIRE_NDI=1` makes a missing runtime a
 //! failure, for a runner that has one.
 #![cfg(feature = "ndi")]
@@ -162,7 +162,7 @@ fn a_file_played_out_to_ndi_arrives_whole() {
             rivet::container::mux::Av1Mp4Muxer::new_with_codec(64, 48, 25.0, VideoCodec::Vp9)
                 .unwrap();
         let push = |p: EncodedPacket, mux: &mut rivet::container::mux::Av1Mp4Muxer| {
-            mux.add_packet(p).unwrap()
+            mux.add_packet(p).unwrap();
         };
         for i in 0..25u64 {
             let mut data = vec![(16 + i * 8) as u8; 64 * 48];

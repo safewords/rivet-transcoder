@@ -18,7 +18,7 @@ fn surround_pcm(channels: u8, frames: usize) -> AudioFrame {
         .flat_map(|i| {
             (0..channels).map(move |c| {
                 // A per-channel tone so the encoder isn't fed digital silence.
-                let phase = (i as f32) * 0.05 * (c as f32 + 1.0);
+                let phase = (i as f32) * 0.05 * (f32::from(c) + 1.0);
                 phase.sin() * 0.25
             })
         })

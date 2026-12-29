@@ -16,6 +16,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the MPEG-2 tier serves (MPEG-1 video included).
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,
@@ -32,12 +33,21 @@ pub struct Mpeg2Decoder {
 }
 
 impl Mpeg2Decoder {
+    /// A decoder that has the machine to itself.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than MPEG-1 and MPEG-2.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once: a `1/share` part of the
     /// machine's threads ([`sw_decode_threads`](super::sw_decode_threads)).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than MPEG-1 and MPEG-2.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -78,8 +88,7 @@ impl Mpeg2Decoder {
             let format = match frame.chroma {
                 mpeg2::ChromaFormat::Yuv420 => PixelFormat::Yuv420p,
                 mpeg2::ChromaFormat::Yuv422 => PixelFormat::Yuv422p,
-                #[allow(unreachable_patterns)]
-                other => bail!(
+                other @ mpeg2::ChromaFormat::Yuv444 => bail!(
                     "MPEG-2 decoded a {other:?} picture, which has no pixel format in the pipeline"
                 ),
             };
@@ -141,7 +150,7 @@ mod tests {
             color_space: ColorSpace::Bt601,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

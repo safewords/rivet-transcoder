@@ -23,7 +23,7 @@ const PALETTE: [[u8; 3]; 8] = [
 pub fn boxes(frame: &VideoFrame, detections: &[Detection], path: &Path) -> Result<()> {
     let (w, h) = (frame.width, frame.height);
     let mut rgb = rivet::hooks::frame::rgb8(frame)?;
-    let thickness = (w.max(h) / 400).max(2) as i64;
+    let thickness = i64::from((w.max(h) / 400).max(2));
     for d in detections {
         let colour = PALETTE[d.class % PALETTE.len()];
         let (x0, y0) = (d.x.round() as i64, d.y.round() as i64);

@@ -65,7 +65,7 @@ fn row_span(
     range: std::ops::Range<usize>,
 ) {
     for x in range {
-        let centre = src[y * w + x] as i32;
+        let centre = i32::from(src[y * w + x]);
         let mut sum = 0f32;
         let mut wsum = 0f32;
         for dy in -R..=R {
@@ -78,7 +78,7 @@ fn row_span(
                 if xx < 0 || xx >= w as isize {
                     continue;
                 }
-                let s = src[yy as usize * w + xx as usize] as i32;
+                let s = i32::from(src[yy as usize * w + xx as usize]);
                 let wt = t.spatial[(dy + R) as usize][(dx + R) as usize]
                     * t.range[(s - centre).unsigned_abs() as usize];
                 sum += wt * s as f32;

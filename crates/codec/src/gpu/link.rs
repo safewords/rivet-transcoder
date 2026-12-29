@@ -3,7 +3,7 @@
 //!
 //! Two cards of one family can differ by several times in what they get done
 //! for a transcode, and the slot is often why: devbox's Arc A380 sits on a
-//! chipset slot that trains at PCIe 3.0 x2 (about 2 GB/s), its A750 on the
+//! chipset slot that trains at `PCIe` 3.0 x2 (about 2 GB/s), its A750 on the
 //! CPU's 4.0 x16. Every decoded frame comes back over that link and every frame
 //! to encode goes out over it, so the narrow one is the slow one. The
 //! multi-GPU scheduler uses this as a *prior* — what to expect of a card
@@ -13,12 +13,12 @@
 //! the narrowest one on the path from the root port down to the GPU function:
 //! a card behind a chipset is limited by the chipset's own uplink too. The
 //! links *inside* a card are left out where they can be told apart: Arc cards
-//! (and some AMD ones) carry a PCIe switch on the board, and the GPU function
+//! (and some AMD ones) carry a `PCIe` switch on the board, and the GPU function
 //! behind it reports a nominal 2.5 GT/s x1 that says nothing about the slot.
 
 use super::types::GpuDevice;
 
-/// One trained PCIe link.
+/// One trained `PCIe` link.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PcieLink {
     /// Transfer rate per lane, in GT/s (2.5, 5, 8, 16, 32, 64).
@@ -30,6 +30,7 @@ pub struct PcieLink {
 impl PcieLink {
     /// Usable bandwidth in one direction, GB/s: the per-lane rate after line
     /// coding (8b/10b to 5 GT/s, 128b/130b from 8 GT/s) times the lanes.
+    #[must_use]
     pub fn gbytes_per_s(&self) -> f64 {
         let gts = f64::from(self.gts);
         let per_lane = if gts <= 5.0 {
@@ -42,11 +43,12 @@ impl PcieLink {
 
     /// The nominal link a function behind an on-card switch reports.
     #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
-    fn is_nominal(&self) -> bool {
+    fn is_nominal(self) -> bool {
         self.gts <= 2.5 && self.width <= 1
     }
 
     /// `PCIe 4.0 x16 (31.5 GB/s)`.
+    #[must_use]
     pub fn describe(&self) -> String {
         let generation = match self.gts {
             g if g <= 2.5 => "1.0",
@@ -112,9 +114,10 @@ pub fn pci_path_components(path: &str) -> Vec<String> {
         .collect()
 }
 
-/// The PCIe path of `device` to the CPU, Linux only. `None` where sysfs is
+/// The `PCIe` path of `device` to the CPU, Linux only. `None` where sysfs is
 /// not there or says nothing (an integrated GPU has no link; a VM's virtual
 /// bridges may report none).
+#[must_use]
 pub fn pcie_report(device: &GpuDevice) -> Option<PcieReport> {
     #[cfg(target_os = "linux")]
     {
@@ -131,7 +134,7 @@ pub fn pcie_report(device: &GpuDevice) -> Option<PcieReport> {
 mod linux {
     use std::path::Path;
 
-    use super::*;
+    use super::{GpuDevice, PcieLink, PcieReport, bottleneck, parse_link, pci_path_components};
 
     pub(super) fn pcie_report(device: &GpuDevice) -> Option<PcieReport> {
         if device.host_pci_address.is_empty() {
@@ -220,7 +223,7 @@ mod tests {
                 "0000:03:00.0"
             ]
         );
-        assert!(pci_path_components("/sys/devices/platform/foo").is_empty());
+        assert_eq!(pci_path_components("/sys/devices/platform/foo").len(), 0);
     }
 
     /// An Arc card on a chipset slot: the root port's link to the chipset

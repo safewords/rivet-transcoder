@@ -1,6 +1,6 @@
-//! Matroska / WebM: `Info` (title, date, muxing and writing application) and
+//! Matroska / `WebM`: `Info` (title, date, muxing and writing application) and
 //! `Tags` (`SimpleTag` name / value pairs, whose names follow the Matroska
-//! tag list, or QuickTime's keys when a remux carried them over).
+//! tag list, or `QuickTime`'s keys when a remux carried them over).
 
 use super::{Category, Metadata};
 
@@ -8,7 +8,6 @@ const SEGMENT: u32 = 0x1853_8067;
 const INFO: u32 = 0x1549_A966;
 const TAGS: u32 = 0x1254_C367;
 const ATTACHMENTS: u32 = 0x1941_A469;
-const CLUSTER: u32 = 0x1F43_B675;
 const TITLE: u32 = 0x7BA9;
 const MUXING_APP: u32 = 0x4D80;
 const WRITING_APP: u32 = 0x5741;
@@ -18,6 +17,11 @@ const SIMPLE_TAG: u32 = 0x67C8;
 const TAG_NAME: u32 = 0x45A3;
 const TAG_STRING: u32 = 0x4487;
 const TAG_BINARY: u32 = 0x4485;
+
+/// How deep a `SimpleTag` inside a `SimpleTag` is read. Tags nest a level or
+/// two; a file that nests them by the thousand would run the reader out of
+/// stack.
+const MAX_TAG_DEPTH: usize = 32;
 
 /// Seconds from 1970-01-01 to 2001-01-01, Matroska's `DateUTC` epoch.
 const MKV_EPOCH: i64 = 978_307_200;
@@ -100,12 +104,12 @@ fn read_segment(segment: &[u8], m: &mut Metadata) {
                 for tag in elements(body).filter(|t| t.id == TAG) {
                     for st in elements(tag.body.unwrap_or_default()).filter(|s| s.id == SIMPLE_TAG)
                     {
-                        read_simple_tag(st.body.unwrap_or_default(), m);
+                        read_simple_tag(st.body.unwrap_or_default(), MAX_TAG_DEPTH, m);
                     }
                 }
             }
             ATTACHMENTS => m.set_descriptive("attachments", "present"),
-            CLUSTER => {}
+            // The Clusters and the rest carry none.
             _ => {}
         }
     }
@@ -117,7 +121,7 @@ fn read_info(info: &[u8], m: &mut Metadata) {
         match e.id {
             TITLE => m.set_descriptive("title", &super::text(body)),
             MUXING_APP | WRITING_APP => {
-                m.set_device(super::DeviceField::Software, &super::text(body))
+                m.set_device(super::DeviceField::Software, &super::text(body));
             }
             DATE_UTC if body.len() == 8 => {
                 let ns = i64::from_be_bytes(body.try_into().unwrap_or_default());
@@ -128,7 +132,8 @@ fn read_info(info: &[u8], m: &mut Metadata) {
     }
 }
 
-fn read_simple_tag(st: &[u8], m: &mut Metadata) {
+/// A `SimpleTag`, and those inside it down to `depth` levels in all.
+fn read_simple_tag(st: &[u8], depth: usize, m: &mut Metadata) {
     let mut name = String::new();
     let mut value = String::new();
     let mut binary = false;
@@ -138,15 +143,14 @@ fn read_simple_tag(st: &[u8], m: &mut Metadata) {
             TAG_NAME => name = super::text(body),
             TAG_STRING => value = super::text(body),
             TAG_BINARY => binary = !body.is_empty(),
-            SIMPLE_TAG => read_simple_tag(body, m),
+            SIMPLE_TAG if depth > 1 => read_simple_tag(body, depth - 1, m),
             _ => {}
         }
     }
     let upper = name.to_ascii_uppercase();
     match upper.as_str() {
-        "" => {}
-        // How the streams are coded and muxed, not who made them.
-        "DURATION" | "BPS" | "NUMBER_OF_FRAMES" | "NUMBER_OF_BYTES" | "LANGUAGE"
+        // No name; or how the streams are coded and muxed, not who made them.
+        "" | "DURATION" | "BPS" | "NUMBER_OF_FRAMES" | "NUMBER_OF_BYTES" | "LANGUAGE"
         | "MAJOR_BRAND" | "MINOR_VERSION" | "COMPATIBLE_BRANDS" | "HANDLER_NAME" | "VENDOR_ID"
         | "ENCODER_OPTIONS" => {}
         s if s.starts_with("_STATISTICS") => {}

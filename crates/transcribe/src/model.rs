@@ -40,6 +40,10 @@ impl SpeechModel {
     }
 
     /// The files it needs, or which are missing.
+    ///
+    /// # Errors
+    ///
+    /// The directory does not exist, or lacks one of [`REQUIRED_FILES`].
     pub fn check(&self) -> Result<()> {
         if !self.dir.is_dir() {
             bail!(
@@ -133,7 +137,9 @@ impl Engine {
             _ => GenerationConfig::default(),
         };
         if config.suppress_tokens.is_empty() {
-            config.suppress_tokens = generation.suppress_tokens.clone();
+            config
+                .suppress_tokens
+                .clone_from(&generation.suppress_tokens);
         }
         let weights = model.dir.join("model.safetensors");
         // SAFETY: the file is mapped read-only and not modified while the
@@ -151,7 +157,8 @@ impl Engine {
         // (decoder.rs). candle loads only a whole Whisper; its decoder is
         // dropped here.
         let Whisper { encoder, .. } = Whisper::load(&vb, config.clone()).with_context(loading)?;
-        let decoder = CachedDecoder::load(vb.pp("model.decoder"), &config).with_context(loading)?;
+        let decoder =
+            CachedDecoder::load(&vb.pp("model.decoder"), &config).with_context(loading)?;
         Ok(Self {
             encoder,
             decoder,

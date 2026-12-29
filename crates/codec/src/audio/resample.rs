@@ -84,7 +84,7 @@ impl Kernel {
         // Frequencies in cycles per input sample.
         let nyquist = 0.5 * (f64::from(out_rate) / f64::from(in_rate)).min(1.0);
         let (pass, stop) = (PASS_EDGE * nyquist, STOP_EDGE * nyquist);
-        let fc = 0.5 * (pass + stop);
+        let fc = f64::midpoint(pass, stop);
         let taps = ((ATTENUATION_DB - 7.95) / (14.36 * (stop - pass))).ceil() as usize;
         let half = taps.div_ceil(2).max(2);
         let beta = 0.1102 * (ATTENUATION_DB - 8.7);
@@ -171,7 +171,7 @@ fn sinc(x: f64) -> f64 {
 fn bessel_i0(x: f64) -> f64 {
     let (mut sum, mut term, q) = (1.0, 1.0, x * x / 4.0);
     for k in 1..200 {
-        term *= q / (k as f64 * k as f64);
+        term *= q / (f64::from(k) * f64::from(k));
         sum += term;
         if term < sum * 1e-17 {
             break;
@@ -262,7 +262,11 @@ fn dot_scalar(x: &[f32], t: &[f32]) -> f32 {
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 unsafe fn dot_avx2(x: &[f32], t: &[f32]) -> f32 {
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        _mm_add_ps, _mm_add_ss, _mm_cvtss_f32, _mm_movehl_ps, _mm_shuffle_ps, _mm256_add_ps,
+        _mm256_castps256_ps128, _mm256_extractf128_ps, _mm256_loadu_ps, _mm256_mul_ps,
+        _mm256_setzero_ps,
+    };
     unsafe {
         let n = x.len().min(t.len());
         let wide = n - n % 16;
@@ -297,10 +301,10 @@ unsafe fn dot_avx2(x: &[f32], t: &[f32]) -> f32 {
 }
 
 /// # Safety
-/// `x` and `t` have equal lengths (NEON is baseline on AArch64).
+/// `x` and `t` have equal lengths (NEON is baseline on `AArch64`).
 #[cfg(target_arch = "aarch64")]
 unsafe fn dot_neon(x: &[f32], t: &[f32]) -> f32 {
-    use std::arch::aarch64::*;
+    use std::arch::aarch64::{vaddq_f32, vdupq_n_f32, vgetq_lane_f32, vld1q_f32, vmulq_f32};
     unsafe {
         let n = x.len().min(t.len());
         let wide = n - n % 16;
@@ -337,6 +341,10 @@ unsafe fn dot_neon(x: &[f32], t: &[f32]) -> f32 {
 
 impl AlignedResampler {
     /// From `in_rate` to `out_rate`, `channels` interleaved (1 to 8).
+    ///
+    /// # Errors
+    ///
+    /// When a rate is 0, or `channels` is not 1 to 8.
     pub fn new(in_rate: u32, out_rate: u32, channels: u8) -> Result<Self, AudioError> {
         if in_rate == 0 || out_rate == 0 {
             return Err(AudioError::Resample(format!(
@@ -366,26 +374,35 @@ impl AlignedResampler {
     }
 
     /// Whether the rates differ (anything is resampled at all).
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.kernel.is_some()
     }
 
+    #[must_use]
     pub fn in_rate(&self) -> u32 {
         self.in_rate
     }
 
+    #[must_use]
     pub fn out_rate(&self) -> u32 {
         self.out_rate
     }
 
     /// The input's samples per channel so far, at the output rate, rounded up:
     /// what the output holds once [`Self::flush`] has run.
+    #[must_use]
     pub fn target_len(&self) -> u64 {
         (u128::from(self.samples_in) * u128::from(self.out_rate)).div_ceil(u128::from(self.in_rate))
             as u64
     }
 
     /// Resample `frame` (interleaved, at the input rate), appending to `out`.
+    ///
+    /// # Errors
+    ///
+    /// When the frame's rate or channel count is not the one given to
+    /// [`Self::new`].
     pub fn process(&mut self, frame: &AudioFrame, out: &mut Vec<f32>) -> Result<(), AudioError> {
         if frame.channels != self.channels {
             return Err(AudioError::Resample(format!(
@@ -415,6 +432,10 @@ impl AlignedResampler {
 
     /// The end of the input: the outputs whose taps read past it (as
     /// silence), up to [`Self::target_len`].
+    ///
+    /// # Errors
+    ///
+    /// Never: a `Result` as [`Self::process`] has.
     pub fn flush(&mut self, out: &mut Vec<f32>) -> Result<(), AudioError> {
         let Some(k) = self.kernel.as_ref() else {
             return Ok(());

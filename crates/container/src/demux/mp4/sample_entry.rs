@@ -103,11 +103,11 @@ pub(super) fn has_avc_sample_entry(data: &[u8]) -> bool {
     false
 }
 
-/// Look for an Apple ProRes sample entry in the video track's stsd box.
+/// Look for an Apple `ProRes` sample entry in the video track's stsd box.
 /// Six fourccs cover the product family:
-///   apcn = ProRes 422 Standard    apch = ProRes 422 HQ
-///   apcs = ProRes 422 LT          apco = ProRes 422 Proxy
-///   ap4h = ProRes 4444            ap4x = ProRes 4444 XQ
+///   apcn = `ProRes` 422 Standard    apch = `ProRes` 422 HQ
+///   apcs = `ProRes` 422 LT          apco = `ProRes` 422 Proxy
+///   ap4h = `ProRes` 4444            ap4x = `ProRes` 4444 XQ
 /// All share the same container layout (self-contained frame samples, no
 /// length-prefix wrapping), so from demux's perspective they are
 /// interchangeable — we return the first one we see so callers can log
@@ -158,7 +158,7 @@ pub(crate) fn has_vp08_sample_entry(data: &[u8]) -> bool {
 }
 
 /// Whether the video track is H.263 (3GPP TS 26.244's `s263` sample entry,
-/// with its `d263` box; `h263` as some QuickTime writers name it). The
+/// with its `d263` box; `h263` as some `QuickTime` writers name it). The
 /// samples are H.263 pictures, which the MPEG-4 Part 2 decoder reads as
 /// short-header VOPs (ISO/IEC 14496-2 §6.2.5.2).
 pub(crate) fn has_h263_sample_entry(data: &[u8]) -> bool {
@@ -168,7 +168,7 @@ pub(crate) fn has_h263_sample_entry(data: &[u8]) -> bool {
 /// What an `mp4v` sample entry carries (ISO/IEC 14496-14 §5.6): the codec its
 /// `esds` object type names — `mpeg4` (0x20, MPEG-4 Part 2 Visual), `mpeg2`
 /// (0x60..=0x65, the MPEG-2 Video profiles), `mpeg1` (0x6A) — and its
-/// DecoderSpecificInfo, the configuration headers (MPEG-4's VOS / VO / VOL,
+/// `DecoderSpecificInfo`, the configuration headers (MPEG-4's VOS / VO / VOL,
 /// MPEG-2's sequence header and extension; often empty for MPEG-2, which
 /// carries them in band). `None` for any other entry or object type.
 pub(crate) fn mp4v_config(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
@@ -206,7 +206,7 @@ pub(crate) fn mp4v_config(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
 // ---------------------------------------------------------------------------
 
 /// Find the AVC sample entry in MP4 and return its parsed avcC config
-/// (length_size + SPS/PPS NAL units). Returns None when no `avc1`/`avc3`
+/// (`length_size` + SPS/PPS NAL units). Returns None when no `avc1`/`avc3`
 /// sample entry is present or the avcC box is malformed.
 pub(super) fn extract_avc_config(data: &[u8]) -> Option<AvcConfig> {
     let stsd_body = super::super::find_video_stsd(data)?;
@@ -239,7 +239,7 @@ pub(super) fn extract_avc_config(data: &[u8]) -> Option<AvcConfig> {
         if child_start >= end {
             return None;
         }
-        let avcc = super::super::find_direct_child(&stsd_body[child_start..end], b"avcC")?;
+        let avcc = super::super::find_direct_child(&stsd_body[child_start..end], *b"avcC")?;
         return parse_avcc(avcc);
     }
     None
@@ -278,7 +278,7 @@ pub(super) fn extract_hevc_config(data: &[u8]) -> Option<HevcConfig> {
         if child_start >= end {
             return None;
         }
-        let hvcc = super::super::find_direct_child(&stsd_body[child_start..end], b"hvcC")?;
+        let hvcc = super::super::find_direct_child(&stsd_body[child_start..end], *b"hvcC")?;
         return parse_hvcc(hvcc);
     }
     None
@@ -286,9 +286,7 @@ pub(super) fn extract_hevc_config(data: &[u8]) -> Option<HevcConfig> {
 
 #[allow(dead_code)]
 pub(super) fn extract_hevc_parameter_sets(data: &[u8]) -> Vec<Vec<u8>> {
-    extract_hevc_config(data)
-        .map(|cfg| cfg.parameter_sets)
-        .unwrap_or_default()
+    extract_hevc_config(data).map_or_default(|cfg| cfg.parameter_sets)
 }
 
 /// Parse the SPS/PPS parameter sets out of an avcC box (as a `Vec<Vec<u8>>`
@@ -297,14 +295,10 @@ pub(super) fn extract_hevc_parameter_sets(data: &[u8]) -> Vec<Vec<u8>> {
 /// parse failure — callers must tolerate that.
 #[allow(dead_code)]
 pub(crate) fn parse_avcc_param_sets(avcc: &[u8]) -> Vec<Vec<u8>> {
-    parse_avcc(avcc)
-        .map(|cfg| cfg.parameter_sets)
-        .unwrap_or_default()
+    parse_avcc(avcc).map_or_default(|cfg| cfg.parameter_sets)
 }
 
 #[allow(dead_code)]
 pub(super) fn parse_hvcc_param_sets(hvcc: &[u8]) -> Vec<Vec<u8>> {
-    parse_hvcc(hvcc)
-        .map(|cfg| cfg.parameter_sets)
-        .unwrap_or_default()
+    parse_hvcc(hvcc).map_or_default(|cfg| cfg.parameter_sets)
 }

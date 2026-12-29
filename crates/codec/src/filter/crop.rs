@@ -16,15 +16,14 @@ pub(super) fn apply(
     x: Option<u32>,
     y: Option<u32>,
 ) -> Result<VideoFrame> {
-    match (x, y) {
-        (Some(x), Some(y)) => crop(frame, x, y, cw, ch),
-        _ => {
-            let cw = even(cw.min(frame.width));
-            let ch = even(ch.min(frame.height));
-            let cx = even(frame.width.saturating_sub(cw) / 2);
-            let cy = even(frame.height.saturating_sub(ch) / 2);
-            crop(frame, cx, cy, cw, ch)
-        }
+    if let (Some(x), Some(y)) = (x, y) {
+        crop(frame, x, y, cw, ch)
+    } else {
+        let cw = even(cw.min(frame.width));
+        let ch = even(ch.min(frame.height));
+        let cx = even(frame.width.saturating_sub(cw) / 2);
+        let cy = even(frame.height.saturating_sub(ch) / 2);
+        crop(frame, cx, cy, cw, ch)
     }
 }
 
@@ -49,7 +48,7 @@ fn crop(frame: &VideoFrame, x: u32, y: u32, w: u32, h: u32) -> Result<VideoFrame
     );
     let u_new = crop_plane(up, fw / 2, cargs.0, cargs.1, cargs.2, cargs.3, bps);
     let v_new = crop_plane(vp, fw / 2, cargs.0, cargs.1, cargs.2, cargs.3, bps);
-    Ok(assemble(frame, w, h, y_new, u_new, v_new))
+    Ok(assemble(frame, w, h, &y_new, &u_new, &v_new))
 }
 
 /// Copy a `cw×ch` window at `(x, y)` out of a `pw`-wide plane (`bps`-byte samples).

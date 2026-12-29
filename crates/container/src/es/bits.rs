@@ -60,7 +60,7 @@ pub(super) fn leb128(data: &[u8]) -> Option<(u64, usize)> {
         let b = *data.get(i)?;
         value |= u64::from(b & 0x7f) << (7 * i);
         if b & 0x80 == 0 {
-            return (value <= u64::from(u32::MAX)).then_some((value, i + 1));
+            return u32::try_from(value).is_ok().then_some((value, i + 1));
         }
     }
     None

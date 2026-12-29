@@ -23,6 +23,11 @@ pub struct FlacAudioEncoder {
 }
 
 impl FlacAudioEncoder {
+    /// A FLAC encoder at the config's rate and channel count.
+    ///
+    /// # Errors
+    ///
+    /// When the FLAC encoder refuses the rate, channel count or bit depth.
     pub fn new(
         config: &AudioEncoderConfig,
         bits_per_sample: u8,
@@ -43,6 +48,7 @@ impl FlacAudioEncoder {
     }
 
     /// The thread count handed to the encoder (`config.threads`).
+    #[must_use]
     pub fn threads(&self) -> usize {
         self.threads
     }

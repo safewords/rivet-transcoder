@@ -22,14 +22,14 @@ fn median(v: &mut [f64]) -> f64 {
     if n % 2 == 1 {
         v[n / 2]
     } else {
-        0.5 * (v[n / 2 - 1] + v[n / 2])
+        f64::midpoint(v[n / 2 - 1], v[n / 2])
     }
 }
 
 fn spread(v: &[f64]) -> (f64, f64) {
     (
-        v.iter().cloned().fold(f64::INFINITY, f64::min),
-        v.iter().cloned().fold(0.0, f64::max),
+        v.iter().copied().fold(f64::INFINITY, f64::min),
+        v.iter().copied().fold(0.0, f64::max),
     )
 }
 
@@ -49,14 +49,14 @@ fn main() {
     let bytes = std::fs::read(&args[1]).expect("read raw");
     let plane = w * h;
     let frames: Vec<&[u8]> = bytes.chunks_exact(3 * plane).take(max_frames).collect();
-    assert!(!frames.is_empty());
+    assert_ne!(frames.len(), 0);
     println!(
         "{} frames of {w}x{h} yuv444p; avx2: {}",
         frames.len(),
         std::is_x86_feature_detected!("avx2")
     );
 
-    let wide = |p: &[u8]| -> Vec<u16> { p.iter().map(|&v| v as u16).collect() };
+    let wide = |p: &[u8]| -> Vec<u16> { p.iter().map(|&v| u16::from(v)).collect() };
     let mut out_box = Vec::new();
     let mut out_lz = Vec::new();
     for f in &frames {

@@ -18,6 +18,7 @@ pub struct SourceDigest {
 }
 
 impl SourceDigest {
+    #[must_use]
     pub fn new(algorithms: &[DigestAlgorithm]) -> Self {
         Self {
             algorithms: algorithms.to_vec(),
@@ -49,6 +50,7 @@ pub struct ArtifactDigest {
 
 impl ArtifactDigest {
     /// Every kind of output.
+    #[must_use]
     pub fn new(algorithms: &[DigestAlgorithm]) -> Self {
         Self {
             algorithms: algorithms.to_vec(),
@@ -57,6 +59,7 @@ impl ArtifactDigest {
     }
 
     /// Only outputs of `kinds`.
+    #[must_use]
     pub fn kinds(mut self, kinds: &[ArtifactKind]) -> Self {
         self.kinds = kinds.to_vec();
         self
@@ -128,6 +131,7 @@ pub struct PerceptualFingerprint {
 
 impl PerceptualFingerprint {
     /// One frame a second.
+    #[must_use]
     pub fn new(algorithms: &[PerceptualAlgorithm]) -> Self {
         Self {
             algorithms: algorithms.to_vec(),
@@ -135,6 +139,7 @@ impl PerceptualFingerprint {
         }
     }
 
+    #[must_use]
     pub fn sampling(mut self, sampling: FrameSampling) -> Self {
         self.sampling = sampling;
         self

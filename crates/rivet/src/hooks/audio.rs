@@ -17,6 +17,7 @@ use super::{AudioDelivery, AudioEvent, Hooks};
 
 /// `samples` (`channels` interleaved) mixed down to one channel: the
 /// equal-weight average of each frame.
+#[must_use]
 pub fn mono(samples: &[f32], channels: u8) -> Vec<f32> {
     let ch = usize::from(channels.max(1));
     if ch == 1 {
@@ -30,6 +31,7 @@ pub fn mono(samples: &[f32], channels: u8) -> Vec<f32> {
 }
 
 /// The root-mean-square level of `samples`, `0.0` for none.
+#[must_use]
 pub fn rms(samples: &[f32]) -> f32 {
     if samples.is_empty() {
         return 0.0;
@@ -39,6 +41,7 @@ pub fn rms(samples: &[f32]) -> f32 {
 }
 
 /// A level (`rms`, a peak) in dB relative to full scale; `-inf` for silence.
+#[must_use]
 pub fn dbfs(level: f32) -> f32 {
     20.0 * level.log10()
 }

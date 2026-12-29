@@ -74,6 +74,7 @@ fn coverage_error(label: &str, expected: usize, indices: &[usize]) -> Option<Str
 const GOPS_PER_CHUNK: u32 = 10;
 
 /// Frames per single-file chunk at this GOP: [`GOPS_PER_CHUNK`] GOPs.
+#[must_use]
 pub fn single_file_chunk_frames(keyframe_interval: u32) -> u32 {
     keyframe_interval.saturating_mul(GOPS_PER_CHUNK).max(1)
 }
@@ -125,6 +126,13 @@ pub struct RungPackets {
 /// an IDR); the finalizer concatenates them in chunk order into one ordered
 /// packet stream per rung.
 // `idx` names the rung to the ladder as well as indexing `rungs`.
+/// Encode the ladder in chunks on every card of the pool: the packets of each
+/// rung in order, `None` for a rung that made nothing.
+///
+/// # Errors
+///
+/// There is not one chunk to make, no encoder can be built, decoding or
+/// encoding fails, or a rung's chunks are incomplete.
 #[allow(clippy::needless_range_loop)]
 pub async fn run_multigpu_single_file(
     params: MultiGpuParams<'_>,

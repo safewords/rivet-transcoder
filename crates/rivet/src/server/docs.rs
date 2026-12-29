@@ -1,4 +1,4 @@
-//! OpenAPI 3.0 specification document, HTML landing page, and documentation UI
+//! `OpenAPI` 3.0 specification document, HTML landing page, and documentation UI
 //! constants served by the rivet HTTP API.
 
 use serde_json::{Value, json};
@@ -57,8 +57,9 @@ fn health_by_codec_schema() -> Value {
     } } })
 }
 
-/// The hand-authored OpenAPI 3.0 document describing the API. Hand-authored
+/// The hand-authored `OpenAPI` 3.0 document describing the API. Hand-authored
 /// (rather than derived) because the JSON responses are dynamic.
+#[must_use]
 pub fn openapi_spec() -> Value {
     json!({
             "openapi": "3.0.3",

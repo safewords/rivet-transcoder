@@ -91,9 +91,9 @@ pub(super) struct TranscodeParams {
     /// codec), `mp3`, `flac`, `mp4` or `ogg`.
     pub(super) audio_container: Option<String>,
     /// The file of a single-file output: `mp4`, `mov` or `webm` (default:
-    /// the codec's own — `mov` for ProRes, `webm` for VP8 / VP9).
+    /// the codec's own — `mov` for `ProRes`, `webm` for VP8 / VP9).
     pub(super) container: Option<String>,
-    /// The ProRes profile with `codec=prores`: `proxy`, `lt`, `422`, `hq`,
+    /// The `ProRes` profile with `codec=prores`: `proxy`, `lt`, `422`, `hq`,
     /// `4444`, `4444xq`.
     pub(super) prores_profile: Option<String>,
     /// Audio filter chain, e.g. `channelmap=FL-FL|FR-FR:stereo`.
@@ -146,14 +146,13 @@ pub(super) struct TranscodeParams {
 
 /// `a,b` → `["a", "b"]`, blanks dropped.
 pub(super) fn hook_names(list: Option<&str>) -> Vec<String> {
-    list.map(|l| {
+    list.map_or_default(|l| {
         l.split(',')
             .map(str::trim)
             .filter(|n| !n.is_empty())
             .map(str::to_string)
             .collect()
     })
-    .unwrap_or_default()
 }
 
 impl TranscodeParams {
@@ -392,14 +391,14 @@ pub(super) struct SpecBody {
     audio_decode_deny: Option<String>,
     /// Source metadata to carry: `"location,device"`, ….
     metadata_keep: Option<String>,
-    /// FLAC compression effort: `"fast", `"default"` or `"best"`.
+    /// FLAC compression effort: `"fast"`, `"default"` or `"best"`.
     flac_compression: Option<String>,
     /// The file of an audio-only output: `"auto"`, `"mp3"`, `"flac"`, `"mp4"`
     /// or `"ogg"`.
     audio_container: Option<String>,
     /// The file of a single-file output: `"mp4"`, `"mov"` or `"webm"`.
     container: Option<String>,
-    /// The ProRes profile with `"codec": "prores"`.
+    /// The `ProRes` profile with `"codec": "prores"`.
     prores_profile: Option<String>,
     /// Audio filter chain, e.g. `"channelmap=FL-FL|FR-FR:stereo"`.
     audio_filter: Option<String>,
@@ -581,7 +580,7 @@ pub(super) fn base64_decode(s: &str) -> Result<Vec<u8>> {
         if c == b'=' || c.is_ascii_whitespace() {
             continue;
         }
-        let v = val(c).context("invalid base64 character")? as u32;
+        let v = u32::from(val(c).context("invalid base64 character")?);
         acc = (acc << 6) | v;
         bits += 6;
         if bits >= 8 {

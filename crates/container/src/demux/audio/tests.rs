@@ -1,7 +1,7 @@
 use super::aac::esds_object_type;
 
-/// An ES descriptor tree (the `esds` body after its FullBox preamble) whose
-/// DecoderConfigDescriptor names `oti`, with an empty DecoderSpecificInfo.
+/// An ES descriptor tree (the `esds` body after its `FullBox` preamble) whose
+/// `DecoderConfigDescriptor` names `oti`, with an empty `DecoderSpecificInfo`.
 fn esds_with_object_type(oti: u8) -> Vec<u8> {
     let dcd = {
         let mut d = vec![oti, 0x15]; // objectTypeIndication, streamType (audio)

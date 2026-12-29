@@ -34,7 +34,7 @@
 //!
 //! The visual object header's `video_signal_type()` carries the range and
 //! the H.273 colour description (primaries, transfer, matrix) from
-//! `color_metadata`, so a decoder that reads it — and the MP4 / QuickTime
+//! `color_metadata`, so a decoder that reads it — and the MP4 / `QuickTime`
 //! muxers' `colr`, which say the same — agree on what the samples mean.
 //! [`force_keyframe_next`](Encoder::force_keyframe_next) makes the next frame
 //! an I-VOP (the chunked path's seam): B-VOPs still waiting are coded after
@@ -84,6 +84,16 @@ pub struct Mpeg4Encoder {
 
 impl Mpeg4Encoder {
     /// Build an encoder for `config` (codec MPEG-4, `yuv420p`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not MPEG-4 Part 2, the format is not `Yuv420p`, the
+    /// rate asked for is one it does not take (a constant one, one with a
+    /// buffer, or one beside a crf), or the encoder refuses the configuration.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         if config.codec != VideoCodec::Mpeg4 {
             bail!(
@@ -132,8 +142,8 @@ impl Mpeg4Encoder {
     }
 
     /// Split what the encoder returned into one packet per VOP, stamped.
-    fn collect(&mut self, bytes: Vec<u8>) -> Result<()> {
-        let units = split_vops(&bytes);
+    fn collect(&mut self, bytes: &[u8]) -> Result<()> {
+        let units = split_vops(bytes);
         let stamps = self.order.take(units.len())?;
         for (unit, pts) in units.into_iter().zip(stamps) {
             let is_keyframe = vop_type(&unit) == Some(0);
@@ -204,7 +214,7 @@ impl Encoder for Mpeg4Encoder {
             .inner
             .encode(&picture)
             .context("the MPEG-4 Part 2 encoder refused a frame")?;
-        self.collect(bytes)
+        self.collect(&bytes)
     }
 
     fn flush(&mut self) -> Result<()> {
@@ -212,7 +222,7 @@ impl Encoder for Mpeg4Encoder {
             .inner
             .finish()
             .context("the MPEG-4 Part 2 encoder failed to finish")?;
-        self.collect(bytes)
+        self.collect(&bytes)
     }
 
     fn receive_packet(&mut self) -> Result<Option<EncodedPacket>> {

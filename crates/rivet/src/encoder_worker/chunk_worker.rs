@@ -22,7 +22,19 @@ pub struct ChunkPackets {
 /// between chunks and resets — see [`EncoderSessionPool`]; the cross-vendor
 /// codec invariant is enforced on the first packet (mismatch → requeue + exit,
 /// exactly like the CMAF worker). Ordered `ChunkPackets` are pushed to `out`.
+///
+/// # Errors
+///
+/// As [`encode_chunk_unit`], for the first chunk that fails.
+///
+/// # Panics
+///
+/// Another thread panicked while it held the lock of `out`.
 #[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature, made to be moved into `spawn_blocking` with all it holds"
+)]
 pub fn run_chunk_encoder_worker_blocking(
     cfg: EncoderWorkerConfig,
     queue: Arc<SegmentChunkQueue>,
@@ -38,9 +50,8 @@ pub fn run_chunk_encoder_worker_blocking(
     let enc_config = super::build_enc_config(&cfg);
     let mut sessions = EncoderSessionPool::new();
     loop {
-        let chunk = match rt.block_on(queue.pop()) {
-            Some(c) => c,
-            None => break,
+        let Some(chunk) = rt.block_on(queue.pop()) else {
+            break;
         };
         match encode_chunk_to_packets(
             &cfg,
@@ -98,6 +109,11 @@ pub enum ChunkUnitOutcome {
 /// a chunk of the same rung as the last one reuses the session after a
 /// reset, a rung hop evicts it and builds — so hopping costs one
 /// construction, which is what every chunk used to cost.
+///
+/// # Errors
+///
+/// No encoder can be built for `cfg`, the encoder fails, or its first packet
+/// carries no codec parameters to check.
 pub fn encode_chunk_unit(
     cfg: &EncoderWorkerConfig,
     chunk: SegmentChunk,
@@ -358,7 +374,7 @@ mod tests {
 
     fn worker_config(width: u32, height: u32, keyframe_interval: u32) -> EncoderWorkerConfig {
         EncoderWorkerConfig {
-            overrides: Default::default(),
+            overrides: codec::encode::tuning::EncodeOverrides::default(),
             backend: None,
             rung_idx: 0,
             codec: VideoCodec::H264,

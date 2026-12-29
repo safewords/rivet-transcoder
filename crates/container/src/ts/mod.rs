@@ -13,16 +13,16 @@
 //!   "first program" pick (matches legacy behaviour) and a
 //!   `select_program(program_number)` API for callers that want one of
 //!   the others (Squad-37).
-//! - PMT walk: video stream_types 0x01 (MPEG-1), 0x02 (MPEG-2), 0x1B (H.264),
-//!   0x24 (HEVC) plus audio stream_types 0x0F (AAC-ADTS, Squad-27),
+//! - PMT walk: video `stream_types` 0x01 (MPEG-1), 0x02 (MPEG-2), 0x1B (H.264),
+//!   0x24 (HEVC) plus audio `stream_types` 0x0F (AAC-ADTS, Squad-27),
 //!   0x81 (AC-3, ATSC A/53), 0x87 (E-AC-3, ATSC A/53), and 0x06 (PES
-//!   private) when the ES descriptor loop carries a registration_descriptor
+//!   private) when the ES descriptor loop carries a `registration_descriptor`
 //!   tagged "AC-3" / "EAC3" (DVB / ETSI TS 101 154) — Squad-37.
 //! - Packet framing (`detect_packet_layout`): 188-byte packets, BDAV /
-//!   Blu-ray `.m2ts` 192-byte source packets (the 4-byte TP_extra_header
+//!   Blu-ray `.m2ts` 192-byte source packets (the 4-byte `TP_extra_header`
 //!   stripped), and 204-byte packets (the 16 parity bytes passed over).
-//! - Blu-ray audio: LPCM (stream_type 0x80, `bd_lpcm`), AC-3 (0x81), DTS and
-//!   DTS-HD (0x82, 0x85, 0x86: the core), E-AC-3 (0x84, 0xA1); Dolby TrueHD
+//! - Blu-ray audio: LPCM (`stream_type` 0x80, `bd_lpcm`), AC-3 (0x81), DTS and
+//!   DTS-HD (0x82, 0x85, 0x86: the core), E-AC-3 (0x84, 0xA1); Dolby `TrueHD`
 //!   (0x83) and DTS Express (0xA2) are named and refused.
 //! - Encrypted streams (`transport_scrambling_control != 0` on the active
 //!   video PID) trip a one-time typed warn and switch the demuxer into a
@@ -44,7 +44,7 @@
 //! What's not implemented:
 //! - Full CRC validation of PAT/PMT (we trust what the bitstream gives
 //!   us; a mis-CRCed file is already corrupt and will surface as wrong
-//!   stream_type or truncated samples further down).
+//!   `stream_type` or truncated samples further down).
 //! - Multiple video streams within one program (we take the first).
 //! - Adaptation-field-only packets with payload=0 are passed over
 //!   transparently.
@@ -68,7 +68,7 @@ pub use streaming::TsStreamingDemuxer;
 pub(crate) use streaming::demux_ts_streaming_init;
 
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::DemuxResult;
 
@@ -80,24 +80,24 @@ pub(super) const TS_PACKET: usize = 188;
 pub(super) const TS_SYNC: u8 = 0x47;
 
 pub(super) const STREAM_TYPE_MPEG2_VIDEO: u8 = 0x02;
-/// PMT stream_type for MPEG-1 video (ISO/IEC 11172-2; ISO/IEC 13818-1 Table
+/// PMT `stream_type` for MPEG-1 video (ISO/IEC 11172-2; ISO/IEC 13818-1 Table
 /// 2-34). The MPEG-2 decoder takes it.
 pub(super) const STREAM_TYPE_MPEG1_VIDEO: u8 = 0x01;
 pub(super) const STREAM_TYPE_H264: u8 = 0x1B;
 pub(super) const STREAM_TYPE_HEVC: u8 = 0x24;
-/// PES private stream_type. ETSI TS 101 154 (DVB) routes AC-3 / E-AC-3
-/// through this generic stream_type with a `registration_descriptor`
-/// (descriptor_tag = 0x05) tagged "AC-3" or "EAC3" carrying the actual
+/// PES private `stream_type`. ETSI TS 101 154 (DVB) routes AC-3 / E-AC-3
+/// through this generic `stream_type` with a `registration_descriptor`
+/// (`descriptor_tag` = 0x05) tagged "AC-3" or "EAC3" carrying the actual
 /// codec identity. We only honour 0x06 entries that carry one of those
 /// two registrations — random PES-private streams (DVB subtitles, teletext)
 /// are dropped silently.
 pub(super) const STREAM_TYPE_PES_PRIVATE: u8 = 0x06;
-/// PMT stream_type for AAC carried as ADTS frames in PES packets.
+/// PMT `stream_type` for AAC carried as ADTS frames in PES packets.
 /// Defined in ISO/IEC 13818-1:2019 Table 2-34 — `0x0F` is
 /// "ISO/IEC 13818-7 Audio with ADTS transport syntax", which is the
 /// MPEG-2/MPEG-4 AAC ADTS form that broadcast / streaming MPEG-TS uses.
 pub(super) const STREAM_TYPE_AAC_ADTS: u8 = 0x0F;
-/// PMT stream_types for MPEG audio (ISO/IEC 13818-1 Table 2-34): 0x03 is
+/// PMT `stream_types` for MPEG audio (ISO/IEC 13818-1 Table 2-34): 0x03 is
 /// ISO/IEC 11172-3 (MPEG-1), 0x04 is 13818-3 (MPEG-2 half rates). Either
 /// layer — MP3 (Layer III) or MP2 — rides them; the frame headers say which.
 pub(super) const STREAM_TYPE_MPEG1_AUDIO: u8 = 0x03;
@@ -108,10 +108,10 @@ pub(super) const STREAM_TYPE_AC3: u8 = 0x81;
 /// ATSC A/53 §3 / ATSC A/52 Annex E — E-AC-3 elementary streams.
 pub(super) const STREAM_TYPE_EAC3: u8 = 0x87;
 
-/// PMT descriptor_tag for the registration_descriptor carrying a
+/// PMT `descriptor_tag` for the `registration_descriptor` carrying a
 /// 4-character format identifier. ETSI TS 101 154 §F (DVB) registers
 /// `"AC-3"` (0x41432D33) and `"EAC3"` (0x45414333) for Dolby streams
-/// carried as PES-private (stream_type 0x06).
+/// carried as PES-private (`stream_type` 0x06).
 pub(super) const DESC_TAG_REGISTRATION: u8 = 0x05;
 pub(super) const REG_AC3: u32 = 0x41432D33; // "AC-3"
 pub(super) const REG_EAC3: u32 = 0x45414333; // "EAC3"
@@ -123,8 +123,8 @@ pub(super) const REG_OPUS: u32 = 0x4F707573;
 pub(super) const REG_DTS1: u32 = 0x44545331;
 pub(super) const REG_DTS2: u32 = 0x44545332;
 pub(super) const REG_DTS3: u32 = 0x44545333;
-/// Blu-ray / BDAV audio stream_types (user-private range, ISO/IEC 13818-1
-/// Table 2-34 0x80..0xFF): LPCM, DTS, Dolby TrueHD, E-AC-3, DTS-HD High
+/// Blu-ray / BDAV audio `stream_types` (user-private range, ISO/IEC 13818-1
+/// Table 2-34 0x80..0xFF): LPCM, DTS, Dolby `TrueHD`, E-AC-3, DTS-HD High
 /// Resolution and Master Audio (each with a DTS core).
 pub(super) const STREAM_TYPE_BD_LPCM: u8 = 0x80;
 pub(super) const STREAM_TYPE_DTS: u8 = 0x82;
@@ -147,7 +147,7 @@ pub(super) const STREAM_TYPE_MPEG4_AUDIO_RAW: u8 = 0x1C;
 // ---------------------------------------------------------------------------
 
 /// One PAT entry — `(program_number, pmt_pid)`. Entry with program=0 is
-/// the network_PID and is skipped by callers (it is not a real program).
+/// the `network_PID` and is skipped by callers (it is not a real program).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PatProgram {
     pub(super) program_number: u16,
@@ -155,27 +155,27 @@ pub(crate) struct PatProgram {
 }
 
 /// Audio codec discriminator surfaced from the PMT walk. The PMT only
-/// tells us the codec family; the actual codec_private bytes (`asc` for
+/// tells us the codec family; the actual `codec_private` bytes (`asc` for
 /// AAC, `dac3` / `dec3` for AC-3 / E-AC-3) are derived in `extract_*` by
 /// reading the first frame of the elementary stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioCodecKind {
-    /// ISO/IEC 13818-7 AAC carried as ADTS frames (stream_type 0x0F).
+    /// ISO/IEC 13818-7 AAC carried as ADTS frames (`stream_type` 0x0F).
     AacAdts,
-    /// ETSI TS 102 366 AC-3 (stream_type 0x81 OR 0x06 + registration "AC-3").
+    /// ETSI TS 102 366 AC-3 (`stream_type` 0x81 OR 0x06 + registration "AC-3").
     Ac3,
-    /// ETSI TS 102 366 E-AC-3 (stream_type 0x87 OR 0x06 + registration "EAC3").
+    /// ETSI TS 102 366 E-AC-3 (`stream_type` 0x87 OR 0x06 + registration "EAC3").
     Eac3,
-    /// MPEG-1 / MPEG-2 audio, Layer I / II / III (stream_type 0x03 / 0x04).
+    /// MPEG-1 / MPEG-2 audio, Layer I / II / III (`stream_type` 0x03 / 0x04).
     MpegAudio,
-    /// Opus (stream_type 0x06 + registration "Opus"), with the
+    /// Opus (`stream_type` 0x06 + registration "Opus"), with the
     /// `channel_config_code` of its `opus_audio_descriptor`.
     Opus { channel_config_code: u8 },
-    /// DTS Coherent Acoustics, with or without a DTS-HD extension (stream_type
+    /// DTS Coherent Acoustics, with or without a DTS-HD extension (`stream_type`
     /// 0x82 / 0x85 / 0x86, or 0x06 + registration "DTS1".."DTS3" or the DVB
     /// DTS audio descriptor).
     Dts,
-    /// Blu-ray LPCM (stream_type 0x80): read into little-endian PCM in
+    /// Blu-ray LPCM (`stream_type` 0x80): read into little-endian PCM in
     /// WAVE channel order (`bd_lpcm`).
     BdLpcm,
     /// An audio stream rivet has no reader for, by the name it is reported
@@ -186,11 +186,13 @@ pub enum AudioCodecKind {
 
 impl AudioCodecKind {
     /// Whether rivet reads this kind's packets.
+    #[must_use]
     pub fn is_read(self) -> bool {
         !matches!(self, AudioCodecKind::Unsupported(_))
     }
 
     /// The codec name a track of this kind carries.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             AudioCodecKind::AacAdts => "aac",
@@ -245,7 +247,7 @@ pub struct ProgramInfo {
 /// The packet framings a transport stream is read in, as `(stride,
 /// prefix)`: plain 188-byte packets (ISO/IEC 13818-1); BDAV / Blu-ray
 /// `.m2ts` 192-byte source packets, each a 4-byte `TP_extra_header`
-/// (2-bit copy_permission_indicator, 30-bit arrival_time_stamp) before the
+/// (2-bit `copy_permission_indicator`, 30-bit `arrival_time_stamp`) before the
 /// 188-byte packet; and 204-byte packets, the 188 followed by 16 bytes of
 /// Reed-Solomon parity (ETSI EN 300 468 / DVB, as some capture devices
 /// store them).
@@ -352,7 +354,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         // PAT
         if pmt_pid.is_none() && pid == 0 {
             if let Some(payload) = ts_psi_payload(pkt)
@@ -383,7 +385,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
         STREAM_TYPE_MPEG1_VIDEO => "mpeg1",
         STREAM_TYPE_H264 => "h264",
         STREAM_TYPE_HEVC => "h265",
-        other => bail!("TS: unsupported stream_type 0x{:02X}", other),
+        other => bail!("TS: unsupported stream_type 0x{other:02X}"),
     }
     .to_string();
 
@@ -415,7 +417,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pid != video_pid {
             continue;
         }
@@ -479,7 +481,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
     flush(&mut pending, &mut samples);
 
     if samples.is_empty() {
-        bail!("TS: reassembled zero video samples from PID {}", video_pid);
+        bail!("TS: reassembled zero video samples from PID {video_pid}");
     }
 
     // PTS is 90 kHz. Duration stays span-based (last - first is the
@@ -574,7 +576,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
         color_space: ColorSpace::Bt709,
         total_frames: samples.len() as u64,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
 
     let detected_pf = frame::pixel_format::detect(&codec, parameter_samples);
@@ -586,7 +588,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
     // colour is the first SPS's VUI and its HDR10 static metadata the SEIs.
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         head.as_ref().map(|head| head.annexb.as_slice()),

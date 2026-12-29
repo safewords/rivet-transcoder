@@ -1,7 +1,7 @@
-//! Blu-ray LPCM (BDAV / HDMV stream_type 0x80) read into the little-endian
+//! Blu-ray LPCM (BDAV / HDMV `stream_type` 0x80) read into the little-endian
 //! interleaved PCM rivet's PCM decoder takes.
 //!
-//! Each PES packet of the stream (private_stream_1, `0xBD`) carries one
+//! Each PES packet of the stream (`private_stream_1`, `0xBD`) carries one
 //! audio frame: a 4-byte header, then the samples, big-endian, interleaved.
 //! The header (Blu-ray Disc Read-Only Format, Part 3, the LPCM audio
 //! header), most significant bit first:
@@ -109,24 +109,21 @@ pub(crate) fn bd_lpcm_from_pes(
         let Some(header) = BdLpcmHeader::parse(frame) else {
             continue;
         };
-        let (stored, map) = match first {
-            Some((f, stored, map)) => {
-                if (f.channel_assignment, f.sample_rate, f.sample_bytes)
-                    != (
-                        header.channel_assignment,
-                        header.sample_rate,
-                        header.sample_bytes,
-                    )
-                {
-                    break;
-                }
-                (stored, map)
+        let (stored, map) = if let Some((f, stored, map)) = first {
+            if (f.channel_assignment, f.sample_rate, f.sample_bytes)
+                != (
+                    header.channel_assignment,
+                    header.sample_rate,
+                    header.sample_bytes,
+                )
+            {
+                break;
             }
-            None => {
-                let (stored, map) = header.channel_map()?;
-                first = Some((header, stored, map));
-                (stored, map)
-            }
+            (stored, map)
+        } else {
+            let (stored, map) = header.channel_map()?;
+            first = Some((header, stored, map));
+            (stored, map)
         };
         let body = &frame[4..frame.len().min(4 + header.payload)];
         let width = header.sample_bytes;

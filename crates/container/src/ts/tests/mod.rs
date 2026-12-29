@@ -74,7 +74,7 @@ fn build_adts_header_9(profile: u8, sr_idx: u8, ch_cfg: u8, frame_length: usize)
 
 // ---- AC-3 / E-AC-3 frame builders used by ac3_audio sub-module ----
 
-/// Local copy of the BitWriter used by the existing AAC tests, kept
+/// Local copy of the `BitWriter` used by the existing AAC tests, kept
 /// alongside the Squad-37 sync-frame builders for self-containment.
 struct BitWriter {
     bytes: Vec<u8>,
@@ -105,7 +105,7 @@ impl BitWriter {
 }
 
 /// Build a minimal AC-3 syncframe by hand with a valid frmsizecod:
-/// fscod=0 (48k), bit_rate_code=8 (128 kbps) → frame_length = 384
+/// fscod=0 (48k), `bit_rate_code=8` (128 kbps) → `frame_length` = 384
 /// bytes per Table F.7. acmod=2 stereo, lfeon=0, bsid=8, bsmod=0.
 /// The body bytes after the BSI prefix are zero-padded — only the
 /// first ~7 bytes participate in our parser.
@@ -129,7 +129,7 @@ fn synth_ac3_frame_stereo_48k_128k() -> Vec<u8> {
 }
 
 /// E-AC-3 stereo frame with 6 audio blocks (numblkscod=3) at 48k.
-/// frmsiz chosen such that frame_size_bytes = 192 ((0x5F + 1) * 2).
+/// frmsiz chosen such that `frame_size_bytes` = 192 ((0x5F + 1) * 2).
 fn synth_eac3_frame_stereo_48k_192bytes() -> Vec<u8> {
     let mut bw = BitWriter::new();
     bw.put(16, 0x0B77);
@@ -263,7 +263,7 @@ fn build_ts_with_audio(
     buf
 }
 
-/// Build a TS file with two distinct programs (program_number 1 and
+/// Build a TS file with two distinct programs (`program_number` 1 and
 /// 2). Program 1 carries MPEG-2 video on 0x200; program 2 carries
 /// H.264 video on 0x300. Both PMTs live in their own PIDs (0x100,
 /// 0x101 respectively).

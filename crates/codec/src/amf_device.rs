@@ -145,13 +145,13 @@ struct MultithreadObj {
 /// and an unprotected context used from two threads loses work silently.
 unsafe fn enable_multithread_protection(device: *mut c_void) -> Result<()> {
     unsafe {
-        let vt = &*(*(device as *mut ComObj)).vtbl;
+        let vt = &*(*device.cast::<ComObj>()).vtbl;
         let mut mt: *mut c_void = ptr::null_mut();
-        let hr = (vt.query_interface)(device, &IID_ID3D10MULTITHREAD, &mut mt);
+        let hr = (vt.query_interface)(device, &IID_ID3D10MULTITHREAD, &raw mut mt);
         if hr != S_OK || mt.is_null() {
             bail!("ID3D11Device::QueryInterface(ID3D10Multithread) failed (hr=0x{hr:08x})");
         }
-        let mt_vt = &*(*(mt as *mut MultithreadObj)).vtbl;
+        let mt_vt = &*(*mt.cast::<MultithreadObj>()).vtbl;
         let _previous = (mt_vt.set_multithread_protected)(mt, 1);
         (mt_vt.release)(mt);
         Ok(())
@@ -165,7 +165,7 @@ struct ComObj {
 unsafe fn com_release(obj: *mut c_void) {
     if !obj.is_null() {
         unsafe {
-            let vt = &*(*(obj as *mut ComObj)).vtbl;
+            let vt = &*(*obj.cast::<ComObj>()).vtbl;
             (vt.release)(obj);
         }
     }
@@ -203,6 +203,7 @@ pub struct AmdD3d11Device {
 
 impl AmdD3d11Device {
     /// The `ID3D11Device*` to pass as AMF `InitDX11`'s device argument.
+    #[must_use]
     pub fn as_ptr(&self) -> *mut c_void {
         self.device
     }
@@ -216,6 +217,11 @@ impl Drop for AmdD3d11Device {
 
 /// Create a D3D11 device on the `vendor_index`-th AMD (PCI vendor `0x1002`)
 /// adapter so AMF binds to that GPU instead of DXGI adapter 0.
+///
+/// # Errors
+///
+/// When DXGI or D3D11 cannot be loaded, there is no AMD adapter at that index,
+/// or the device cannot be created or guarded for use from several threads.
 pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
     unsafe {
         let dxgi = libloading::Library::new("dxgi.dll")
@@ -226,10 +232,10 @@ pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
         let create_device = *d3d11.get::<FnD3d11CreateDevice>(b"D3D11CreateDevice")?;
 
         let mut factory: *mut c_void = ptr::null_mut();
-        if create_factory(&IID_IDXGIFACTORY1, &mut factory) != S_OK || factory.is_null() {
+        if create_factory(&IID_IDXGIFACTORY1, &raw mut factory) != S_OK || factory.is_null() {
             bail!("CreateDXGIFactory1 failed");
         }
-        let factory_vt = &*(*(factory as *mut FactoryObj)).vtbl;
+        let factory_vt = &*(*factory.cast::<FactoryObj>()).vtbl;
 
         // Walk adapters; pick the vendor_index-th AMD one.
         let mut amd_seen = 0u32;
@@ -238,12 +244,14 @@ pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
         loop {
             let mut adapter: *mut c_void = ptr::null_mut();
             // Enumeration ends with DXGI_ERROR_NOT_FOUND (non-S_OK).
-            if (factory_vt.enum_adapters1)(factory, i, &mut adapter) != S_OK || adapter.is_null() {
+            if (factory_vt.enum_adapters1)(factory, i, &raw mut adapter) != S_OK
+                || adapter.is_null()
+            {
                 break;
             }
-            let adapter_vt = &*(*(adapter as *mut AdapterObj)).vtbl;
+            let adapter_vt = &*(*adapter.cast::<AdapterObj>()).vtbl;
             let mut desc: DxgiAdapterDesc1 = std::mem::zeroed();
-            if (adapter_vt.get_desc1)(adapter, &mut desc) == S_OK && desc.vendor_id == 0x1002 {
+            if (adapter_vt.get_desc1)(adapter, &raw mut desc) == S_OK && desc.vendor_id == 0x1002 {
                 if amd_seen == vendor_index {
                     chosen = adapter; // keep this ref; released after device create
                     break;
@@ -269,7 +277,7 @@ pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
             ptr::null(),
             0,
             D3D11_SDK_VERSION,
-            &mut device,
+            &raw mut device,
             ptr::null_mut(),
             ptr::null_mut(),
         );
@@ -292,7 +300,7 @@ pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
 
 #[cfg(test)]
 mod tests {
-    /// Exercises the DXGI enumeration + D3D11CreateDevice + the `Drop`
+    /// Exercises the DXGI enumeration + `D3D11CreateDevice` + the `Drop`
     /// `com_release` path. A wrong vtable offset would segfault here. Prints +
     /// passes when no AMD adapter is present (non-AMD CI), so it's safe to run
     /// anywhere; on the foxbox it must construct + drop a real device cleanly.

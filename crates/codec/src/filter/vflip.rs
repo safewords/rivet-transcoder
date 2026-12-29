@@ -15,9 +15,9 @@ pub(super) fn apply(frame: &VideoFrame) -> Result<VideoFrame> {
         frame,
         frame.width,
         frame.height,
-        flip(y, w, h, bps),
-        flip(u, w / 2, h / 2, bps),
-        flip(v, w / 2, h / 2, bps),
+        &flip(y, w, h, bps),
+        &flip(u, w / 2, h / 2, bps),
+        &flip(v, w / 2, h / 2, bps),
     ))
 }
 

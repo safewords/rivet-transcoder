@@ -87,6 +87,7 @@ impl MediaInfo {
     /// (as a rung's is) that holds the whole picture, which fitting then
     /// sizes to the source: 351x241 for a codec that codes odd sizes,
     /// 350x240 (the odd column and row cropped) for one that does not.
+    #[must_use]
     pub fn display_dims(&self) -> (u32, u32) {
         let shape = crate::fit::SourceShape {
             width: self.width,
@@ -99,6 +100,11 @@ impl MediaInfo {
     }
 }
 
+/// Probe an input file.
+///
+/// # Errors
+///
+/// The file cannot be read, or as [`probe_bytes_shared`].
 pub fn probe_file(input: impl AsRef<Path>) -> Result<MediaInfo> {
     let input = input.as_ref();
     let bytes =
@@ -107,12 +113,25 @@ pub fn probe_file(input: impl AsRef<Path>) -> Result<MediaInfo> {
 }
 
 /// Probe an in-memory input buffer.
+///
+/// # Errors
+///
+/// As [`probe_bytes_shared`].
 pub fn probe_bytes(input: &[u8]) -> Result<MediaInfo> {
     probe_bytes_shared(bytes::Bytes::copy_from_slice(input))
 }
 
 /// [`probe_bytes`] over a buffer the caller already owns — no copy. Worth
 /// using whenever the same bytes are about to be transcoded as well.
+///
+/// # Errors
+///
+/// The input is nothing rivet can demux, or a still image whose header cannot
+/// be read.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature: `Bytes` is a counted handle, passed as one"
+)]
 pub fn probe_bytes_shared(input: bytes::Bytes) -> Result<MediaInfo> {
     // A still image (the `image` feature): its format for the container,
     // what it is coded with for the codec, its upright size, and no duration.

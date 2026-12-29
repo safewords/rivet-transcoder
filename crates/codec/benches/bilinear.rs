@@ -38,14 +38,14 @@ fn bench_bilinear(c: &mut Criterion) {
         b.iter(|| {
             let dst = bilinear_scale_plane_scalar(black_box(&src), src_w, src_h, dst_w, dst_h);
             black_box(dst);
-        })
+        });
     });
 
     group.bench_function("1080p_to_720p_dispatch", |b| {
         b.iter(|| {
             let dst = bilinear_scale_plane(black_box(&src), src_w, src_h, dst_w, dst_h);
             black_box(dst);
-        })
+        });
     });
 
     group.finish();
@@ -68,14 +68,14 @@ fn bench_bilinear_10bit_avx2_vs_scalar(c: &mut Criterion) {
         b.iter(|| {
             let dst = bilinear_scale_plane_u16_scalar(black_box(&src), src_w, src_h, dst_w, dst_h);
             black_box(dst);
-        })
+        });
     });
 
     group.bench_function("1080p_to_720p_avx2", |b| {
         b.iter(|| {
             let dst = bilinear_scale_plane_u16(black_box(&src), src_w, src_h, dst_w, dst_h);
             black_box(dst);
-        })
+        });
     });
 
     group.finish();

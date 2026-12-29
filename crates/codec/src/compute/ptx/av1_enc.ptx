@@ -381,7 +381,7 @@ $L__BB1_11:                             // %bb28
 	mov.b64 	%rd88, %rd19;
 	mov.b64 	%rd89, %rd29;
 	bra.uni 	$L__BB1_13;
-$L__BB1_21:                             // %bb9.i58
+$L__BB1_21:                             // %bb9.i57
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r95, [%rd86+-44];
 	ld.local.b32 	%r96, [%rd86+-40];
@@ -402,7 +402,7 @@ $L__BB1_21:                             // %bb9.i58
 	add.s32 	%r111, %r110, %r106;
 	mad.lo.s32 	%r136, %r111, 3, %r108;
 	mov.b32 	%r135, 9;
-$L__BB1_23:                             // %_RNCNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec10box_filters2_0B5_.exit153
+$L__BB1_23:                             // %_RNCNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec10box_filters2_0B5_.exit152
                                         //   in Loop: Header=BB1_13 Depth=2
 	add.s32 	%r128, %r136, %r9;
 	add.s32 	%r129, %r135, -1;
@@ -475,11 +475,11 @@ $L__BB1_18:                             // %_RNCNvNtCs8p5jJE27vOR_18rivet_cuda_k
 	ld.b16 	%r94, [%rd88];
 	mul.lo.s32 	%r9, %r134, %r94;
 	@!%p4 bra 	$L__BB1_21;
-// %bb.19:                              // %bb1.i103
+// %bb.19:                              // %bb1.i102
                                         //   in Loop: Header=BB1_13 Depth=2
 	not.pred 	%p21, %p1;
 	@%p21 bra 	$L__BB1_22;
-// %bb.20:                              // %bb15.i134
+// %bb.20:                              // %bb15.i133
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r123, [%rd86+-4];
 	ld.local.b32 	%r124, [%rd86];
@@ -489,7 +489,7 @@ $L__BB1_18:                             // %_RNCNvNtCs8p5jJE27vOR_18rivet_cuda_k
 	mad.lo.s32 	%r136, %r127, 5, %r125;
 	mov.b32 	%r135, 8;
 	bra.uni 	$L__BB1_23;
-$L__BB1_22:                             // %bb17.i108
+$L__BB1_22:                             // %bb17.i107
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r112, [%rd86+-44];
 	ld.local.b32 	%r113, [%rd86+-40];
@@ -8201,18 +8201,18 @@ $L__BB8_760:                            // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_k
 	mov.b32 	%r3830, 0;
 	setp.gt.u16 	%p177, %rs98, 7;
 	bra.uni 	$L__BB8_761;
-$L__BB8_1089:                           // %bb1.i357.i7371
+$L__BB8_1089:                           // %bb1.i357.i7373
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3858, [%rd109];
-$L__BB8_913:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit385.i7353
+$L__BB8_913:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit385.i7355
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3148, %r372, %r3859;
 	mad.lo.s32 	%r3859, %r3858, %r373, %r3148;
-$L__BB8_914:                            // %bb58.i.i7357
+$L__BB8_914:                            // %bb58.i.i7359
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3149, %r3859, %r338;
 	shr.s32 	%r3868, %r3149, %r3823;
-$L__BB8_956:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7898
+$L__BB8_956:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7900
                                         //   in Loop: Header=BB8_761 Depth=1
 	sub.s32 	%r3237, %r366, %r3868;
 	shl.b32 	%r3238, %r3237, 16;
@@ -8260,13 +8260,13 @@ $L__BB8_761:                            // %bb8.i
 		$L__BB8_763,
 		$L__BB8_770;
 	brx.idx 	%r2977, $L_brx_21;
-$L__BB8_774:                            // %bb3.i.i6591
+$L__BB8_774:                            // %bb3.i.i6593
                                         //   in Loop: Header=BB8_761 Depth=1
 	and.b16 	%rs78, %rs17, 255;
 	add.s16 	%rs79, %rs78, -2;
 	setp.gt.u16 	%p181, %rs79, 3;
 	@%p181 bra 	$L__BB8_780;
-// %bb.775:                             // %bb3.i.i6591
+// %bb.775:                             // %bb3.i.i6593
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u16 	%r3005, %rs79;
 	$L_brx_22: .branchtargets
@@ -8275,46 +8275,46 @@ $L__BB8_774:                            // %bb3.i.i6591
 		$L__BB8_778,
 		$L__BB8_779;
 	brx.idx 	%r3005, $L_brx_22;
-$L__BB8_776:                            // %bb15.i30.i.i6754
+$L__BB8_776:                            // %bb15.i30.i.i6756
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd735, %rd115, 3;
 	shl.b64 	%rd736, %rd735, 2;
 	add.s64 	%rd874, %rd856, %rd736;
 	bra.uni 	$L__BB8_781;
-$L__BB8_770:                            // %bb3.i.i.preheader.i6776.preheader
+$L__BB8_770:                            // %bb3.i.i.preheader.i6778.preheader
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3021, 0;
 	mov.b32 	%r3831, %r3021;
-$L__BB8_771:                            // %bb3.i.i.preheader.i6776
+$L__BB8_771:                            // %bb3.i.i.preheader.i6778
                                         //   Parent Loop BB8_761 Depth=1
                                         // =>  This Loop Header: Depth=2
                                         //       Child Loop BB8_772 Depth 3
 	mov.b32 	%r3832, %r3021;
-$L__BB8_772:                            // %bb4.i.i.i6782
+$L__BB8_772:                            // %bb4.i.i.i6784
                                         //   Parent Loop BB8_761 Depth=1
                                         //     Parent Loop BB8_771 Depth=2
                                         // =>    This Inner Loop Header: Depth=3
 	add.s32 	%r3832, %r3832, 1;
 	setp.gt.u32 	%p183, %r3832, %r330;
 	@!%p183 bra 	$L__BB8_772;
-// %bb.773:                             // %bb6.i.i.i6791
+// %bb.773:                             // %bb6.i.i.i6793
                                         //   in Loop: Header=BB8_771 Depth=2
 	add.s32 	%r3831, %r3831, 1;
 	setp.gt.u32 	%p184, %r3831, %r339;
 	mov.b32 	%r3849, %r340;
 	@!%p184 bra 	$L__BB8_771;
 	bra.uni 	$L__BB8_859;
-$L__BB8_763:                            // %bb1.i.i6812
+$L__BB8_763:                            // %bb1.i.i6814
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p175 bra 	$L__BB8_818;
-// %bb.764:                             // %bb1.i.i6812
+// %bb.764:                             // %bb1.i.i6814
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.eq.b16 	%p185, %rs97, 180;
 	@!%p185 bra 	$L__BB8_765;
-// %bb.822:                             // %bb36.i.i6815
+// %bb.822:                             // %bb36.i.i6817
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_823;
-// %bb.1074:                            // %bb1.i477.i6829
+// %bb.1074:                            // %bb1.i477.i6831
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3025, %rd115;
 	min.s32 	%r3026, %r3025, %r335;
@@ -8326,10 +8326,10 @@ $L__BB8_763:                            // %bb1.i.i6812
 	add.s64 	%rd758, %rd106, %rd757;
 	ld.b16 	%r3849, [%rd758];
 	bra.uni 	$L__BB8_859;
-$L__BB8_792:                            // %bb2.i.i6495
+$L__BB8_792:                            // %bb2.i.i6497
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_793;
-// %bb.1066:                            // %bb1.i12.i6575
+// %bb.1066:                            // %bb1.i12.i6577
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r2982, %r346, %r333;
 	max.s32 	%r2983, %r2982, %r332;
@@ -8339,30 +8339,30 @@ $L__BB8_792:                            // %bb2.i.i6495
 	ld.b16 	%r3833, [%rd724];
 	mov.pred 	%p243, %p242;
 	bra.uni 	$L__BB8_796;
-$L__BB8_778:                            // %bb11.i26.i.i6750
+$L__BB8_778:                            // %bb11.i26.i.i6752
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd731, %rd115, 15;
 	shl.b64 	%rd732, %rd731, 2;
 	add.s64 	%rd874, %rd854, %rd732;
 	bra.uni 	$L__BB8_781;
-$L__BB8_779:                            // %bb9.i22.i.i6592
+$L__BB8_779:                            // %bb9.i22.i.i6594
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd729, %rd115, 31;
 	shl.b64 	%rd730, %rd729, 2;
 	add.s64 	%rd874, %rd853, %rd730;
 	bra.uni 	$L__BB8_781;
-$L__BB8_777:                            // %bb13.i28.i.i6752
+$L__BB8_777:                            // %bb13.i28.i.i6754
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd733, %rd115, 7;
 	shl.b64 	%rd734, %rd733, 2;
 	add.s64 	%rd874, %rd855, %rd734;
 	bra.uni 	$L__BB8_781;
-$L__BB8_780:                            // %bb7.i32.i.i6756
+$L__BB8_780:                            // %bb7.i32.i.i6758
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd737, %rd115, 63;
 	shl.b64 	%rd738, %rd737, 2;
 	add.s64 	%rd874, %rd857, %rd738;
-$L__BB8_781:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i6594
+$L__BB8_781:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i6596
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.global.nc.b32 	%r347, [%rd874];
 	cvt.u64.u32 	%rd116, %r346;
@@ -8370,7 +8370,7 @@ $L__BB8_781:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 	add.s16 	%rs81, %rs80, -2;
 	setp.gt.u16 	%p182, %rs81, 3;
 	@%p182 bra 	$L__BB8_787;
-// %bb.782:                             // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i6594
+// %bb.782:                             // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i6596
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u16 	%r3006, %rs81;
 	$L_brx_23: .branchtargets
@@ -8379,45 +8379,45 @@ $L__BB8_781:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 		$L__BB8_785,
 		$L__BB8_786;
 	brx.idx 	%r3006, $L_brx_23;
-$L__BB8_783:                            // %bb15.i.i.i6746
+$L__BB8_783:                            // %bb15.i.i.i6748
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd745, %rd116, 3;
 	shl.b64 	%rd746, %rd745, 2;
 	add.s64 	%rd875, %rd856, %rd746;
 	bra.uni 	$L__BB8_788;
-$L__BB8_785:                            // %bb11.i.i.i6742
+$L__BB8_785:                            // %bb11.i.i.i6744
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd741, %rd116, 15;
 	shl.b64 	%rd742, %rd741, 2;
 	add.s64 	%rd875, %rd854, %rd742;
 	bra.uni 	$L__BB8_788;
-$L__BB8_786:                            // %bb9.i.i.i6598
+$L__BB8_786:                            // %bb9.i.i.i6600
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd739, %rd116, 31;
 	shl.b64 	%rd740, %rd739, 2;
 	add.s64 	%rd875, %rd853, %rd740;
 	bra.uni 	$L__BB8_788;
-$L__BB8_784:                            // %bb13.i.i.i6744
+$L__BB8_784:                            // %bb13.i.i.i6746
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd743, %rd116, 7;
 	shl.b64 	%rd744, %rd743, 2;
 	add.s64 	%rd875, %rd855, %rd744;
 	bra.uni 	$L__BB8_788;
-$L__BB8_787:                            // %bb7.i.i.i6748
+$L__BB8_787:                            // %bb7.i.i.i6750
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd747, %rd116, 63;
 	shl.b64 	%rd748, %rd747, 2;
 	add.s64 	%rd875, %rd857, %rd748;
-$L__BB8_788:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit.i.i6600
+$L__BB8_788:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit.i.i6602
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.global.nc.b32 	%r348, [%rd875];
 	mov.b32 	%r3840, 0;
 	mov.pred 	%p244, %p242;
 	@%p240 bra 	$L__BB8_809;
-// %bb.789:                             // %bb12.i.i6604
+// %bb.789:                             // %bb12.i.i6606
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_790;
-// %bb.1069:                            // %bb1.i177.i6724
+// %bb.1069:                            // %bb1.i177.i6726
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3009, %r346, %r333;
 	max.s32 	%r3010, %r3009, %r332;
@@ -8427,52 +8427,52 @@ $L__BB8_788:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 	ld.b16 	%r3836, [%rd750];
 	mov.pred 	%p244, %p242;
 	bra.uni 	$L__BB8_805;
-$L__BB8_790:                            // %bb5.i149.i6606
+$L__BB8_790:                            // %bb5.i149.i6608
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_791;
-// %bb.804:                             // %bb6.i158.i6717
+// %bb.804:                             // %bb6.i158.i6719
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3836, [%rd103];
 	mov.pred 	%p244, -1;
 	bra.uni 	$L__BB8_805;
-$L__BB8_793:                            // %bb5.i3.i6497
+$L__BB8_793:                            // %bb5.i3.i6499
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_794;
-// %bb.795:                             // %bb6.i.i6568
+// %bb.795:                             // %bb6.i.i6570
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3833, [%rd103];
 	mov.pred 	%p243, -1;
 	bra.uni 	$L__BB8_796;
-$L__BB8_791:                            // %bb7.i151.i6608
+$L__BB8_791:                            // %bb7.i151.i6610
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3007, %r346;
 	shr.s32 	%r3008, %r3007, 31;
 	add.s32 	%r3836, %r331, %r3008;
 	mov.pred 	%p244, 0;
-$L__BB8_805:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit205.i6611
+$L__BB8_805:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit205.i6613
                                         //   in Loop: Header=BB8_761 Depth=1
 	mul.lo.s32 	%r349, %r3836, %r347;
 	sub.s32 	%r350, 256, %r347;
 	@!%p244 bra 	$L__BB8_806;
-// %bb.1070:                            // %bb1.i237.i6701
+// %bb.1070:                            // %bb1.i237.i6703
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3837, [%rd108];
 	bra.uni 	$L__BB8_808;
-$L__BB8_806:                            // %bb5.i209.i6616
+$L__BB8_806:                            // %bb5.i209.i6618
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3837, %r336;
 	@!%p11 bra 	$L__BB8_808;
-// %bb.807:                             // %bb6.i218.i6694
+// %bb.807:                             // %bb6.i218.i6696
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3837, [%rd105];
-$L__BB8_808:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit265.i6618
+$L__BB8_808:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit265.i6620
                                         //   in Loop: Header=BB8_761 Depth=1
 	mad.lo.s32 	%r3840, %r3837, %r350, %r349;
 	@%p241 bra 	$L__BB8_817;
-$L__BB8_809:                            // %bb16.i.i6622
+$L__BB8_809:                            // %bb16.i.i6624
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p244 bra 	$L__BB8_810;
-// %bb.1071:                            // %bb1.i297.i6678
+// %bb.1071:                            // %bb1.i297.i6680
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3015, %rd115;
 	min.s32 	%r3016, %r3015, %r335;
@@ -8485,50 +8485,50 @@ $L__BB8_809:                            // %bb16.i.i6622
 	ld.b16 	%r3838, [%rd754];
 	mov.pred 	%p245, %p11;
 	bra.uni 	$L__BB8_813;
-$L__BB8_810:                            // %bb5.i269.i6625
+$L__BB8_810:                            // %bb5.i269.i6627
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_811;
-// %bb.812:                             // %bb6.i278.i6671
+// %bb.812:                             // %bb6.i278.i6673
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3838, [%rd105];
 	mov.pred 	%p245, -1;
 	bra.uni 	$L__BB8_813;
-$L__BB8_811:                            // %bb7.i271.i6627
+$L__BB8_811:                            // %bb7.i271.i6629
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3012, %rd115;
 	not.b32 	%r3013, %r3012;
 	shr.u32 	%r3014, %r3013, 31;
 	add.s32 	%r3838, %r331, %r3014;
 	mov.pred 	%p245, 0;
-$L__BB8_813:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit325.i6630
+$L__BB8_813:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit325.i6632
                                         //   in Loop: Header=BB8_761 Depth=1
 	mul.lo.s32 	%r351, %r3838, %r348;
 	sub.s32 	%r352, 256, %r348;
 	@!%p245 bra 	$L__BB8_814;
-// %bb.1072:                            // %bb1.i357.i6655
+// %bb.1072:                            // %bb1.i357.i6657
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3839, [%rd109];
 	bra.uni 	$L__BB8_816;
-$L__BB8_814:                            // %bb5.i329.i6635
+$L__BB8_814:                            // %bb5.i329.i6637
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3839, %r337;
 	@!%p244 bra 	$L__BB8_816;
-// %bb.815:                             // %bb6.i338.i6648
+// %bb.815:                             // %bb6.i338.i6650
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3839, [%rd103];
-$L__BB8_816:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit385.i6637
+$L__BB8_816:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit385.i6639
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3019, %r351, %r3840;
 	mad.lo.s32 	%r3840, %r3839, %r352, %r3019;
-$L__BB8_817:                            // %bb58.i.i6641
+$L__BB8_817:                            // %bb58.i.i6643
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3020, %r3840, %r338;
 	shr.s32 	%r3849, %r3020, %r3823;
 	bra.uni 	$L__BB8_859;
-$L__BB8_818:                            // %bb37.i.i6844
+$L__BB8_818:                            // %bb37.i.i6846
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_819;
-// %bb.1073:                            // %bb1.i417.i6858
+// %bb.1073:                            // %bb1.i417.i6860
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3031, %r346, %r333;
 	max.s32 	%r3032, %r3031, %r332;
@@ -8537,11 +8537,11 @@ $L__BB8_818:                            // %bb37.i.i6844
 	add.s64 	%rd760, %rd104, %rd759;
 	ld.b16 	%r3849, [%rd760];
 	bra.uni 	$L__BB8_859;
-$L__BB8_765:                            // %bb31.i.i6873
+$L__BB8_765:                            // %bb31.i.i6875
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.lt.s16 	%p186, %rs97, 90;
 	@!%p186 bra 	$L__BB8_766;
-// %bb.850:                             // %bb75.i.i7104
+// %bb.850:                             // %bb75.i.i7106
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3089, %rd115;
 	ld.global.nc.b32 	%r3090, [%rd113];
@@ -8550,7 +8550,7 @@ $L__BB8_765:                            // %bb31.i.i6873
 	add.s32 	%r362, %r3091, %r346;
 	min.s32 	%r363, %r362, %r341;
 	@!%p11 bra 	$L__BB8_851;
-// %bb.1081:                            // %bb1.i897.i7167
+// %bb.1081:                            // %bb1.i897.i7169
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3094, %r363, %r333;
 	max.s32 	%r3095, %r3094, %r332;
@@ -8559,16 +8559,16 @@ $L__BB8_765:                            // %bb31.i.i6873
 	add.s64 	%rd782, %rd104, %rd781;
 	ld.b16 	%r3847, [%rd782];
 	bra.uni 	$L__BB8_854;
-$L__BB8_794:                            // %bb7.i5.i6499
+$L__BB8_794:                            // %bb7.i5.i6501
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r2980, %r346;
 	shr.s32 	%r2981, %r2980, 31;
 	add.s32 	%r3833, %r331, %r2981;
 	mov.pred 	%p243, 0;
-$L__BB8_796:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit.i6502
+$L__BB8_796:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit.i6504
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p243 bra 	$L__BB8_797;
-// %bb.1067:                            // %bb1.i60.i6553
+// %bb.1067:                            // %bb1.i60.i6555
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r2988, %rd115;
 	min.s32 	%r2989, %r2988, %r335;
@@ -8580,34 +8580,34 @@ $L__BB8_796:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd728, %rd106, %rd727;
 	ld.b16 	%r3834, [%rd728];
 	bra.uni 	$L__BB8_800;
-$L__BB8_797:                            // %bb5.i32.i6505
+$L__BB8_797:                            // %bb5.i32.i6507
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_798;
-// %bb.799:                             // %bb6.i41.i6546
+// %bb.799:                             // %bb6.i41.i6548
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3834, [%rd105];
 	bra.uni 	$L__BB8_800;
-$L__BB8_798:                            // %bb7.i34.i6506
+$L__BB8_798:                            // %bb7.i34.i6508
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r2985, %rd115;
 	not.b32 	%r2986, %r2985;
 	shr.u32 	%r2987, %r2986, 31;
 	add.s32 	%r3834, %r331, %r2987;
-$L__BB8_800:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit.i6509
+$L__BB8_800:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit.i6511
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_801;
-// %bb.1068:                            // %bb1.i117.i6537
+// %bb.1068:                            // %bb1.i117.i6539
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3835, [%rd107];
 	bra.uni 	$L__BB8_803;
-$L__BB8_801:                            // %bb5.i91.i6511
+$L__BB8_801:                            // %bb5.i91.i6513
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3835, %r331;
 	@!%p243 bra 	$L__BB8_803;
-// %bb.802:                             // %bb6.i98.i6530
+// %bb.802:                             // %bb6.i98.i6532
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3835, [%rd103];
-$L__BB8_803:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit145.i6512
+$L__BB8_803:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit145.i6514
                                         //   in Loop: Header=BB8_761 Depth=1
 	sub.s32 	%r2992, %r3833, %r3835;
 	neg.s32 	%r2993, %r2992;
@@ -8626,14 +8626,14 @@ $L__BB8_803:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	selp.b32 	%r3003, %r3835, %r3833, %p180;
 	selp.b32 	%r3004, %r3003, %r3834, %p179;
 	selp.b32 	%r3849, %r3003, %r3004, %p178;
-$L__BB8_859:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7182
+$L__BB8_859:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7184
                                         //   in Loop: Header=BB8_761 Depth=1
 	sub.s32 	%r365, %r345, %r3849;
 	or.b32 	%r3108, %r343, 4;
 	ld.b16 	%r366, [%rd114+8];
 	sub.s32 	%r367, %r3108, %r325;
 	@%p177 bra 	$L__BB8_861;
-// %bb.860:                             // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7182
+// %bb.860:                             // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra8estimate0B7_.exit7184
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3868, %r3829;
 	$L_brx_24: .branchtargets
@@ -8646,13 +8646,13 @@ $L__BB8_859:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 		$L__BB8_861,
 		$L__BB8_868;
 	brx.idx 	%r2977, $L_brx_24;
-$L__BB8_872:                            // %bb3.i.i7307
+$L__BB8_872:                            // %bb3.i.i7309
                                         //   in Loop: Header=BB8_761 Depth=1
 	and.b16 	%rs82, %rs17, 255;
 	add.s16 	%rs83, %rs82, -2;
 	setp.gt.u16 	%p192, %rs83, 3;
 	@%p192 bra 	$L__BB8_878;
-// %bb.873:                             // %bb3.i.i7307
+// %bb.873:                             // %bb3.i.i7309
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u16 	%r3134, %rs83;
 	$L_brx_25: .branchtargets
@@ -8661,46 +8661,46 @@ $L__BB8_872:                            // %bb3.i.i7307
 		$L__BB8_876,
 		$L__BB8_877;
 	brx.idx 	%r3134, $L_brx_25;
-$L__BB8_874:                            // %bb15.i30.i.i7470
+$L__BB8_874:                            // %bb15.i30.i.i7472
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd797, %rd115, 3;
 	shl.b64 	%rd798, %rd797, 2;
 	add.s64 	%rd876, %rd856, %rd798;
 	bra.uni 	$L__BB8_879;
-$L__BB8_868:                            // %bb3.i.i.preheader.i7492.preheader
+$L__BB8_868:                            // %bb3.i.i.preheader.i7494.preheader
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3150, 0;
 	mov.b32 	%r3850, %r3150;
-$L__BB8_869:                            // %bb3.i.i.preheader.i7492
+$L__BB8_869:                            // %bb3.i.i.preheader.i7494
                                         //   Parent Loop BB8_761 Depth=1
                                         // =>  This Loop Header: Depth=2
                                         //       Child Loop BB8_870 Depth 3
 	mov.b32 	%r3851, %r3150;
-$L__BB8_870:                            // %bb4.i.i.i7498
+$L__BB8_870:                            // %bb4.i.i.i7500
                                         //   Parent Loop BB8_761 Depth=1
                                         //     Parent Loop BB8_869 Depth=2
                                         // =>    This Inner Loop Header: Depth=3
 	add.s32 	%r3851, %r3851, 1;
 	setp.gt.u32 	%p194, %r3851, %r330;
 	@!%p194 bra 	$L__BB8_870;
-// %bb.871:                             // %bb6.i.i.i7507
+// %bb.871:                             // %bb6.i.i.i7509
                                         //   in Loop: Header=BB8_869 Depth=2
 	add.s32 	%r3850, %r3850, 1;
 	setp.gt.u32 	%p195, %r3850, %r339;
 	mov.b32 	%r3868, %r340;
 	@!%p195 bra 	$L__BB8_869;
 	bra.uni 	$L__BB8_956;
-$L__BB8_861:                            // %bb1.i.i7528
+$L__BB8_861:                            // %bb1.i.i7530
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p175 bra 	$L__BB8_915;
-// %bb.862:                             // %bb1.i.i7528
+// %bb.862:                             // %bb1.i.i7530
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.eq.b16 	%p196, %rs97, 180;
 	@!%p196 bra 	$L__BB8_863;
-// %bb.919:                             // %bb36.i.i7531
+// %bb.919:                             // %bb36.i.i7533
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_920;
-// %bb.1091:                            // %bb1.i477.i7545
+// %bb.1091:                            // %bb1.i477.i7547
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3154, %rd115;
 	min.s32 	%r3155, %r3154, %r335;
@@ -8712,10 +8712,10 @@ $L__BB8_861:                            // %bb1.i.i7528
 	add.s64 	%rd818, %rd106, %rd817;
 	ld.b16 	%r3868, [%rd818];
 	bra.uni 	$L__BB8_956;
-$L__BB8_889:                            // %bb2.i.i7211
+$L__BB8_889:                            // %bb2.i.i7213
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_890;
-// %bb.1083:                            // %bb1.i12.i7291
+// %bb.1083:                            // %bb1.i12.i7293
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3111, %r367, %r333;
 	max.s32 	%r3112, %r3111, %r332;
@@ -8725,30 +8725,30 @@ $L__BB8_889:                            // %bb2.i.i7211
 	ld.b16 	%r3852, [%rd786];
 	mov.pred 	%p246, %p242;
 	bra.uni 	$L__BB8_893;
-$L__BB8_876:                            // %bb11.i26.i.i7466
+$L__BB8_876:                            // %bb11.i26.i.i7468
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd793, %rd115, 15;
 	shl.b64 	%rd794, %rd793, 2;
 	add.s64 	%rd876, %rd854, %rd794;
 	bra.uni 	$L__BB8_879;
-$L__BB8_877:                            // %bb9.i22.i.i7308
+$L__BB8_877:                            // %bb9.i22.i.i7310
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd791, %rd115, 31;
 	shl.b64 	%rd792, %rd791, 2;
 	add.s64 	%rd876, %rd853, %rd792;
 	bra.uni 	$L__BB8_879;
-$L__BB8_875:                            // %bb13.i28.i.i7468
+$L__BB8_875:                            // %bb13.i28.i.i7470
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd795, %rd115, 7;
 	shl.b64 	%rd796, %rd795, 2;
 	add.s64 	%rd876, %rd855, %rd796;
 	bra.uni 	$L__BB8_879;
-$L__BB8_878:                            // %bb7.i32.i.i7472
+$L__BB8_878:                            // %bb7.i32.i.i7474
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd799, %rd115, 63;
 	shl.b64 	%rd800, %rd799, 2;
 	add.s64 	%rd876, %rd857, %rd800;
-$L__BB8_879:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i7310
+$L__BB8_879:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i7312
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.global.nc.b32 	%r368, [%rd876];
 	cvt.u64.u32 	%rd117, %r367;
@@ -8756,7 +8756,7 @@ $L__BB8_879:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 	add.s16 	%rs85, %rs84, -2;
 	setp.gt.u16 	%p193, %rs85, 3;
 	@%p193 bra 	$L__BB8_884;
-// %bb.880:                             // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i7310
+// %bb.880:                             // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit34.i.i7312
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s64 	%rd877, %rd856, 12;
 	cvt.u32.u16 	%r3135, %rs85;
@@ -8766,39 +8766,39 @@ $L__BB8_879:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 		$L__BB8_882,
 		$L__BB8_883;
 	brx.idx 	%r3135, $L_brx_26;
-$L__BB8_881:                            // %bb13.i.i.i7460
+$L__BB8_881:                            // %bb13.i.i.i7462
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd805, %rd117, 7;
 	shl.b64 	%rd806, %rd805, 2;
 	add.s64 	%rd877, %rd855, %rd806;
 	bra.uni 	$L__BB8_885;
-$L__BB8_882:                            // %bb11.i.i.i7458
+$L__BB8_882:                            // %bb11.i.i.i7460
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd803, %rd117, 15;
 	shl.b64 	%rd804, %rd803, 2;
 	add.s64 	%rd877, %rd854, %rd804;
 	bra.uni 	$L__BB8_885;
-$L__BB8_883:                            // %bb9.i.i.i7314
+$L__BB8_883:                            // %bb9.i.i.i7316
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd801, %rd117, 31;
 	shl.b64 	%rd802, %rd801, 2;
 	add.s64 	%rd877, %rd853, %rd802;
 	bra.uni 	$L__BB8_885;
-$L__BB8_884:                            // %bb7.i.i.i7464
+$L__BB8_884:                            // %bb7.i.i.i7466
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.u64 	%rd807, %rd117, 63;
 	shl.b64 	%rd808, %rd807, 2;
 	add.s64 	%rd877, %rd857, %rd808;
-$L__BB8_885:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit.i.i7316
+$L__BB8_885:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_dec13smooth_weight.exit.i.i7318
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.global.nc.b32 	%r369, [%rd877];
 	mov.b32 	%r3859, 0;
 	mov.pred 	%p247, %p242;
 	@%p240 bra 	$L__BB8_906;
-// %bb.886:                             // %bb12.i.i7320
+// %bb.886:                             // %bb12.i.i7322
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_887;
-// %bb.1086:                            // %bb1.i177.i7440
+// %bb.1086:                            // %bb1.i177.i7442
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3138, %r367, %r333;
 	max.s32 	%r3139, %r3138, %r332;
@@ -8808,52 +8808,52 @@ $L__BB8_885:                            // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 	ld.b16 	%r3855, [%rd810];
 	mov.pred 	%p247, %p242;
 	bra.uni 	$L__BB8_902;
-$L__BB8_887:                            // %bb5.i149.i7322
+$L__BB8_887:                            // %bb5.i149.i7324
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_888;
-// %bb.901:                             // %bb6.i158.i7433
+// %bb.901:                             // %bb6.i158.i7435
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3855, [%rd103];
 	mov.pred 	%p247, -1;
 	bra.uni 	$L__BB8_902;
-$L__BB8_890:                            // %bb5.i3.i7213
+$L__BB8_890:                            // %bb5.i3.i7215
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_891;
-// %bb.892:                             // %bb6.i.i7284
+// %bb.892:                             // %bb6.i.i7286
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3852, [%rd103];
 	mov.pred 	%p246, -1;
 	bra.uni 	$L__BB8_893;
-$L__BB8_888:                            // %bb7.i151.i7324
+$L__BB8_888:                            // %bb7.i151.i7326
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3136, %r367;
 	shr.s32 	%r3137, %r3136, 31;
 	add.s32 	%r3855, %r331, %r3137;
 	mov.pred 	%p247, 0;
-$L__BB8_902:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit205.i7327
+$L__BB8_902:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit205.i7329
                                         //   in Loop: Header=BB8_761 Depth=1
 	mul.lo.s32 	%r370, %r3855, %r368;
 	sub.s32 	%r371, 256, %r368;
 	@!%p247 bra 	$L__BB8_903;
-// %bb.1087:                            // %bb1.i237.i7417
+// %bb.1087:                            // %bb1.i237.i7419
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3856, [%rd108];
 	bra.uni 	$L__BB8_905;
-$L__BB8_903:                            // %bb5.i209.i7332
+$L__BB8_903:                            // %bb5.i209.i7334
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3856, %r336;
 	@!%p11 bra 	$L__BB8_905;
-// %bb.904:                             // %bb6.i218.i7410
+// %bb.904:                             // %bb6.i218.i7412
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3856, [%rd105];
-$L__BB8_905:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit265.i7334
+$L__BB8_905:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit265.i7336
                                         //   in Loop: Header=BB8_761 Depth=1
 	mad.lo.s32 	%r3859, %r3856, %r371, %r370;
 	@%p241 bra 	$L__BB8_914;
-$L__BB8_906:                            // %bb16.i.i7338
+$L__BB8_906:                            // %bb16.i.i7340
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p247 bra 	$L__BB8_907;
-// %bb.1088:                            // %bb1.i297.i7394
+// %bb.1088:                            // %bb1.i297.i7396
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3144, %rd115;
 	min.s32 	%r3145, %r3144, %r335;
@@ -8866,38 +8866,38 @@ $L__BB8_906:                            // %bb16.i.i7338
 	ld.b16 	%r3857, [%rd814];
 	mov.pred 	%p248, %p11;
 	bra.uni 	$L__BB8_910;
-$L__BB8_907:                            // %bb5.i269.i7341
+$L__BB8_907:                            // %bb5.i269.i7343
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_908;
-// %bb.909:                             // %bb6.i278.i7387
+// %bb.909:                             // %bb6.i278.i7389
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3857, [%rd105];
 	mov.pred 	%p248, -1;
 	bra.uni 	$L__BB8_910;
-$L__BB8_908:                            // %bb7.i271.i7343
+$L__BB8_908:                            // %bb7.i271.i7345
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3141, %rd115;
 	not.b32 	%r3142, %r3141;
 	shr.u32 	%r3143, %r3142, 31;
 	add.s32 	%r3857, %r331, %r3143;
 	mov.pred 	%p248, 0;
-$L__BB8_910:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit325.i7346
+$L__BB8_910:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit325.i7348
                                         //   in Loop: Header=BB8_761 Depth=1
 	mul.lo.s32 	%r372, %r3857, %r369;
 	sub.s32 	%r373, 256, %r369;
 	@%p248 bra 	$L__BB8_1089;
-// %bb.911:                             // %bb5.i329.i7351
+// %bb.911:                             // %bb5.i329.i7353
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3858, %r337;
 	@!%p247 bra 	$L__BB8_913;
-// %bb.912:                             // %bb6.i338.i7364
+// %bb.912:                             // %bb6.i338.i7366
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3858, [%rd103];
 	bra.uni 	$L__BB8_913;
-$L__BB8_915:                            // %bb37.i.i7560
+$L__BB8_915:                            // %bb37.i.i7562
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_916;
-// %bb.1090:                            // %bb1.i417.i7574
+// %bb.1090:                            // %bb1.i417.i7576
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3160, %r367, %r333;
 	max.s32 	%r3161, %r3160, %r332;
@@ -8906,11 +8906,11 @@ $L__BB8_915:                            // %bb37.i.i7560
 	add.s64 	%rd820, %rd104, %rd819;
 	ld.b16 	%r3868, [%rd820];
 	bra.uni 	$L__BB8_956;
-$L__BB8_863:                            // %bb31.i.i7589
+$L__BB8_863:                            // %bb31.i.i7591
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.lt.s16 	%p197, %rs97, 90;
 	@!%p197 bra 	$L__BB8_864;
-// %bb.947:                             // %bb75.i.i7820
+// %bb.947:                             // %bb75.i.i7822
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3218, %rd115;
 	ld.global.nc.b32 	%r3219, [%rd113];
@@ -8919,7 +8919,7 @@ $L__BB8_863:                            // %bb31.i.i7589
 	add.s32 	%r383, %r3220, %r367;
 	min.s32 	%r384, %r383, %r341;
 	@!%p11 bra 	$L__BB8_948;
-// %bb.1098:                            // %bb1.i897.i7883
+// %bb.1098:                            // %bb1.i897.i7885
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3223, %r384, %r333;
 	max.s32 	%r3224, %r3223, %r332;
@@ -8928,16 +8928,16 @@ $L__BB8_863:                            // %bb31.i.i7589
 	add.s64 	%rd842, %rd104, %rd841;
 	ld.b16 	%r3866, [%rd842];
 	bra.uni 	$L__BB8_951;
-$L__BB8_891:                            // %bb7.i5.i7215
+$L__BB8_891:                            // %bb7.i5.i7217
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3109, %r367;
 	shr.s32 	%r3110, %r3109, 31;
 	add.s32 	%r3852, %r331, %r3110;
 	mov.pred 	%p246, 0;
-$L__BB8_893:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit.i7218
+$L__BB8_893:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit.i7220
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p246 bra 	$L__BB8_894;
-// %bb.1084:                            // %bb1.i60.i7269
+// %bb.1084:                            // %bb1.i60.i7271
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3117, %rd115;
 	min.s32 	%r3118, %r3117, %r335;
@@ -8949,34 +8949,34 @@ $L__BB8_893:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd790, %rd106, %rd789;
 	ld.b16 	%r3853, [%rd790];
 	bra.uni 	$L__BB8_897;
-$L__BB8_894:                            // %bb5.i32.i7221
+$L__BB8_894:                            // %bb5.i32.i7223
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_895;
-// %bb.896:                             // %bb6.i41.i7262
+// %bb.896:                             // %bb6.i41.i7264
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3853, [%rd105];
 	bra.uni 	$L__BB8_897;
-$L__BB8_895:                            // %bb7.i34.i7222
+$L__BB8_895:                            // %bb7.i34.i7224
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3114, %rd115;
 	not.b32 	%r3115, %r3114;
 	shr.u32 	%r3116, %r3115, 31;
 	add.s32 	%r3853, %r331, %r3116;
-$L__BB8_897:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit.i7225
+$L__BB8_897:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit.i7227
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_898;
-// %bb.1085:                            // %bb1.i117.i7253
+// %bb.1085:                            // %bb1.i117.i7255
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3854, [%rd107];
 	bra.uni 	$L__BB8_900;
-$L__BB8_898:                            // %bb5.i91.i7227
+$L__BB8_898:                            // %bb5.i91.i7229
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3854, %r331;
 	@!%p246 bra 	$L__BB8_900;
-// %bb.899:                             // %bb6.i98.i7246
+// %bb.899:                             // %bb6.i98.i7248
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3854, [%rd103];
-$L__BB8_900:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit145.i7228
+$L__BB8_900:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit145.i7230
                                         //   in Loop: Header=BB8_761 Depth=1
 	sub.s32 	%r3121, %r3852, %r3854;
 	neg.s32 	%r3122, %r3121;
@@ -8996,38 +8996,38 @@ $L__BB8_900:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	selp.b32 	%r3133, %r3132, %r3853, %p190;
 	selp.b32 	%r3868, %r3132, %r3133, %p189;
 	bra.uni 	$L__BB8_956;
-$L__BB8_823:                            // %bb5.i449.i6817
+$L__BB8_823:                            // %bb5.i449.i6819
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_824;
-// %bb.825:                             // %bb6.i458.i6822
+// %bb.825:                             // %bb6.i458.i6824
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3849, [%rd105];
 	bra.uni 	$L__BB8_859;
-$L__BB8_920:                            // %bb5.i449.i7533
+$L__BB8_920:                            // %bb5.i449.i7535
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_921;
-// %bb.922:                             // %bb6.i458.i7538
+// %bb.922:                             // %bb6.i458.i7540
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3868, [%rd105];
 	bra.uni 	$L__BB8_956;
-$L__BB8_819:                            // %bb5.i389.i6846
+$L__BB8_819:                            // %bb5.i389.i6848
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_820;
-// %bb.821:                             // %bb6.i398.i6851
+// %bb.821:                             // %bb6.i398.i6853
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3849, [%rd103];
 	bra.uni 	$L__BB8_859;
-$L__BB8_916:                            // %bb5.i389.i7562
+$L__BB8_916:                            // %bb5.i389.i7564
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_917;
-// %bb.918:                             // %bb6.i398.i7567
+// %bb.918:                             // %bb6.i398.i7569
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3868, [%rd103];
 	bra.uni 	$L__BB8_956;
-$L__BB8_766:                            // %bb32.i.i6875
+$L__BB8_766:                            // %bb32.i.i6877
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p12 bra 	$L__BB8_767;
-// %bb.832:                             // %bb73.i.i6954
+// %bb.832:                             // %bb73.i.i6956
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3052, %rd115;
 	not.b32 	%r3053, %r3052;
@@ -9037,11 +9037,11 @@ $L__BB8_766:                            // %bb32.i.i6875
 	add.s32 	%r357, %r356, %r3054;
 	setp.lt.s32 	%p187, %r357, -64;
 	@%p187 bra 	$L__BB8_841;
-// %bb.833:                             // %bb42.i.i7037
+// %bb.833:                             // %bb42.i.i7039
                                         //   in Loop: Header=BB8_761 Depth=1
 	shr.s32 	%r358, %r357, 6;
 	@!%p11 bra 	$L__BB8_834;
-// %bb.1077:                            // %bb1.i657.i7089
+// %bb.1077:                            // %bb1.i657.i7091
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3077, %r358, %r333;
 	max.s32 	%r3078, %r3077, %r332;
@@ -9050,10 +9050,10 @@ $L__BB8_766:                            // %bb32.i.i6875
 	add.s64 	%rd778, %rd104, %rd777;
 	ld.b16 	%r3843, [%rd778];
 	bra.uni 	$L__BB8_837;
-$L__BB8_864:                            // %bb32.i.i7591
+$L__BB8_864:                            // %bb32.i.i7593
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p12 bra 	$L__BB8_865;
-// %bb.929:                             // %bb73.i.i7670
+// %bb.929:                             // %bb73.i.i7672
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3181, %rd115;
 	not.b32 	%r3182, %r3181;
@@ -9063,11 +9063,11 @@ $L__BB8_864:                            // %bb32.i.i7591
 	add.s32 	%r378, %r377, %r3183;
 	setp.lt.s32 	%p198, %r378, -64;
 	@%p198 bra 	$L__BB8_938;
-// %bb.930:                             // %bb42.i.i7753
+// %bb.930:                             // %bb42.i.i7755
                                         //   in Loop: Header=BB8_761 Depth=1
 	shr.s32 	%r379, %r378, 6;
 	@!%p11 bra 	$L__BB8_931;
-// %bb.1094:                            // %bb1.i657.i7805
+// %bb.1094:                            // %bb1.i657.i7807
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3206, %r379, %r333;
 	max.s32 	%r3207, %r3206, %r332;
@@ -9076,47 +9076,47 @@ $L__BB8_864:                            // %bb32.i.i7591
 	add.s64 	%rd838, %rd104, %rd837;
 	ld.b16 	%r3862, [%rd838];
 	bra.uni 	$L__BB8_934;
-$L__BB8_824:                            // %bb7.i451.i6819
+$L__BB8_824:                            // %bb7.i451.i6821
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3022, %rd115;
 	not.b32 	%r3023, %r3022;
 	shr.u32 	%r3024, %r3023, 31;
 	add.s32 	%r3849, %r331, %r3024;
 	bra.uni 	$L__BB8_859;
-$L__BB8_921:                            // %bb7.i451.i7535
+$L__BB8_921:                            // %bb7.i451.i7537
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3151, %rd115;
 	not.b32 	%r3152, %r3151;
 	shr.u32 	%r3153, %r3152, 31;
 	add.s32 	%r3868, %r331, %r3153;
 	bra.uni 	$L__BB8_956;
-$L__BB8_820:                            // %bb7.i391.i6848
+$L__BB8_820:                            // %bb7.i391.i6850
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3029, %r346;
 	shr.s32 	%r3030, %r3029, 31;
 	add.s32 	%r3849, %r331, %r3030;
 	bra.uni 	$L__BB8_859;
-$L__BB8_917:                            // %bb7.i391.i7564
+$L__BB8_917:                            // %bb7.i391.i7566
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3158, %r367;
 	shr.s32 	%r3159, %r3158, 31;
 	add.s32 	%r3868, %r331, %r3159;
 	bra.uni 	$L__BB8_956;
-$L__BB8_851:                            // %bb5.i869.i7115
+$L__BB8_851:                            // %bb5.i869.i7117
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_852;
-// %bb.853:                             // %bb6.i878.i7160
+// %bb.853:                             // %bb6.i878.i7162
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3847, [%rd103];
 	bra.uni 	$L__BB8_854;
-$L__BB8_948:                            // %bb5.i869.i7831
+$L__BB8_948:                            // %bb5.i869.i7833
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_949;
-// %bb.950:                             // %bb6.i878.i7876
+// %bb.950:                             // %bb6.i878.i7878
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3866, [%rd103];
 	bra.uni 	$L__BB8_951;
-$L__BB8_767:                            // %bb71.i.i6879
+$L__BB8_767:                            // %bb71.i.i6881
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3034, %rd115;
 	ld.global.nc.b32 	%r3035, [%rd110];
@@ -9124,7 +9124,7 @@ $L__BB8_767:                            // %bb71.i.i6879
 	shr.s32 	%r3036, %r353, 6;
 	add.s32 	%r354, %r3036, %r3034;
 	@!%p242 bra 	$L__BB8_768;
-// %bb.1075:                            // %bb1.i537.i6939
+// %bb.1075:                            // %bb1.i537.i6941
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3039, %r354, %r335;
 	max.s32 	%r3040, %r3039, %r334;
@@ -9135,7 +9135,7 @@ $L__BB8_767:                            // %bb71.i.i6879
 	add.s64 	%rd764, %rd106, %rd763;
 	ld.b16 	%r3841, [%rd764];
 	bra.uni 	$L__BB8_827;
-$L__BB8_865:                            // %bb71.i.i7595
+$L__BB8_865:                            // %bb71.i.i7597
                                         //   in Loop: Header=BB8_761 Depth=1
 	cvt.u32.u64 	%r3163, %rd115;
 	ld.global.nc.b32 	%r3164, [%rd110];
@@ -9143,7 +9143,7 @@ $L__BB8_865:                            // %bb71.i.i7595
 	shr.s32 	%r3165, %r374, 6;
 	add.s32 	%r375, %r3165, %r3163;
 	@!%p242 bra 	$L__BB8_866;
-// %bb.1092:                            // %bb1.i537.i7655
+// %bb.1092:                            // %bb1.i537.i7657
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3168, %r375, %r335;
 	max.s32 	%r3169, %r3168, %r334;
@@ -9154,7 +9154,7 @@ $L__BB8_865:                            // %bb71.i.i7595
 	add.s64 	%rd824, %rd106, %rd823;
 	ld.b16 	%r3860, [%rd824];
 	bra.uni 	$L__BB8_924;
-$L__BB8_841:                            // %bb79.i.i6963
+$L__BB8_841:                            // %bb79.i.i6965
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3056, %r346;
 	shl.b32 	%r3057, %r3052, 6;
@@ -9163,7 +9163,7 @@ $L__BB8_841:                            // %bb79.i.i6963
 	add.s32 	%r3059, %r359, %r3057;
 	shr.s32 	%r360, %r3059, 6;
 	@!%p242 bra 	$L__BB8_842;
-// %bb.1079:                            // %bb1.i777.i7022
+// %bb.1079:                            // %bb1.i777.i7024
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3062, %r360, %r335;
 	max.s32 	%r3063, %r3062, %r334;
@@ -9174,7 +9174,7 @@ $L__BB8_841:                            // %bb79.i.i6963
 	add.s64 	%rd772, %rd106, %rd771;
 	ld.b16 	%r3845, [%rd772];
 	bra.uni 	$L__BB8_845;
-$L__BB8_938:                            // %bb79.i.i7679
+$L__BB8_938:                            // %bb79.i.i7681
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3185, %r367;
 	shl.b32 	%r3186, %r3181, 6;
@@ -9183,7 +9183,7 @@ $L__BB8_938:                            // %bb79.i.i7679
 	add.s32 	%r3188, %r380, %r3186;
 	shr.s32 	%r381, %r3188, 6;
 	@!%p242 bra 	$L__BB8_939;
-// %bb.1096:                            // %bb1.i777.i7738
+// %bb.1096:                            // %bb1.i777.i7740
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3191, %r381, %r335;
 	max.s32 	%r3192, %r3191, %r334;
@@ -9194,17 +9194,17 @@ $L__BB8_938:                            // %bb79.i.i7679
 	add.s64 	%rd832, %rd106, %rd831;
 	ld.b16 	%r3864, [%rd832];
 	bra.uni 	$L__BB8_942;
-$L__BB8_852:                            // %bb7.i871.i7117
+$L__BB8_852:                            // %bb7.i871.i7119
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3092, %r363;
 	shr.s32 	%r3093, %r3092, 31;
 	add.s32 	%r3847, %r331, %r3093;
-$L__BB8_854:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit925.i7120
+$L__BB8_854:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit925.i7122
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3097, %r362, 1;
 	min.s32 	%r364, %r3097, %r341;
 	@!%p11 bra 	$L__BB8_855;
-// %bb.1082:                            // %bb1.i957.i7145
+// %bb.1082:                            // %bb1.i957.i7147
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3100, %r364, %r333;
 	max.s32 	%r3101, %r3100, %r332;
@@ -9213,24 +9213,24 @@ $L__BB8_854:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd784, %rd104, %rd783;
 	ld.b16 	%r3848, [%rd784];
 	bra.uni 	$L__BB8_858;
-$L__BB8_855:                            // %bb5.i929.i7124
+$L__BB8_855:                            // %bb5.i929.i7126
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_856;
-// %bb.857:                             // %bb6.i938.i7138
+// %bb.857:                             // %bb6.i938.i7140
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3848, [%rd103];
 	bra.uni 	$L__BB8_858;
-$L__BB8_949:                            // %bb7.i871.i7833
+$L__BB8_949:                            // %bb7.i871.i7835
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3221, %r384;
 	shr.s32 	%r3222, %r3221, 31;
 	add.s32 	%r3866, %r331, %r3222;
-$L__BB8_951:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit925.i7836
+$L__BB8_951:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit925.i7838
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3226, %r383, 1;
 	min.s32 	%r385, %r3226, %r341;
 	@!%p11 bra 	$L__BB8_952;
-// %bb.1099:                            // %bb1.i957.i7861
+// %bb.1099:                            // %bb1.i957.i7863
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3229, %r385, %r333;
 	max.s32 	%r3230, %r3229, %r332;
@@ -9239,33 +9239,33 @@ $L__BB8_951:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd844, %rd104, %rd843;
 	ld.b16 	%r3867, [%rd844];
 	bra.uni 	$L__BB8_955;
-$L__BB8_952:                            // %bb5.i929.i7840
+$L__BB8_952:                            // %bb5.i929.i7842
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_953;
-// %bb.954:                             // %bb6.i938.i7854
+// %bb.954:                             // %bb6.i938.i7856
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3867, [%rd103];
 	bra.uni 	$L__BB8_955;
-$L__BB8_768:                            // %bb5.i509.i6888
+$L__BB8_768:                            // %bb5.i509.i6890
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_769;
-// %bb.826:                             // %bb6.i518.i6932
+// %bb.826:                             // %bb6.i518.i6934
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3841, [%rd105];
 	bra.uni 	$L__BB8_827;
-$L__BB8_866:                            // %bb5.i509.i7604
+$L__BB8_866:                            // %bb5.i509.i7606
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_867;
-// %bb.923:                             // %bb6.i518.i7648
+// %bb.923:                             // %bb6.i518.i7650
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3860, [%rd105];
 	bra.uni 	$L__BB8_924;
-$L__BB8_856:                            // %bb7.i931.i7126
+$L__BB8_856:                            // %bb7.i931.i7128
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3098, %r364;
 	shr.s32 	%r3099, %r3098, 31;
 	add.s32 	%r3848, %r331, %r3099;
-$L__BB8_858:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit985.i7129
+$L__BB8_858:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit985.i7131
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3103, %r361, 1, 5;
 	sub.s32 	%r3104, 32, %r3103;
@@ -9274,12 +9274,12 @@ $L__BB8_858:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3107, %r3106, 16;
 	shr.s32 	%r3849, %r3107, 5;
 	bra.uni 	$L__BB8_859;
-$L__BB8_953:                            // %bb7.i931.i7842
+$L__BB8_953:                            // %bb7.i931.i7844
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3227, %r385;
 	shr.s32 	%r3228, %r3227, 31;
 	add.s32 	%r3867, %r331, %r3228;
-$L__BB8_955:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit985.i7845
+$L__BB8_955:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit985.i7847
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3232, %r382, 1, 5;
 	sub.s32 	%r3233, 32, %r3232;
@@ -9288,44 +9288,44 @@ $L__BB8_955:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3236, %r3235, 16;
 	shr.s32 	%r3868, %r3236, 5;
 	bra.uni 	$L__BB8_956;
-$L__BB8_834:                            // %bb5.i629.i7040
+$L__BB8_834:                            // %bb5.i629.i7042
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_835;
-// %bb.836:                             // %bb6.i638.i7082
+// %bb.836:                             // %bb6.i638.i7084
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3843, [%rd103];
 	bra.uni 	$L__BB8_837;
-$L__BB8_931:                            // %bb5.i629.i7756
+$L__BB8_931:                            // %bb5.i629.i7758
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_932;
-// %bb.933:                             // %bb6.i638.i7798
+// %bb.933:                             // %bb6.i638.i7800
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3862, [%rd103];
 	bra.uni 	$L__BB8_934;
-$L__BB8_842:                            // %bb5.i749.i6971
+$L__BB8_842:                            // %bb5.i749.i6973
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_843;
-// %bb.844:                             // %bb6.i758.i7015
+// %bb.844:                             // %bb6.i758.i7017
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3845, [%rd105];
 	bra.uni 	$L__BB8_845;
-$L__BB8_939:                            // %bb5.i749.i7687
+$L__BB8_939:                            // %bb5.i749.i7689
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_940;
-// %bb.941:                             // %bb6.i758.i7731
+// %bb.941:                             // %bb6.i758.i7733
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3864, [%rd105];
 	bra.uni 	$L__BB8_942;
-$L__BB8_769:                            // %bb7.i511.i6890
+$L__BB8_769:                            // %bb7.i511.i6892
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3037, %r354;
 	shr.u32 	%r3038, %r3037, 31;
 	add.s32 	%r3841, %r331, %r3038;
-$L__BB8_827:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit565.i6893
+$L__BB8_827:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit565.i6895
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r355, %r354, 1;
 	@!%p242 bra 	$L__BB8_828;
-// %bb.1076:                            // %bb1.i597.i6917
+// %bb.1076:                            // %bb1.i597.i6919
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3044, %r355, %r335;
 	max.s32 	%r3045, %r3044, %r334;
@@ -9336,23 +9336,23 @@ $L__BB8_827:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd768, %rd106, %rd767;
 	ld.b16 	%r3842, [%rd768];
 	bra.uni 	$L__BB8_831;
-$L__BB8_828:                            // %bb5.i569.i6896
+$L__BB8_828:                            // %bb5.i569.i6898
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_829;
-// %bb.830:                             // %bb6.i578.i6910
+// %bb.830:                             // %bb6.i578.i6912
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3842, [%rd105];
 	bra.uni 	$L__BB8_831;
-$L__BB8_867:                            // %bb7.i511.i7606
+$L__BB8_867:                            // %bb7.i511.i7608
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3166, %r375;
 	shr.u32 	%r3167, %r3166, 31;
 	add.s32 	%r3860, %r331, %r3167;
-$L__BB8_924:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit565.i7609
+$L__BB8_924:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit565.i7611
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r376, %r375, 1;
 	@!%p242 bra 	$L__BB8_925;
-// %bb.1093:                            // %bb1.i597.i7633
+// %bb.1093:                            // %bb1.i597.i7635
                                         //   in Loop: Header=BB8_761 Depth=1
 	min.s32 	%r3173, %r376, %r335;
 	max.s32 	%r3174, %r3173, %r334;
@@ -9363,19 +9363,19 @@ $L__BB8_924:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd828, %rd106, %rd827;
 	ld.b16 	%r3861, [%rd828];
 	bra.uni 	$L__BB8_928;
-$L__BB8_925:                            // %bb5.i569.i7612
+$L__BB8_925:                            // %bb5.i569.i7614
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_926;
-// %bb.927:                             // %bb6.i578.i7626
+// %bb.927:                             // %bb6.i578.i7628
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3861, [%rd105];
 	bra.uni 	$L__BB8_928;
-$L__BB8_829:                            // %bb7.i571.i6898
+$L__BB8_829:                            // %bb7.i571.i6900
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3042, %r355;
 	shr.u32 	%r3043, %r3042, 31;
 	add.s32 	%r3842, %r331, %r3043;
-$L__BB8_831:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit625.i6901
+$L__BB8_831:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit625.i6903
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3047, %r353, 1, 5;
 	sub.s32 	%r3048, 32, %r3047;
@@ -9384,12 +9384,12 @@ $L__BB8_831:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3051, %r3050, 16;
 	shr.s32 	%r3849, %r3051, 5;
 	bra.uni 	$L__BB8_859;
-$L__BB8_926:                            // %bb7.i571.i7614
+$L__BB8_926:                            // %bb7.i571.i7616
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3171, %r376;
 	shr.u32 	%r3172, %r3171, 31;
 	add.s32 	%r3861, %r331, %r3172;
-$L__BB8_928:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit625.i7617
+$L__BB8_928:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit625.i7619
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3176, %r374, 1, 5;
 	sub.s32 	%r3177, 32, %r3176;
@@ -9398,15 +9398,15 @@ $L__BB8_928:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3180, %r3179, 16;
 	shr.s32 	%r3868, %r3180, 5;
 	bra.uni 	$L__BB8_956;
-$L__BB8_835:                            // %bb7.i631.i7042
+$L__BB8_835:                            // %bb7.i631.i7044
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3075, %r358;
 	shr.s32 	%r3076, %r3075, 31;
 	add.s32 	%r3843, %r331, %r3076;
-$L__BB8_837:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit685.i7045
+$L__BB8_837:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit685.i7047
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_838;
-// %bb.1078:                            // %bb1.i717.i7066
+// %bb.1078:                            // %bb1.i717.i7068
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3080, %r358, 1;
 	min.s32 	%r3081, %r3080, %r333;
@@ -9416,14 +9416,14 @@ $L__BB8_837:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd780, %rd104, %rd779;
 	ld.b16 	%r3844, [%rd780];
 	bra.uni 	$L__BB8_840;
-$L__BB8_838:                            // %bb5.i689.i7047
+$L__BB8_838:                            // %bb5.i689.i7049
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3844, %r337;
 	@!%p242 bra 	$L__BB8_840;
-// %bb.839:                             // %bb6.i698.i7059
+// %bb.839:                             // %bb6.i698.i7061
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3844, [%rd103];
-$L__BB8_840:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit745.i7050
+$L__BB8_840:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit745.i7052
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3084, %r356, 1, 5;
 	sub.s32 	%r3085, 32, %r3084;
@@ -9432,15 +9432,15 @@ $L__BB8_840:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3088, %r3087, 16;
 	shr.s32 	%r3849, %r3088, 5;
 	bra.uni 	$L__BB8_859;
-$L__BB8_932:                            // %bb7.i631.i7758
+$L__BB8_932:                            // %bb7.i631.i7760
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3204, %r379;
 	shr.s32 	%r3205, %r3204, 31;
 	add.s32 	%r3862, %r331, %r3205;
-$L__BB8_934:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit685.i7761
+$L__BB8_934:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit685.i7763
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_935;
-// %bb.1095:                            // %bb1.i717.i7782
+// %bb.1095:                            // %bb1.i717.i7784
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3209, %r379, 1;
 	min.s32 	%r3210, %r3209, %r333;
@@ -9450,14 +9450,14 @@ $L__BB8_934:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd840, %rd104, %rd839;
 	ld.b16 	%r3863, [%rd840];
 	bra.uni 	$L__BB8_937;
-$L__BB8_935:                            // %bb5.i689.i7763
+$L__BB8_935:                            // %bb5.i689.i7765
                                         //   in Loop: Header=BB8_761 Depth=1
 	mov.b32 	%r3863, %r337;
 	@!%p242 bra 	$L__BB8_937;
-// %bb.936:                             // %bb6.i698.i7775
+// %bb.936:                             // %bb6.i698.i7777
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3863, [%rd103];
-$L__BB8_937:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit745.i7766
+$L__BB8_937:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys_0B7_.exit745.i7768
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3213, %r377, 1, 5;
 	sub.s32 	%r3214, 32, %r3213;
@@ -9466,15 +9466,15 @@ $L__BB8_937:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3217, %r3216, 16;
 	shr.s32 	%r3868, %r3217, 5;
 	bra.uni 	$L__BB8_956;
-$L__BB8_843:                            // %bb7.i751.i6973
+$L__BB8_843:                            // %bb7.i751.i6975
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3060, %r360;
 	shr.u32 	%r3061, %r3060, 31;
 	add.s32 	%r3845, %r331, %r3061;
-$L__BB8_845:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit805.i6976
+$L__BB8_845:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit805.i6978
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_846;
-// %bb.1080:                            // %bb1.i837.i6999
+// %bb.1080:                            // %bb1.i837.i7001
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3066, %r360, 1;
 	min.s32 	%r3067, %r3066, %r335;
@@ -9486,22 +9486,22 @@ $L__BB8_845:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd776, %rd106, %rd775;
 	ld.b16 	%r3846, [%rd776];
 	bra.uni 	$L__BB8_849;
-$L__BB8_846:                            // %bb5.i809.i6978
+$L__BB8_846:                            // %bb5.i809.i6980
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_847;
-// %bb.848:                             // %bb6.i818.i6992
+// %bb.848:                             // %bb6.i818.i6994
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3846, [%rd105];
 	bra.uni 	$L__BB8_849;
-$L__BB8_940:                            // %bb7.i751.i7689
+$L__BB8_940:                            // %bb7.i751.i7691
                                         //   in Loop: Header=BB8_761 Depth=1
 	not.b32 	%r3189, %r381;
 	shr.u32 	%r3190, %r3189, 31;
 	add.s32 	%r3864, %r331, %r3190;
-$L__BB8_942:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit805.i7692
+$L__BB8_942:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit805.i7694
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p242 bra 	$L__BB8_943;
-// %bb.1097:                            // %bb1.i837.i7715
+// %bb.1097:                            // %bb1.i837.i7717
                                         //   in Loop: Header=BB8_761 Depth=1
 	add.s32 	%r3195, %r381, 1;
 	min.s32 	%r3196, %r3195, %r335;
@@ -9513,19 +9513,19 @@ $L__BB8_942:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s64 	%rd836, %rd106, %rd835;
 	ld.b16 	%r3865, [%rd836];
 	bra.uni 	$L__BB8_946;
-$L__BB8_943:                            // %bb5.i809.i7694
+$L__BB8_943:                            // %bb5.i809.i7696
                                         //   in Loop: Header=BB8_761 Depth=1
 	@!%p11 bra 	$L__BB8_944;
-// %bb.945:                             // %bb6.i818.i7708
+// %bb.945:                             // %bb6.i818.i7710
                                         //   in Loop: Header=BB8_761 Depth=1
 	ld.b16 	%r3865, [%rd105];
 	bra.uni 	$L__BB8_946;
-$L__BB8_847:                            // %bb7.i811.i6980
+$L__BB8_847:                            // %bb7.i811.i6982
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.gt.s32 	%p188, %r360, -2;
 	selp.b32 	%r3065, 1, 0, %p188;
 	add.s32 	%r3846, %r331, %r3065;
-$L__BB8_849:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit865.i6983
+$L__BB8_849:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit865.i6985
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3070, %r359, 1, 5;
 	sub.s32 	%r3071, 32, %r3070;
@@ -9534,12 +9534,12 @@ $L__BB8_849:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda
 	add.s32 	%r3074, %r3073, 16;
 	shr.s32 	%r3849, %r3074, 5;
 	bra.uni 	$L__BB8_859;
-$L__BB8_944:                            // %bb7.i811.i7696
+$L__BB8_944:                            // %bb7.i811.i7698
                                         //   in Loop: Header=BB8_761 Depth=1
 	setp.gt.s32 	%p199, %r381, -2;
 	selp.b32 	%r3194, 1, 0, %p199;
 	add.s32 	%r3865, %r331, %r3194;
-$L__BB8_946:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit865.i7699
+$L__BB8_946:                            // %_RNCNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra7roughlys0_0B7_.exit865.i7701
                                         //   in Loop: Header=BB8_761 Depth=1
 	bfe.u32 	%r3199, %r380, 1, 5;
 	sub.s32 	%r3200, 32, %r3199;
@@ -10016,7 +10016,7 @@ $L__BB8_22:                             // %bb67.i.i
 	setp.lt.u32 	%p36, %r3658, 8;
 	mov.pred 	%p216, 0;
 	@!%p36 bra 	$L__BB8_30;
-// %bb.960:                             // %bb6.i.i2679
+// %bb.960:                             // %bb6.i.i2680
 	add.s32 	%r496, %r31, -1;
 	and.b64 	%rd139, %rd5, 30064771079;
 	cvt.u32.u64 	%r497, %rd139;
@@ -10055,7 +10055,7 @@ $L__BB8_22:                             // %bb67.i.i
 	or.b32 	%r530, %r527, %r529;
 	setp.lt.u32 	%p216, %r514, %r530;
 	bra.uni 	$L__BB8_30;
-$L__BB8_23:                             // %bb4.i.i2718
+$L__BB8_23:                             // %bb4.i.i2719
 	ld.b16 	%r531, [%rd6+2];
 	setp.lt.u32 	%p216, %r3665, %r531;
 $L__BB8_30:                             // %bb10.i.i2494
@@ -10107,7 +10107,7 @@ $L__BB8_30:                             // %bb10.i.i2494
 	or.b32 	%r566, %r563, %r565;
 	setp.lt.u32 	%p217, %r550, %r566;
 	bra.uni 	$L__BB8_34;
-$L__BB8_32:                             // %bb13.i.i2677
+$L__BB8_32:                             // %bb13.i.i2678
 	setp.lt.u32 	%p217, %r3657, %r17;
 $L__BB8_34:                             // %bb17.i.i2538
 	setp.gt.u32 	%p25, %r12, %r29;
@@ -10122,14 +10122,14 @@ $L__BB8_34:                             // %bb17.i.i2538
 	ld.b32 	%r38, [%rd118+888];
 	ld.b32 	%r39, [%rd118+900];
 	@!%p27 bra 	$L__BB8_35;
-// %bb.55:                              // %bb24.i.i2577
+// %bb.55:                              // %bb24.i.i2578
 	mul.wide.u32 	%rd141, %r3659, 2;
 	add.s64 	%rd142, %rd852, %rd141;
 	ld.global.nc.b16 	%rs31, [%rd142];
 	add.s16 	%rs94, %rs31, %rs90;
 	setp.lt.s16 	%p38, %rs94, 90;
 	@!%p38 bra 	$L__BB8_56;
-// %bb.961:                             // %bb32.i.i2676
+// %bb.961:                             // %bb32.i.i2677
 	add.s32 	%r3676, %r28, %r25;
 	mov.b32 	%r3675, 0;
 	mov.b16 	%rs93, 5;
@@ -10166,14 +10166,14 @@ $L__BB8_35:                             // %bb59.i.i2549
 		$L__BB8_42,
 		$L__BB8_41;
 	brx.idx 	%r3659, $L_brx_1;
-$L__BB8_37:                             // %bb65.i.i2576
+$L__BB8_37:                             // %bb65.i.i2577
 	mov.b16 	%rs93, 0;
 	mov.pred 	%p218, %p219;
 	mov.b16 	%rs94, %rs93;
 	mov.b32 	%r3675, %r28;
 	mov.b32 	%r3676, %r25;
 	bra.uni 	$L__BB8_42;
-$L__BB8_56:                             // %bb26.i.i2584
+$L__BB8_56:                             // %bb26.i.i2585
 	mov.b32 	%r3675, 0;
 	mov.b16 	%rs93, 5;
 	mov.b32 	%r3674, 8;
@@ -10182,16 +10182,16 @@ $L__BB8_56:                             // %bb26.i.i2584
 	mov.pred 	%p219, %p218;
 	mov.b32 	%r3676, %r25;
 	@%p39 bra 	$L__BB8_42;
-// %bb.57:                              // %bb26.i.i2584
+// %bb.57:                              // %bb26.i.i2585
 	setp.eq.b16 	%p40, %rs94, 180;
 	@!%p40 bra 	$L__BB8_58;
-// %bb.59:                              // %bb30.i.i2585
+// %bb.59:                              // %bb30.i.i2586
 	mov.b32 	%r3676, 0;
 	mov.b16 	%rs94, 180;
 	mov.pred 	%p219, %p218;
 	mov.b32 	%r3675, %r28;
 	bra.uni 	$L__BB8_42;
-$L__BB8_39:                             // %bb63.i.i2574
+$L__BB8_39:                             // %bb63.i.i2575
 	mov.b16 	%rs93, 2;
 	mov.pred 	%p37, -1;
 	mov.pred 	%p218, %p219;
@@ -10199,14 +10199,14 @@ $L__BB8_39:                             // %bb63.i.i2574
 	mov.b32 	%r3675, %r28;
 	mov.b32 	%r3676, %r25;
 	bra.uni 	$L__BB8_42;
-$L__BB8_38:                             // %bb64.i.i2575
+$L__BB8_38:                             // %bb64.i.i2576
 	mov.b16 	%rs93, 1;
 	mov.b32 	%r3674, 9;
 	mov.pred 	%p218, %p219;
 	mov.b32 	%r3675, %r28;
 	mov.b32 	%r3676, %r25;
 	bra.uni 	$L__BB8_42;
-$L__BB8_40:                             // %bb62.i.i2573
+$L__BB8_40:                             // %bb62.i.i2574
 	mov.b16 	%rs93, 3;
 	mov.pred 	%p218, -1;
 	mov.b32 	%r3675, %r28;
@@ -10218,7 +10218,7 @@ $L__BB8_41:                             // %bb61.i.i2550
 	mov.b32 	%r3675, %r28;
 	mov.b32 	%r3676, %r25;
 	bra.uni 	$L__BB8_42;
-$L__BB8_58:                             // %bb27.i.i2670
+$L__BB8_58:                             // %bb27.i.i2671
 	setp.ne.b16 	%p41, %rs94, 90;
 	setp.lt.u16 	%p42, %rs94, 180;
 	and.pred 	%p43, %p41, %p42;
@@ -13112,12 +13112,12 @@ $L__BB8_64:                             // %bb8.i538
 		$L__BB8_66,
 		$L__BB8_73;
 	brx.idx 	%r3662, $L_brx_8;
-$L__BB8_79:                             // %bb3.i.i2758
+$L__BB8_79:                             // %bb3.i.i2759
                                         //   in Loop: Header=BB8_64 Depth=1
 	add.s16 	%rs47, %rs87, -2;
 	setp.gt.u16 	%p97, %rs47, 3;
 	@%p97 bra 	$L__BB8_85;
-// %bb.80:                              // %bb3.i.i2758
+// %bb.80:                              // %bb3.i.i2759
                                         //   in Loop: Header=BB8_64 Depth=1
 	cvt.u32.u16 	%r1437, %rs47;
 	$L_brx_9: .branchtargets
@@ -13163,7 +13163,7 @@ $L__BB8_75:                             // %bb4.i.i.i
 	add.s32 	%r3684, %r3684, 1;
 	setp.gt.u32 	%p99, %r3684, %r49;
 	@!%p99 bra 	$L__BB8_75;
-// %bb.76:                              // %bb6.i.i.i2786
+// %bb.76:                              // %bb6.i.i.i
                                         //   in Loop: Header=BB8_74 Depth=2
 	add.s32 	%r3682, %r3682, 1;
 	setp.gt.u32 	%p100, %r3682, %r58;
@@ -13186,7 +13186,7 @@ $L__BB8_66:                             // %bb1.i.i
 // %bb.67:                              // %bb1.i.i
                                         //   in Loop: Header=BB8_64 Depth=1
 	@!%p207 bra 	$L__BB8_68;
-// %bb.129:                             // %bb36.i.i2791
+// %bb.129:                             // %bb36.i.i2790
                                         //   in Loop: Header=BB8_64 Depth=1
 	@!%p2 bra 	$L__BB8_130;
 // %bb.970:                             // %bb1.i477.i
@@ -13253,19 +13253,19 @@ $L__BB8_86:                             // %_RNvNtCs8p5jJE27vOR_18rivet_cuda_ker
 		$L__BB8_90,
 		$L__BB8_91;
 	brx.idx 	%r1438, $L_brx_10;
-$L__BB8_88:                             // %bb15.i.i.i
+$L__BB8_88:                             // %bb15.i.i.i2771
                                         //   in Loop: Header=BB8_64 Depth=1
 	min.u64 	%rd394, %rd28, 3;
 	shl.b64 	%rd395, %rd394, 2;
 	add.s64 	%rd860, %rd856, %rd395;
 	bra.uni 	$L__BB8_93;
-$L__BB8_90:                             // %bb11.i.i.i2769
+$L__BB8_90:                             // %bb11.i.i.i
                                         //   in Loop: Header=BB8_64 Depth=1
 	min.u64 	%rd390, %rd28, 15;
 	shl.b64 	%rd391, %rd390, 2;
 	add.s64 	%rd860, %rd854, %rd391;
 	bra.uni 	$L__BB8_93;
-$L__BB8_91:                             // %bb9.i.i.i2759
+$L__BB8_91:                             // %bb9.i.i.i
                                         //   in Loop: Header=BB8_64 Depth=1
 	min.u64 	%rd388, %rd28, 31;
 	shl.b64 	%rd389, %rd388, 2;
@@ -13312,7 +13312,7 @@ $L__BB8_95:                             // %bb5.i149.i
 $L__BB8_98:                             // %bb5.i3.i
                                         //   in Loop: Header=BB8_64 Depth=1
 	@!%p2 bra 	$L__BB8_99;
-// %bb.100:                             // %bb6.i.i2752
+// %bb.100:                             // %bb6.i.i2753
                                         //   in Loop: Header=BB8_64 Depth=1
 	ld.b16 	%r3685, [%rd12];
 	mov.pred 	%p220, -1;
@@ -13410,7 +13410,7 @@ $L__BB8_124:                            // %bb58.i.i
 	add.s32 	%r1452, %r3693, %r57;
 	shr.s32 	%r3702, %r1452, %r3671;
 	bra.uni 	$L__BB8_166;
-$L__BB8_125:                            // %bb37.i.i2792
+$L__BB8_125:                            // %bb37.i.i2791
                                         //   in Loop: Header=BB8_64 Depth=1
 	@!%p1 bra 	$L__BB8_126;
 // %bb.969:                             // %bb1.i417.i
@@ -13942,10 +13942,10 @@ $L__BB8_227:                            // %bb5.i389.i3176
                                         //   in Loop: Header=BB8_64 Depth=1
 	ld.b16 	%r3723, [%rd12];
 	bra.uni 	$L__BB8_267;
-$L__BB8_69:                             // %bb32.i.i2793
+$L__BB8_69:                             // %bb32.i.i2792
                                         //   in Loop: Header=BB8_64 Depth=1
 	@!%p3 bra 	$L__BB8_70;
-// %bb.139:                             // %bb73.i.i2795
+// %bb.139:                             // %bb73.i.i2794
                                         //   in Loop: Header=BB8_64 Depth=1
 	cvt.u32.u64 	%r1496, %rd26;
 	not.b32 	%r1497, %r1496;
@@ -13955,7 +13955,7 @@ $L__BB8_69:                             // %bb32.i.i2793
 	add.s32 	%r87, %r86, %r1498;
 	setp.lt.s32 	%p103, %r87, -64;
 	@%p103 bra 	$L__BB8_148;
-// %bb.140:                             // %bb42.i.i2796
+// %bb.140:                             // %bb42.i.i2795
                                         //   in Loop: Header=BB8_64 Depth=1
 	shr.s32 	%r88, %r87, 6;
 	@!%p1 bra 	$L__BB8_141;
@@ -34581,9 +34581,9 @@ $L__BB29_11:                            // %bb6.i.epil
 $L__BB29_12:                            // %bb7.loopexit.i
 	setp.eq.b32 	%p11, %r79, 0;
 $L__BB29_13:                            // %bb7.i
+	selp.b16 	%rs1, 1, 0, %p11;
 	ld.global.b64 	%rd25, [%rd1+2664];
 	mad.lo.s64 	%rd26, %rd2, 24, %rd25;
-	selp.b16 	%rs1, 1, 0, %p11;
 	st.b8 	[%rd26+18], %rs1;
 $L__BB29_14:                            // %bb4
 	ret;
@@ -40459,25 +40459,25 @@ $L__BB40_53:                            // %bb33.i945.i
 	abs.s32 	%r75, %r74;
 	setp.lt.s32 	%p85, %r72, 9;
 	@!%p85 bra 	$L__BB40_62;
-// %bb.67:                              // %bb43.i.i.i
+// %bb.67:                              // %bb61.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p95, %r75, 55;
 	selp.b16 	%rs63, 1, 0, %p95;
 	bra.uni 	$L__BB40_68;
-$L__BB40_62:                            // %bb11.i.i.i
+$L__BB40_62:                            // %bb20.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.lt.u32 	%p86, %r72, 17;
 	@!%p86 bra 	$L__BB40_63;
-// %bb.66:                              // %bb28.i.i.i
+// %bb.66:                              // %bb46.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p94, %r75, 39;
 	selp.b16 	%rs63, 1, 0, %p94;
 	bra.uni 	$L__BB40_68;
-$L__BB40_63:                            // %bb10.i.i.i
+$L__BB40_63:                            // %bb19.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p87, %r72, 24;
 	@%p87 bra 	$L__BB40_65;
-// %bb.64:                              // %bb6.i.i.i
+// %bb.64:                              // %bb15.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p91, %r75, 31;
 	setp.gt.u32 	%p92, %r75, 15;
@@ -40486,7 +40486,7 @@ $L__BB40_63:                            // %bb10.i.i.i
 	selp.b16 	%rs45, 2, %rs44, %p92;
 	selp.b16 	%rs63, 3, %rs45, %p91;
 	bra.uni 	$L__BB40_68;
-$L__BB40_65:                            // %bb9.i.i.i
+$L__BB40_65:                            // %bb18.i.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p88, %r72, 32;
 	setp.gt.u32 	%p89, %r75, 31;
@@ -40529,25 +40529,25 @@ $L__BB40_56:                            // %bb46.i947.i
 	abs.s32 	%r77, %r76;
 	setp.lt.s32 	%p99, %r72, 9;
 	@!%p99 bra 	$L__BB40_70;
-// %bb.75:                              // %bb43.i120.i.i
+// %bb.75:                              // %bb61.i121.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p109, %r77, 55;
 	selp.b64 	%rd690, 1, 0, %p109;
 	bra.uni 	$L__BB40_76;
-$L__BB40_70:                            // %bb11.i100.i.i
+$L__BB40_70:                            // %bb20.i101.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.lt.u32 	%p100, %r72, 17;
 	@!%p100 bra 	$L__BB40_71;
-// %bb.74:                              // %bb28.i118.i.i
+// %bb.74:                              // %bb46.i119.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p108, %r77, 39;
 	selp.b64 	%rd690, 1, 0, %p108;
 	bra.uni 	$L__BB40_76;
-$L__BB40_71:                            // %bb10.i102.i.i
+$L__BB40_71:                            // %bb19.i103.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p101, %r72, 24;
 	@%p101 bra 	$L__BB40_73;
-// %bb.72:                              // %bb6.i112.i.i
+// %bb.72:                              // %bb15.i113.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p105, %r77, 31;
 	setp.gt.u32 	%p106, %r77, 15;
@@ -40556,7 +40556,7 @@ $L__BB40_71:                            // %bb10.i102.i.i
 	selp.b64 	%rd483, 2, %rd482, %p106;
 	selp.b64 	%rd690, 3, %rd483, %p105;
 	bra.uni 	$L__BB40_76;
-$L__BB40_73:                            // %bb9.i104.i.i
+$L__BB40_73:                            // %bb18.i105.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u32 	%p102, %r72, 32;
 	setp.gt.u32 	%p103, %r77, 31;
@@ -40564,7 +40564,7 @@ $L__BB40_73:                            // %bb9.i104.i.i
 	selp.b64 	%rd480, 2, 1, %p104;
 	selp.b64 	%rd481, 3, %rd480, %p103;
 	selp.b64 	%rd690, 3, %rd481, %p102;
-$L__BB40_76:                            // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit137.i.i
+$L__BB40_76:                            // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit138.i.i
                                         //   in Loop: Header=BB40_6 Depth=1
 	setp.gt.u16 	%p110, %rs64, 180;
 	selp.b32 	%r672, %r52, 0, %p110;
@@ -40972,7 +40972,7 @@ $L__BB40_126:                           // %bb58.i.i
 	add.s64 	%rd696, %rd693, -1;
 	setp.ne.b64 	%p132, %rd695, 0;
 	@%p132 bra 	$L__BB40_129;
-// %bb.128:                             // %bb3.i976.i
+// %bb.128:                             // %bb3.i977.i
                                         //   in Loop: Header=BB40_126 Depth=2
 	setp.eq.b64 	%p134, %rd694, %rd31;
 	add.s64 	%rd562, %rd694, 2;
@@ -45581,7 +45581,7 @@ $L__BB50_24:                            // %bb17.i341.i
 	sub.s32 	%r703, %r34, %r722;
 	sub.s32 	%r704, %r33, %r723;
 	@!%p22 bra 	$L__BB50_25;
-// %bb.47:                              // %bb24.i359.i
+// %bb.47:                              // %bb24.i360.i
 	and.b32 	%r279, %r702, 255;
 	mul.wide.u32 	%rd112, %r279, 2;
 	mov.b64 	%rd113, alloc_dd6c9ba798b3afe18c567f8a2cc6a210;
@@ -45653,11 +45653,11 @@ $L__BB50_48:                            // %bb26.i.i
 // %bb.49:                              // %bb26.i.i
 	setp.eq.b16 	%p25, %rs102, 180;
 	@!%p25 bra 	$L__BB50_50;
-// %bb.51:                              // %bb30.i365.i
+// %bb.51:                              // %bb30.i366.i
 	mov.b32 	%r720, 0;
 	mov.b32 	%r719, %r28;
 	bra.uni 	$L__BB50_52;
-$L__BB50_29:                            // %bb63.i357.i
+$L__BB50_29:                            // %bb63.i358.i
 	mov.b16 	%rs105, 2;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -45669,7 +45669,7 @@ $L__BB50_29:                            // %bb63.i357.i
 	mov.b32 	%r719, %r28;
 	mov.b32 	%r720, %r25;
 	bra.uni 	$L__BB50_32;
-$L__BB50_28:                            // %bb64.i358.i
+$L__BB50_28:                            // %bb64.i359.i
 	mov.b16 	%rs105, 1;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -45681,7 +45681,7 @@ $L__BB50_28:                            // %bb64.i358.i
 	mov.b32 	%r719, %r28;
 	mov.b32 	%r720, %r25;
 	bra.uni 	$L__BB50_32;
-$L__BB50_30:                            // %bb62.i356.i
+$L__BB50_30:                            // %bb62.i357.i
 	mov.b16 	%rs105, 3;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -45712,7 +45712,7 @@ $L__BB50_50:                            // %bb27.i.i
 	selp.b32 	%r280, 0, %r25, %p28;
 	add.s32 	%r719, %r280, %r28;
 	selp.b32 	%r720, %r25, 0, %p28;
-$L__BB50_52:                            // %bb33.i366.i
+$L__BB50_52:                            // %bb33.i367.i
 	mov.b16 	%rs105, 5;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -45721,7 +45721,7 @@ $L__BB50_52:                            // %bb33.i366.i
 	mov.b16 	%rs103, %rs98;
 	mov.b16 	%rs104, %rs10;
 	@%p188 bra 	$L__BB50_32;
-// %bb.53:                              // %bb33.i366.i
+// %bb.53:                              // %bb33.i367.i
 	setp.eq.b16 	%p29, %rs102, 180;
 	mov.b16 	%rs99, %rs98;
 	mov.b16 	%rs100, %rs98;
@@ -45729,7 +45729,7 @@ $L__BB50_52:                            // %bb33.i366.i
 	mov.b16 	%rs103, %rs98;
 	mov.b16 	%rs104, %rs10;
 	@%p29 bra 	$L__BB50_32;
-// %bb.54:                              // %bb35.i367.i
+// %bb.54:                              // %bb35.i368.i
 	add.s32 	%r38, %r28, %r25;
 	cvt.s32.s16 	%r39, %rs102;
 	setp.lt.s16 	%p30, %rs102, 180;
@@ -45743,25 +45743,25 @@ $L__BB50_52:                            // %bb33.i366.i
 	mov.b16 	%rs99, 0;
 	mov.b16 	%rs101, %rs99;
 	@!%p20 bra 	$L__BB50_59;
-// %bb.60:                              // %bb37.i375.i
+// %bb.60:                              // %bb37.i376.i
 	abs.s32 	%r41, %r40;
 	setp.lt.s32 	%p31, %r38, 9;
 	@!%p31 bra 	$L__BB50_61;
-// %bb.66:                              // %bb43.i.i.i
+// %bb.66:                              // %bb61.i.i.i
 	setp.gt.u32 	%p41, %r41, 55;
 	selp.b16 	%rs101, 1, 0, %p41;
 	bra.uni 	$L__BB50_67;
-$L__BB50_61:                            // %bb11.i.i.i
+$L__BB50_61:                            // %bb20.i.i.i
 	setp.lt.u32 	%p32, %r38, 17;
 	@!%p32 bra 	$L__BB50_62;
-// %bb.65:                              // %bb28.i.i.i
+// %bb.65:                              // %bb46.i.i.i
 	setp.gt.u32 	%p40, %r41, 39;
 	selp.b16 	%rs101, 1, 0, %p40;
 	bra.uni 	$L__BB50_67;
-$L__BB50_62:                            // %bb10.i.i376.i
+$L__BB50_62:                            // %bb19.i.i.i
 	setp.gt.u32 	%p33, %r38, 24;
 	@%p33 bra 	$L__BB50_64;
-// %bb.63:                              // %bb6.i.i384.i
+// %bb.63:                              // %bb15.i.i384.i
 	setp.gt.u32 	%p37, %r41, 31;
 	setp.gt.u32 	%p38, %r41, 15;
 	setp.gt.u32 	%p39, %r41, 7;
@@ -45769,7 +45769,7 @@ $L__BB50_62:                            // %bb10.i.i376.i
 	selp.b16 	%rs34, 2, %rs33, %p38;
 	selp.b16 	%rs101, 3, %rs34, %p37;
 	bra.uni 	$L__BB50_67;
-$L__BB50_64:                            // %bb9.i.i377.i
+$L__BB50_64:                            // %bb18.i.i.i
 	setp.gt.u32 	%p34, %r38, 32;
 	setp.gt.u32 	%p35, %r41, 31;
 	setp.gt.u32 	%p36, %r41, 3;
@@ -45796,30 +45796,30 @@ $L__BB50_55:                            // %bb46.i.i
 	mov.b16 	%rs103, 1;
 	mov.b16 	%rs100, %rs98;
 	@!%p44 bra 	$L__BB50_32;
-// %bb.56:                              // %bb47.i369.i
+// %bb.56:                              // %bb47.i370.i
 	add.s32 	%r42, %r39, -180;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs100, %rs98;
 	@!%p21 bra 	$L__BB50_57;
-// %bb.68:                              // %bb48.i371.i
+// %bb.68:                              // %bb48.i372.i
 	abs.s32 	%r43, %r42;
 	setp.lt.s32 	%p45, %r38, 9;
 	@!%p45 bra 	$L__BB50_69;
-// %bb.74:                              // %bb43.i120.i.i
+// %bb.74:                              // %bb61.i121.i.i
 	setp.gt.u32 	%p55, %r43, 55;
 	selp.b16 	%rs100, 1, 0, %p55;
 	bra.uni 	$L__BB50_75;
-$L__BB50_69:                            // %bb11.i100.i.i
+$L__BB50_69:                            // %bb20.i101.i.i
 	setp.lt.u32 	%p46, %r38, 17;
 	@!%p46 bra 	$L__BB50_70;
-// %bb.73:                              // %bb28.i118.i.i
+// %bb.73:                              // %bb46.i119.i.i
 	setp.gt.u32 	%p54, %r43, 39;
 	selp.b16 	%rs100, 1, 0, %p54;
 	bra.uni 	$L__BB50_75;
-$L__BB50_70:                            // %bb10.i102.i.i
+$L__BB50_70:                            // %bb19.i103.i.i
 	setp.gt.u32 	%p47, %r38, 24;
 	@%p47 bra 	$L__BB50_72;
-// %bb.71:                              // %bb6.i112.i.i
+// %bb.71:                              // %bb15.i113.i.i
 	setp.gt.u32 	%p51, %r43, 31;
 	setp.gt.u32 	%p52, %r43, 15;
 	setp.gt.u32 	%p53, %r43, 7;
@@ -45827,21 +45827,21 @@ $L__BB50_70:                            // %bb10.i102.i.i
 	selp.b16 	%rs41, 2, %rs40, %p52;
 	selp.b16 	%rs100, 3, %rs41, %p51;
 	bra.uni 	$L__BB50_75;
-$L__BB50_72:                            // %bb9.i104.i.i
+$L__BB50_72:                            // %bb18.i105.i.i
 	setp.gt.u32 	%p48, %r38, 32;
 	setp.gt.u32 	%p49, %r43, 31;
 	setp.gt.u32 	%p50, %r43, 3;
 	selp.b16 	%rs38, 2, 1, %p50;
 	selp.b16 	%rs39, 3, %rs38, %p49;
 	selp.b16 	%rs100, 3, %rs39, %p48;
-$L__BB50_75:                            // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit137.i.i
+$L__BB50_75:                            // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit138.i.i
 	setp.gt.u16 	%p56, %rs102, 180;
 	selp.b32 	%r287, %r25, 0, %p56;
 	min.u32 	%r288, %r28, %r703;
 	add.s32 	%r289, %r287, %r288;
 	cvt.u16.u32 	%rs42, %r289;
 	add.s16 	%rs98, %rs42, 1;
-$L__BB50_57:                            // %bb53.i370.i
+$L__BB50_57:                            // %bb53.i371.i
 	sub.s32 	%r290, 180, %r39;
 	selp.b32 	%r291, %r290, %r42, %p30;
 	add.s32 	%r292, %r291, -1;
@@ -45910,13 +45910,13 @@ $L__BB50_32:                            // %bb67.i.i
 	and.b16 	%rs53, %rs52, 255;
 	setp.lt.u16 	%p62, %rs53, 3;
 	@%p62 bra 	$L__BB50_82;
-$L__BB50_79:                            // %bb6.i412.i
+$L__BB50_79:                            // %bb6.i413.i
 	and.b16 	%rs54, %rs104, 1;
 	setp.ne.b16 	%p63, %rs54, 0;
 	not.pred 	%p64, %p63;
 	mov.b16 	%rs105, 5;
 	@%p64 bra 	$L__BB50_33;
-// %bb.80:                              // %bb7.i414.i
+// %bb.80:                              // %bb7.i415.i
 	add.s32 	%r310, %r15, -1;
 	ld.global.b64 	%rd122, [%rd1+2656];
 	mad.lo.s32 	%r311, %r16, %r3, %r310;
@@ -45947,16 +45947,16 @@ $L__BB50_82:                            // %bb9.i
 	mov.b32 	%r757, 3;
 	mov.b32 	%r758, %r757;
 	@!%p14 bra 	$L__BB50_84;
-// %bb.83:                              // %bb82.i549.i
+// %bb.83:                              // %bb82.i550.i
 	ld.global.b32 	%r319, [%rd1+956];
 	ld.global.b32 	%r320, [%rd1+960];
 	sub.s32 	%r321, 3, %r319;
 	sub.s32 	%r322, 3, %r320;
 	and.b32 	%r757, %r321, 31;
 	and.b32 	%r758, %r322, 31;
-$L__BB50_84:                            // %bb80.i550.i
+$L__BB50_84:                            // %bb80.i551.i
 	@!%p16 bra 	$L__BB50_85;
-// %bb.258:                             // %bb5.i563.i
+// %bb.258:                             // %bb5.i564.i
 	add.s32 	%r117, %r29, %r22;
 	setp.lt.u32 	%p67, %r117, 8;
 	mov.pred 	%p191, 0;
@@ -46002,16 +46002,16 @@ $L__BB50_84:                            // %bb80.i550.i
 	bra.uni 	$L__BB50_259;
 $L__BB50_85:                            // %bb4.i754.i
 	setp.lt.u32 	%p191, %r705, %r19;
-$L__BB50_259:                           // %bb10.i566.i
+$L__BB50_259:                           // %bb10.i567.i
 	selp.b16 	%rs14, %rs4, %rs6, %p14;
 	shl.b32 	%r723, %r15, %r757;
 	shl.b32 	%r722, %r16, %r758;
 	mov.pred 	%p192, 0;
 	@%p18 bra 	$L__BB50_263;
-// %bb.260:                             // %bb12.i570.i
+// %bb.260:                             // %bb12.i571.i
 	setp.ne.b32 	%p68, %r29, 0;
 	@!%p68 bra 	$L__BB50_261;
-// %bb.262:                             // %bb14.i571.i
+// %bb.262:                             // %bb14.i572.i
 	add.s32 	%r358, %r29, -1;
 	and.b64 	%rd130, %rd11, 30064771079;
 	cvt.u32.u64 	%r359, %rd130;
@@ -46052,7 +46052,7 @@ $L__BB50_259:                           // %bb10.i566.i
 	bra.uni 	$L__BB50_263;
 $L__BB50_261:                           // %bb13.i713.i
 	setp.lt.u32 	%p192, %r695, %r21;
-$L__BB50_263:                           // %bb17.i610.i
+$L__BB50_263:                           // %bb17.i611.i
 	add.s16 	%rs59, %rs14, -1;
 	and.b16 	%rs60, %rs59, 255;
 	setp.lt.u16 	%p69, %rs60, 8;
@@ -46060,7 +46060,7 @@ $L__BB50_263:                           // %bb17.i610.i
 	sub.s32 	%r700, %r34, %r722;
 	sub.s32 	%r701, %r33, %r723;
 	@!%p69 bra 	$L__BB50_264;
-// %bb.272:                             // %bb24.i652.i
+// %bb.272:                             // %bb24.i654.i
 	selp.b16 	%rs15, %rs3, %rs5, %p14;
 	cvt.u32.u16 	%r395, %rs14;
 	and.b32 	%r396, %r395, 255;
@@ -46077,7 +46077,7 @@ $L__BB50_263:                           // %bb17.i610.i
 	add.s32 	%r760, %r28, %r25;
 	mov.b32 	%r759, 0;
 	bra.uni 	$L__BB50_277;
-$L__BB50_264:                           // %bb59.i623.i
+$L__BB50_264:                           // %bb59.i624.i
 	mov.b16 	%rs105, 4;
 	mov.b16 	%rs102, 0;
 	mov.b16 	%rs98, %rs102;
@@ -46090,7 +46090,7 @@ $L__BB50_264:                           // %bb59.i623.i
 	mov.b32 	%r759, %r28;
 	mov.b32 	%r760, %r25;
 	@%p70 bra 	$L__BB50_271;
-// %bb.265:                             // %bb59.i623.i
+// %bb.265:                             // %bb59.i624.i
 	cvt.u32.u16 	%r394, %rs14;
 	and.b32 	%r393, %r394, 255;
 	mov.b16 	%rs99, %rs98;
@@ -46116,7 +46116,7 @@ $L__BB50_264:                           // %bb59.i623.i
 		$L__BB50_271,
 		$L__BB50_270;
 	brx.idx 	%r393, $L_brx_1;
-$L__BB50_266:                           // %bb65.i651.i
+$L__BB50_266:                           // %bb65.i653.i
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
 	mov.b16 	%rs100, %rs98;
@@ -46128,18 +46128,18 @@ $L__BB50_266:                           // %bb65.i651.i
 	mov.b32 	%r759, %r28;
 	mov.b32 	%r760, %r25;
 	bra.uni 	$L__BB50_271;
-$L__BB50_273:                           // %bb26.i659.i
+$L__BB50_273:                           // %bb26.i661.i
 	mov.b32 	%r759, 0;
 	mov.b32 	%r760, %r25;
 	@%p186 bra 	$L__BB50_277;
-// %bb.274:                             // %bb26.i659.i
+// %bb.274:                             // %bb26.i661.i
 	setp.eq.b16 	%p72, %rs102, 180;
 	@!%p72 bra 	$L__BB50_275;
-// %bb.276:                             // %bb30.i660.i
+// %bb.276:                             // %bb30.i662.i
 	mov.b32 	%r760, 0;
 	mov.b32 	%r759, %r28;
 	bra.uni 	$L__BB50_277;
-$L__BB50_268:                           // %bb63.i649.i
+$L__BB50_268:                           // %bb63.i651.i
 	mov.b16 	%rs105, 2;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -46151,7 +46151,7 @@ $L__BB50_268:                           // %bb63.i649.i
 	mov.b32 	%r759, %r28;
 	mov.b32 	%r760, %r25;
 	bra.uni 	$L__BB50_271;
-$L__BB50_267:                           // %bb64.i650.i
+$L__BB50_267:                           // %bb64.i652.i
 	mov.b16 	%rs105, 1;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -46163,7 +46163,7 @@ $L__BB50_267:                           // %bb64.i650.i
 	mov.b32 	%r759, %r28;
 	mov.b32 	%r760, %r25;
 	bra.uni 	$L__BB50_271;
-$L__BB50_269:                           // %bb62.i648.i
+$L__BB50_269:                           // %bb62.i650.i
 	mov.b16 	%rs105, 3;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -46175,7 +46175,7 @@ $L__BB50_269:                           // %bb62.i648.i
 	mov.b32 	%r759, %r28;
 	mov.b32 	%r760, %r25;
 	bra.uni 	$L__BB50_271;
-$L__BB50_270:                           // %bb61.i624.i
+$L__BB50_270:                           // %bb61.i625.i
 	mov.b16 	%rs105, 7;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -46194,7 +46194,7 @@ $L__BB50_275:                           // %bb27.i706.i
 	selp.b32 	%r397, 0, %r25, %p75;
 	add.s32 	%r759, %r397, %r28;
 	selp.b32 	%r760, %r25, 0, %p75;
-$L__BB50_277:                           // %bb33.i661.i
+$L__BB50_277:                           // %bb33.i663.i
 	mov.b16 	%rs105, 5;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs99, %rs98;
@@ -46203,7 +46203,7 @@ $L__BB50_277:                           // %bb33.i661.i
 	mov.b16 	%rs103, %rs98;
 	mov.b16 	%rs104, %rs10;
 	@%p186 bra 	$L__BB50_271;
-// %bb.278:                             // %bb33.i661.i
+// %bb.278:                             // %bb33.i663.i
 	setp.eq.b16 	%p76, %rs102, 180;
 	mov.b16 	%rs99, %rs98;
 	mov.b16 	%rs100, %rs98;
@@ -46211,7 +46211,7 @@ $L__BB50_277:                           // %bb33.i661.i
 	mov.b16 	%rs103, %rs98;
 	mov.b16 	%rs104, %rs10;
 	@%p76 bra 	$L__BB50_271;
-// %bb.279:                             // %bb35.i664.i
+// %bb.279:                             // %bb35.i666.i
 	add.s32 	%r118, %r28, %r25;
 	cvt.s32.s16 	%r119, %rs102;
 	setp.lt.s16 	%p77, %rs102, 180;
@@ -46221,41 +46221,41 @@ $L__BB50_277:                           // %bb33.i661.i
 	mov.b16 	%rs101, %rs98;
 	mov.b16 	%rs104, %rs10;
 	@!%p77 bra 	$L__BB50_280;
-// %bb.283:                             // %bb36.i687.i
+// %bb.283:                             // %bb36.i689.i
 	add.s32 	%r120, %r119, -90;
 	mov.b16 	%rs99, 0;
 	mov.b16 	%rs101, %rs99;
 	@!%p20 bra 	$L__BB50_284;
-// %bb.285:                             // %bb37.i694.i
+// %bb.285:                             // %bb37.i696.i
 	abs.s32 	%r121, %r120;
 	@!%p187 bra 	$L__BB50_286;
-// %bb.289:                             // %bb58.i.i.i
+// %bb.289:                             // %bb40.i.i.i
 	setp.gt.u32 	%p83, %r121, 63;
 	setp.gt.u32 	%p84, %r121, 39;
 	selp.b16 	%rs65, 1, 0, %p84;
 	selp.b16 	%rs101, 2, %rs65, %p83;
 	bra.uni 	$L__BB50_290;
-$L__BB50_286:                           // %bb20.i.i.i
+$L__BB50_286:                           // %bb8.i.i699.i
 	setp.lt.u32 	%p78, %r118, 17;
 	@!%p78 bra 	$L__BB50_287;
-// %bb.288:                             // %bb46.i.i.i
+// %bb.288:                             // %bb28.i.i.i
 	setp.gt.u32 	%p81, %r121, 47;
 	setp.gt.u32 	%p82, %r121, 19;
 	selp.b16 	%rs64, 1, 0, %p82;
 	selp.b16 	%rs101, 2, %rs64, %p81;
 	bra.uni 	$L__BB50_290;
-$L__BB50_287:                           // %bb19.i.i.i
+$L__BB50_287:                           // %bb7.i91.i.i
 	setp.lt.u32 	%p79, %r118, 25;
 	setp.lt.u32 	%p80, %r121, 4;
 	selp.b16 	%rs63, 0, 3, %p80;
 	selp.b16 	%rs101, %rs63, 3, %p79;
-$L__BB50_290:                           // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit.i698.i
+$L__BB50_290:                           // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit.i700.i
 	selp.b32 	%r398, %r28, 0, %p71;
 	min.u32 	%r399, %r25, %r701;
 	add.s32 	%r400, %r398, %r399;
 	cvt.u16.u32 	%rs66, %r400;
 	add.s16 	%rs99, %rs66, 1;
-$L__BB50_284:                           // %bb42.i689.i
+$L__BB50_284:                           // %bb42.i691.i
 	sub.s32 	%r401, 90, %r119;
 	selp.b32 	%r402, %r401, %r120, %p71;
 	add.s32 	%r403, %r402, -1;
@@ -46263,47 +46263,47 @@ $L__BB50_284:                           // %bb42.i689.i
 	or.b16 	%rs67, %rs10, 4;
 	selp.b16 	%rs68, %rs67, %rs10, %p187;
 	selp.b16 	%rs104, %rs68, %rs10, %p85;
-$L__BB50_280:                           // %bb46.i668.i
+$L__BB50_280:                           // %bb46.i670.i
 	setp.gt.s16 	%p86, %rs102, 90;
 	mov.b16 	%rs103, 1;
 	mov.b16 	%rs100, %rs98;
 	@!%p86 bra 	$L__BB50_271;
-// %bb.281:                             // %bb47.i670.i
+// %bb.281:                             // %bb47.i672.i
 	add.s32 	%r122, %r119, -180;
 	mov.b16 	%rs98, 0;
 	mov.b16 	%rs100, %rs98;
 	@!%p21 bra 	$L__BB50_282;
-// %bb.291:                             // %bb48.i677.i
+// %bb.291:                             // %bb48.i679.i
 	abs.s32 	%r123, %r122;
 	@!%p187 bra 	$L__BB50_292;
-// %bb.295:                             // %bb58.i133.i.i
+// %bb.295:                             // %bb40.i134.i.i
 	setp.gt.u32 	%p92, %r123, 63;
 	setp.gt.u32 	%p93, %r123, 39;
 	selp.b16 	%rs71, 1, 0, %p93;
 	selp.b16 	%rs100, 2, %rs71, %p92;
 	bra.uni 	$L__BB50_296;
-$L__BB50_292:                           // %bb20.i123.i.i
+$L__BB50_292:                           // %bb8.i124.i.i
 	setp.lt.u32 	%p87, %r118, 17;
 	@!%p87 bra 	$L__BB50_293;
-// %bb.294:                             // %bb46.i129.i.i
+// %bb.294:                             // %bb28.i130.i.i
 	setp.gt.u32 	%p90, %r123, 47;
 	setp.gt.u32 	%p91, %r123, 19;
 	selp.b16 	%rs70, 1, 0, %p91;
 	selp.b16 	%rs100, 2, %rs70, %p90;
 	bra.uni 	$L__BB50_296;
-$L__BB50_293:                           // %bb19.i125.i.i
+$L__BB50_293:                           // %bb7.i126.i.i
 	setp.lt.u32 	%p88, %r118, 25;
 	setp.lt.u32 	%p89, %r123, 4;
 	selp.b16 	%rs69, 0, 3, %p89;
 	selp.b16 	%rs100, %rs69, 3, %p88;
-$L__BB50_296:                           // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit137.i680.i
+$L__BB50_296:                           // %_RNvNtNtCs8p5jJE27vOR_18rivet_cuda_kernels7av1_enc5intra13edge_strength.exit138.i682.i
 	setp.gt.u16 	%p94, %rs102, 180;
 	selp.b32 	%r404, %r25, 0, %p94;
 	min.u32 	%r405, %r28, %r700;
 	add.s32 	%r406, %r404, %r405;
 	cvt.u16.u32 	%rs72, %r406;
 	add.s16 	%rs98, %rs72, 1;
-$L__BB50_282:                           // %bb53.i672.i
+$L__BB50_282:                           // %bb53.i674.i
 	sub.s32 	%r407, 180, %r119;
 	selp.b32 	%r408, %r407, %r122, %p77;
 	add.s32 	%r409, %r408, -1;
@@ -46311,7 +46311,7 @@ $L__BB50_282:                           // %bb53.i672.i
 	or.b16 	%rs73, %rs104, 8;
 	selp.b16 	%rs74, %rs73, %rs104, %p187;
 	selp.b16 	%rs104, %rs74, %rs104, %p95;
-$L__BB50_271:                           // %bb67.i627.i
+$L__BB50_271:                           // %bb67.i628.i
 	selp.b32 	%r410, %r35, %r25, %p191;
 	min.u32 	%r411, %r410, %r701;
 	min.u32 	%r412, %r760, %r411;
@@ -46687,7 +46687,7 @@ $L__BB50_122:                           // %bb58.i.i
 	add.s64 	%rd428, %rd425, -1;
 	setp.ne.b64 	%p119, %rd427, 0;
 	@%p119 bra 	$L__BB50_125;
-// %bb.124:                             // %bb3.i424.i
+// %bb.124:                             // %bb3.i425.i
                                         //   in Loop: Header=BB50_122 Depth=1
 	setp.eq.b64 	%p121, %rd426, %rd27;
 	add.s64 	%rd219, %rd426, 2;
@@ -46697,7 +46697,7 @@ $L__BB50_122:                           // %bb58.i.i
 	selp.b64 	%rd429, %rd220, %rd426, %p121;
 	mov.b64 	%rd426, %rd30;
 	bra.uni 	$L__BB50_126;
-$L__BB50_125:                           // %bb1.i418.i
+$L__BB50_125:                           // %bb1.i419.i
                                         //   in Loop: Header=BB50_122 Depth=1
 	sub.s64 	%rd213, %rd28, %rd29;
 	shr.u64 	%rd214, %rd213, 1;
@@ -46739,7 +46739,7 @@ $L__BB50_129:                           // %bb62.i.i
 	add.s64 	%rd433, %rd430, -1;
 	setp.ne.b64 	%p124, %rd432, 0;
 	@%p124 bra 	$L__BB50_132;
-// %bb.131:                             // %bb3.i443.i
+// %bb.131:                             // %bb3.i444.i
                                         //   in Loop: Header=BB50_129 Depth=1
 	setp.eq.b64 	%p126, %rd431, %rd31;
 	add.s64 	%rd229, %rd431, 2;
@@ -46749,7 +46749,7 @@ $L__BB50_129:                           // %bb62.i.i
 	selp.b64 	%rd434, %rd230, %rd431, %p126;
 	mov.b64 	%rd431, %rd34;
 	bra.uni 	$L__BB50_133;
-$L__BB50_132:                           // %bb1.i430.i
+$L__BB50_132:                           // %bb1.i431.i
                                         //   in Loop: Header=BB50_129 Depth=1
 	sub.s64 	%rd223, %rd32, %rd33;
 	shr.u64 	%rd224, %rd223, 1;
@@ -51005,13 +51005,13 @@ $L__BB55_11:                            // %bb16.i
 		$L__BB55_66,
 		$L__BB55_60;
 	brx.idx 	%r103, $L_brx_0;
-$L__BB55_72:                            // %bb87.i
+$L__BB55_72:                            // %bb84.i
                                         //   in Loop: Header=BB55_11 Depth=2
 	add.s32 	%r159, %r238, %r31;
 	add.s32 	%r160, %r159, %r66;
 	shr.s32 	%r238, %r160, %r30;
 	bra.uni 	$L__BB55_73;
-$L__BB55_46:                            // %bb84.i
+$L__BB55_46:                            // %bb87.i
                                         //   in Loop: Header=BB55_11 Depth=2
 	mad.lo.s32 	%r157, %r238, %r27, %r29;
 	mad.lo.s32 	%r158, %r66, %r28, %r157;

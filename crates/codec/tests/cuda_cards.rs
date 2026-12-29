@@ -15,7 +15,7 @@ use bytes::Bytes;
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{EncodedPacket, h26x_sw::H26xEncoder};
 use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 const CODECS: [VideoCodec; 3] = [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1];
 const SIZE: (usize, usize) = (640, 368);
@@ -81,7 +81,7 @@ fn info(codec: VideoCodec) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -124,15 +124,12 @@ struct Want {
 }
 
 fn want(codec: VideoCodec, frames: &[VideoFrame]) -> Want {
-    let encoder: Box<dyn Encoder> = match codec {
-        VideoCodec::Av1 => {
-            let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
-            Box::new(Av1Encoder::on_device(config(codec), Arc::new(host)).unwrap())
-        }
-        _ => {
-            let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
-            Box::new(H26xEncoder::on_device(config(codec), Arc::new(host)).unwrap())
-        }
+    let encoder: Box<dyn Encoder> = if codec == VideoCodec::Av1 {
+        let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
+        Box::new(Av1Encoder::on_device(config(codec), Arc::new(host)).unwrap())
+    } else {
+        let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
+        Box::new(H26xEncoder::on_device(config(codec), Arc::new(host)).unwrap())
     };
     let packets = run_encoder(encoder, frames);
     let decoder: Box<dyn Decoder> = match codec {

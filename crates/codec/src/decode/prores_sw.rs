@@ -1,8 +1,8 @@
-//! ProRes through this workspace's own decoder (`crates/prores`, the
+//! `ProRes` through this workspace's own decoder (`crates/prores`, the
 //! rivet-prores repository), written clean-room from SMPTE RDD 36.
 //!
 //! Every profile shares one syntax, so one decoder serves all six. Each MOV
-//! sample is one ProRes frame (`icpf`); ProRes is intra-only, so a sample in
+//! sample is one `ProRes` frame (`icpf`); `ProRes` is intra-only, so a sample in
 //! is a frame out, in order. 4:2:2 comes out 10-bit and 4:4:4 12-bit (the
 //! depths the profiles are defined at). An alpha plane, when a 4444 frame has
 //! one, is dropped: the pipeline has no alpha.
@@ -15,8 +15,9 @@ use bytes::Bytes;
 use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
-/// The codec labels the ProRes tier serves: the label demux gives every
-/// ProRes track, and the six profile fourccs.
+/// The codec labels the `ProRes` tier serves: the label demux gives every
+/// `ProRes` track, and the six profile fourccs.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,
@@ -24,7 +25,7 @@ pub fn supports(codec_lower: &str) -> bool {
     )
 }
 
-/// A ProRes decoder behind rivet's [`Decoder`] trait.
+/// A `ProRes` decoder behind rivet's [`Decoder`] trait.
 pub struct ProresDecoder {
     inner: prores::Decoder,
     info: StreamInfo,
@@ -33,12 +34,21 @@ pub struct ProresDecoder {
 }
 
 impl ProresDecoder {
+    /// A decoder that has the machine to itself.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than `ProRes`.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once: a `1/share` part of the
     /// machine's threads ([`sw_decode_threads`](super::sw_decode_threads)).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than `ProRes`.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -57,7 +67,7 @@ impl ProresDecoder {
 
     /// The frame's colour matrix, from its header (ITU-T H.273 codes), or the
     /// stream's when the header leaves it unspecified.
-    fn color_space(&self, metadata: &prores::Metadata) -> ColorSpace {
+    fn color_space(&self, metadata: prores::Metadata) -> ColorSpace {
         match metadata.matrix_coefficients {
             1 => ColorSpace::Bt709,
             5 | 6 => ColorSpace::Bt601,
@@ -66,7 +76,7 @@ impl ProresDecoder {
         }
     }
 
-    fn convert(&mut self, frame: prores::Frame) -> Result<VideoFrame> {
+    fn convert(&mut self, frame: &prores::Frame) -> Result<VideoFrame> {
         let format = match (frame.chroma, frame.bit_depth) {
             (prores::ChromaFormat::Yuv422, 10) => PixelFormat::Yuv422p10le,
             (prores::ChromaFormat::Yuv444, 12) => PixelFormat::Yuv444p12le,
@@ -76,7 +86,7 @@ impl ProresDecoder {
                 )
             }
         };
-        let color_space = self.color_space(&frame.metadata);
+        let color_space = self.color_space(frame.metadata);
         let pts = self.next_pts;
         self.next_pts += 1;
         Ok(VideoFrame::new(
@@ -101,7 +111,7 @@ impl Decoder for ProresDecoder {
             .decode(data)
             .map_err(anyhow::Error::new)
             .map_err(|e| e.context("the ProRes decoder could not decode a frame"))?;
-        let frame = self.convert(frame)?;
+        let frame = self.convert(&frame)?;
         self.ready.push_back(frame);
         Ok(())
     }
@@ -130,7 +140,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

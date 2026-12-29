@@ -9,7 +9,7 @@
 //!     [--size WxH] [--rate BPS [--buffer SECONDS]] [--qsv GPU]...
 //! ```
 //!
-//! `OUTPUT` is an MP4, WebM or MKV file, or an HLS media playlist (`.m3u8`):
+//! `OUTPUT` is an MP4, `WebM` or MKV file, or an HLS media playlist (`.m3u8`):
 //! its init segment and media segments are read in playlist order. The check
 //! fails (non-zero exit) when a packet does not decode, when the codec, the
 //! frame count or the picture size is not the one given, or when the mean

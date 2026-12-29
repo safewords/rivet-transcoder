@@ -57,6 +57,7 @@ pub enum ChromaDownsample {
 
 impl ChromaDownsample {
     /// The settings-vocabulary spelling.
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             ChromaDownsample::Box => "box",
@@ -65,6 +66,10 @@ impl ChromaDownsample {
     }
 
     /// Parse a settings-vocabulary word (`box` | `lanczos`).
+    ///
+    /// # Errors
+    ///
+    /// When the word is neither.
     pub fn parse(s: &str) -> Result<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "box" | "average" => Ok(ChromaDownsample::Box),
@@ -84,6 +89,7 @@ impl ChromaDownsample {
 /// 960×540 chroma per plane.
 ///
 /// Returns the new packed `Yuv420p` byte buffer (Y || Cb || Cr).
+#[must_use]
 pub fn downsample_chroma_444_to_420(
     y: &[u8],
     cb: &[u8],
@@ -114,10 +120,10 @@ pub fn downsample_chroma_444_to_420(
                 let x0 = 2 * cx;
                 let x1 = (x0 + 1).min(width - 1);
                 // Box average. 8-bit max is 255 × 4 = 1020, fits in u16.
-                let s00 = plane[y0 * width + x0] as u16;
-                let s01 = plane[y0 * width + x1] as u16;
-                let s10 = plane[y1 * width + x0] as u16;
-                let s11 = plane[y1 * width + x1] as u16;
+                let s00 = u16::from(plane[y0 * width + x0]);
+                let s01 = u16::from(plane[y0 * width + x1]);
+                let s10 = u16::from(plane[y1 * width + x0]);
+                let s11 = u16::from(plane[y1 * width + x1]);
                 let avg = ((s00 + s01 + s10 + s11 + 2) >> 2) as u8;
                 out.push(avg);
             }
@@ -135,6 +141,7 @@ pub fn downsample_chroma_444_to_420(
 /// in `u16` already, but `u32` keeps the math aligned with the spec
 /// recommendation (BT.709 Annex A) and allows easy future swap to a
 /// wider filter without overflow rework.
+#[must_use]
 pub fn downsample_chroma_444_to_420_10bit(
     y: &[u16],
     cb: &[u16],
@@ -163,10 +170,10 @@ pub fn downsample_chroma_444_to_420_10bit(
             for cx in 0..cw {
                 let x0 = 2 * cx;
                 let x1 = (x0 + 1).min(width - 1);
-                let s00 = plane[y0 * width + x0] as u32;
-                let s01 = plane[y0 * width + x1] as u32;
-                let s10 = plane[y1 * width + x0] as u32;
-                let s11 = plane[y1 * width + x1] as u32;
+                let s00 = u32::from(plane[y0 * width + x0]);
+                let s01 = u32::from(plane[y0 * width + x1]);
+                let s10 = u32::from(plane[y1 * width + x0]);
+                let s11 = u32::from(plane[y1 * width + x1]);
                 let avg = ((s00 + s01 + s10 + s11 + 2) >> 2) as u16;
                 out.extend_from_slice(&avg.to_le_bytes());
             }
@@ -183,13 +190,21 @@ pub fn downsample_chroma_444_to_420_10bit(
 /// rationale. 8-bit equivalent (`Yuv444p` → `Yuv420p`) follows the
 /// same pattern, plumbed through `downsample_chroma_444_to_420`.
 ///
-/// Errors if the source format is not 4:4:4. Uses the default
+/// Uses the default
 /// [`ChromaDownsample::Box`]; see [`downsample_444_to_420_frame_with`].
+///
+/// # Errors
+///
+/// When the frame is not 4:4:4, has a dimension of 0, or has too little data.
 pub fn downsample_444_to_420_frame(frame: &VideoFrame) -> Result<VideoFrame> {
     downsample_444_to_420_frame_with(frame, ChromaDownsample::Box)
 }
 
 /// [`downsample_444_to_420_frame`] with an explicit chroma filter.
+///
+/// # Errors
+///
+/// When the frame is not 4:4:4, has a dimension of 0, or has too little data.
 pub fn downsample_444_to_420_frame_with(
     frame: &VideoFrame,
     filter: ChromaDownsample,
@@ -223,7 +238,7 @@ pub fn downsample_444_to_420_frame_with(
                     let mut out = Vec::with_capacity(plane + 2 * w.div_ceil(2) * h.div_ceil(2));
                     out.extend_from_slice(y);
                     for p in [cb, cr] {
-                        let wide: Vec<u16> = p.iter().map(|&v| v as u16).collect();
+                        let wide: Vec<u16> = p.iter().map(|&v| u16::from(v)).collect();
                         let ds = super::downsample_fir::downsample_plane_lanczos(&wide, w, h, 255);
                         out.extend(ds.iter().map(|&v| v as u8));
                     }
@@ -304,9 +319,6 @@ pub fn downsample_444_to_420_frame_with(
                 frame.pts,
             ))
         }
-        other => bail!(
-            "downsample_444_to_420_frame: expected 4:4:4 input, got {:?}",
-            other
-        ),
+        other => bail!("downsample_444_to_420_frame: expected 4:4:4 input, got {other:?}"),
     }
 }

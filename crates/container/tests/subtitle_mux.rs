@@ -13,7 +13,7 @@ use container::demux::subtitle::SubtitleCue;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU_SEQUENCE_HEADER with `obu_has_size_field=1` — enough for
+/// Minimal AV1 `OBU_SEQUENCE_HEADER` with `obu_has_size_field=1` — enough for
 /// `extract_sequence_header` to succeed during finalize.
 fn minimal_av1_first_packet() -> Bytes {
     let header: u8 = (1 << 3) | (1 << 1);
@@ -60,11 +60,11 @@ fn sample_cues() -> Vec<SubtitleCue> {
     ]
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-fn count_fourcc(data: &[u8], tag: &[u8; 4]) -> usize {
+fn count_fourcc(data: &[u8], tag: [u8; 4]) -> usize {
     data.windows(4).filter(|w| *w == tag).count()
 }
 
@@ -85,7 +85,9 @@ fn last_stco_single_offset(mp4: &[u8]) -> u64 {
         entry_count, 1,
         "the subtitle track should be a single chunk"
     );
-    u32::from_be_bytes(mp4[pos + 12..pos + 16].try_into().unwrap()) as u64
+    u64::from(u32::from_be_bytes(
+        mp4[pos + 12..pos + 16].try_into().unwrap(),
+    ))
 }
 
 #[test]
@@ -97,13 +99,19 @@ fn subtitles_add_a_tx3g_trak_to_the_moov() {
         .unwrap();
     let mp4 = muxer.finalize().unwrap();
 
-    assert!(find_fourcc(&mp4, b"tx3g").is_some(), "no tx3g sample entry");
-    assert!(find_fourcc(&mp4, b"sbtl").is_some(), "no sbtl handler");
-    assert!(find_fourcc(&mp4, b"nmhd").is_some(), "no nmhd media header");
-    assert!(find_fourcc(&mp4, b"ftab").is_some(), "no font table");
+    assert!(
+        find_fourcc(&mp4, *b"tx3g").is_some(),
+        "no tx3g sample entry"
+    );
+    assert!(find_fourcc(&mp4, *b"sbtl").is_some(), "no sbtl handler");
+    assert!(
+        find_fourcc(&mp4, *b"nmhd").is_some(),
+        "no nmhd media header"
+    );
+    assert!(find_fourcc(&mp4, *b"ftab").is_some(), "no font table");
     // Video + subtitles = 2 traks.
     assert_eq!(
-        count_fourcc(&mp4, b"trak"),
+        count_fourcc(&mp4, *b"trak"),
         2,
         "expected a video and a subtitle trak"
     );
@@ -165,17 +173,17 @@ fn subtitles_coexist_with_an_audio_track() {
         .unwrap();
     let mp4 = muxer.finalize().unwrap();
 
-    assert_eq!(count_fourcc(&mp4, b"trak"), 3, "video + audio + subtitles");
-    assert!(find_fourcc(&mp4, b"tx3g").is_some());
+    assert_eq!(count_fourcc(&mp4, *b"trak"), 3, "video + audio + subtitles");
+    assert!(find_fourcc(&mp4, *b"tx3g").is_some());
     assert!(
-        find_fourcc(&mp4, b"mp4a").is_some(),
+        find_fourcc(&mp4, *b"mp4a").is_some(),
         "audio track must survive"
     );
 
     // next_track_ID in mvhd is the last u32 of the box; with three tracks it
     // must be 4, or a player appending a track would collide with the
     // subtitle track's ID.
-    let mvhd = find_fourcc(&mp4, b"mvhd").expect("mvhd");
+    let mvhd = find_fourcc(&mp4, *b"mvhd").expect("mvhd");
     let size = u32::from_be_bytes(mp4[mvhd - 4..mvhd].try_into().unwrap()) as usize;
     let end = mvhd - 4 + size;
     assert_eq!(u32::from_be_bytes(mp4[end - 4..end].try_into().unwrap()), 4);
@@ -200,25 +208,27 @@ fn no_subtitles_leaves_the_file_byte_identical() {
     };
     assert_eq!(build(false), build(true));
     assert!(
-        find_fourcc(&build(true), b"tx3g").is_none(),
+        find_fourcc(&build(true), *b"tx3g").is_none(),
         "empty cue list must emit no trak"
     );
 }
 
-/// Every `stco` in the file, in order, as (entry_count, first offset).
+/// Every `stco` in the file, in order, as (`entry_count`, first offset).
 fn all_stco(mp4: &[u8]) -> Vec<(u32, u64)> {
     mp4.windows(4)
         .enumerate()
         .filter(|(_, w)| *w == b"stco")
         .map(|(pos, _)| {
             let n = u32::from_be_bytes(mp4[pos + 8..pos + 12].try_into().unwrap());
-            let first = u32::from_be_bytes(mp4[pos + 12..pos + 16].try_into().unwrap()) as u64;
+            let first = u64::from(u32::from_be_bytes(
+                mp4[pos + 12..pos + 16].try_into().unwrap(),
+            ));
             (n, first)
         })
         .collect()
 }
 
-/// Every `tkhd` track_ID in the file, in trak order (version 0 boxes).
+/// Every `tkhd` `track_ID` in the file, in trak order (version 0 boxes).
 fn all_track_ids(mp4: &[u8]) -> Vec<u32> {
     mp4.windows(4)
         .enumerate()
@@ -246,11 +256,11 @@ fn two_subtitle_tracks_get_two_traks_with_their_own_ids_languages_and_chunks() {
     let mp4 = muxer.finalize().unwrap();
 
     assert_eq!(
-        count_fourcc(&mp4, b"trak"),
+        count_fourcc(&mp4, *b"trak"),
         4,
         "video + audio + two subtitle traks"
     );
-    assert_eq!(count_fourcc(&mp4, b"tx3g"), 2);
+    assert_eq!(count_fourcc(&mp4, *b"tx3g"), 2);
     assert_eq!(
         all_track_ids(&mp4),
         vec![1, 2, 3, 4],
@@ -258,7 +268,7 @@ fn two_subtitle_tracks_get_two_traks_with_their_own_ids_languages_and_chunks() {
     );
 
     // next_track_ID is one past the last subtitle track.
-    let mvhd = find_fourcc(&mp4, b"mvhd").expect("mvhd");
+    let mvhd = find_fourcc(&mp4, *b"mvhd").expect("mvhd");
     let size = u32::from_be_bytes(mp4[mvhd - 4..mvhd].try_into().unwrap()) as usize;
     let end = mvhd - 4 + size;
     assert_eq!(u32::from_be_bytes(mp4[end - 4..end].try_into().unwrap()), 5);
@@ -304,7 +314,9 @@ fn two_subtitle_tracks_get_two_traks_with_their_own_ids_languages_and_chunks() {
     // Both languages are in their mdhd boxes (packed ISO-639-2).
     let pack = |l: &str| -> [u8; 2] {
         let b = l.as_bytes();
-        let v = ((b[0] as u16 - 0x60) << 10) | ((b[1] as u16 - 0x60) << 5) | (b[2] as u16 - 0x60);
+        let v = ((u16::from(b[0]) - 0x60) << 10)
+            | ((u16::from(b[1]) - 0x60) << 5)
+            | (u16::from(b[2]) - 0x60);
         v.to_be_bytes()
     };
     let mdhd_langs: Vec<[u8; 2]> = mp4

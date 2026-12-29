@@ -1,10 +1,10 @@
-//! The audio track's sample entry as QuickTime and ISO BMFF lay it out, and
+//! The audio track's sample entry as `QuickTime` and ISO BMFF lay it out, and
 //! the linear PCM it may describe.
 //!
 //! # Sound sample descriptions
 //!
-//! An audio `stsd` entry is a QuickTime *sound sample description* (Apple,
-//! QuickTime File Format Specification, "Sound Sample Descriptions"); ISO/IEC
+//! An audio `stsd` entry is a `QuickTime` *sound sample description* (Apple,
+//! `QuickTime` File Format Specification, "Sound Sample Descriptions"); ISO/IEC
 //! 14496-12 §12.2.3 `AudioSampleEntry` is its version 0. After the 8-byte
 //! sample-entry header (six reserved bytes, the data reference index) come
 //! `version`, `revision level`, `vendor`, the channel count, the sample size,
@@ -19,7 +19,7 @@
 //!   count, `0x7F000000`, the bits per channel, the LPCM format flags, the
 //!   bytes per packet and the frames per packet — 64 bytes before the boxes.
 //!
-//! A version-1 or -2 entry is what QuickTime writers emit for anything but
+//! A version-1 or -2 entry is what `QuickTime` writers emit for anything but
 //! the simplest audio, and its codec configuration often sits one level
 //! down, in a `wave` (siDecompressionParam) atom: the ALAC magic cookie, the
 //! `enda` byte-order flag of `in24` / `in32` / `fl32` / `fl64`, an `esds`.
@@ -32,7 +32,7 @@
 //!
 //! # Linear PCM
 //!
-//! The uncompressed formats (QuickTime File Format, "Sound Sample
+//! The uncompressed formats (`QuickTime` File Format, "Sound Sample
 //! Descriptions" / "Audio sample description formats"; ISO/IEC 23003-5 for
 //! `ipcm` / `fpcm`): `raw ` (8-bit offset binary), `twos` (signed,
 //! big-endian), `sowt` (signed, little-endian), `in24` / `in32` (signed 24 /
@@ -43,7 +43,7 @@
 //! `pcm_s24le`, `pcm_s32le`, `pcm_f32le`, `pcm_f64le`); the conversion is a
 //! byte swap or a sign flip, so nothing is lost.
 //!
-//! PCM is read by chunk, not by sample: a QuickTime PCM track's samples are
+//! PCM is read by chunk, not by sample: a `QuickTime` PCM track's samples are
 //! single frames (often with a placeholder `stsz` size of 1), so each chunk
 //! of the `stsc` / `stco` tables becomes one packet of `frames × bytes per
 //! frame` bytes, and its duration is its frames' `stts` deltas.
@@ -71,9 +71,9 @@ pub(crate) struct SoundEntry<'a> {
 impl SoundEntry<'_> {
     /// The body of the child box `fourcc`, at the entry's level or inside its
     /// `wave` atom.
-    pub(crate) fn config(&self, fourcc: &[u8; 4]) -> Option<&[u8]> {
+    pub(crate) fn config(&self, fourcc: [u8; 4]) -> Option<&[u8]> {
         find_direct_child(self.boxes, fourcc).or_else(|| {
-            let wave = find_direct_child(self.boxes, b"wave")?;
+            let wave = find_direct_child(self.boxes, *b"wave")?;
             find_direct_child(wave, fourcc)
         })
     }
@@ -89,7 +89,7 @@ pub(crate) fn trak_is_audio(trak: &[u8]) -> bool {
 
 /// The first audio `trak` of the file, in file order.
 pub(crate) fn first_audio_trak(data: &[u8]) -> Option<&[u8]> {
-    let moov = find_direct_child(data, b"moov")?;
+    let moov = find_direct_child(data, *b"moov")?;
     direct_children(moov, b"trak").find(|t| trak_is_audio(t))
 }
 
@@ -176,12 +176,12 @@ pub(crate) fn sound_entry_of(trak: &[u8]) -> Option<SoundEntry<'_>> {
 
 /// The config box `cfg` of the first audio sample entry named `entry`, in
 /// any audio `trak`: at the entry's level or inside its `wave`.
-pub(crate) fn audio_entry_config(data: &[u8], entry: &[u8; 4], cfg: &[u8; 4]) -> Option<Vec<u8>> {
-    let moov = find_direct_child(data, b"moov")?;
+pub(crate) fn audio_entry_config(data: &[u8], entry: [u8; 4], cfg: [u8; 4]) -> Option<Vec<u8>> {
+    let moov = find_direct_child(data, *b"moov")?;
     direct_children(moov, b"trak").find_map(|trak| {
         let stsd = find_box_body(trak, &[b"mdia", b"minf", b"stbl", b"stsd"])?;
         stsd_entries(stsd)
-            .filter(|(fourcc, _)| fourcc == entry)
+            .filter(|(fourcc, _)| *fourcc == entry)
             .find_map(|(fourcc, body)| {
                 parse_sound_entry(fourcc, body)?
                     .config(cfg)
@@ -239,7 +239,7 @@ pub(crate) fn pcm_layout(entry: &SoundEntry<'_>) -> Option<PcmLayout> {
     // `enda`: a 16-bit flag, 1 = little-endian (QuickTime File Format,
     // "Sound sample description extensions").
     let little = entry
-        .config(b"enda")
+        .config(*b"enda")
         .is_some_and(|b| b.len() >= 2 && u16::from_be_bytes([b[0], b[1]]) & 1 == 1);
     let bits = |b: u16| usize::from(b).div_ceil(8);
     let layout = match &entry.fourcc {
@@ -311,7 +311,7 @@ pub(crate) fn pcm_layout(entry: &SoundEntry<'_>) -> Option<PcmLayout> {
         b"ipcm" | b"fpcm" => {
             // ISO/IEC 23003-5 `pcmC`: FullBox, format_flags (bit 0 set =
             // little-endian), PCM_sample_size in bits.
-            let pcmc = entry.config(b"pcmC")?;
+            let pcmc = entry.config(*b"pcmC")?;
             let (flags, size) = (*pcmc.get(4)?, *pcmc.get(5)?);
             PcmLayout {
                 bytes: bits(u16::from(size)),
@@ -334,9 +334,9 @@ struct SampleTables<'a> {
 
 fn sample_tables(trak: &[u8]) -> Option<SampleTables<'_>> {
     let stbl = find_box_body(trak, &[b"mdia", b"minf", b"stbl"])?;
-    let stsc = find_direct_child(stbl, b"stsc")?;
-    let stts = find_direct_child(stbl, b"stts")?;
-    let offsets = if let Some(stco) = find_direct_child(stbl, b"stco") {
+    let stsc = find_direct_child(stbl, *b"stsc")?;
+    let stts = find_direct_child(stbl, *b"stts")?;
+    let offsets = if let Some(stco) = find_direct_child(stbl, *b"stco") {
         let n = u32::from_be_bytes(stco.get(4..8)?.try_into().ok()?) as usize;
         (0..n)
             .map(|i| {
@@ -345,7 +345,7 @@ fn sample_tables(trak: &[u8]) -> Option<SampleTables<'_>> {
             })
             .collect::<Option<Vec<_>>>()?
     } else {
-        let co64 = find_direct_child(stbl, b"co64")?;
+        let co64 = find_direct_child(stbl, *b"co64")?;
         let n = u32::from_be_bytes(co64.get(4..8)?.try_into().ok()?) as usize;
         (0..n)
             .map(|i| {
@@ -396,7 +396,7 @@ fn chunk_frames(t: &SampleTables<'_>) -> Option<Vec<(u64, u64)>> {
     Some(out)
 }
 
-/// A QuickTime / ISO BMFF linear PCM track, normalised to little-endian:
+/// A `QuickTime` / ISO BMFF linear PCM track, normalised to little-endian:
 /// one packet per chunk. `None` when the first audio track is not PCM.
 pub(crate) fn extract_mp4_pcm(data: &[u8]) -> Option<AudioTrack> {
     let trak = first_audio_trak(data)?;
@@ -496,12 +496,12 @@ pub(crate) fn extract_mp4_pcm(data: &[u8]) -> Option<AudioTrack> {
 
 /// The name rivet reports for an audio sample entry it has no path for, so
 /// the job can refuse it by name rather than write the video alone.
-pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
-    match fourcc {
+pub(crate) fn unsupported_codec_name(fourcc: [u8; 4]) -> String {
+    match &fourcc {
         // 3GPP TS 26.244 §6.5: AMR narrowband / wideband sample entries.
         b"samr" => "amr_nb".into(),
         b"sawb" => "amr_wb".into(),
-        b"sqcp" => "qcelp".into(),
+        b"sqcp" | b"Qclp" => "qcelp".into(),
         b"sevc" => "evrc".into(),
         b"ulaw" => "pcm_mulaw".into(),
         b"alaw" => "pcm_alaw".into(),
@@ -509,7 +509,6 @@ pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
         b"mac3" => "mace3".into(),
         b"mac6" => "mace6".into(),
         b"QDM2" => "qdm2".into(),
-        b"Qclp" => "qcelp".into(),
         b"agsm" => "gsm".into(),
         b"mha1" | b"mhm1" => "mpegh_3d_audio".into(),
         b"ac-4" => "ac4".into(),
@@ -536,9 +535,9 @@ pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
 mod tests {
     use super::*;
 
-    fn boxed(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    fn boxed(fourcc: [u8; 4], body: &[u8]) -> Vec<u8> {
         let mut out = ((8 + body.len()) as u32).to_be_bytes().to_vec();
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(body);
         out
     }
@@ -564,15 +563,15 @@ mod tests {
 
     #[test]
     fn a_version_1_entry_reaches_its_wave_children() {
-        let mut wave = boxed(b"frma", b"in24");
-        wave.extend(boxed(b"enda", &[0, 1]));
-        let body = v1_entry(2, 24, 48_000, &boxed(b"wave", &wave));
+        let mut wave = boxed(*b"frma", b"in24");
+        wave.extend(boxed(*b"enda", &[0, 1]));
+        let body = v1_entry(2, 24, 48_000, &boxed(*b"wave", &wave));
         let e = parse_sound_entry(*b"in24", &body).unwrap();
         assert_eq!(
             (e.channels, e.sample_rate as u32, e.bytes_per_frame),
             (2, 48_000, 6)
         );
-        assert_eq!(e.config(b"enda"), Some(&[0u8, 1][..]));
+        assert_eq!(e.config(*b"enda"), Some(&[0u8, 1][..]));
         let l = pcm_layout(&e).unwrap();
         assert_eq!((l.codec(), l.big_endian), (Some("pcm_s24le"), false));
     }
@@ -602,7 +601,7 @@ mod tests {
 
     #[test]
     fn unknown_entries_are_named() {
-        assert_eq!(unsupported_codec_name(b"samr"), "amr_nb");
-        assert_eq!(unsupported_codec_name(b"xyz "), "mp4_audio_xyz");
+        assert_eq!(unsupported_codec_name(*b"samr"), "amr_nb");
+        assert_eq!(unsupported_codec_name(*b"xyz "), "mp4_audio_xyz");
     }
 }

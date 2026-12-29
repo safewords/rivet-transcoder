@@ -13,6 +13,11 @@ use crate::frame::VideoFrame;
 pub struct NvencEncoder;
 
 impl NvencEncoder {
+    /// Never an encoder: this build has no NVENC.
+    ///
+    /// # Errors
+    ///
+    /// Always, naming the `nvidia` feature.
     pub fn new(_config: EncoderConfig, _gpu_index: u32) -> Result<Self> {
         bail!(
             "NVENC encode support was not compiled in; rebuild with the `nvidia` feature \

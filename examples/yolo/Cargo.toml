@@ -49,3 +49,6 @@ h26x-fallback = ["rivet/h26x-fallback"]
 nvidia = ["rivet/nvidia"]
 amd = ["rivet/amd"]
 qsv = ["rivet/qsv"]
+
+[lints]
+workspace = true

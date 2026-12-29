@@ -11,6 +11,8 @@
 //! this build ([`codec::encode::compiled_encode_backends`]) plus the backend
 //! pinned by name ([`ENCODER_BACKEND_ENV`]), if any.
 
+use std::fmt::Write as _;
+
 use anyhow::{Result, bail};
 use codec::encode::{EncoderBackend, OutputCaps, backend_output_caps_for};
 use codec::frame::{PixelFormat, TransferFn, VideoCodec};
@@ -36,7 +38,7 @@ pub const ENCODE_BACKENDS: [EncoderBackend; 13] = [
     EncoderBackend::Mpeg4,
 ];
 
-/// Every output codec rivet encodes, in `--codec` order. ProRes stands for
+/// Every output codec rivet encodes, in `--codec` order. `ProRes` stands for
 /// all six of its profiles, which encode alike.
 pub const OUTPUT_CODECS: [VideoCodec; 8] = [
     VideoCodec::Av1,
@@ -67,6 +69,7 @@ const EIGHT_BIT_SDR: OutputCaps = OutputCaps {
 
 /// The backend's name as `rivet capabilities` and `TRANSCODE_ENCODER_BACKEND`
 /// spell it.
+#[must_use]
 pub fn encode_backend_name(backend: EncoderBackend) -> &'static str {
     match backend {
         EncoderBackend::Nvenc => "nvenc",
@@ -88,6 +91,7 @@ pub fn encode_backend_name(backend: EncoderBackend) -> &'static str {
 /// The backend a [`ENCODER_BACKEND_ENV`] value names — any ASCII case of
 /// [`encode_backend_name`], the spellings the serial encode path accepts —
 /// or `None`.
+#[must_use]
 pub fn encoder_backend_from_name(name: &str) -> Option<EncoderBackend> {
     let mut name = name.to_ascii_lowercase();
     // The software AV1 tier's name while it was the rav1e crate.
@@ -108,6 +112,7 @@ pub fn pinned_encoder_backend() -> Option<EncoderBackend> {
 }
 
 /// The cargo feature that puts `backend` in the dispatch chain.
+#[must_use]
 pub fn encode_backend_feature(backend: EncoderBackend) -> &'static str {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Cuda => "nvidia",
@@ -137,6 +142,7 @@ fn is_hardware(backend: EncoderBackend) -> bool {
 /// web set (AV1, H.264, H.265) and QSV VP9 too
 /// ([`codec::encode::hardware_encodes`]), the software `av1` AV1 only, h26x
 /// H.264 / H.265 only, and each of rivet's own encoders its one codec.
+#[must_use]
 pub fn encode_backend_serves(backend: EncoderBackend, codec: VideoCodec) -> bool {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv => {
@@ -149,8 +155,9 @@ pub fn encode_backend_serves(backend: EncoderBackend, codec: VideoCodec) -> bool
     }
 }
 
-/// The codec's name as `--codec` spells it (a ProRes profile as
-/// `prores-<profile>`, ProRes 422 as `prores`).
+/// The codec's name as `--codec` spells it (a `ProRes` profile as
+/// `prores-<profile>`, `ProRes` 422 as `prores`).
+#[must_use]
 pub fn output_codec_label(codec: VideoCodec) -> &'static str {
     use codec::frame::ProresProfile;
     match codec {
@@ -171,6 +178,7 @@ pub fn output_codec_label(codec: VideoCodec) -> &'static str {
 }
 
 /// `"10-bit HDR"` / `"8-bit SDR"`.
+#[must_use]
 pub fn output_caps_label(caps: OutputCaps) -> String {
     format!(
         "{}-bit {}",
@@ -195,6 +203,7 @@ pub struct CodecOutputCaps {
 
 impl CodecOutputCaps {
     /// `codec`'s capabilities over `backends`.
+    #[must_use]
     pub fn over(codec: VideoCodec, backends: &[EncoderBackend]) -> Self {
         let backends: Vec<(EncoderBackend, OutputCaps)> = backends
             .iter()
@@ -217,6 +226,7 @@ impl CodecOutputCaps {
 
     /// `codec`'s capabilities on this build, over
     /// [`codec::encode::compiled_encode_backends`].
+    #[must_use]
     pub fn of_this_build(codec: VideoCodec) -> Self {
         Self::over(codec, &codec::encode::compiled_encode_backends())
     }
@@ -236,9 +246,10 @@ impl CodecOutputCaps {
 ///
 /// "Every codec" is the web set — AV1, H.264, H.265 — the codecs the
 /// dispatch chain and the hardware backends serve. The codecs only rivet's
-/// own encoders write (VP8, VP9, MPEG-2, MPEG-4 Part 2 at 8 bits; ProRes at
+/// own encoders write (VP8, VP9, MPEG-2, MPEG-4 Part 2 at 8 bits; `ProRes` at
 /// 10) answer for themselves in `by_codec`: counting VP9's fixed 8 bits here
 /// would pin these fields to 8-bit SDR on every build and say nothing.
+#[must_use]
 pub fn every_codec_output_caps(by_codec: &[CodecOutputCaps]) -> OutputCaps {
     by_codec
         .iter()
@@ -346,17 +357,19 @@ pub(crate) fn check_source_output_caps(
         let ten = |c: OutputCaps| c.max_bit_depth >= 10 && (!color.is_hdr() || c.hdr);
         let mut msg = refusal(&have, pinned, "at 10 bits", color, bit_depth, ten);
         if kept_hdr {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is {:?} HDR ({:?}) and color=Passthrough keeps it: `--color sdr` \
                  tonemaps it to 8-bit SDR",
                 source.source_format, source.source_transfer
-            ));
+            );
         } else if bit_depth == BitDepth::Auto {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is {:?} and bit_depth=Auto keeps its 10 bits: `--pixel-format 8bit` \
                  encodes it at 8 bits",
                 source.source_format
-            ));
+            );
         }
         bail!("{msg}");
     }
@@ -364,11 +377,12 @@ pub(crate) fn check_source_output_caps(
         let hdr = |c: OutputCaps| c.hdr;
         let mut msg = refusal(&have, pinned, "with HDR", color, bit_depth, hdr);
         if kept_hdr {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is HDR ({:?}) and color=Passthrough keeps it: `--color sdr` \
                  tonemaps it to SDR",
                 source.source_transfer
-            ));
+            );
         }
         bail!("{msg}");
     }
@@ -424,9 +438,10 @@ fn refusal(
         } else {
             format!("does not encode {codec}")
         };
-        has.push_str(&format!(
+        let _ = write!(
+            has,
             "; {ENCODER_BACKEND_ENV}={name} pins {name}, which {which}"
-        ));
+        );
     }
     let features = |bs: &[EncoderBackend]| -> String {
         let names: Vec<String> = bs
@@ -460,9 +475,7 @@ fn refusal(
     );
     let mut needs: Vec<String> = Vec::new();
     if !hardware.is_empty() {
-        let silicon = hardware_silicon_for(have.codec)
-            .map(|s| format!(", {s}"))
-            .unwrap_or_default();
+        let silicon = hardware_silicon_for(have.codec).map_or_default(|s| format!(", {s}"));
         needs.push(format!(
             "a hardware encoder (build with {}{silicon})",
             features(&hardware)
@@ -475,19 +488,20 @@ fn refusal(
         ));
     }
     if needs.is_empty() {
-        msg.push_str(&format!("No encoder in rivet produces {codec} {what}"));
+        let _ = write!(msg, "No encoder in rivet produces {codec} {what}");
         return msg;
     }
-    msg.push_str(&format!("{codec} {what} needs {}", needs.join(" or ")));
+    let _ = write!(msg, "{codec} {what} needs {}", needs.join(" or "));
     if hardware.is_empty() {
-        msg.push_str(&format!("; no hardware backend encodes {codec} {what}"));
+        let _ = write!(msg, "; no hardware backend encodes {codec} {what}");
     }
     for b in short.into_iter().filter(|&b| !is_hardware(b)) {
-        msg.push_str(&format!(
+        let _ = write!(
+            msg,
             "; the software {codec} tier (`{}`) is {}",
             encode_backend_feature(b),
             output_caps_label(backend_output_caps_for(b, have.codec))
-        ));
+        );
     }
     msg
 }

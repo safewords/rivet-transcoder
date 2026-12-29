@@ -24,8 +24,12 @@ pub struct FlacDecoder {
 
 impl FlacDecoder {
     /// `extra_data` is the codec configuration: an MP4 `dfLa` body or a
-    /// Matroska CodecPrivate (`fLaC` + metadata blocks). Without it, every
+    /// Matroska `CodecPrivate` (`fLaC` + metadata blocks). Without it, every
     /// frame header has to be self-describing.
+    ///
+    /// # Errors
+    ///
+    /// When the FLAC decoder refuses the codec configuration.
     pub fn new(
         extra_data: Option<&[u8]>,
         sample_rate: u32,
@@ -38,12 +42,17 @@ impl FlacDecoder {
     }
 
     /// The stream's STREAMINFO, when the configuration carried one.
+    #[must_use]
     pub fn stream_info(&self) -> Option<&StreamInfo> {
         self.inner.stream_info()
     }
 
     /// Decode every frame in `packet` to interleaved integer samples, with
     /// the channel count and bit depth they are at.
+    ///
+    /// # Errors
+    ///
+    /// When a frame in the packet does not decode.
     pub fn decode_int(&mut self, packet: &[u8]) -> Result<(Vec<i32>, u8, u32), AudioError> {
         Ok(self.inner.decode_int(packet)?)
     }
@@ -51,6 +60,7 @@ impl FlacDecoder {
     /// Whether the audio decoded so far hashes to STREAMINFO's MD5: `None`
     /// when there is none to compare, or the stream has not been decoded to
     /// its stated end.
+    #[must_use]
     pub fn md5_matches(&self) -> Option<bool> {
         self.inner.md5_matches()
     }

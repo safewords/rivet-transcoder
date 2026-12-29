@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 #[test]
 fn config_clone_preserves_fields() {
     let cfg = EncoderWorkerConfig {
-        overrides: Default::default(),
+        overrides: codec::encode::tuning::EncodeOverrides::default(),
         rung_idx: 2,
         codec: VideoCodec::Av1,
         width: 1280,
@@ -165,7 +165,7 @@ fn h26x_invariant_equality_and_diff() {
         height: 720,
     });
     assert_ne!(a, b);
-    assert!(!a.describe_diff(&b).is_empty());
+    assert_ne!(a.describe_diff(&b), "");
     // An AV1 invariant never equals an H26x one (defensive — single-codec rungs).
     let av1 = RungCodecInvariant::Av1(Av1Invariant {
         seq_profile: 0,
@@ -220,7 +220,7 @@ fn a_rung_takes_a_lower_level_only_beside_encoders_on_general_cores() {
         match check(second) {
             InvariantCheck::Matched => None,
             InvariantCheck::Mismatched { diff } => Some(diff),
-            other => panic!("{other:?}"),
+            other @ InvariantCheck::SetByThisWorker => panic!("{other:?}"),
         }
     };
     for lower in [false, true] {

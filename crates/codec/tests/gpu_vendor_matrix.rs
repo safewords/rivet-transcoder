@@ -80,14 +80,14 @@ fn luma_spread(frame: &VideoFrame) -> u32 {
             let y = &data[..(w * h).min(data.len())];
             // ~every 17th byte — coprime-ish stride avoids sampling one column.
             for &b in y.iter().step_by(17) {
-                sample(b as u32);
+                sample(u32::from(b));
             }
         }
         PixelFormat::Yuv420p10le => {
             let n = (w * h * 2).min(data.len());
             let y = &data[..n];
             for px in y.as_chunks::<2>().0.iter().step_by(17) {
-                let v = u16::from_le_bytes([px[0], px[1]]) as u32; // 0..=1023
+                let v = u32::from(u16::from_le_bytes([px[0], px[1]])); // 0..=1023
                 sample(v >> 2); // → 8-bit scale
             }
         }
@@ -99,6 +99,8 @@ fn luma_spread(frame: &VideoFrame) -> u32 {
 /// Demux `data` and decode it through the GPU at `gpu_index`. Returns
 /// `(decoded_frame_count, max_luma_spread)` or an error string.
 fn decode_on_gpu(data: &[u8], gpu_index: u32) -> Result<(String, usize, u32), String> {
+    // Cap work — we only need to prove non-black decode, not the whole clip.
+    const MAX_SAMPLES: usize = 120;
     let demuxed = container::demux::demux(data).map_err(|e| format!("demux: {e}"))?;
     let codec = demuxed.codec.clone();
     let mut decoder =
@@ -107,8 +109,6 @@ fn decode_on_gpu(data: &[u8], gpu_index: u32) -> Result<(String, usize, u32), St
 
     let mut frames = 0usize;
     let mut max_spread = 0u32;
-    // Cap work — we only need to prove non-black decode, not the whole clip.
-    const MAX_SAMPLES: usize = 120;
     for sample in demuxed.samples.iter().take(MAX_SAMPLES) {
         decoder
             .push_sample(sample)

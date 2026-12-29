@@ -317,7 +317,7 @@ fn denoise_flat_is_unchanged() {
     for m in DENOISE_METHODS {
         let out = denoise_luma(vec![100u8; 64], 8, 8, m, 1.0);
         assert!(
-            out.iter().all(|&p| (p as i32 - 100).abs() <= 1),
+            out.iter().all(|&p| (i32::from(p) - 100).abs() <= 1),
             "{m:?} altered a flat plane"
         );
     }
@@ -348,7 +348,11 @@ fn denoise_smooths_checkerboard() {
         DenoiseMethod::Anisotropic,
     ] {
         let out = denoise_luma(luma.clone(), 8, 8, m, 1.0);
-        let maxdev = out.iter().map(|&p| (p as i32 - 128).abs()).max().unwrap();
+        let maxdev = out
+            .iter()
+            .map(|&p| (i32::from(p) - 128).abs())
+            .max()
+            .unwrap();
         assert!(
             maxdev < 6,
             "{m:?} didn't smooth the checkerboard (maxdev {maxdev})"
@@ -411,7 +415,7 @@ fn noisy_plane(n: usize, centre: u8) -> Vec<u8> {
     (0..n)
         .map(|_| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            (centre as i32 + ((state >> 16) % 25) as i32 - 12) as u8
+            (i32::from(centre) + ((state >> 16) % 25) as i32 - 12) as u8
         })
         .collect()
 }
@@ -438,7 +442,7 @@ fn nlmeans_luma(plane: Vec<u8>, w: u32, h: u32, s: f32, p: u32, r: u32) -> Vec<u
 fn mean_abs_dev(plane: &[u8], centre: u8) -> f32 {
     plane
         .iter()
-        .map(|&v| (v as i32 - centre as i32).unsigned_abs() as f32)
+        .map(|&v| (i32::from(v) - i32::from(centre)).unsigned_abs() as f32)
         .sum::<f32>()
         / plane.len() as f32
 }
@@ -549,7 +553,7 @@ fn nlmeans_preserves_repeating_texture_at_default_sigma() {
     let maxdev = out
         .iter()
         .zip(&luma)
-        .map(|(&a, &b)| (a as i32 - b as i32).abs())
+        .map(|(&a, &b)| (i32::from(a) - i32::from(b)).abs())
         .max()
         .unwrap();
     assert!(
@@ -669,7 +673,7 @@ fn blocky_noisy(w: usize, h: usize, seed: u32) -> (Vec<u8>, Vec<u8>) {
         .iter()
         .map(|&c| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            (c as i32 + ((state >> 16) % 9) as i32 - 4) as u8
+            (i32::from(c) + ((state >> 16) % 9) as i32 - 4) as u8
         })
         .collect();
     (clean, noisy)
@@ -678,7 +682,7 @@ fn blocky_noisy(w: usize, h: usize, seed: u32) -> (Vec<u8>, Vec<u8>) {
 fn mad(a: &[u8], b: &[u8]) -> f32 {
     a.iter()
         .zip(b)
-        .map(|(&x, &y)| (x as i32 - y as i32).unsigned_abs() as f32)
+        .map(|(&x, &y)| (i32::from(x) - i32::from(y)).unsigned_abs() as f32)
         .sum::<f32>()
         / a.len() as f32
 }

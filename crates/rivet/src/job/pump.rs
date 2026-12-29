@@ -75,9 +75,11 @@ pub(super) async fn run_hls(
     };
 
     let timescale = (frame_rate * 1000.0).round().max(1.0) as u32;
-    let per_frame_ticks = (timescale as f64 / frame_rate.max(1.0)).round().max(1.0) as u32;
-    let keyframe_interval = keyframe_interval_for_segment(segment_seconds as f64, frame_rate);
-    let segment_target_ticks = (keyframe_interval as u64) * (per_frame_ticks as u64);
+    let per_frame_ticks = (f64::from(timescale) / frame_rate.max(1.0))
+        .round()
+        .max(1.0) as u32;
+    let keyframe_interval = keyframe_interval_for_segment(f64::from(segment_seconds), frame_rate);
+    let segment_target_ticks = u64::from(keyframe_interval) * u64::from(per_frame_ticks);
 
     // Resolve the decode plan. Concat clips win; otherwise a single input honors
     // the spec trim window (empty plan ⇒ the multi-GPU pump's input fallback).

@@ -22,6 +22,10 @@ pub struct AlacDecoder {
 impl AlacDecoder {
     /// `extra_data` is the magic cookie, in any of the wrappings
     /// [`AlacConfig::parse`] takes; it is required.
+    ///
+    /// # Errors
+    ///
+    /// When the cookie is missing or does not parse.
     pub fn new(extra_data: Option<&[u8]>) -> Result<Self, AudioError> {
         Ok(Self {
             inner: lossless::alac::Decoder::new(extra_data)?,
@@ -29,12 +33,17 @@ impl AlacDecoder {
         })
     }
 
+    #[must_use]
     pub fn config(&self) -> &AlacConfig {
         self.inner.config()
     }
 
     /// Decode one packet to interleaved integer samples in the pipeline's
     /// channel order, at the cookie's bit depth.
+    ///
+    /// # Errors
+    ///
+    /// When the packet does not decode.
     pub fn decode_int(&mut self, packet: &[u8]) -> Result<Vec<i32>, AudioError> {
         Ok(self.inner.decode_int(packet)?)
     }
@@ -44,7 +53,7 @@ impl AlacDecoder {
 /// it has no label for (ALAC's eight-channel front left- and
 /// right-of-centre pair).
 fn label(s: lossless::Speaker) -> Option<ChannelLabel> {
-    use lossless::Speaker::*;
+    use lossless::Speaker::{BC, BL, BR, FC, FL, FLC, FR, FRC, LFE, SL, SR};
     Some(match s {
         FL => ChannelLabel::FL,
         FR => ChannelLabel::FR,

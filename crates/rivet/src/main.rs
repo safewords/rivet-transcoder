@@ -44,7 +44,7 @@ mod commands;
 
 /// The name clap prints for a value-enum variant — the word the settings
 /// vocabulary understands.
-pub(crate) fn value_name<T: ValueEnum>(v: T) -> String {
+pub(crate) fn value_name<T: ValueEnum + Copy>(v: T) -> String {
     v.to_possible_value()
         .expect("every CLI value enum variant is a possible value")
         .get_name()
@@ -72,6 +72,10 @@ pub(crate) enum ModeArg {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+#[allow(
+    clippy::doc_markdown,
+    reason = "clap prints these comments as --help, where backticks round a name would show"
+)]
 pub(crate) enum AudioArg {
     /// Passthrough when possible, else transcode to Opus, else drop.
     Auto,
@@ -166,6 +170,10 @@ struct Cli {
 // Parsed once per run: the size difference between subcommands costs nothing.
 #[allow(clippy::large_enum_variant)]
 #[derive(Subcommand)]
+#[allow(
+    clippy::doc_markdown,
+    reason = "clap prints these comments as --help, where backticks round a name would show"
+)]
 enum Command {
     /// Transcode an input file to AV1 — or a live NDI source (`ndi://NAME`),
     /// or a file out to NDI (`-o ndi://NAME`).
@@ -694,7 +702,7 @@ fn run() -> Result<()> {
             trim_end,
             live,
             fitting,
-        } => commands::transcode::run(commands::transcode::TranscodeArgs {
+        } => commands::transcode::run(&commands::transcode::TranscodeArgs {
             input,
             output,
             mode,
@@ -738,14 +746,14 @@ fn run() -> Result<()> {
             codec,
             trim_start,
             trim_end,
-            live,
             fitting,
             file,
+            live,
         }),
-        Command::Splice(args) => commands::splice::run(args),
+        Command::Splice(args) => commands::splice::run(&args),
         #[cfg(feature = "image")]
-        Command::Image(args) => commands::image::run(args),
-        Command::Probe { input, json } => commands::probe::run(input, json),
+        Command::Image(args) => commands::image::run(&args),
+        Command::Probe { input, json } => commands::probe::run(&input, json),
         Command::Devices { json } => {
             commands::devices::run(json);
             Ok(())
@@ -815,7 +823,7 @@ fn run() -> Result<()> {
         Command::Ndi { command } => commands::ndi::run(command),
         #[cfg(feature = "server")]
         Command::Serve { addr, jobs } => {
-            commands::serve::run(addr, jobs.map(std::num::NonZeroUsize::get))
+            commands::serve::run(&addr, jobs.map(std::num::NonZeroUsize::get))
         }
     }
 }

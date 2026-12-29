@@ -1,7 +1,7 @@
 //! Transport-stream audio rivet reads beyond AAC / MPEG audio / AC-3 /
-//! E-AC-3: Opus (the Opus-in-TS mapping: stream_type 0x06, the "Opus"
+//! E-AC-3: Opus (the Opus-in-TS mapping: `stream_type` 0x06, the "Opus"
 //! registration, the `opus_audio_descriptor`, control headers on each
-//! access unit), DTS (stream_type 0x82, or 0x06 with a "DTS1" registration),
+//! access unit), DTS (`stream_type` 0x82, or 0x06 with a "DTS1" registration),
 //! audio-only transport streams and AVIs, and audio streams it has no reader
 //! for surfaced by name. Every file is written here from ISO/IEC 13818-1,
 //! the mappings and the RIFF/AVI layout, carrying packets rivet's own
@@ -63,7 +63,7 @@ fn pes(stream_id: u8, pts: u64, es: &[u8]) -> Vec<u8> {
     p
 }
 
-/// A PSI section in one packet (pointer_field 0). The CRC is not checked by
+/// A PSI section in one packet (`pointer_field` 0). The CRC is not checked by
 /// the reader and is left zero.
 fn psi(pid: u16, section: &[u8], cc: &mut u8) -> Vec<u8> {
     let mut payload = vec![0u8];
@@ -81,7 +81,7 @@ fn psi(pid: u16, section: &[u8], cc: &mut u8) -> Vec<u8> {
 }
 
 /// PAT (one program, PMT on `PMT_PID`) and a PMT naming `streams`
-/// (stream_type, PID, descriptors).
+/// (`stream_type`, PID, descriptors).
 fn tables(streams: &[(u8, u16, Vec<u8>)]) -> Vec<u8> {
     let mut cc = 0;
     let mut pat = vec![0x00, 0xB0, 13, 0x00, 0x01, 0xC1, 0x00, 0x00, 0x00, 0x01];
@@ -154,7 +154,7 @@ fn signal(rate: u32, channels: u8, seconds: f32) -> Vec<f32> {
         .flat_map(|i| {
             let t = i as f32 / rate as f32;
             (0..channels).map(move |c| {
-                0.3 * (2.0 * std::f32::consts::PI * (300.0 + 110.0 * c as f32) * t).sin()
+                0.3 * (2.0 * std::f32::consts::PI * (300.0 + 110.0 * f32::from(c)) * t).sin()
             })
         })
         .collect()
@@ -321,11 +321,11 @@ fn a_transport_stream_audio_codec_without_a_reader_is_named() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "truehd");
-    assert!(src.track.samples.is_empty());
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
 }
 
 /// A RIFF chunk, padded to an even length.
-fn chunk(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn chunk(fourcc: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = fourcc.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -335,8 +335,8 @@ fn chunk(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn list(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
-    chunk(b"LIST", &[kind.as_slice(), body].concat())
+fn list(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
+    chunk(*b"LIST", &[kind.as_slice(), body].concat())
 }
 
 #[test]
@@ -364,26 +364,26 @@ fn an_audio_only_avi_is_read() {
     strf.extend_from_slice(&16u16.to_le_bytes());
     strf.extend_from_slice(&0u16.to_le_bytes());
     let hdrl = list(
-        b"hdrl",
+        *b"hdrl",
         &[
-            chunk(b"avih", &avih),
+            chunk(*b"avih", &avih),
             list(
-                b"strl",
-                &[chunk(b"strh", &strh), chunk(b"strf", &strf)].concat(),
+                *b"strl",
+                &[chunk(*b"strh", &strh), chunk(*b"strf", &strf)].concat(),
             ),
         ]
         .concat(),
     );
     let movi = list(
-        b"movi",
+        *b"movi",
         &bytes
             .chunks(4800)
-            .map(|c| chunk(b"00wb", c))
+            .map(|c| chunk(*b"00wb", c))
             .collect::<Vec<_>>()
             .concat(),
     );
     let body = [b"AVI ".to_vec(), hdrl, movi].concat();
-    let avi = chunk(b"RIFF", &body);
+    let avi = chunk(*b"RIFF", &body);
     let src = demux_audio(Bytes::from(avi))
         .expect("demux")
         .expect("the PCM track");

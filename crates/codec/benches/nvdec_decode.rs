@@ -1,4 +1,4 @@
-//! NVDEC end-to-end decode throughput on real test_media/ samples.
+//! NVDEC end-to-end decode throughput on real `test_media`/ samples.
 //!
 //! Measures `decode::create_decoder` + `decode_next()` in a tight loop
 //! until EOS, so each sample covers demux-output feed-in through the
@@ -152,7 +152,7 @@ fn bench_nvdec_decode(c: &mut Criterion) {
                     black_box(n);
                 }
                 start.elapsed()
-            })
+            });
         });
     }
 

@@ -3,7 +3,7 @@
 //! Retained as library code; the production dispatch path uses
 //! `NvdecStreamingDecoder` directly.
 //!
-//! Memory cost: O(total bitstream bytes) until finish() — unchanged from
+//! Memory cost: O(total bitstream bytes) until `finish()` — unchanged from
 //! the pre-Squad-36 steady state, since the eager constructor also took
 //! Vec<Vec<u8>> up front. Task #55's goal was to reduce *frame* memory
 //! (decoded frame bytes × variant count) not *bitstream* memory, so this
@@ -43,6 +43,7 @@ pub struct NvdecPushDecoder {
 }
 
 impl NvdecPushDecoder {
+    #[must_use]
     pub fn new(info: StreamInfo, gpu_index: u32) -> Self {
         Self {
             info,
@@ -57,6 +58,10 @@ impl NvdecPushDecoder {
     /// `push_sample` when the caller has the real demuxer timestamp,
     /// because the trait signature (no PTS) forces us to fabricate a
     /// counter that is wrong for B-frame-heavy streams.
+    ///
+    /// # Errors
+    ///
+    /// After `finish`.
     pub fn push_sample_with_pts(&mut self, data: &[u8], pts: u64) -> Result<()> {
         if self.finished {
             anyhow::bail!("NvdecPushDecoder: push_sample after finish");

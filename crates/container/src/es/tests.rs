@@ -4,6 +4,7 @@
 //! a picture, and every sample decodes.
 
 use bytes::Bytes;
+use codec::encode::tuning::EncodeOverrides;
 use codec::encode::{Encoder, EncoderConfig, QualityTarget, SpeedTier};
 use frame::{ColorMetadata, ColorSpace, PixelFormat, VideoCodec, VideoFrame};
 
@@ -54,7 +55,7 @@ fn encode(codec: VideoCodec) -> Vec<Vec<u8>> {
         gpu_vendor: None,
         codec,
         constant_qp: false,
-        overrides: Default::default(),
+        overrides: EncodeOverrides::default(),
     };
     let mut enc: Box<dyn Encoder> = match codec {
         VideoCodec::H264 | VideoCodec::H265 => {
@@ -80,12 +81,12 @@ fn encode(codec: VideoCodec) -> Vec<Vec<u8>> {
 
 /// Demux `file`, check the header, decode every sample; the frames made.
 fn demux_and_decode(
-    file: Vec<u8>,
+    file: &[u8],
     kind: ContainerKind,
     codec: &str,
 ) -> (crate::streaming::DemuxHeader, u64) {
-    assert_eq!(sniff_container(&file), kind);
-    let mut d = demux_streaming(&file).expect("demux");
+    assert_eq!(sniff_container(file), kind);
+    let mut d = demux_streaming(file).expect("demux");
     let header = d.header().clone();
     assert_eq!(header.codec, codec);
     assert_eq!(
@@ -123,7 +124,7 @@ fn demux_and_decode(
 #[test]
 fn annex_b_h264_is_read_access_unit_by_access_unit() {
     let file: Vec<u8> = encode(VideoCodec::H264).concat();
-    let (header, frames) = demux_and_decode(file, ContainerKind::H264Es, "h264");
+    let (header, frames) = demux_and_decode(&file, ContainerKind::H264Es, "h264");
     assert_eq!(frames, FRAMES);
     assert!(
         (header.info.frame_rate - 30.0).abs() < 1e-6,
@@ -135,7 +136,7 @@ fn annex_b_h264_is_read_access_unit_by_access_unit() {
 #[test]
 fn annex_b_hevc_is_read_access_unit_by_access_unit() {
     let file: Vec<u8> = encode(VideoCodec::H265).concat();
-    let (header, frames) = demux_and_decode(file, ContainerKind::HevcEs, "h265");
+    let (header, frames) = demux_and_decode(&file, ContainerKind::HevcEs, "h265");
     assert_eq!(frames, FRAMES);
     assert!(
         (header.info.frame_rate - 30.0).abs() < 1e-6,
@@ -144,10 +145,10 @@ fn annex_b_hevc_is_read_access_unit_by_access_unit() {
     );
 }
 
-/// An IVF file (the WebM project's layout): `DKIF`, version 0, header length
+/// An IVF file (the `WebM` project's layout): `DKIF`, version 0, header length
 /// 32, the fourcc, the size, the time base as rate and scale, the frame
 /// count; each frame behind its 32-bit size and 64-bit timestamp.
-fn ivf(fourcc: &[u8; 4], frames: &[Vec<u8>], rate: u32, scale: u32, step: u64) -> Vec<u8> {
+fn ivf(fourcc: [u8; 4], frames: &[Vec<u8>], rate: u32, scale: u32, step: u64) -> Vec<u8> {
     let mut f = b"DKIF".to_vec();
     f.extend(0u16.to_le_bytes());
     f.extend(32u16.to_le_bytes());
@@ -174,8 +175,8 @@ fn ivf_carries_vp8_vp9_and_av1() {
         (VideoCodec::Av1, b"AV01", "av1"),
     ] {
         // A millisecond time base, 40 ms a frame: 25 fps from the timestamps.
-        let file = ivf(fourcc, &encode(codec), 1000, 1, 40);
-        let (header, frames) = demux_and_decode(file, ContainerKind::Ivf, label);
+        let file = ivf(*fourcc, &encode(codec), 1000, 1, 40);
+        let (header, frames) = demux_and_decode(&file, ContainerKind::Ivf, label);
         assert_eq!(frames, FRAMES, "{label}");
         assert!(
             (header.info.frame_rate - 25.0).abs() < 1e-6,
@@ -248,7 +249,7 @@ fn av1_obu_streams_in_both_formats() {
     }
     for (name, file) in [("section 5", section5), ("annex b", annex_b)] {
         assert!(super::obu::sniff(&file).is_some(), "{name}");
-        let (header, frames) = demux_and_decode(file, ContainerKind::Av1Obu, "av1");
+        let (header, frames) = demux_and_decode(&file, ContainerKind::Av1Obu, "av1");
         assert_eq!(frames, FRAMES, "{name}");
         // The encoder writes no timing info: the default rate.
         assert!(header.info.frame_rate > 0.0, "{name}");
@@ -258,7 +259,7 @@ fn av1_obu_streams_in_both_formats() {
 #[test]
 fn mpeg2_video_elementary_stream() {
     let file: Vec<u8> = encode(VideoCodec::Mpeg2).concat();
-    let (header, frames) = demux_and_decode(file, ContainerKind::MpegVideoEs, "mpeg2");
+    let (header, frames) = demux_and_decode(&file, ContainerKind::MpegVideoEs, "mpeg2");
     assert_eq!(frames, FRAMES);
     // frame_rate_code 5 (30) in the sequence header.
     assert!(
@@ -308,7 +309,7 @@ fn h264_and_hevc_do_not_read_as_each_other_and_noise_is_neither() {
 
 #[test]
 fn an_ivf_of_another_codec_is_refused_by_name() {
-    let file = ivf(b"XYZ1", &[vec![1, 2, 3]], 30, 1, 1);
+    let file = ivf(*b"XYZ1", &[vec![1, 2, 3]], 30, 1, 1);
     assert_eq!(sniff_container(&file), ContainerKind::Ivf);
     let err = demux_streaming(&file).err().expect("refused").to_string();
     assert!(err.contains("XYZ1"), "{err}");

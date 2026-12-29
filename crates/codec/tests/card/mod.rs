@@ -1,5 +1,5 @@
 //! The card the `cuda_*` tests run on: NVIDIA's through CUDA, or AMD's
-//! through HIP with `RIVET_COMPUTE=hip`, or Intel's through OpenCL with
+//! through HIP with `RIVET_COMPUTE=hip`, or Intel's through `OpenCL` with
 //! `RIVET_COMPUTE=opencl`.
 #![allow(dead_code)]
 

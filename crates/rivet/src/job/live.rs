@@ -89,6 +89,7 @@ pub enum LiveEnd {
 
 impl LiveEnd {
     /// A few words for a summary line.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             LiveEnd::Duration => "duration reached",
@@ -124,6 +125,7 @@ pub struct LiveStats {
 
 impl LiveStats {
     /// Seconds of output.
+    #[must_use]
     pub fn seconds(&self) -> f64 {
         self.frames as f64 * f64::from(self.frame_rate.1) / f64::from(self.frame_rate.0.max(1))
     }
@@ -136,6 +138,12 @@ impl LiveStats {
 /// first picture says what the source is, decoded-frame and encoder-frame
 /// hooks on every picture, artifact hooks for each output, then completed
 /// or failed.
+///
+/// # Errors
+///
+/// The spec does not suit a live job ([`check_live_spec`]), no picture arrives
+/// in time, the source fails, an output cannot be encoded or written, or a hook
+/// rejects the job.
 pub async fn run_live_job<S: LiveSource + 'static>(
     source: S,
     spec: &OutputSpec,
@@ -152,9 +160,11 @@ pub async fn run_live_job<S: LiveSource + 'static>(
     };
     let hooks = spec.hooks.clone();
     let run = async move {
-        tokio::task::spawn_blocking(move || run_live_inner(source, &spec, target, sink, stop))
-            .await
-            .context("the live job panicked")?
+        tokio::task::spawn_blocking(move || {
+            run_live_inner(source, &spec, &target, sink, stop.as_deref())
+        })
+        .await
+        .context("the live job panicked")?
     };
     if hooks.is_empty() {
         return run.await;
@@ -165,6 +175,10 @@ pub async fn run_live_job<S: LiveSource + 'static>(
 }
 
 /// [`run_live_job`] on a runtime of its own.
+///
+/// # Errors
+///
+/// The runtime cannot be built, or as [`run_live_job`].
 pub fn run_live_job_blocking<S: LiveSource + 'static>(
     source: S,
     spec: &OutputSpec,
@@ -181,6 +195,10 @@ pub fn run_live_job_blocking<S: LiveSource + 'static>(
 
 /// The settings a live job cannot honour, refused by name before anything
 /// runs, and the target's fit to the spec's shape.
+///
+/// # Errors
+///
+/// The spec has such a setting, or its shape does not fit the target.
 pub fn check_live_spec(spec: &OutputSpec, target: &LiveTarget) -> Result<()> {
     let refuse = |what: &str, why: &str| -> Result<()> { bail!("{what} {why}") };
     if spec.mode == OutputMode::AudioOnly {
@@ -278,7 +296,7 @@ enum Message {
 
 fn capture_loop<S: LiveSource>(
     mut source: S,
-    tx: Sender<Message>,
+    tx: &Sender<Message>,
     halt: &AtomicBool,
     queue: &Queue,
     realtime: bool,
@@ -331,13 +349,13 @@ fn capture_loop<S: LiveSource>(
 fn run_live_inner<S: LiveSource + 'static>(
     source: S,
     spec: &OutputSpec,
-    target: LiveTarget,
+    target: &LiveTarget,
     sink: Arc<dyn ProgressSink>,
-    stop: Option<Arc<AtomicBool>>,
+    stop: Option<&AtomicBool>,
 ) -> Result<JobOutput> {
     let started = Instant::now();
     spec.validate().context("invalid OutputSpec")?;
-    check_live_spec(spec, &target)?;
+    check_live_spec(spec, target)?;
     check_decode_plan(spec, source.is_realtime())?;
     let name = source.name();
     let kind = source.kind();
@@ -350,7 +368,7 @@ fn run_live_inner<S: LiveSource + 'static>(
         let (halt, queue) = (Arc::clone(&halt), Arc::clone(&queue));
         std::thread::Builder::new()
             .name("live-capture".into())
-            .spawn(move || capture_loop(source, tx, &halt, &queue, realtime))
+            .spawn(move || capture_loop(source, &tx, &halt, &queue, realtime))
             .context("starting the capture thread")?
     };
     let result = run_engine(
@@ -366,16 +384,16 @@ fn run_live_inner<S: LiveSource + 'static>(
 fn run_engine(
     rx: &Receiver<Message>,
     spec: &OutputSpec,
-    target: LiveTarget,
+    target: &LiveTarget,
     sink: Arc<dyn ProgressSink>,
     queue: &Queue,
-    stop: Option<Arc<AtomicBool>>,
+    stop: Option<&AtomicBool>,
     started: Instant,
     name: &str,
     kind: &'static str,
     realtime: bool,
 ) -> Result<JobOutput> {
-    let stopped = || stop.as_ref().is_some_and(|s| s.load(Ordering::Relaxed));
+    let stopped = || stop.is_some_and(|s| s.load(Ordering::Relaxed));
     let start_timeout = Duration::from_secs_f64(spec.live.start_timeout.max(0.0));
     let mut pending_audio: Vec<LiveAudio> = Vec::new();
     // The first picture says what the source is.
@@ -461,14 +479,15 @@ fn run_engine(
                 engine.video(v)?;
             }
             Ok(Message::Event(LiveEvent::Audio(a))) => engine.audio(a)?,
-            Ok(Message::Event(LiveEvent::End)) => break LiveEnd::SourceEnded,
+            Ok(Message::Event(LiveEvent::End)) | Err(RecvTimeoutError::Disconnected) => {
+                break LiveEnd::SourceEnded;
+            }
             Ok(Message::Lost) => {
                 tracing::warn!("the source went away; keeping what was made");
                 break LiveEnd::SourceLost;
             }
             Ok(Message::Failed(e)) => return Err(e.context(format!("receiving from {name}"))),
             Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break LiveEnd::SourceEnded,
         }
     };
     engine.dropped_behind = queue.behind.load(Ordering::Relaxed);
@@ -480,8 +499,8 @@ fn run_engine(
 /// The slot `time` falls on, counted from `t0`, at `rate_num / rate_den` per
 /// second, rounded to the nearest.
 fn slot(time: i64, t0: i64, rate_num: u64, rate_den: u64) -> i64 {
-    let num = (time - t0) as i128 * rate_num as i128;
-    let den = TICKS_PER_SECOND as i128 * rate_den as i128;
+    let num = i128::from(time - t0) * i128::from(rate_num);
+    let den = i128::from(TICKS_PER_SECOND) * i128::from(rate_den);
     ((2 * num + num.signum() * den) / (2 * den)) as i64
 }
 
@@ -762,10 +781,10 @@ impl HlsTiming {
 
 /// An HLS rendition: encode, segment as it goes, keep its playlist current.
 fn hls_worker(
-    w: RungWork,
+    w: &RungWork,
     rx: Receiver<RungMsg>,
     timing: HlsTiming,
-    live: Arc<Mutex<HlsLive>>,
+    live: &Mutex<HlsLive>,
 ) -> Result<WorkerDone> {
     let fps = rate_f64(w.frame_rate);
     let codec = w.cfg.codec;
@@ -877,7 +896,7 @@ fn hls_worker(
     }
     let rm = RungManifest {
         manifest: muxer.finalize().context("finalizing the rendition")?,
-        ..rung_manifest_empty(&w, &relative_dir, timing)
+        ..rung_manifest_empty(w, &relative_dir, timing)
     };
     let segs = rm.manifest.segments.len() as u32;
     let size = rm.manifest.byte_size();
@@ -922,13 +941,13 @@ fn rung_manifest_empty(w: &RungWork, relative_dir: &str, timing: HlsTiming) -> R
 /// An NDI output rung: scale, and send as a source.
 #[cfg(feature = "ndi")]
 fn ndi_worker(
-    w: RungWork,
+    w: &RungWork,
     rx: Receiver<RungMsg>,
-    endpoint: NdiEndpoint,
+    endpoint: &NdiEndpoint,
     stream_name: String,
     clock_video: bool,
 ) -> Result<WorkerDone> {
-    let mut out = crate::ndi::NdiSink::new(&endpoint, &stream_name, clock_video)?;
+    let mut out = crate::ndi::NdiSink::new(endpoint, &stream_name, clock_video)?;
     let mut frames = 0u64;
     report(
         w.sink.as_ref(),
@@ -1061,7 +1080,7 @@ impl<'a> Engine<'a> {
     fn start(
         first: &LiveVideo,
         spec: &'a OutputSpec,
-        target: LiveTarget,
+        target: &LiveTarget,
         sink: Arc<dyn ProgressSink>,
         name: &str,
         kind: &'static str,
@@ -1135,7 +1154,7 @@ impl<'a> Engine<'a> {
             resolved.resolve_output(header.info.color_metadata, header.info.pixel_format);
         let mut workers = Vec::with_capacity(rungs.len());
         let mut hls = None;
-        let output = match &target {
+        let output = match target {
             LiveTarget::Ndi(_) => Output::Ndi,
             _ => Output::Encode,
         };
@@ -1144,12 +1163,12 @@ impl<'a> Engine<'a> {
             Output::Encode => placement(&resolved, output_pixel_format)?,
             Output::Ndi => vec![(None, None); rungs.len()],
         };
-        if let LiveTarget::Dir(root) = &target {
+        if let LiveTarget::Dir(root) = target {
             std::fs::create_dir_all(root)
                 .with_context(|| format!("creating {}", root.display()))?;
         }
         if let (LiveTarget::Dir(root), OutputMode::Hls { segment_seconds }) =
-            (&target, &resolved.mode)
+            (target, &resolved.mode)
         {
             let timing = HlsTiming::new(*segment_seconds, fps);
             hls = Some((
@@ -1227,23 +1246,22 @@ impl<'a> Engine<'a> {
                 sink: Arc::clone(&sink),
             };
             let (tx, rx) = mpsc::sync_channel::<RungMsg>(FRAME_CHANNEL_CAPACITY);
-            let handle = match &target {
+            let handle = match target {
                 LiveTarget::File(path) => {
                     let (container, path) = (resolved.container, path.clone());
                     spawn_worker(&rung.label, move || file_worker(work, rx, container, path))?
                 }
-                LiveTarget::Dir(root) => match &hls {
-                    Some((live, timing)) => {
+                LiveTarget::Dir(root) => {
+                    if let Some((live, timing)) = &hls {
                         let (live, timing) = (Arc::clone(live), *timing);
-                        spawn_worker(&rung.label, move || hls_worker(work, rx, timing, live))?
-                    }
-                    None => {
+                        spawn_worker(&rung.label, move || hls_worker(&work, rx, timing, &live))?
+                    } else {
                         let container = resolved.container;
                         let path =
                             root.join(format!("{}.{}", rung.label, resolved.file_extension()));
                         spawn_worker(&rung.label, move || file_worker(work, rx, container, path))?
                     }
-                },
+                }
                 LiveTarget::Ndi(endpoint) => {
                     let stream = if rungs.len() == 1 {
                         endpoint.name.clone()
@@ -1315,7 +1333,7 @@ impl<'a> Engine<'a> {
             Place::Write { repeats } => {
                 if let Some(last) = self.last.clone() {
                     for _ in 0..repeats.min(self.room()) {
-                        self.send_frame(last.clone())?;
+                        self.send_frame(&last)?;
                         self.repeated += 1;
                     }
                 }
@@ -1347,10 +1365,10 @@ impl<'a> Engine<'a> {
         self.spec
             .hooks
             .emit_encoder_frame(0, self.frames, fps, &frame)?;
-        self.send_frame(frame)
+        self.send_frame(&frame)
     }
 
-    fn send_frame(&mut self, frame: VideoFrame) -> Result<()> {
+    fn send_frame(&mut self, frame: &VideoFrame) -> Result<()> {
         self.frames += 1;
         self.last = Some(frame.clone());
         self.broadcast(|| RungMsg::Frame(frame.clone()))
@@ -1376,7 +1394,7 @@ impl<'a> Engine<'a> {
             return Ok(());
         }
         if self.audio.is_none() {
-            self.audio = Some(self.open_audio(&a)?);
+            self.audio = Some(self.open_audio(&a));
         }
         let out = self.audio.as_mut().expect("opened above");
         if a.sample_rate != out.rate || a.channels != out.channels {
@@ -1420,7 +1438,7 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn open_audio(&mut self, a: &LiveAudio) -> Result<AudioOut<'a>> {
+    fn open_audio(&mut self, a: &LiveAudio) -> AudioOut<'a> {
         let codec = self.spec.audio_encode_codec();
         let mut renditions = Vec::new();
         if matches!(self.output, Output::Encode) {
@@ -1470,13 +1488,13 @@ impl<'a> Engine<'a> {
             rate = a.sample_rate,
             "live audio"
         );
-        Ok(AudioOut {
+        AudioOut {
             renditions,
             rate: a.sample_rate,
             channels: a.channels,
             written: 0,
             warned: false,
-        })
+        }
     }
 
     /// `samples` (interleaved, the next on the timeline) to every audio
@@ -1559,10 +1577,10 @@ impl<'a> Engine<'a> {
         for msg in sends {
             match msg {
                 RungMsg::AudioTrack(info) => {
-                    self.broadcast(|| RungMsg::AudioTrack(info.clone()))?
+                    self.broadcast(|| RungMsg::AudioTrack(info.clone()))?;
                 }
                 RungMsg::AudioPacket(data, dur) => {
-                    self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?
+                    self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?;
                 }
                 _ => {}
             }
@@ -1588,8 +1606,8 @@ impl<'a> Engine<'a> {
                 let Some(encoded) = r.state.take().expect("present").finish(&mut tail)? else {
                     continue;
                 };
-                let presented = video_samples(in_rate, self.frames, self.frame_rate)
-                    .min(encoded.encoded_samples);
+                let presented =
+                    video_samples(in_rate, self.frames, self.frame_rate).min(encoded.input_samples);
                 let edit = container::edit::TrackEdit {
                     delay: 0,
                     media_time: u64::from(encoded.pre_skip),
@@ -1606,42 +1624,39 @@ impl<'a> Engine<'a> {
                     audio_codec_string(&encoded.info)
                 );
                 audio_codecs.get_or_insert_with(|| audio_codec_string(&encoded.info));
-                match (&hls, r.cmaf.take()) {
-                    (Some(_), Some(mut m)) => {
-                        for (data, dur) in tail {
-                            m.add_packet(data, dur)?;
-                        }
-                        m.flush_segment()?;
-                        let manifest = m.finalize()?;
-                        let spec = AudioVariantSpec {
-                            codec_string: audio_codec_string(&encoded.info),
-                            channels: encoded.info.channels,
-                            sample_rate: encoded.info.sample_rate,
-                            relative_dir: r.relative_dir.to_string(),
-                            language: "und".into(),
-                            name: r.name.to_string(),
-                            manifest,
-                        };
-                        audio_specs.push(spec);
+                if let (Some(_), Some(mut m)) = (&hls, r.cmaf.take()) {
+                    for (data, dur) in tail {
+                        m.add_packet(data, dur)?;
                     }
-                    _ => {
-                        if !r.announced {
-                            sends.push(RungMsg::AudioTrack(encoded.info.clone()));
-                        }
-                        for (data, dur) in tail {
-                            sends.push(RungMsg::AudioPacket(Arc::new(data), dur));
-                        }
-                        sends.push(RungMsg::AudioEdit(edit));
+                    m.flush_segment()?;
+                    let manifest = m.finalize()?;
+                    let spec = AudioVariantSpec {
+                        codec_string: audio_codec_string(&encoded.info),
+                        channels: encoded.info.channels,
+                        sample_rate: encoded.info.sample_rate,
+                        relative_dir: r.relative_dir.to_string(),
+                        language: "und".into(),
+                        name: r.name.to_string(),
+                        manifest,
+                    };
+                    audio_specs.push(spec);
+                } else {
+                    if !r.announced {
+                        sends.push(RungMsg::AudioTrack(encoded.info.clone()));
                     }
+                    for (data, dur) in tail {
+                        sends.push(RungMsg::AudioPacket(Arc::new(data), dur));
+                    }
+                    sends.push(RungMsg::AudioEdit(edit));
                 }
             }
             for msg in sends {
                 match msg {
                     RungMsg::AudioTrack(info) => {
-                        self.broadcast(|| RungMsg::AudioTrack(info.clone()))?
+                        self.broadcast(|| RungMsg::AudioTrack(info.clone()))?;
                     }
                     RungMsg::AudioPacket(data, dur) => {
-                        self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?
+                        self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?;
                     }
                     RungMsg::AudioEdit(edit) => self.broadcast(|| RungMsg::AudioEdit(edit))?,
                     _ => {}
@@ -1807,11 +1822,15 @@ fn spawn_ndi(
     label: &str,
 ) -> Result<std::thread::JoinHandle<Result<WorkerDone>>> {
     spawn_worker(label, move || {
-        ndi_worker(work, rx, endpoint, stream, clock_video)
+        ndi_worker(&work, rx, &endpoint, stream, clock_video)
     })
 }
 
 #[cfg(not(feature = "ndi"))]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the twin of the one above, for a build without `ndi`"
+)]
 fn spawn_ndi(
     _work: RungWork,
     _rx: Receiver<RungMsg>,

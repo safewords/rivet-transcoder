@@ -1,18 +1,18 @@
-//! AAC / ADTS / AudioSpecificConfig helpers for MP4 audio extraction.
+//! AAC / ADTS / `AudioSpecificConfig` helpers for MP4 audio extraction.
 //!
 //! All functions here are called from `audio/mod.rs`'s `extract_mp4_audio`.
 //! Box-walking primitives live in `demux/mod.rs` and are reached via
-//! `super::super::` (super = audio, super::super = demux).
+//! `super::super::` (super = audio, `super::super` = demux).
 
 // ─── Shared box-tree helpers ─────────────────────────────────────────────────
 
 /// Audio sample-entry fourccs we recognise as carrying an AAC ASC.
 ///
-/// `mp4a` is the standard ISOBMFF AudioSampleEntry. `enca` is the
-/// EncryptedSampleEntry wrapper (ISO 23001-7 §6.2) — it carries the
-/// same 28-byte AudioSampleEntry prefix with an inner `frma 'mp4a'`
+/// `mp4a` is the standard ISOBMFF `AudioSampleEntry`. `enca` is the
+/// `EncryptedSampleEntry` wrapper (ISO 23001-7 §6.2) — it carries the
+/// same 28-byte `AudioSampleEntry` prefix with an inner `frma 'mp4a'`
 /// declaring the original format, and the esds (with the clear ASC
-/// bytes) sits next to the `sinf` ProtectionSchemeInfoBox. For
+/// bytes) sits next to the `sinf` `ProtectionSchemeInfoBox`. For
 /// streams using `cenc` "clear" mode, the ASC itself is unencrypted,
 /// so passthrough works the same as for `mp4a`.
 const AAC_AUDIO_SAMPLE_ENTRIES: &[&[u8; 4]] = &[b"mp4a", b"enca"];
@@ -20,19 +20,20 @@ const AAC_AUDIO_SAMPLE_ENTRIES: &[&[u8; 4]] = &[b"mp4a", b"enca"];
 /// Format the first `n` bytes of `bytes` as a hex string for diagnostic
 /// log lines. Used by `extract_mp4_audio` so the log records the actual
 /// ASC prefix when something downstream fails to parse it — that lets us
-/// reproduce iPhone-shaped issues from CloudWatch alone, without needing
+/// reproduce iPhone-shaped issues from `CloudWatch` alone, without needing
 /// the user's source file in hand.
 pub(super) fn hex_prefix(bytes: &[u8], n: usize) -> String {
+    use std::fmt::Write as _;
     let mut out = String::with_capacity(n * 2);
     for b in bytes.iter().take(n) {
-        out.push_str(&format!("{b:02x}"));
+        let _ = write!(out, "{b:02x}");
     }
     out
 }
 
-/// Walk moov/trak*/mdia/minf/stbl/stsd to recover the AAC AudioSpecificConfig.
+/// Walk moov/trak*/mdia/minf/stbl/stsd to recover the AAC `AudioSpecificConfig`.
 ///
-/// Returns the DecoderSpecificInfo payload verbatim. The walk is robust to
+/// Returns the `DecoderSpecificInfo` payload verbatim. The walk is robust to
 /// the kinds of variation iPhone-recorded MOVs throw at us:
 ///
 ///   - **Multi-trak files**: iterates every `trak`. Most files have video +
@@ -44,10 +45,10 @@ pub(super) fn hex_prefix(bytes: &[u8], n: usize) -> String {
 ///     not just entry[0]. Apple tooling occasionally emits multiple sample
 ///     entries (e.g. `mp4a` + an alternate config) and we must find the
 ///     first one that yields a usable ASC.
-///   - **enca (Encrypted-But-Clear)**: same 28-byte AudioSampleEntry
+///   - **enca (Encrypted-But-Clear)**: same 28-byte `AudioSampleEntry`
 ///     prefix as `mp4a`, with an inner `frma 'mp4a'` declaring the
 ///     original format. We treat `enca` as `mp4a` for ASC extraction.
-///   - **wave wrapping**: Apple QuickTime nests
+///   - **wave wrapping**: Apple `QuickTime` nests
 ///     `mp4a → wave → frma + mp4a + esds`. `find_esds_recursive` descends
 ///     into `wave` so the esds is found regardless of nesting depth.
 ///   - **Brute-force fallback**: after the structured walk, if the trak
@@ -58,11 +59,11 @@ pub(super) fn hex_prefix(bytes: &[u8], n: usize) -> String {
 ///     we can codify the new shape into structured handling later).
 ///
 /// Returns `None` only when none of the audio traks yielded a non-empty
-/// ASC. Every fall-through here has a `tracing::warn!` so CloudWatch
+/// ASC. Every fall-through here has a `tracing::warn!` so `CloudWatch`
 /// surfaces the exact reason rather than producing audio-less output
 /// silently.
 pub(super) fn extract_aac_asc(data: &[u8]) -> Option<Vec<u8>> {
-    let Some(moov) = super::super::find_direct_child(data, b"moov") else {
+    let Some(moov) = super::super::find_direct_child(data, *b"moov") else {
         tracing::warn!(
             "audio passthrough skipped: no top-level moov box could be reached. \
              A box ahead of it has a size the walker cannot follow."
@@ -186,13 +187,13 @@ fn brute_force_find_asc_in_trak(trak: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Descend into the nested-box children of an mp4a sample entry to
-/// find `esds`. Apple QuickTime / iPhone MOV files frequently wrap
+/// find `esds`. Apple `QuickTime` / iPhone MOV files frequently wrap
 /// the esds inside a `wave` container box (legacy from .mov format),
 /// so a flat scan of immediate children misses it. Recursing into
 /// `wave` (and only `wave` — other sub-boxes are not specified to
 /// contain esds) lets us pick it up in either layout.
 ///
-/// Returns the parsed AudioSpecificConfig bytes from the first esds
+/// Returns the parsed `AudioSpecificConfig` bytes from the first esds
 /// found.
 fn find_esds_recursive(body: &[u8]) -> Option<Vec<u8>> {
     extract_asc_from_esds(find_esds_body_recursive(body)?)
@@ -231,7 +232,7 @@ pub(crate) fn find_esds_body_recursive(body: &[u8]) -> Option<&[u8]> {
 /// or 0xAC (DTS Express), and the caller uses this to route those to the
 /// DTS path instead of treating the ES descriptor as an AAC config.
 pub(super) fn mp4_esds_object_type(data: &[u8]) -> Option<u8> {
-    let moov = super::super::find_direct_child(data, b"moov")?;
+    let moov = super::super::find_direct_child(data, *b"moov")?;
     for trak in super::super::direct_children(moov, b"trak") {
         if trak_is_audio(trak)
             && let Some(stsd) =
@@ -272,10 +273,10 @@ pub(super) fn mp4_esds_object_type(data: &[u8]) -> Option<u8> {
 ///
 /// Used as the manual AAC detector that bypasses `mp4 0.14`'s
 /// `track.media_type()` — iPhone MOVs trip the crate's classifier when
-/// audio carries QuickTime extensions (esds wrapped in `wave`), and the
+/// audio carries `QuickTime` extensions (esds wrapped in `wave`), and the
 /// silent-Err path used to drop audio on every upload.
 pub(super) fn mp4_has_aac_sample_entry(data: &[u8]) -> bool {
-    let Some(moov) = super::super::find_direct_child(data, b"moov") else {
+    let Some(moov) = super::super::find_direct_child(data, *b"moov") else {
         return false;
     };
     for trak_body in super::super::direct_children(moov, b"trak") {
@@ -309,8 +310,8 @@ pub(super) fn mp4_has_aac_sample_entry(data: &[u8]) -> bool {
     false
 }
 
-/// Parse MPEG-4 descriptor tree rooted at ES_Descriptor and pluck the
-/// DecoderSpecificInfo payload. Tags: ES_Descr=0x03, DecoderConfigDescr=0x04,
+/// Parse MPEG-4 descriptor tree rooted at `ES_Descriptor` and pluck the
+/// `DecoderSpecificInfo` payload. Tags: `ES_Descr`=0x03, DecoderConfigDescr=0x04,
 /// DecoderSpecificInfo=0x05. Each descriptor has a tag byte then a variable
 /// length (7 bits per byte, top bit = continuation).
 fn extract_asc_from_esds(body: &[u8]) -> Option<Vec<u8>> {
@@ -338,8 +339,8 @@ pub(super) fn esds_object_type(body: &[u8]) -> Option<u8> {
     decoder_config_descriptor(body)?.first().copied()
 }
 
-/// The DecoderConfigDescriptor (tag 0x04) payload inside the
-/// ES_Descriptor (tag 0x03) at the start of `body`.
+/// The `DecoderConfigDescriptor` (tag 0x04) payload inside the
+/// `ES_Descriptor` (tag 0x03) at the start of `body`.
 pub(crate) fn decoder_config_descriptor(body: &[u8]) -> Option<&[u8]> {
     let (tag, payload, _rest) = read_descriptor(body)?;
     if tag != 0x03 {
@@ -411,7 +412,7 @@ pub(crate) fn read_descriptor(data: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     Some((tag, payload, rest))
 }
 
-/// Decode the sampling_frequency out of an ASC per ISO/IEC 14496-3 §1.6.2.1.
+/// Decode the `sampling_frequency` out of an ASC per ISO/IEC 14496-3 §1.6.2.1.
 /// ASC bitstream: audioObjectType(5) samplingFrequencyIndex(4) ...
 /// If index==0xF then 24-bit sample rate follows inline.
 pub(super) fn decode_asc_sample_rate(asc: &[u8]) -> Option<u32> {
@@ -466,7 +467,7 @@ impl<'a> AscBitReader<'a> {
         for _ in 0..n {
             let byte = *self.data.get(self.pos / 8)?;
             let bit = (byte >> (7 - (self.pos % 8))) & 1;
-            v = (v << 1) | bit as u64;
+            v = (v << 1) | u64::from(bit);
             self.pos += 1;
         }
         Some(v)

@@ -1,7 +1,7 @@
 //! MPEG-4 Part 2 Visual through this workspace's own decoder (`crates/mpeg4`,
 //! the rivet-mpeg4 repository), written clean-room from ISO/IEC 14496-2:
 //! Simple and Advanced Simple Profile (B-VOPs, quarter-pel, GMC, interlace),
-//! DivX packed bitstreams, and the H.263 short video header.
+//! `DivX` packed bitstreams, and the H.263 short video header.
 //!
 //! The software tier for MPEG-4 Part 2: NVDEC takes it first where there is
 //! one, and this decodes it everywhere else. The decoder configures itself
@@ -21,6 +21,7 @@ use crate::frame::{PixelFormat, StreamInfo, VideoFrame};
 /// as 3GPP files carry it (`s263`): the short video header of ISO/IEC
 /// 14496-2 §6.2.5.2 is that syntax, so this decoder reads it — and only this
 /// one, since no hardware tier is handed `h263`.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,
@@ -37,6 +38,11 @@ pub struct Mpeg4Decoder {
 }
 
 impl Mpeg4Decoder {
+    /// A decoder for `info`.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than MPEG-4 Part 2.
     pub fn new(info: StreamInfo) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -108,7 +114,7 @@ mod tests {
             color_space: ColorSpace::Bt601,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

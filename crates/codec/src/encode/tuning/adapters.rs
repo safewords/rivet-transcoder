@@ -25,6 +25,7 @@ pub const H26X_SW_BITRATE_BUFFER_MS: u32 = 1000;
 
 /// Derive the software AV1 encoder's params for a quality target and speed
 /// tier.
+#[must_use]
 pub fn av1_sw_params(target: QualityTarget, tier: SpeedTier) -> Av1SwParams {
     // base_q_idx ≈ 4 × libaom cq-level (the rule of thumb every AV1 encoder
     // here is equalised through; see docs/av1-tuning-research.md §2.3).
@@ -48,6 +49,7 @@ pub fn av1_sw_params(target: QualityTarget, tier: SpeedTier) -> Av1SwParams {
 
 /// Derive NVENC AV1 params for a given quality target + speed tier +
 /// resolution.
+#[must_use]
 pub fn nvenc_av1_params(
     target: QualityTarget,
     tier: SpeedTier,
@@ -114,6 +116,7 @@ pub fn nvenc_av1_params(
 /// TODO(calibrate): replace these seed anchors with calibrated values
 /// once av1-tuning-eng runs the offline VMAF pass on RDNA3 hardware.
 /// See `docs/av1-tuning-research.md` §2.5 for the calibration protocol.
+#[must_use]
 pub fn amf_av1_params(
     target: QualityTarget,
     tier: SpeedTier,
@@ -174,14 +177,14 @@ pub fn amf_av1_params(
     }
 }
 
-/// AMF CQP q-index (0..255) for a given QualityTarget. Starts from
+/// AMF CQP q-index (0..255) for a given `QualityTarget`. Starts from
 /// `libaom_cq × 4` and subtracts an 8-point calibration shift to
 /// compensate for VCN's compression-efficiency gap — analogous to
 /// NVENC's 3-4-point CQ shift in 0..63 space.
 ///
 /// TODO(calibrate): replace with anchors from the offline VMAF pass
 /// on RDNA3 hardware. Seed values come from av1-tuning-eng's research
-/// doc §2.5 and GPUOpen AMF tuning guide.
+/// doc §2.5 and `GPUOpen` AMF tuning guide.
 fn amf_q_index_for_target(target: QualityTarget) -> u8 {
     let base = match target {
         QualityTarget::VisuallyLossless => 72, // libaom 20 × 4 - 8
@@ -205,7 +208,7 @@ const AMF_Q_INDEX_ANCHORS: &[(i32, i32)] = &[
 ];
 
 fn vmaf_to_amf_q_index(vmaf: u8) -> u16 {
-    piecewise_quality(vmaf, AMF_Q_INDEX_ANCHORS, 0, 255) as u16
+    u16::from(piecewise_quality(vmaf, AMF_Q_INDEX_ANCHORS, 0, 255))
 }
 
 /// AMF anchors: AMF's QVBR quality scale is 1..100 (higher = better).
@@ -235,6 +238,7 @@ fn vmaf_to_qvbr_quality(vmaf: u8) -> u8 {
 ///
 /// Not swept for VMAF — see TODO.md; the anchors are the x264 / x265 CRF
 /// conventions the other H.26x tables share.
+#[must_use]
 pub fn amf_h26x_params(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -274,7 +278,7 @@ pub fn amf_h26x_params(
 /// (constant q-index, 0..255). ICQ is the default; CQP is the archival
 /// path. ICQ quality maps near-linearly to libaom cq-level at the range
 /// we care about (research §2.6, calibrated from Intel's public
-/// oneVPL sample_encode benchmarks).
+/// oneVPL `sample_encode` benchmarks).
 /// Derive Intel QSV params for a **specific output codec**.
 ///
 /// The three codecs QSV encodes here don't share a quantizer scale, so the
@@ -297,6 +301,7 @@ pub fn amf_h26x_params(
 /// HEVC anchors below are *not* measured — they're the long-standing x264 /
 /// x265 CRF conventions for each quality tier, which is the honest starting
 /// point given the same VMAF sweep hasn't been run for them. See TODO.md.
+#[must_use]
 pub fn qsv_params(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -435,8 +440,9 @@ fn h26x_qp_for_target(target: QualityTarget) -> u16 {
 ///   of `crates/mpeg2` and `crates/mpeg4` put code 4-6 at 37-43 dB.
 ///
 /// The anchors are a first mapping, not a VMAF calibration: no sweep has been
-/// run for these encoders. ProRes has no quantiser to set — its rate is the
+/// run for these encoders. `ProRes` has no quantiser to set — its rate is the
 /// profile's.
+#[must_use]
 pub fn native_sw_quantizer(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -472,6 +478,7 @@ pub fn native_sw_quantizer(
 /// SAO (H.265) at every tier. The H.265 coding quadtree
 /// splits a CTB into coding units by rate and distortion: two levels from
 /// `Standard` up, one at `Draft`.
+#[must_use]
 pub fn h26x_sw_params(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -529,6 +536,7 @@ pub fn h26x_sw_params(
     }
 }
 
+#[must_use]
 pub fn qsv_av1_params(
     target: QualityTarget,
     tier: SpeedTier,
@@ -552,7 +560,7 @@ pub fn qsv_av1_params(
     // CQP q-index for archival — QSV uses the full AV1 0..255 range
     // via `mfx.QPI`. Same 4× libaom mapping as the software AV1 encoder and AMF.
     let libaom_cq = libaom_cq_for_target(target);
-    let qp_i = (libaom_cq as u16 * 4).min(255);
+    let qp_i = (u16::from(libaom_cq) * 4).min(255);
     let qp_p = qp_i.saturating_add(8).min(255);
 
     // oneVPL TargetUsage: 1=best quality, 7=best speed. Per
@@ -593,7 +601,7 @@ const QSV_ICQ_ANCHORS: &[(i32, i32)] =
     &[(100, 8), (98, 18), (95, 24), (90, 30), (85, 36), (70, 48)];
 
 fn vmaf_to_qsv_icq(vmaf: u8) -> u16 {
-    piecewise_quality(vmaf, QSV_ICQ_ANCHORS, 1, 51) as u16
+    u16::from(piecewise_quality(vmaf, QSV_ICQ_ANCHORS, 1, 51))
 }
 
 // ─── Override-aware variants ─────────────────────────────────────
@@ -624,6 +632,7 @@ fn tiles_or(overrides: &EncodeOverrides, derived: (usize, usize)) -> (usize, usi
 }
 
 /// [`av1_sw_params`], with caller overrides applied.
+#[must_use]
 pub fn av1_sw_params_with(
     target: QualityTarget,
     tier: SpeedTier,
@@ -645,6 +654,7 @@ pub fn av1_sw_params_with(
 }
 
 /// [`nvenc_av1_params`], with caller overrides applied.
+#[must_use]
 pub fn nvenc_av1_params_with(
     target: QualityTarget,
     tier: SpeedTier,
@@ -678,6 +688,7 @@ pub fn nvenc_av1_params_with(
 }
 
 /// [`amf_av1_params`], with caller overrides applied.
+#[must_use]
 pub fn amf_av1_params_with(
     target: QualityTarget,
     tier: SpeedTier,
@@ -703,6 +714,7 @@ pub fn amf_av1_params_with(
 }
 
 /// [`qsv_params`], with caller overrides applied.
+#[must_use]
 pub fn qsv_params_with(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -731,6 +743,7 @@ pub fn qsv_params_with(
 }
 
 /// [`h26x_sw_params`], with caller overrides applied.
+#[must_use]
 pub fn h26x_sw_params_with(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -776,11 +789,13 @@ pub fn h26x_sw_params_with(
 /// AMF's QVBR quality level (1..=51, higher = better) for an H.26x QP
 /// (0..=51, lower = better): `52 - QP`, so QP 26 ↔ level 26, QP 1 ↔ 51.
 /// Direction measured, see [`amf_h26x_params`].
+#[must_use]
 pub fn qvbr_level_for_qp(qp: u8) -> u8 {
     (52u8.saturating_sub(qp)).clamp(1, 51)
 }
 
 /// [`amf_h26x_params`], with caller overrides applied.
+#[must_use]
 pub fn amf_h26x_params_with(
     codec: crate::frame::VideoCodec,
     target: QualityTarget,
@@ -800,6 +815,7 @@ pub fn amf_h26x_params_with(
 }
 
 /// [`qsv_av1_params`], with caller overrides applied.
+#[must_use]
 pub fn qsv_av1_params_with(
     target: QualityTarget,
     tier: SpeedTier,

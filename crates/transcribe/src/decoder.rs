@@ -12,7 +12,7 @@ use candle_core::{D, IndexOp, Result, Tensor};
 use candle_nn::{Embedding, LayerNorm, Linear, Module, VarBuilder};
 use candle_transformers::models::whisper::Config;
 
-fn layer_norm(size: usize, vb: VarBuilder) -> Result<LayerNorm> {
+fn layer_norm(size: usize, vb: &VarBuilder) -> Result<LayerNorm> {
     Ok(LayerNorm::new(
         vb.get(size, "weight")?,
         vb.get(size, "bias")?,
@@ -29,7 +29,7 @@ struct Attention {
 }
 
 impl Attention {
-    fn load(n_state: usize, n_head: usize, vb: VarBuilder) -> Result<Self> {
+    fn load(n_state: usize, n_head: usize, vb: &VarBuilder) -> Result<Self> {
         Ok(Self {
             query: candle_nn::linear(n_state, n_state, vb.pp("q_proj"))?,
             key: candle_nn::linear_no_bias(n_state, n_state, vb.pp("k_proj"))?,
@@ -78,15 +78,15 @@ struct Block {
 }
 
 impl Block {
-    fn load(n_state: usize, n_head: usize, vb: VarBuilder) -> Result<Self> {
+    fn load(n_state: usize, n_head: usize, vb: &VarBuilder) -> Result<Self> {
         Ok(Self {
-            attn: Attention::load(n_state, n_head, vb.pp("self_attn"))?,
-            attn_ln: layer_norm(n_state, vb.pp("self_attn_layer_norm"))?,
-            cross: Attention::load(n_state, n_head, vb.pp("encoder_attn"))?,
-            cross_ln: layer_norm(n_state, vb.pp("encoder_attn_layer_norm"))?,
+            attn: Attention::load(n_state, n_head, &vb.pp("self_attn"))?,
+            attn_ln: layer_norm(n_state, &vb.pp("self_attn_layer_norm"))?,
+            cross: Attention::load(n_state, n_head, &vb.pp("encoder_attn"))?,
+            cross_ln: layer_norm(n_state, &vb.pp("encoder_attn_layer_norm"))?,
             fc1: candle_nn::linear(n_state, n_state * 4, vb.pp("fc1"))?,
             fc2: candle_nn::linear(n_state * 4, n_state, vb.pp("fc2"))?,
-            mlp_ln: layer_norm(n_state, vb.pp("final_layer_norm"))?,
+            mlp_ln: layer_norm(n_state, &vb.pp("final_layer_norm"))?,
             self_kv: None,
             cross_kv: None,
         })
@@ -128,7 +128,7 @@ pub struct CachedDecoder {
 
 impl CachedDecoder {
     /// From the `model.decoder` weights.
-    pub fn load(vb: VarBuilder, cfg: &Config) -> Result<Self> {
+    pub fn load(vb: &VarBuilder, cfg: &Config) -> Result<Self> {
         let n_state = cfg.d_model;
         Ok(Self {
             embed: candle_nn::embedding(cfg.vocab_size, n_state, vb.pp("embed_tokens"))?,
@@ -141,11 +141,11 @@ impl CachedDecoder {
                     Block::load(
                         n_state,
                         cfg.decoder_attention_heads,
-                        vb.pp(format!("layers.{i}")),
+                        &vb.pp(format!("layers.{i}")),
                     )
                 })
                 .collect::<Result<_>>()?,
-            ln: layer_norm(n_state, vb.pp("layer_norm"))?,
+            ln: layer_norm(n_state, &vb.pp("layer_norm"))?,
             len: 0,
         })
     }

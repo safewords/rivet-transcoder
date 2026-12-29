@@ -36,7 +36,7 @@ fn encode_error(e: ::mp3::Error) -> AudioError {
         ::mp3::Error::Config(m) | ::mp3::Error::Unsupported(m) => {
             AudioError::Unsupported(format!("mp3: {m}"))
         }
-        other => AudioError::Encode(format!("mp3: {other}")),
+        other @ ::mp3::Error::Invalid(_) => AudioError::Encode(format!("mp3: {other}")),
     }
 }
 
@@ -60,6 +60,14 @@ impl Mp3Encoder {
         self.threads
     }
 
+    /// An MP3 encoder at a constant bit rate; 0 is the default for the channel
+    /// count.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not MP3, there are more than two channels or none, the
+    /// sample rate is 0, or the bit rate is not an MPEG-1 Layer III one.
+    #[allow(clippy::needless_pass_by_value, reason = "a public signature")]
     pub fn new(config: AudioEncoderConfig) -> Result<Self, AudioError> {
         if config.codec != AudioCodec::Mp3 {
             return Err(AudioError::Encode(format!(

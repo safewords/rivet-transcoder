@@ -47,7 +47,7 @@ pub(super) struct NvEncLockInputBuffer {
 /// `reserved: [u32; 13]` blob and used a 64-element `reserved2` ptr
 /// array instead of the spec's 63 + a trailing `reserved_internal[8]`
 /// u32 array. Total size happened to land at 1544 either way, so the
-/// `size_of` const_assert passed — but every named [out] field after
+/// `size_of` `const_assert` passed — but every named [out] field after
 /// offset 88 lived at the wrong byte offset, and the [in] `reserved`
 /// scalar at offset 116 + the [in,out] `output_stats_ptr` at offset
 /// 120 weren't where the driver expected them either.
@@ -113,7 +113,7 @@ pub(super) struct NvEncLockBitstream {
 ///
 /// 1. `codec_pic_params` was `[u8; 256]` then `[u8; 1024]`. The SDK 13
 ///    `NV_ENC_CODEC_PIC_PARAMS` union sizes to MAX(variant) which is
-///    NV_ENC_PIC_PARAMS_AV1 = 1544 bytes (H264/HEVC = 1536; the
+///    `NV_ENC_PIC_PARAMS_AV1` = 1544 bytes (H264/HEVC = 1536; the
 ///    `uint32_t reserved[256]` placeholder in the union body is 1024
 ///    but the variants are larger and drive the union sizeof).
 ///    Verified against `sizeof(NV_ENC_CODEC_PIC_PARAMS)` from the
@@ -127,7 +127,7 @@ pub(super) struct NvEncLockBitstream {
 /// 2. `me_hint_counts_per_block: [u32; 2]` was 8 bytes; SDK 13 spec is
 ///    `NVENC_EXTERNAL_ME_HINT_COUNTS_PER_BLOCKTYPE[2]` = 32 bytes (each
 ///    element is 1 bitfield u32 + 3 u32 reserved). Same mis-mirror as
-///    NV_ENC_INITIALIZE_PARAMS.maxMEHintCountsPerBlock. Mirrored as
+///    `NV_ENC_INITIALIZE_PARAMS.maxMEHintCountsPerBlock`. Mirrored as
 ///    a flat `[u32; 8]` array since we never set any external ME hints.
 ///
 /// 3. SDK 13 added 5 NEW fields between `meHintRefPicDist` and the
@@ -143,7 +143,7 @@ pub(super) struct NvEncLockBitstream {
 ///    `[u32; 284]` and reserved4 went `[void*; 60]` → `[void*; 57]`
 ///    to keep total size matching SDK 13's spec'd layout (2840 bytes).
 ///
-/// New const_assert at the bottom verifies size = 2840 bytes.
+/// New `const_assert` at the bottom verifies size = 2840 bytes.
 #[repr(C)]
 pub(super) struct NvEncPicParams {
     pub(super) version: u32,
@@ -160,8 +160,8 @@ pub(super) struct NvEncPicParams {
     pub(super) buffer_fmt: u32,
     pub(super) picture_struct: u32,
     pub(super) picture_type: u32,
-    /// Union NV_ENC_CODEC_PIC_PARAMS — sizeof = max(variants) = 1544
-    /// bytes (driven by NV_ENC_PIC_PARAMS_AV1; H264/HEVC variants are
+    /// Union `NV_ENC_CODEC_PIC_PARAMS` — sizeof = max(variants) = 1544
+    /// bytes (driven by `NV_ENC_PIC_PARAMS_AV1`; H264/HEVC variants are
     /// 1536). The `uint32_t reserved[256]` placeholder in the union
     /// body is just the trailing fallback; the named variants are
     /// LARGER and drive the union sizeof. Was the root cause of the
@@ -173,8 +173,8 @@ pub(super) struct NvEncPicParams {
     /// the field lands at offset 80 just like the C compiler emits).
     /// We never populate the H.264 / HEVC / AV1 per-frame sub-variant;
     /// the encoder runs entirely on the preset+config defaults plus
-    /// what NV_ENC_PIC_PARAMS top-level fields drive (frame_idx,
-    /// encode_pic_flags, etc.).
+    /// what `NV_ENC_PIC_PARAMS` top-level fields drive (`frame_idx`,
+    /// `encode_pic_flags`, etc.).
     pub(super) codec_pic_params: [u64; 193],
     /// `NVENC_EXTERNAL_ME_HINT_COUNTS_PER_BLOCKTYPE[2]` = 32 bytes per spec.
     /// Mirrored as flat `[u32; 8]` since we never set external ME hints.
@@ -197,7 +197,7 @@ pub(super) struct NvEncPicParams {
     /// NEW in SDK 13: count of meExternalSbHints entries. Always 0.
     pub(super) me_sb_hints_count: u32,
     /// NEW in SDK 13: encoder state-buffer index for stateless flow.
-    /// Must be in range [0, NV_ENC_INITIALIZE_PARAMS::numStateBuffers - 1].
+    /// Must be in range [0, `NV_ENC_INITIALIZE_PARAMS::numStateBuffers` - 1].
     /// We set numStateBuffers=0 → stateBufferIdx=0 is the only valid value.
     pub(super) state_buffer_idx: u32,
     /// NEW in SDK 13: reconstructed-frame output buffer pointer.

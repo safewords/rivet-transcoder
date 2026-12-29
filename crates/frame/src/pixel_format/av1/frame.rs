@@ -1,5 +1,5 @@
 //! AV1 frame-header parser, `Av1FrameHeader`, and `Av1FrameType`.
-//! See AV1 specification §5.9.1 (uncompressed_header).
+//! See AV1 specification §5.9.1 (`uncompressed_header`).
 
 use super::super::bitreader::BitReader;
 use super::obu::find_av1_obu;
@@ -7,11 +7,15 @@ use super::sequence::Av1SequenceHeader;
 
 // ─── Av1FrameHeader ────────────────────────────────────────────────
 
-/// Parsed AV1 frame header — full §5.9.1 uncompressed_header parse.
+/// Parsed AV1 frame header — full §5.9.1 `uncompressed_header` parse.
 /// Provides everything needed to populate `StdVideoDecodeAV1PictureInfo`
 /// and its 7 sub-struct pointers for a Vulkan Video AV1 decode submit.
 /// Vec fields (tile MI-unit arrays) forced the drop of `Copy`.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct Av1FrameHeader {
     pub show_frame: bool,
     pub showable_frame: bool,
@@ -209,19 +213,20 @@ pub enum Av1FrameType {
 
 // ─── Full frame header parser ───────────────────────────────────────
 
-/// Parse an AV1 frame_header_obu (or the frame_header part of a
-/// frame_obu) from the given sample. Requires the sequence header
-/// for branch predicates (order_hint_bits, enable flags).
+/// Parse an AV1 `frame_header_obu` (or the `frame_header` part of a
+/// `frame_obu`) from the given sample. Requires the sequence header
+/// for branch predicates (`order_hint_bits`, enable flags).
 ///
 /// Returns an `Av1FrameHeader` with just enough fields populated for
 /// Vulkan Video decode to build `StdVideoDecodeAV1PictureInfo` +
 /// sub-structs. Does NOT fully parse the bitstream (skips large
-/// parts of the uncompressed_header — tile_info, segmentation,
+/// parts of the `uncompressed_header` — `tile_info`, segmentation,
 /// global motion, etc. — that can be defaulted for key frames).
 ///
 /// Per AV1 spec §5.9.1 — complex, branching parse. Only handles
 /// single-tile key frames at first; inter frames need more work
-/// on ref_frame_idx + delta_frame_id resolution.
+/// on `ref_frame_idx` + `delta_frame_id` resolution.
+#[must_use]
 pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<Av1FrameHeader> {
     let obu_bytes = find_av1_obu(sample, 3).or_else(|| find_av1_obu(sample, 6))?;
     let mut br = BitReader::new(obu_bytes);
@@ -334,11 +339,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         let (w, h2) = parse_av1_frame_size(&mut br, seq, h.frame_size_override_flag)?;
         // superres_params() is INSIDE frame_size() per §5.9.5 /
         // §5.9.6 — before render_size().
-        h.use_superres = if seq.enable_superres {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        h.use_superres = seq.enable_superres && br.read_bits(1)? == 1;
         if h.use_superres {
             let _superres_denom_minus9 = br.read_bits(3)?;
         }
@@ -355,11 +356,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         // use_ref_frame_mvs. For our key-frame-focused scope, this
         // branch ISN'T the critical path — but we still read bits
         // to keep the parser position in sync.
-        let frame_refs_short_signaling = if seq.enable_order_hint {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let frame_refs_short_signaling = seq.enable_order_hint && br.read_bits(1)? == 1;
         if frame_refs_short_signaling {
             let _last_frame_idx = br.read_bits(3)?;
             let _gold_frame_idx = br.read_bits(3)?;
@@ -378,11 +375,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         } else {
             let (w, h2) = parse_av1_frame_size(&mut br, seq, h.frame_size_override_flag)?;
             // superres_params() inside frame_size() per spec.
-            h.use_superres = if seq.enable_superres {
-                br.read_bits(1)? == 1
-            } else {
-                false
-            };
+            h.use_superres = seq.enable_superres && br.read_bits(1)? == 1;
             if h.use_superres {
                 let _superres_denom_minus9 = br.read_bits(3)?;
             }
@@ -452,21 +445,13 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
     parse_av1_segmentation_params(&mut br, &mut h)?;
 
     // ─── Phase 8: delta_q_params / delta_lf_params ─────────────
-    h.delta_q_present = if h.base_q_idx > 0 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.delta_q_present = h.base_q_idx > 0 && br.read_bits(1)? == 1;
     h.delta_q_res = if h.delta_q_present {
         br.read_bits(2)? as u8
     } else {
         0
     };
-    h.delta_lf_present = if h.delta_q_present && !h.allow_intrabc {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.delta_lf_present = h.delta_q_present && !h.allow_intrabc && br.read_bits(1)? == 1;
     if h.delta_lf_present {
         h.delta_lf_res = br.read_bits(2)? as u8;
         h.delta_lf_multi = br.read_bits(1)? == 1;
@@ -516,10 +501,10 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
     };
 
     // ─── Phase 13: frame_reference_mode (§5.9.23) ──────────────
-    h.reference_select = if !frame_is_intra {
-        br.read_bits(1)? == 1
-    } else {
+    h.reference_select = if frame_is_intra {
         false
+    } else {
+        br.read_bits(1)? == 1
     };
 
     // ─── Phase 14: skip_mode_params (§5.9.24) ──────────────────
@@ -528,20 +513,14 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
     // forward/backward refs). Inter
     // would derive from ref_frame_idx
     // + order hints — scaffolded.
-    h.skip_mode_present = if skip_mode_allowed {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.skip_mode_present = skip_mode_allowed && br.read_bits(1)? == 1;
 
     // allow_warped_motion (§5.9.1) — 1 bit gated by seq.enable_warped_motion
     // AND !error_resilient_mode AND !FrameIsIntra.
-    h.allow_warped_motion =
-        if !frame_is_intra && !h.error_resilient_mode && seq.enable_warped_motion {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+    h.allow_warped_motion = !frame_is_intra
+        && !h.error_resilient_mode
+        && seq.enable_warped_motion
+        && br.read_bits(1)? == 1;
 
     // reduced_tx_set (1 bit) — the last bitstream bit we care about
     // for Vulkan Std picture info. global_motion_params,
@@ -575,7 +554,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
 
 // ─── AV1 frame-header helper functions ─────────────────────────────
 
-/// §5.9.5 frame_size()
+/// §5.9.5 `frame_size()`
 fn parse_av1_frame_size(
     br: &mut BitReader,
     seq: &Av1SequenceHeader,
@@ -595,7 +574,7 @@ fn parse_av1_frame_size(
     }
 }
 
-/// §5.9.6 render_size()
+/// §5.9.6 `render_size()`
 fn parse_av1_render_size(
     br: &mut BitReader,
     frame_w: u32,
@@ -614,11 +593,11 @@ fn parse_av1_render_size(
     Some(())
 }
 
-/// §5.9.7 frame_size_with_refs() — for inter frames with size override.
-/// Returns (frame_width, frame_height). The per-ref "found_ref" loop
+/// §5.9.7 `frame_size_with_refs()` — for inter frames with size override.
+/// Returns (`frame_width`, `frame_height`). The per-ref "`found_ref`" loop
 /// here requires access to the ref frames' dims, which our scaffold
 /// doesn't track. We treat `found_ref=0` uniformly (falls back to
-/// frame_size()).
+/// `frame_size()`).
 fn parse_av1_frame_size_with_refs(
     br: &mut BitReader,
     seq: &Av1SequenceHeader,
@@ -629,7 +608,14 @@ fn parse_av1_frame_size_with_refs(
             found_ref = true;
         }
     }
-    if !found_ref {
+    if found_ref {
+        // found_ref branch: dims come from one of the refs. No ref
+        // tracking → fall back to the sequence header max.
+        Some((
+            seq.max_frame_width_minus1 + 1,
+            seq.max_frame_height_minus1 + 1,
+        ))
+    } else {
         let (w, hgt) = parse_av1_frame_size(br, seq, true)?;
         let mut rw = 0;
         let mut rh = 0;
@@ -639,13 +625,6 @@ fn parse_av1_frame_size_with_refs(
             let _denom = br.read_bits(3)?;
         }
         Some((w, hgt))
-    } else {
-        // found_ref branch: dims come from one of the refs. No ref
-        // tracking → fall back to the sequence header max.
-        Some((
-            seq.max_frame_width_minus1 + 1,
-            seq.max_frame_height_minus1 + 1,
-        ))
     }
 }
 
@@ -661,7 +640,7 @@ fn av1_bits_for_max(v: u32) -> usize {
     bits.max(1)
 }
 
-/// §5.9.15 tile_info()
+/// §5.9.15 `tile_info()`
 fn parse_av1_tile_info(
     br: &mut BitReader,
     h: &mut Av1FrameHeader,
@@ -749,9 +728,9 @@ fn parse_av1_tile_info(
         h.mi_col_starts = mi_starts;
         h.width_in_sbs_minus_1 = widths;
         h.tile_cols = h.width_in_sbs_minus_1.len() as u8;
-        tile_cols_log2 = av1_tile_log2(1, h.tile_cols as u32);
+        tile_cols_log2 = av1_tile_log2(1, u32::from(h.tile_cols));
 
-        let tile_cols = h.tile_cols as u32;
+        let tile_cols = u32::from(h.tile_cols);
         let max_tile_area_sb_r = if min_log2_tiles > 0 {
             (sb_rows * sb_cols) >> (min_log2_tiles + 1)
         } else {
@@ -773,7 +752,7 @@ fn parse_av1_tile_info(
         h.mi_row_starts = mi_starts_r;
         h.height_in_sbs_minus_1 = heights;
         h.tile_rows = h.height_in_sbs_minus_1.len() as u8;
-        tile_rows_log2 = av1_tile_log2(1, h.tile_rows as u32);
+        tile_rows_log2 = av1_tile_log2(1, u32::from(h.tile_rows));
     }
     h.tile_cols_log2 = tile_cols_log2 as u8;
     h.tile_rows_log2 = tile_rows_log2 as u8;
@@ -789,7 +768,7 @@ fn parse_av1_tile_info(
     Some(())
 }
 
-/// AV1 tile_log2 helper (§5.9.15) — smallest k s.t. (blksize << k) >= target.
+/// AV1 `tile_log2` helper (§5.9.15) — smallest k s.t. (blksize << k) >= target.
 fn av1_tile_log2(blksize: u32, target: u32) -> u32 {
     let mut k = 0u32;
     while (blksize << k) < target {
@@ -830,7 +809,7 @@ fn av1_ceil_log2(n: u32) -> u32 {
     k
 }
 
-/// §5.9.12 quantization_params()
+/// §5.9.12 `quantization_params()`
 fn parse_av1_quantization_params(
     br: &mut BitReader,
     h: &mut Av1FrameHeader,
@@ -841,11 +820,7 @@ fn parse_av1_quantization_params(
     let (diff_uv_delta, num_planes) = if seq.monochrome {
         (false, 1u32)
     } else {
-        let diff = if seq.seq_profile == 2 {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let diff = seq.seq_profile == 2 && br.read_bits(1)? == 1;
         (diff, 3u32)
     };
     if num_planes > 1 {
@@ -883,7 +858,7 @@ fn read_delta_q(br: &mut BitReader) -> Option<i8> {
     }
 }
 
-/// §5.9.14 segmentation_params()
+/// §5.9.14 `segmentation_params()`
 fn parse_av1_segmentation_params(br: &mut BitReader, h: &mut Av1FrameHeader) -> Option<()> {
     h.segmentation_enabled = br.read_bits(1)? == 1;
     if h.segmentation_enabled {
@@ -933,7 +908,7 @@ fn parse_av1_segmentation_params(br: &mut BitReader, h: &mut Av1FrameHeader) -> 
     Some(())
 }
 
-/// §5.9.11 loop_filter_params()
+/// §5.9.11 `loop_filter_params()`
 fn parse_av1_loop_filter_params(
     br: &mut BitReader,
     h: &mut Av1FrameHeader,
@@ -985,7 +960,7 @@ fn parse_av1_loop_filter_params(
     Some(())
 }
 
-/// §5.9.19 cdef_params()
+/// §5.9.19 `cdef_params()`
 fn parse_av1_cdef_params(
     br: &mut BitReader,
     h: &mut Av1FrameHeader,
@@ -1010,7 +985,7 @@ fn parse_av1_cdef_params(
     Some(())
 }
 
-/// §5.9.20 lr_params()
+/// §5.9.20 `lr_params()`
 fn parse_av1_lr_params(
     br: &mut BitReader,
     h: &mut Av1FrameHeader,
@@ -1051,22 +1026,14 @@ fn parse_av1_lr_params(
     Some(())
 }
 
-/// §5.9.21 global_motion_params() — read-only; we don't populate
-/// StdVideoAV1GlobalMotion so just consume the bits to keep the
+/// §5.9.21 `global_motion_params()` — read-only; we don't populate
+/// `StdVideoAV1GlobalMotion` so just consume the bits to keep the
 /// parser position in sync.
 fn skip_av1_global_motion_params(br: &mut BitReader) -> Option<()> {
     for _ in 0..7 {
         let is_global = br.read_bits(1)? == 1;
-        let is_rot_zoom = if is_global {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
-        let _is_translation = if is_global && !is_rot_zoom {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let is_rot_zoom = is_global && br.read_bits(1)? == 1;
+        let _is_translation = is_global && !is_rot_zoom && br.read_bits(1)? == 1;
         let gm_type = if is_global && !is_rot_zoom {
             2u8 /*TRANSLATION*/
         } else if is_rot_zoom {
@@ -1103,9 +1070,9 @@ fn av1_read_subexp(br: &mut BitReader, num_syms: u32, _ref: i32) -> Option<i32> 
     Some(0)
 }
 
-/// §5.9.25 film_grain_params() — we don't ship film-grain support in
+/// §5.9.25 `film_grain_params()` — we don't ship film-grain support in
 /// the Vulkan scope; skip past the bits to keep parser position in
-/// sync for byte_align().
+/// sync for `byte_align()`.
 fn skip_av1_film_grain_params(br: &mut BitReader, seq: &Av1SequenceHeader) -> Option<()> {
     let apply_grain = br.read_bits(1)? == 1;
     if !apply_grain {

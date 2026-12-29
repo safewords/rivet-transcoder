@@ -37,8 +37,12 @@ use crate::frame::{PixelFormat, VideoFrame};
 
 /// Bit depth of a planar YUV `PixelFormat`'s samples, or `None` for formats
 /// this module does not narrow (semi-planar, RGB, alpha-bearing).
+#[must_use]
 pub fn planar_bit_depth(format: PixelFormat) -> Option<u8> {
-    use PixelFormat::*;
+    use PixelFormat::{
+        Nv12, Nv21, Rgb24, Rgba32, Yuv420p, Yuv420p10le, Yuv420p12le, Yuv422p, Yuv422p10le,
+        Yuv422p12le, Yuv444p, Yuv444p10le, Yuv444p12le, Yuva444p10le,
+    };
     Some(match format {
         Yuv420p | Yuv422p | Yuv444p => 8,
         Yuv420p10le | Yuv422p10le | Yuv444p10le => 10,
@@ -49,8 +53,12 @@ pub fn planar_bit_depth(format: PixelFormat) -> Option<u8> {
 
 /// The same chroma layout as `format` at `bits` per sample, or `None` when
 /// the pipeline has no such format.
+#[must_use]
 pub fn with_bit_depth(format: PixelFormat, bits: u8) -> Option<PixelFormat> {
-    use PixelFormat::*;
+    use PixelFormat::{
+        Yuv420p, Yuv420p10le, Yuv420p12le, Yuv422p, Yuv422p10le, Yuv422p12le, Yuv444p, Yuv444p10le,
+        Yuv444p12le,
+    };
     let layout = match format {
         Yuv420p | Yuv420p10le | Yuv420p12le => 1,
         Yuv422p | Yuv422p10le | Yuv422p12le => 2,
@@ -73,7 +81,7 @@ pub fn with_bit_depth(format: PixelFormat, bits: u8) -> Option<PixelFormat> {
 
 /// Number of samples in a planar frame of `format` at `w`×`h`.
 fn planar_sample_count(format: PixelFormat, w: usize, h: usize) -> usize {
-    use PixelFormat::*;
+    use PixelFormat::{Yuv420p, Yuv420p10le, Yuv420p12le, Yuv422p, Yuv422p10le, Yuv422p12le};
     let (cw, ch) = match format {
         Yuv420p | Yuv420p10le | Yuv420p12le => (w.div_ceil(2), h.div_ceil(2)),
         Yuv422p | Yuv422p10le | Yuv422p12le => (w.div_ceil(2), h),
@@ -89,8 +97,8 @@ fn planar_sample_count(format: PixelFormat, w: usize, h: usize) -> usize {
 pub fn narrow_u16_to_u16_scalar(src: &[u8], shift: u32, max_out: u16, out: &mut Vec<u8>) {
     let half = 1u32 << (shift - 1);
     for pair in src.as_chunks::<2>().0 {
-        let v = u16::from_le_bytes([pair[0], pair[1]]) as u32;
-        let n = ((v + half) >> shift).min(max_out as u32) as u16;
+        let v = u32::from(u16::from_le_bytes([pair[0], pair[1]]));
+        let n = ((v + half) >> shift).min(u32::from(max_out)) as u16;
         out.extend_from_slice(&n.to_le_bytes());
     }
 }
@@ -100,7 +108,7 @@ pub fn narrow_u16_to_u16_scalar(src: &[u8], shift: u32, max_out: u16, out: &mut 
 pub fn narrow_u16_to_u8_scalar(src: &[u8], shift: u32, out: &mut Vec<u8>) {
     let half = 1u32 << (shift - 1);
     for pair in src.as_chunks::<2>().0 {
-        let v = u16::from_le_bytes([pair[0], pair[1]]) as u32;
+        let v = u32::from(u16::from_le_bytes([pair[0], pair[1]]));
         out.push(((v + half) >> shift).min(255) as u8);
     }
 }
@@ -108,7 +116,7 @@ pub fn narrow_u16_to_u8_scalar(src: &[u8], shift: u32, out: &mut Vec<u8>) {
 /// Widen u8 samples by `shift` bits (exact) into u16 LE.
 pub fn widen_u8_to_u16_scalar(src: &[u8], shift: u32, out: &mut Vec<u8>) {
     for &v in src {
-        out.extend_from_slice(&((v as u16) << shift).to_le_bytes());
+        out.extend_from_slice(&(u16::from(v) << shift).to_le_bytes());
     }
 }
 
@@ -120,7 +128,10 @@ unsafe fn narrow_u16_to_u16_avx2(src: &[u8], shift: u32, max_out: u16, out: &mut
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        _mm_cvtsi32_si128, _mm256_adds_epu16, _mm256_loadu_si256, _mm256_min_epu16,
+        _mm256_set1_epi16, _mm256_srl_epi16, _mm256_storeu_si256,
+    };
 
     let n = src.len() / 2;
     let start = out.len();
@@ -132,18 +143,18 @@ unsafe fn narrow_u16_to_u16_avx2(src: &[u8], shift: u32, max_out: u16, out: &mut
         let sh = _mm_cvtsi32_si128(shift as i32);
         let mut i = 0usize;
         while i + 16 <= n {
-            let v = _mm256_loadu_si256(src.as_ptr().add(i * 2) as *const _);
+            let v = _mm256_loadu_si256(src.as_ptr().add(i * 2).cast());
             // Saturating add keeps 0xFFFF + half from wrapping (a sample above
             // the nominal range still lands on the clamp, not on zero).
             let r = _mm256_srl_epi16(_mm256_adds_epu16(v, v_half), sh);
             let r = _mm256_min_epu16(r, v_max);
-            _mm256_storeu_si256(dst.as_mut_ptr().add(i * 2) as *mut _, r);
+            _mm256_storeu_si256(dst.as_mut_ptr().add(i * 2).cast(), r);
             i += 16;
         }
         let half = 1u32 << (shift - 1);
         while i < n {
-            let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]) as u32;
-            let r = ((v + half) >> shift).min(max_out as u32) as u16;
+            let v = u32::from(u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]));
+            let r = ((v + half) >> shift).min(u32::from(max_out)) as u16;
             dst[i * 2..i * 2 + 2].copy_from_slice(&r.to_le_bytes());
             i += 1;
         }
@@ -156,7 +167,10 @@ unsafe fn narrow_u16_to_u8_avx2(src: &[u8], shift: u32, out: &mut Vec<u8>) {
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        _mm_cvtsi32_si128, _mm256_adds_epu16, _mm256_loadu_si256, _mm256_packus_epi16,
+        _mm256_permute4x64_epi64, _mm256_set1_epi16, _mm256_srl_epi16, _mm256_storeu_si256,
+    };
 
     let n = src.len() / 2;
     let start = out.len();
@@ -167,20 +181,20 @@ unsafe fn narrow_u16_to_u8_avx2(src: &[u8], shift: u32, out: &mut Vec<u8>) {
         let sh = _mm_cvtsi32_si128(shift as i32);
         let mut i = 0usize;
         while i + 32 <= n {
-            let a = _mm256_loadu_si256(src.as_ptr().add(i * 2) as *const _);
-            let b = _mm256_loadu_si256(src.as_ptr().add(i * 2 + 32) as *const _);
+            let a = _mm256_loadu_si256(src.as_ptr().add(i * 2).cast());
+            let b = _mm256_loadu_si256(src.as_ptr().add(i * 2 + 32).cast());
             let a = _mm256_srl_epi16(_mm256_adds_epu16(a, v_half), sh);
             let b = _mm256_srl_epi16(_mm256_adds_epu16(b, v_half), sh);
             // packus saturates to 0..=255 (the clamp) but interleaves the two
             // 128-bit halves; the permute restores sample order.
             let p = _mm256_packus_epi16(a, b);
             let p = _mm256_permute4x64_epi64(p, 0b11_01_10_00);
-            _mm256_storeu_si256(dst.as_mut_ptr().add(i) as *mut _, p);
+            _mm256_storeu_si256(dst.as_mut_ptr().add(i).cast(), p);
             i += 32;
         }
         let half = 1u32 << (shift - 1);
         while i < n {
-            let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]) as u32;
+            let v = u32::from(u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]));
             dst[i] = ((v + half) >> shift).min(255) as u8;
             i += 1;
         }
@@ -199,7 +213,7 @@ pub fn narrow_u16_to_u16(src: &[u8], shift: u32, max_out: u16, out: &mut Vec<u8>
             return;
         }
     }
-    narrow_u16_to_u16_scalar(src, shift, max_out, out)
+    narrow_u16_to_u16_scalar(src, shift, max_out, out);
 }
 
 /// Narrow LE u16 samples by `shift` bits into u8 (AVX2 when available).
@@ -212,7 +226,7 @@ pub fn narrow_u16_to_u8(src: &[u8], shift: u32, out: &mut Vec<u8>) {
             return;
         }
     }
-    narrow_u16_to_u8_scalar(src, shift, out)
+    narrow_u16_to_u8_scalar(src, shift, out);
 }
 
 // ── frame entry ──────────────────────────────────────────────────────────────
@@ -222,8 +236,11 @@ pub fn narrow_u16_to_u8(src: &[u8], shift: u32, out: &mut Vec<u8>) {
 /// rounding; 8 → 10 and 8 → 12 widen exactly; 10 → 12 widens exactly. A
 /// frame already at `target_bits` is returned as a cheap clone.
 ///
-/// Errors for formats without a planar bit depth (`Nv12`, RGB,
-/// `Yuva444p10le`) and for a `target_bits` the layout has no format for.
+/// # Errors
+///
+/// For formats without a planar bit depth (`Nv12`, RGB, `Yuva444p10le`), for a
+/// `target_bits` the layout has no format for, and for a frame with too little
+/// data.
 pub fn convert_bit_depth_frame(frame: &VideoFrame, target_bits: u8) -> Result<VideoFrame> {
     let Some(src_bits) = planar_bit_depth(frame.format) else {
         bail!(
@@ -260,13 +277,13 @@ pub fn convert_bit_depth_frame(frame: &VideoFrame, target_bits: u8) -> Result<Vi
     let mut out = Vec::with_capacity(out_bytes);
     match (src_bits, target_bits) {
         (s, t) if s > 8 && t > 8 && s > t => {
-            narrow_u16_to_u16(src, (s - t) as u32, (1u16 << t) - 1, &mut out)
+            narrow_u16_to_u16(src, u32::from(s - t), (1u16 << t) - 1, &mut out);
         }
-        (s, t) if s > 8 && t == 8 => narrow_u16_to_u8(src, (s - 8) as u32, &mut out),
-        (8, t) => widen_u8_to_u16_scalar(src, (t - 8) as u32, &mut out),
+        (s, t) if s > 8 && t == 8 => narrow_u16_to_u8(src, u32::from(s - 8), &mut out),
+        (8, t) => widen_u8_to_u16_scalar(src, u32::from(t - 8), &mut out),
         (s, t) => {
             // 10 → 12: exact left shift on u16.
-            let sh = (t - s) as u32;
+            let sh = u32::from(t - s);
             for pair in src.as_chunks::<2>().0 {
                 let v = u16::from_le_bytes([pair[0], pair[1]]) << sh;
                 out.extend_from_slice(&v.to_le_bytes());

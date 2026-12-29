@@ -1,5 +1,5 @@
 //! Audio files with no container of their own: RIFF WAVE (PCM, float,
-//! WAVE_FORMAT_EXTENSIBLE, RF64 with its `ds64`, a `data` size never
+//! `WAVE_FORMAT_EXTENSIBLE`, RF64 with its `ds64`, a `data` size never
 //! written), and bare ADTS AAC, AC-3, E-AC-3 and DTS streams. Each file is
 //! written here (the WAVE layout from the RIFF specification and EBU Tech
 //! 3306, ADTS headers from ISO/IEC 13818-7 §6.2) around samples or packets
@@ -38,7 +38,7 @@ fn signal(rate: u32, channels: u8, seconds: f32) -> Vec<f32> {
         .flat_map(|i| {
             let t = i as f32 / rate as f32;
             (0..channels).map(move |c| {
-                0.3 * (2.0 * std::f32::consts::PI * (330.0 + 97.0 * c as f32) * t).sin()
+                0.3 * (2.0 * std::f32::consts::PI * (330.0 + 97.0 * f32::from(c)) * t).sin()
             })
         })
         .collect()
@@ -62,7 +62,7 @@ fn encode(codec: AudioCodec, rate: u32, channels: u8, pcm: &[f32]) -> (Vec<Vec<u
     )
 }
 
-fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn chunk(id: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = id.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -72,7 +72,7 @@ fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A WAVEFORMATEX (`extensible`: WAVE_FORMAT_EXTENSIBLE with the sub-format
+/// A WAVEFORMATEX (`extensible`: `WAVE_FORMAT_EXTENSIBLE` with the sub-format
 /// GUID's first two bytes `tag`).
 fn fmt(tag: u16, channels: u16, rate: u32, bits: u16, extensible: bool) -> Vec<u8> {
     let block = channels * bits / 8;
@@ -97,12 +97,18 @@ fn fmt(tag: u16, channels: u16, rate: u32, bits: u16, extensible: bool) -> Vec<u
 }
 
 fn wav(fmt: &[u8], data: &[u8]) -> Vec<u8> {
-    let body = [b"WAVE".to_vec(), chunk(b"fmt ", fmt), chunk(b"data", data)].concat();
-    chunk(b"RIFF", &body)
+    let body = [
+        b"WAVE".to_vec(),
+        chunk(*b"fmt ", fmt),
+        chunk(*b"data", data),
+    ]
+    .concat();
+    chunk(*b"RIFF", &body)
 }
 
 #[test]
 fn wave_files_read_and_decode_exactly() {
+    type Case<'a> = (&'a str, Vec<u8>, &'a str, u16, &'a Vec<f32>);
     let ints: Vec<i32> = (0..9000 * 6)
         .map(|i| ((i * 7919) % 16_000_000) - 8_000_000)
         .collect();
@@ -137,8 +143,8 @@ fn wave_files_read_and_decode_exactly() {
         data.extend_from_slice(&s16);
         let body = [
             b"WAVE".to_vec(),
-            chunk(b"ds64", &ds64),
-            chunk(b"fmt ", &fmt(1, 2, 48_000, 16, false)),
+            chunk(*b"ds64", &ds64),
+            chunk(*b"fmt ", &fmt(1, 2, 48_000, 16, false)),
             data,
         ]
         .concat();
@@ -151,7 +157,6 @@ fn wave_files_read_and_decode_exactly() {
         w[at + 4..at + 8].copy_from_slice(&0u32.to_le_bytes());
         w
     };
-    type Case<'a> = (&'a str, Vec<u8>, &'a str, u16, &'a Vec<f32>);
     let cases: Vec<Case> = vec![
         (
             "pcm 16",
@@ -202,7 +207,7 @@ fn wave_files_read_and_decode_exactly() {
         .expect("demux")
         .expect("named");
     assert_eq!(src.track.codec, "adpcm_ms");
-    assert!(src.track.samples.is_empty());
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
 }
 
 /// An ADTS header (no CRC) for an AAC-LC access unit of `payload` bytes.

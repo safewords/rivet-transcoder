@@ -37,12 +37,5 @@ codec.workspace = true
 # 3GP `s263` fixture, written in the test.
 mpeg4.workspace = true
 
-[lints.rust]
-# `streaming_api_landed` is the post-merge gate flag for the
-# streaming-migration #55 QA equality tests
-# (`tests/streaming_equality.rs`). Tests are compile-excluded on
-# this branch; flipped on at integration time via
-# `RUSTFLAGS="--cfg streaming_api_landed"`. Registering the cfg here
-# silences the rust 1.80+ `unexpected_cfgs` warning without affecting
-# default behaviour.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(streaming_api_landed)'] }
+[lints]
+workspace = true

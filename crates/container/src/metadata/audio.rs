@@ -1,5 +1,5 @@
 //! Tags in audio files and RIFF: FLAC `VORBIS_COMMENT` and `PICTURE` blocks,
-//! ID3v2 (2.2, 2.3, 2.4) and ID3v1, and a RIFF `LIST INFO` chunk.
+//! `ID3v2` (2.2, 2.3, 2.4) and `ID3v1`, and a RIFF `LIST INFO` chunk.
 
 use super::{Category, DeviceField, Metadata, be32, le32};
 
@@ -89,7 +89,7 @@ fn syncsafe(b: &[u8]) -> usize {
         .fold(0usize, |acc, &x| (acc << 7) | usize::from(x & 0x7F))
 }
 
-/// An ID3v2 tag at the start of `data`, and any that follow it.
+/// An `ID3v2` tag at the start of `data`, and any that follow it.
 pub(crate) fn read_id3(data: &[u8], m: &mut Metadata) {
     let mut at = 0;
     while data.get(at..at + 3) == Some(b"ID3") && at + 10 <= data.len() {
@@ -146,9 +146,9 @@ fn id3_text(body: &[u8]) -> String {
     };
     let s = match enc {
         1 => match rest {
-            [0xFF, 0xFE, r @ ..] => super::utf16(r, false),
             [0xFE, 0xFF, r @ ..] => super::utf16(r, true),
-            r => super::utf16(r, false),
+            // Little-endian by its mark, or with no mark at all.
+            [0xFF, 0xFE, r @ ..] | r => super::utf16(r, false),
         },
         2 => super::utf16(rest, true),
         3 => super::text(rest),
@@ -204,7 +204,7 @@ fn id3_frame(id: &str, body: &[u8], m: &mut Metadata) {
         "TSSE" | "TSS" => m.set_device(DeviceField::Software, &id3_text(body)),
         "TOWN" => m.set_device(DeviceField::Owner, &id3_text(body)),
         "TDRC" | "TYER" | "TYE" | "TDOR" | "TORY" | "TDRL" | "TDEN" | "TDTG" => {
-            m.set_capture_time(&id3_text(body))
+            m.set_capture_time(&id3_text(body));
         }
         "TDAT" | "TDA" | "TIME" | "TIM" => m.present.insert(Category::CaptureTime),
         "TXXX" | "TXX" => {
@@ -224,13 +224,13 @@ fn id3_frame(id: &str, body: &[u8], m: &mut Metadata) {
         | "SIGN" | "TSIZ" => {}
         "PRIV" | "GEOB" | "UFID" | "PRV" | "GEO" | "UFI" => m.unclassified(format!("id3/{id}")),
         s if s.starts_with('T') || s.starts_with('W') => {
-            m.set_descriptive(&format!("id3_{}", s.to_ascii_lowercase()), &id3_text(body))
+            m.set_descriptive(&format!("id3_{}", s.to_ascii_lowercase()), &id3_text(body));
         }
         _ => m.unclassified(format!("id3/{id}")),
     }
 }
 
-/// An ID3v1 tag: the last 128 bytes, `TAG` then fixed fields.
+/// An `ID3v1` tag: the last 128 bytes, `TAG` then fixed fields.
 pub(crate) fn read_id3v1(data: &[u8], m: &mut Metadata) {
     let Some(tag) = data.len().checked_sub(128).map(|at| &data[at..]) else {
         return;
@@ -279,7 +279,7 @@ pub(crate) fn read_riff_info(data: &[u8], m: &mut Metadata) {
                     b"ISFT" => m.set_device(DeviceField::Software, &v),
                     b"ISRC" | b"IENG" | b"ITCH" => m.set_descriptive("credits", &v),
                     other => {
-                        m.unclassified(format!("riff/INFO {}", String::from_utf8_lossy(other)))
+                        m.unclassified(format!("riff/INFO {}", String::from_utf8_lossy(other)));
                     }
                 }
                 i += 8 + l + (l & 1);
@@ -292,6 +292,7 @@ pub(crate) fn read_riff_info(data: &[u8], m: &mut Metadata) {
 /// Encoder names in an MP3 stream's first and last few frames (its LAME
 /// tag, and the padding some encoders fill with their name).
 pub(crate) fn read_mp3_idents(data: &[u8], m: &mut Metadata) {
+    const SPAN: usize = 4096;
     let mut start = 0;
     while data.get(start..start + 3) == Some(b"ID3") && start + 10 <= data.len() {
         start += 10 + syncsafe(&data[start + 6..start + 10]);
@@ -304,7 +305,6 @@ pub(crate) fn read_mp3_idents(data: &[u8], m: &mut Metadata) {
     let Some(audio) = data.get(start..end) else {
         return;
     };
-    const SPAN: usize = 4096;
     let head = &audio[..audio.len().min(SPAN)];
     let tail = &audio[audio.len().saturating_sub(SPAN)..];
     for part in [head, tail] {

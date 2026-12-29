@@ -31,7 +31,7 @@ use anyhow::{Result, bail};
 use super::AudioFrame;
 use super::filter::{ChannelLabel, ChannelLayout};
 
-use ChannelLabel::*;
+use ChannelLabel::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
 
 /// −3 dB.
 const HALF_POWER: f32 = std::f32::consts::FRAC_1_SQRT_2;
@@ -56,7 +56,9 @@ pub fn remix_matrix(from: &ChannelLayout, to: &ChannelLayout) -> Vec<f32> {
         .map(|row| row.iter().map(|c| c.abs()).sum::<f32>())
         .fold(0.0f32, f32::max);
     if widest > 1.0 + 1e-6 {
-        m.iter_mut().for_each(|c| *c /= widest);
+        for c in &mut m {
+            *c /= widest;
+        }
     }
     m
 }
@@ -123,26 +125,34 @@ pub struct Remixer {
 }
 
 impl Remixer {
+    #[must_use]
     pub fn new(from: ChannelLayout, to: ChannelLayout) -> Self {
         let matrix = remix_matrix(&from, &to);
         Self { from, to, matrix }
     }
 
+    #[must_use]
     pub fn from(&self) -> &ChannelLayout {
         &self.from
     }
 
+    #[must_use]
     pub fn to(&self) -> &ChannelLayout {
         &self.to
     }
 
     /// Whether the conversion leaves every sample where it is.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.from == self.to
     }
 
     /// One frame in `from`'s layout, in `to`'s. A frame whose channel count is
     /// not `from`'s is refused rather than read as some other layout.
+    ///
+    /// # Errors
+    ///
+    /// When the frame's channel count is not `from`'s.
     pub fn apply(&self, frame: &AudioFrame) -> Result<AudioFrame> {
         let (inn, out) = (self.from.len(), self.to.len());
         if usize::from(frame.channels) != inn {
@@ -188,6 +198,7 @@ const OPUS_LAYOUTS: [&str; 8] = ["mono", "stereo", "3.0", "quad", "5.0", "5.1", 
 /// left silent. 2.1 goes out as 5.1 with a silent centre and surrounds, 4.0
 /// as 5.0 with its back centre in both surrounds: the layout changes shape,
 /// no content is made up, and the LFE is never folded away.
+#[must_use]
 pub fn opus_layout(source: &ChannelLayout) -> Option<ChannelLayout> {
     OPUS_LAYOUTS
         .iter()
@@ -225,6 +236,7 @@ const AAC_LAYOUTS: [&str; 7] = ["mono", "stereo", "3.0", "4.0", "5.0", "5.1", "7
 /// else the narrowest one with a place for every speaker the source has, the
 /// rest silent. Quad goes out as 5.0 (a silent centre), 2.1 as 5.1, 6.1 as
 /// 7.1 with its back centre in both back channels.
+#[must_use]
 pub fn aac_layout(source: &ChannelLayout) -> Option<ChannelLayout> {
     AAC_LAYOUTS
         .iter()
@@ -241,6 +253,7 @@ pub fn aac_layout(source: &ChannelLayout) -> Option<ChannelLayout> {
 /// The layout MP3 carries `source` in: mono and stereo as they are,
 /// everything else downmixed to stereo (MPEG-1 Layer III has two channels at
 /// most).
+#[must_use]
 pub fn mp3_layout(source: &ChannelLayout) -> ChannelLayout {
     let mono = ChannelLayout::named("mono");
     if *source == mono {
@@ -275,6 +288,7 @@ const SURROUND_CORE_LAYOUTS: [&str; 11] = [
 /// quad(side), 5.1 as 5.1(side), 6.1's back centre split into the side
 /// pair). A source wider than 5.1 that none of them carries (7.1) is
 /// downmixed to 5.1(side).
+#[must_use]
 pub fn surround_core_layout(source: &ChannelLayout) -> ChannelLayout {
     SURROUND_CORE_LAYOUTS
         .iter()
@@ -293,6 +307,7 @@ pub fn surround_core_layout(source: &ChannelLayout) -> ChannelLayout {
 /// a source wider than 5.1 with a place in 7.1 (FL FR FC LFE BL BR SL SR —
 /// the independent substream's 3/2 and LFE, and a dependent substream on
 /// the back surrounds) stays 7.1 rather than being downmixed.
+#[must_use]
 pub fn eac3_layout(source: &ChannelLayout) -> ChannelLayout {
     let core = surround_core_layout(source);
     let seven_one = ChannelLayout::named("7.1");
@@ -311,6 +326,7 @@ pub fn eac3_layout(source: &ChannelLayout) -> ChannelLayout {
 
 /// The layout Vorbis carries `source` in: Vorbis I §4.3.9 defines the same
 /// eight arrangements as Opus channel-mapping family 1, so [`opus_layout`]'s.
+#[must_use]
 pub fn vorbis_layout(source: &ChannelLayout) -> Option<ChannelLayout> {
     opus_layout(source)
 }
@@ -318,6 +334,7 @@ pub fn vorbis_layout(source: &ChannelLayout) -> Option<ChannelLayout> {
 /// The layout HE-AAC v2 carries `source` in: stereo, a mono source spread to
 /// both sides and a wider one downmixed (parametric stereo codes a stereo
 /// image and nothing else).
+#[must_use]
 pub fn he_aac_v2_layout(_source: &ChannelLayout) -> ChannelLayout {
     ChannelLayout::named("stereo")
 }

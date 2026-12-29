@@ -1290,7 +1290,7 @@ fn impossible_rate_requests_are_refused_by_validate() {
 }
 
 /// Each new codec goes in the files that carry it and nowhere else, by name:
-/// ProRes in a QuickTime movie only, VP8 / VP9 in WebM or MP4, MPEG-2 /
+/// `ProRes` in a `QuickTime` movie only, VP8 / VP9 in `WebM` or MP4, MPEG-2 /
 /// MPEG-4 in MP4 or a movie, HLS for VP9 alone of them. A single-file spec
 /// still in its default MP4 moves to the codec's own file.
 #[test]
@@ -1358,11 +1358,11 @@ fn every_codec_goes_in_the_files_that_carry_it() {
 }
 
 /// What the new codecs' encoders cannot do is refused before a frame is
-/// decoded, by name: 10-bit / HDR where the encoder is 8-bit SDR (ProRes is
+/// decoded, by name: 10-bit / HDR where the encoder is 8-bit SDR (`ProRes` is
 /// 10-bit with HDR), a rate where the encoder codes none, a constant rate or
 /// a buffer where it codes an average rate, B frames where there are none, a
-/// crf for ProRes, sizes past the bitstream's, non-Opus audio and
-/// metadata-keep in WebM.
+/// crf for `ProRes`, sizes past the bitstream's, non-Opus audio and
+/// metadata-keep in `WebM`.
 #[test]
 fn what_the_new_encoders_cannot_do_is_refused_by_name() {
     use codec::encode::tuning::{EncodeOverrides, RateMode};

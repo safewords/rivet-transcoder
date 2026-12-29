@@ -6,11 +6,11 @@
 use super::frame::parse_av1_frame_header;
 use super::sequence::Av1SequenceHeader;
 
-/// Find the first AV1 OBU of the given obu_type. AV1 OBU header:
-///   obu_forbidden_bit(1) | obu_type(4) | obu_extension_flag(1)
-///   | obu_has_size_field(1) | obu_reserved_1bit(1)
+/// Find the first AV1 OBU of the given `obu_type`. AV1 OBU header:
+///   `obu_forbidden_bit(1)` | `obu_type(4)` | `obu_extension_flag(1)`
+///   | `obu_has_size_field(1)` | `obu_reserved_1bit(1)`
 /// followed by an optional 1-byte extension, optional LEB128 size,
-/// then payload. For simplicity we require obu_has_size_field=1 which
+/// then payload. For simplicity we require `obu_has_size_field=1` which
 /// all muxed AV1 satisfies.
 pub(super) fn find_av1_obu(data: &[u8], target_type: u8) -> Option<&[u8]> {
     find_av1_obu_with_offset(data, target_type).map(|(bytes, _)| bytes)
@@ -18,14 +18,15 @@ pub(super) fn find_av1_obu(data: &[u8], target_type: u8) -> Option<&[u8]> {
 
 /// Public re-export so the Vulkan Video decoder can extract the byte
 /// range of an OBU from a demuxed sample.
+#[must_use]
 pub fn find_av1_obu_with_offset_pub(data: &[u8], target_type: u8) -> Option<(&[u8], usize)> {
     find_av1_obu_with_offset(data, target_type)
 }
 
 /// Returns the OBU payload slice AND the byte offset at which it
 /// starts inside `data`. The offset is what callers need to translate
-/// an in-OBU bit/byte position (e.g. tile_group start after
-/// byte_alignment()) to an absolute position in the sample buffer.
+/// an in-OBU bit/byte position (e.g. `tile_group` start after
+/// `byte_alignment()`) to an absolute position in the sample buffer.
 pub(super) fn find_av1_obu_with_offset(data: &[u8], target_type: u8) -> Option<(&[u8], usize)> {
     let mut i = 0;
     while i < data.len() {
@@ -58,7 +59,7 @@ fn read_leb128(data: &[u8]) -> Option<(u64, usize)> {
             return None;
         }
         let byte = data[i];
-        value |= ((byte & 0x7F) as u64) << (i * 7);
+        value |= u64::from(byte & 0x7F) << (i * 7);
         if byte & 0x80 == 0 {
             return Some((value, i + 1));
         }
@@ -66,16 +67,17 @@ fn read_leb128(data: &[u8]) -> Option<(u64, usize)> {
     None
 }
 
-/// Locate the byte offset, within `sample`, of the uncompressed_header
-/// payload of the first Frame OBU (obu_type 3 or 6). Returns None if
+/// Locate the byte offset, within `sample`, of the `uncompressed_header`
+/// payload of the first Frame OBU (`obu_type` 3 or 6). Returns None if
 /// no such OBU is found.
 ///
 /// AV1 OBU layout: 1-byte header + optional 1-byte extension + LEB128
 /// size + payload. For a Frame OBU (type 6), the payload begins with
-/// uncompressed_header_obu() — so the byte offset we return is the
-/// first byte of uncompressed_header() in the original sample buffer.
+/// `uncompressed_header_obu()` — so the byte offset we return is the
+/// first byte of `uncompressed_header()` in the original sample buffer.
 /// Vulkan `VkVideoDecodeAV1PictureInfoKHR::frameHeaderOffset` wants
 /// exactly this value.
+#[must_use]
 pub fn av1_frame_header_offset(sample: &[u8]) -> Option<u32> {
     let mut i = 0usize;
     while i < sample.len() {
@@ -106,7 +108,7 @@ pub fn av1_frame_header_offset(sample: &[u8]) -> Option<u32> {
     None
 }
 
-/// Locate the byte offset of the first tile_group_obu payload within
+/// Locate the byte offset of the first `tile_group_obu` payload within
 /// the sample buffer, used for
 /// `VkVideoDecodeAV1PictureInfoKHR::pTileOffsets`. Two shapes:
 /// - Separate Frame Header OBU (type 3) + Tile Group OBU (type 4):
@@ -114,9 +116,10 @@ pub fn av1_frame_header_offset(sample: &[u8]) -> Option<u32> {
 /// - Frame OBU (type 6) (frame header + tile group in one OBU):
 ///   return `frame_OBU_payload_start + tile_group_offset_in_obu`
 ///   where the in-OBU offset comes from `parse_av1_frame_header`
-///   (the byte-aligned position after uncompressed_header).
+///   (the byte-aligned position after `uncompressed_header`).
 ///
 /// Returns None when neither shape is found or the parser bails.
+#[must_use]
 pub fn av1_tile_group_offset(sample: &[u8], seq: &Av1SequenceHeader) -> Option<u32> {
     // If a standalone Tile Group OBU (type 4) exists, use its payload
     // start directly — no uncompressed_header to skip past.
@@ -154,6 +157,7 @@ pub fn av1_tile_group_offset(sample: &[u8], seq: &Av1SequenceHeader) -> Option<u
 /// default that only works for the fallback path (standalone type-4
 /// OBU). Callers with access to the parsed sequence header should
 /// use `av1_tile_group_offset` (the seq-aware form) instead.
+#[must_use]
 pub fn av1_tile_group_offset_fallback(sample: &[u8]) -> Option<u32> {
     let mut i = 0usize;
     while i < sample.len() {
@@ -196,6 +200,7 @@ pub fn av1_tile_group_offset_fallback(sample: &[u8]) -> Option<u32> {
 /// The bitstream always knows. A sequence header OBU only accompanies a
 /// random-access point, and a frame OBU states its own `frame_type`, so this
 /// reads the answer rather than asking the encoder for it.
+#[must_use]
 pub fn av1_packet_is_keyframe(sample: &[u8]) -> bool {
     let mut i = 0usize;
 
@@ -243,7 +248,8 @@ pub fn av1_packet_is_keyframe(sample: &[u8]) -> bool {
             }
 
             // KEY_FRAME = 0, INTER = 1, INTRA_ONLY = 2, SWITCH = 3.
-            return (first >> 5) & 0b11 == 0;
+            let frame_type = (first >> 5) & 0b11;
+            return frame_type == 0;
         }
 
         p += size as usize;

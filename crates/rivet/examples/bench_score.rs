@@ -11,7 +11,7 @@
 //! (`<label>.mp4`). Decoding, the upscale and SSIM are rivet's own; VMAF is
 //! Netflix's `vmaf` command-line tool (libvmaf's, from its release
 //! binaries), run as a black box on two Y4M files — `VMAF` names it when it is
-//! not on `PATH`. No FFmpeg.
+//! not on `PATH`. No `FFmpeg`.
 //!
 //! What it does that is easy to get wrong:
 //! - **Every segment, in order**: a CMAF rung is its init segment and every
@@ -67,12 +67,11 @@ impl Frames {
             if self.flushed {
                 return None;
             }
-            match self.demux.next_video_sample().expect("demux") {
-                Some(s) => self.dec.push_sample(&s.data).expect("decode"),
-                None => {
-                    self.dec.finish().expect("flush");
-                    self.flushed = true;
-                }
+            if let Some(s) = self.demux.next_video_sample().expect("demux") {
+                self.dec.push_sample(&s.data).expect("decode");
+            } else {
+                self.dec.finish().expect("flush");
+                self.flushed = true;
             }
         }
     }

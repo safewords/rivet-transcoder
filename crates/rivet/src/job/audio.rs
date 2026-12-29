@@ -167,9 +167,9 @@ fn nearest_packet_boundary(samples: &[(Vec<u8>, u32)], ticks: u64) -> (usize, u6
 /// what may pass through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AudioOutput {
-    /// A single-file MP4 (or QuickTime movie: the same audio sample entries).
+    /// A single-file MP4 (or `QuickTime` movie: the same audio sample entries).
     Mp4,
-    /// A single-file WebM: Opus or Vorbis.
+    /// A single-file `WebM`: Opus or Vorbis.
     WebM,
     /// An audio-only Ogg file: Opus or Vorbis.
     OggFile,
@@ -213,10 +213,11 @@ impl<'a> AudioRequest<'a> {
             channels: spec.audio_channels,
             output: match (&spec.mode, spec.container) {
                 (OutputMode::SingleFile, Container::WebM) => AudioOutput::WebM,
-                (OutputMode::SingleFile, _) => AudioOutput::Mp4,
-                (OutputMode::Hls { .. }, _) => AudioOutput::Cmaf,
                 // An `.m4a` takes what a single-file MP4 does.
-                (OutputMode::AudioOnly, Container::M4a) => AudioOutput::Mp4,
+                (OutputMode::SingleFile, _) | (OutputMode::AudioOnly, Container::M4a) => {
+                    AudioOutput::Mp4
+                }
+                (OutputMode::Hls { .. }, _) => AudioOutput::Cmaf,
                 (OutputMode::AudioOnly, Container::Flac) => AudioOutput::FlacFile,
                 (OutputMode::AudioOnly, Container::Ogg) => AudioOutput::OggFile,
                 (OutputMode::AudioOnly, _) => AudioOutput::Mp3File,
@@ -349,7 +350,7 @@ pub(super) enum AacProfile {
 }
 
 impl AacProfile {
-    /// From the AudioSpecificConfig's explicit signalling, for a track the
+    /// From the `AudioSpecificConfig`'s explicit signalling, for a track the
     /// decoder did not probe.
     fn from_asc(track: &AudioTrack) -> Self {
         use container::aac_asc::AscSignaling;
@@ -551,7 +552,7 @@ pub(super) fn prepare_audio(
         let clear = req.clear_encoder_names && matches!(codec.as_str(), "aac" | "mp3");
         if clear && codec == "aac" {
             let mut n = 0;
-            for (p, _) in samples.iter_mut() {
+            for (p, _) in &mut samples {
                 n += usize::from(container::metadata::scrub::aac_frame(p));
             }
             if n > 0 {
@@ -739,7 +740,8 @@ pub(super) fn prepare_audio(
         };
         let layout = dec.layout();
         for frame in frames {
-            pts = pts.saturating_add((frame.samples.len() as i64) / frame.channels.max(1) as i64);
+            pts =
+                pts.saturating_add((frame.samples.len() as i64) / i64::from(frame.channels.max(1)));
             let frame = match window.as_mut() {
                 None => frame,
                 Some(w) => match w.take(&frame) {
@@ -777,7 +779,7 @@ pub(super) fn prepare_audio(
     }
     let Some(done) = state.finish(&mut samples)? else {
         tracing::warn!(codec, "the {codec} track decoded to no audio; dropping it");
-        return Ok(Some(dropped(codec)));
+        return Ok(Some(dropped(&codec)));
     };
     let depth = match target {
         AudioCodec::Flac {
@@ -826,7 +828,7 @@ pub(super) fn prepare_audio(
         }),
         media_time: u64::from(done.pre_skip),
         duration: Some(container::edit::rescale_round(
-            done.encoded_samples,
+            done.input_samples,
             out_rate,
             done.in_rate,
         )),
@@ -891,7 +893,8 @@ pub(super) struct Encoded {
     pub(super) in_rate: u32,
     pub(super) out_rate: u32,
     pub(super) pre_skip: u16,
-    pub(super) encoded_samples: u64,
+    /// Samples (per channel, at `in_rate`) handed to the encoder.
+    pub(super) input_samples: u64,
     /// The encoder's bare-file header (MP3's tag frame).
     file_header: Option<Vec<u8>>,
 }
@@ -1068,7 +1071,7 @@ impl<'a> EncodeState<'a> {
         {
             return Ok(None);
         }
-        let out = first.map(|p| vec![(p.to_vec(), 0u32)]).unwrap_or_default();
+        let out = first.map_or_default(|p| vec![(p.to_vec(), 0u32)]);
         self.info_of(enc.as_ref(), &out).map(Some)
     }
 
@@ -1131,7 +1134,7 @@ impl<'a> EncodeState<'a> {
             in_rate: self.in_rate,
             out_rate: rate,
             pre_skip: enc.pre_skip(),
-            encoded_samples: self.encoded_samples,
+            input_samples: self.encoded_samples,
             file_header: enc.file_header(),
         }))
     }
@@ -1140,9 +1143,9 @@ impl<'a> EncodeState<'a> {
 /// A single-file job muxes one prepared track into every rung's file, whose
 /// muxer checks a track before taking it
 /// ([`Av1Mp4Muxer::check_audio`](container::mux::Av1Mp4Muxer::check_audio)
-/// for an MP4 or a QuickTime movie,
+/// for an MP4 or a `QuickTime` movie,
 /// [`WebmMuxer::check_audio`](container::webm::WebmMuxer::check_audio) for a
-/// WebM file). A track it refuses would leave every file video-only, so the
+/// `WebM` file). A track it refuses would leave every file video-only, so the
 /// job is refused, naming the muxer's reason, unless the spec dropped the
 /// audio. HLS writes its audio through the CMAF init segment, which takes
 /// any of these tracks.
@@ -1171,7 +1174,7 @@ pub(super) fn fit_single_file(
     }
 }
 
-fn dropped(codec: String) -> PreparedAudio {
+fn dropped(codec: &str) -> PreparedAudio {
     PreparedAudio {
         info: AudioInfo::aac_lc(48_000, 2, Vec::new()),
         samples: Vec::new(),
@@ -1246,7 +1249,6 @@ fn passthrough_info(codec: &str, track: &AudioTrack) -> AudioInfo {
 
 fn passthrough_description(codec: &str, track: &AudioTrack) -> AudioInfo {
     match codec {
-        "aac" => AudioInfo::aac_lc(track.sample_rate, track.channels, track.asc.clone()),
         "opus" => AudioInfo::opus(
             track.sample_rate,
             track.channels,
@@ -1283,6 +1285,7 @@ fn passthrough_description(codec: &str, track: &AudioTrack) -> AudioInfo {
             track.channels,
             track.codec_private.clone(),
         ),
+        // `aac`, and any codec not named above.
         _ => AudioInfo::aac_lc(track.sample_rate, track.channels, track.asc.clone()),
     }
 }
@@ -1322,7 +1325,8 @@ pub(super) fn build_audio_rendition(
         return Ok(None);
     }
     let audio_dir = asset_root.join(relative_dir);
-    let seg_target_ticks = (segment_seconds as f64 * audio.info.timescale as f64).round() as u64;
+    let seg_target_ticks =
+        (f64::from(segment_seconds) * f64::from(audio.info.timescale)).round() as u64;
     let mut muxer =
         CmafAudioMuxer::new(&audio_dir, audio.info.clone()).context("CmafAudioMuxer::new")?;
     muxer
@@ -1346,7 +1350,7 @@ pub(super) fn build_audio_rendition(
 
 /// The RFC 6381 `codecs` value for a prepared track, the one an HLS
 /// `CODECS` attribute and a `<source type>` carry: from the AAC
-/// AudioSpecificConfig's object type (`mp4a.40.2` LC, `.5` HE-AAC, `.29`
+/// `AudioSpecificConfig`'s object type (`mp4a.40.2` LC, `.5` HE-AAC, `.29`
 /// HE-AAC v2, `.42` xHE-AAC), `opus`, `ac-3` / `ec-3` (the sample entries'
 /// four-character codes, as Apple's HLS authoring spec writes them), `dtsc`,
 /// and `mp3` for MP3 ([`container::mux::MP3_CODEC_STRING`] says why not

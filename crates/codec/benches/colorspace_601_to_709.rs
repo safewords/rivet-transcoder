@@ -66,7 +66,7 @@ fn bench_601_to_709(c: &mut Criterion) {
                 (y, cb, cr)
             },
             criterion::BatchSize::LargeInput,
-        )
+        );
     });
 
     group.bench_function("1080p_dispatch", |b| {
@@ -83,7 +83,7 @@ fn bench_601_to_709(c: &mut Criterion) {
                 (y, cb, cr)
             },
             criterion::BatchSize::LargeInput,
-        )
+        );
     });
 
     group.finish();
@@ -116,7 +116,7 @@ fn bench_601_to_709_10bit_avx2_vs_scalar(c: &mut Criterion) {
                 (y, cb, cr)
             },
             criterion::BatchSize::LargeInput,
-        )
+        );
     });
 
     group.bench_function("1080p_avx2", |b| {
@@ -133,7 +133,7 @@ fn bench_601_to_709_10bit_avx2_vs_scalar(c: &mut Criterion) {
                 (y, cb, cr)
             },
             criterion::BatchSize::LargeInput,
-        )
+        );
     });
 
     group.finish();

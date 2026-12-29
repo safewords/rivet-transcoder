@@ -39,6 +39,11 @@ fn decode_error(e: ::opus::Error) -> AudioError {
 impl OpusDecoder {
     /// `extra_data` is the `OpusHead` (with or without its magic); without
     /// one, a mono or stereo stream of `channels` is assumed (family 0).
+    ///
+    /// # Errors
+    ///
+    /// When the `OpusHead` does not parse, is missing for more than two
+    /// channels, or has a mapping family that names no speakers.
     pub fn new(extra_data: Option<&[u8]>, channels: u8) -> Result<Self, AudioError> {
         let head = match extra_data {
             Some(body) => OpusHead::parse(body).map_err(decode_error)?,

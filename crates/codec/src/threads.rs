@@ -38,6 +38,7 @@ pub fn budget() -> usize {
 }
 
 /// `threads`, held to this thread's budget, at least one.
+#[must_use]
 pub fn cap(threads: usize) -> usize {
     narrow(budget(), threads).max(1)
 }
@@ -62,7 +63,7 @@ mod tests {
             assert_eq!(cap(16), 4);
             assert_eq!(cap(2), 2);
             with_budget(8, || {
-                assert_eq!(budget(), 4, "an inner budget never widens")
+                assert_eq!(budget(), 4, "an inner budget never widens");
             });
             with_budget(0, || assert_eq!(budget(), 4, "0 sets nothing"));
             with_budget(1, || assert_eq!(cap(16), 1));
@@ -73,7 +74,7 @@ mod tests {
         assert_eq!(budget(), 0, "put back on unwind too");
         // Per thread: another thread sees no budget.
         with_budget(2, || {
-            assert_eq!(std::thread::spawn(budget).join().unwrap(), 0)
+            assert_eq!(std::thread::spawn(budget).join().unwrap(), 0);
         });
     }
 }

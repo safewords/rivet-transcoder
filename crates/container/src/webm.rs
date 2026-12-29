@@ -1,10 +1,10 @@
-//! The WebM muxer: VP8 or VP9 video, with optional Opus or Vorbis audio, in
+//! The `WebM` muxer: VP8 or VP9 video, with optional Opus or Vorbis audio, in
 //! one Matroska file (`DocType` `webm`).
 //!
 //! Written from the Matroska specification (RFC 9559, and the EBML of RFC
-//! 8794) and the WebM container guidelines: an EBML header, then one
-//! Segment holding a SeekHead, Info, Tracks, the Clusters and Cues. Every
-//! video key frame opens a Cluster and gets a CuePoint, so a player can seek
+//! 8794) and the `WebM` container guidelines: an EBML header, then one
+//! Segment holding a `SeekHead`, Info, Tracks, the Clusters and Cues. Every
+//! video key frame opens a Cluster and gets a `CuePoint`, so a player can seek
 //! to it; audio blocks go into the Cluster their time falls in. Blocks are
 //! `SimpleBlock`s timed in milliseconds (`TimestampScale` 1 000 000 ns),
 //! without lacing.
@@ -14,7 +14,7 @@
 //! written exactly, with no placeholder to patch and no unknown-size element
 //! for a reader to guess at.
 //!
-//! Opus follows the WebM / Matroska codec mapping: `CodecPrivate` is the
+//! Opus follows the `WebM` / Matroska codec mapping: `CodecPrivate` is the
 //! `OpusHead` (RFC 7845 §5.1, with its magic), `CodecDelay` the pre-skip and
 //! `SeekPreRoll` 80 ms. Vorbis (`A_VORBIS`): `CodecPrivate` is the three
 //! header packets in Xiph lacing, each block one audio packet. VP8 and VP9
@@ -37,7 +37,7 @@ const TIMESTAMP_SCALE_NS: u64 = 1_000_000;
 /// where key frames are far apart.
 const MAX_CLUSTER_MS: u64 = 5_000;
 
-/// A WebM file under construction. See the [module docs](self).
+/// A `WebM` file under construction. See the [module docs](self).
 pub struct WebmMuxer {
     width: u32,
     height: u32,
@@ -143,8 +143,12 @@ impl AudioState {
 }
 
 impl WebmMuxer {
-    /// A WebM muxer for `codec` (VP8 or VP9) frames at `width` x `height` and
+    /// A `WebM` muxer for `codec` (VP8 or VP9) frames at `width` x `height` and
     /// `frame_rate`.
+    ///
+    /// # Errors
+    ///
+    /// When `codec` is not VP8 or VP9, or `frame_rate` is not a positive number.
     pub fn new(width: u32, height: u32, frame_rate: f64, codec: VideoCodec) -> Result<Self> {
         if !matches!(codec, VideoCodec::Vp8 | VideoCodec::Vp9) {
             bail!("WebM carries VP8 or VP9 video, not {}", codec.label());
@@ -181,8 +185,13 @@ impl WebmMuxer {
         self
     }
 
-    /// Whether `info` can go into a WebM file: Opus or Vorbis, the two audio
-    /// codecs WebM takes.
+    /// Whether `info` can go into a `WebM` file: Opus or Vorbis, the two audio
+    /// codecs `WebM` takes.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is neither, or its headers, timescale or channel count are
+    /// not what the mapping needs.
     pub fn check_audio(info: &AudioInfo) -> Result<()> {
         if info.codec.eq_ignore_ascii_case("vorbis") {
             if info.codec_private.first() != Some(&2) {
@@ -216,6 +225,10 @@ impl WebmMuxer {
     }
 
     /// Add an Opus or Vorbis audio track.
+    ///
+    /// # Errors
+    ///
+    /// When [`Self::check_audio`] refuses the track.
     pub fn with_audio(&mut self, info: AudioInfo) -> Result<&mut Self> {
         Self::check_audio(&info)?;
         self.audio = Some(AudioState {
@@ -241,6 +254,10 @@ impl WebmMuxer {
     }
 
     /// One audio packet, `duration` ticks of the track's timescale long.
+    ///
+    /// # Errors
+    ///
+    /// When there is no audio track.
     pub fn add_audio_sample(&mut self, sample: &[u8], duration: u32) -> Result<()> {
         let a = self
             .audio
@@ -252,6 +269,10 @@ impl WebmMuxer {
 
     /// One video frame, in decode order. VP8 and VP9 frames come in display
     /// order, one per packet.
+    ///
+    /// # Errors
+    ///
+    /// When the first frame is not a key frame.
     pub fn add_packet(&mut self, packet: EncodedPacket) -> Result<()> {
         let key = match self.codec {
             VideoCodec::Vp9 => crate::vpx::vp9_frame_info(&packet.data).map(|i| i.key_frame),
@@ -269,6 +290,15 @@ impl WebmMuxer {
     }
 
     /// The finished file.
+    ///
+    /// # Errors
+    ///
+    /// When there are no video frames, or a block's timestamp does not fit its
+    /// cluster.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "a cluster is always open when a block is added"
+    )]
     pub fn finalize(self) -> Result<Vec<u8>> {
         if self.video.is_empty() {
             bail!("cannot finalize a WebM file with no video frames");
@@ -553,7 +583,7 @@ fn colour_body(c: &ColorMetadata) -> Vec<u8> {
     b
 }
 
-/// The EBML header of a WebM file.
+/// The EBML header of a `WebM` file.
 fn ebml_header() -> Vec<u8> {
     let mut b = Vec::new();
     put_uint(&mut b, 0x4286, 1); // EBMLVersion
@@ -566,7 +596,7 @@ fn ebml_header() -> Vec<u8> {
     element(0x1A45DFA3, &b)
 }
 
-/// A SeekHead body with one Seek per `(element id, position)`, positions
+/// A `SeekHead` body with one Seek per `(element id, position)`, positions
 /// written as 8-byte integers so the element's size does not depend on them.
 fn seek_head_body(entries: &[(u32, u64)]) -> Vec<u8> {
     let mut b = Vec::new();

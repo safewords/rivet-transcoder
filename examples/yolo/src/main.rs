@@ -49,6 +49,10 @@ usage: yolo <model.onnx> <input> [options]
   --draw DIR             write each picture it saw, with its boxes, to DIR as PNG
   --report FILE          write the job's whole hook report as JSON";
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one switch of the command line"
+)]
 struct Args {
     model: PathBuf,
     input: PathBuf,
@@ -197,7 +201,7 @@ fn main() -> Result<()> {
         cuda_graph: args.cuda_graph,
         openvino_cache: args.openvino_cache.clone(),
     };
-    let mut yolo = YoloHook::load(&args.model, options)?;
+    let mut yolo = YoloHook::load(&args.model, &options)?;
     yolo.min_score = args.conf;
     yolo.iou = args.iou;
     yolo.sampling = if args.every > 0.0 {
@@ -213,9 +217,9 @@ fn main() -> Result<()> {
             bail!("--refuse `{class}`: the model has no such class");
         }
     }
-    yolo.refuse = args.refuse.clone();
+    yolo.refuse.clone_from(&args.refuse);
     yolo.refuse_score = args.refuse_score;
-    yolo.draw_to = args.draw.clone();
+    yolo.draw_to.clone_from(&args.draw);
     eprintln!(
         "model: {} ({} input {}x{} {:?}, {} classes) on {:?}, {} session(s){}",
         args.model.display(),
@@ -227,8 +231,7 @@ fn main() -> Result<()> {
         args.device,
         yolo.sessions(),
         yolo.warm_up_time()
-            .map(|t| format!(", warmed up in {} ms", t.as_millis()))
-            .unwrap_or_default()
+            .map_or_default(|t| format!(", warmed up in {} ms", t.as_millis()))
     );
     let yolo = Arc::new(yolo);
 
@@ -348,7 +351,7 @@ fn finish(report: &HookReport, args: &Args) -> Result<()> {
             .iter()
             .map(|(label, n)| format!("{label} {n}"))
             .collect();
-        let each = ms.map(|t| t / pictures as f64);
+        let each = ms.map(|t| t / f64::from(pictures));
         println!(
             "{pictures} pictures; {}",
             if summary.is_empty() {

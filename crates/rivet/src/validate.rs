@@ -49,6 +49,10 @@ impl std::error::Error for ValidationError {}
 /// `Yuva444p10le`, and the 12-bit / 4:2:2 planar formats the native HEVC
 /// decoder emits (`Yuv420p12le`, `Yuv422p10le`, `Yuv422p12le`, `Yuv444p12le`)
 /// — the engine downsamples 4:2:2 / 4:4:4 to 4:2:0 and narrows 12-bit to 10.
+///
+/// # Errors
+///
+/// The stream falls outside one of those limits, which the error names.
 pub fn validate_stream(info: &StreamInfo) -> Result<(), ValidationError> {
     if info.width < MIN_RESOLUTION || info.height < MIN_RESOLUTION {
         return Err(ValidationError {
@@ -110,6 +114,11 @@ pub fn validate_stream(info: &StreamInfo) -> Result<(), ValidationError> {
 /// ISO BMFF goes on to the demuxer, which reads what is in the file.
 ///
 /// Returns the detected family so a caller can name it in its own message.
+///
+/// # Errors
+///
+/// `data` is shorter than 12 bytes, or its container is unknown or not in
+/// `accepted`.
 pub fn validate_container(
     data: &[u8],
     accepted: &[ContainerKind],
@@ -138,6 +147,7 @@ pub fn validate_container(
 
 /// Whether a source pixel format needs the per-frame 4:4:4 → 4:2:0 chroma
 /// downsample before encode. The engine consults this to set up the pump.
+#[must_use]
 pub fn needs_chroma_downsample(format: PixelFormat) -> bool {
     matches!(
         format,

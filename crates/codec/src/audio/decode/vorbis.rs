@@ -2,7 +2,7 @@
 //! `crates/vorbis` submodule, the rivet-vorbis repository), adapted to
 //! [`AudioDecoder`].
 //!
-//! Matroska / WebM carry no Ogg pages: `CodecPrivate` holds the three Vorbis
+//! Matroska / `WebM` carry no Ogg pages: `CodecPrivate` holds the three Vorbis
 //! headers (identification, comment, setup) in Xiph lacing, and each block
 //! one raw audio packet. An Ogg file's demuxer hands over the same: the
 //! headers laced the same way as `extra_data`, then the audio packets.
@@ -26,6 +26,7 @@ pub struct VorbisDecoder {
     next_pts_us: Option<i64>,
 }
 
+#[allow(clippy::needless_pass_by_value, reason = "given to `map_err`")]
 fn decode_error(e: ::vorbis::Error) -> AudioError {
     AudioError::Decode(format!("vorbis: {e}"))
 }
@@ -35,6 +36,11 @@ impl VorbisDecoder {
     /// packets, as Matroska's `CodecPrivate` carries it. The container's
     /// rate and channel count are only a fallback: the identification
     /// header is authoritative.
+    ///
+    /// # Errors
+    ///
+    /// When the setup headers are missing or do not parse, or name more than 8
+    /// channels.
     pub fn new(
         extra_data: Option<&[u8]>,
         _sample_rate: u32,

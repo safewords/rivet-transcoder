@@ -387,7 +387,7 @@ fn adts_channel_configuration_zero_takes_the_layout_from_the_in_band_pce() {
     // name instead of writing the video alone.
     let named = demux_ts(&buf).unwrap().audio.expect("a named track");
     assert_eq!(named.codec, "unreadable_aac");
-    assert!(named.samples.is_empty());
+    assert_eq!(named.samples, [] as [Vec<u8>; 0]);
 
     // Table 1.19 config 7 is eight channels too.
     let mut seven = build_adts_header_7(1, 3, 7, 7 + 8).to_vec();

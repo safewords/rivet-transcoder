@@ -131,7 +131,7 @@ pub struct FnSink<F>(F);
 
 impl<F: Fn(RungProgress) + Send + Sync> ProgressSink for FnSink<F> {
     fn on_rung(&self, update: RungProgress) {
-        (self.0)(update)
+        (self.0)(update);
     }
 }
 
@@ -149,6 +149,7 @@ pub struct ChannelSink {
 }
 
 impl ChannelSink {
+    #[must_use]
     pub fn new(tx: tokio::sync::mpsc::Sender<RungProgress>) -> Self {
         Self { tx }
     }
@@ -161,6 +162,7 @@ impl ProgressSink for ChannelSink {
 }
 
 /// Convenience: wrap an mpsc sender as an `Arc<dyn ProgressSink>`.
+#[must_use]
 pub fn channel_sink(tx: tokio::sync::mpsc::Sender<RungProgress>) -> Arc<dyn ProgressSink> {
     Arc::new(ChannelSink::new(tx))
 }

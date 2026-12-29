@@ -10,9 +10,9 @@
 //!   3. QSV   (Intel, hand-rolled oneVPL FFI; `qsv` feature)
 //!   4. rivet's own pure-Rust decoders, always compiled: `h26x` for H.264 /
 //!      HEVC (`RIVET_DISABLE_H26X=1` skips it), and AV1, VP8, VP9, MPEG-1/2,
-//!      MPEG-4 Part 2 and ProRes
+//!      MPEG-4 Part 2 and `ProRes`
 //!
-//! No FFmpeg: libavcodec is not a tier, in any build (see the note in
+//! No `FFmpeg`: libavcodec is not a tier, in any build (see the note in
 //! `crates/codec/Cargo.toml`).
 //!
 //! A hardware tier that cannot start, or that refuses the stream after it
@@ -168,6 +168,7 @@ impl RotatingDecoder {
     // Returns `inner` itself when there is nothing to rotate, so it cannot
     // return `Self`; renaming it would break every caller.
     #[allow(clippy::new_ret_no_self)]
+    #[must_use]
     pub fn new(inner: Box<dyn Decoder>, degrees: u32) -> Box<dyn Decoder> {
         if !matches!(degrees, 90 | 180 | 270) {
             return inner;
@@ -221,12 +222,27 @@ pub trait Decoder: Send {
     /// into the decoder. Implementations may buffer internally until
     /// `finish` is called or may decode eagerly and buffer produced
     /// frames. Pull frames via `decode_next` at any point.
+    ///
+    /// # Errors
+    ///
+    /// When the sample does not decode, the stream is one the decoder does not
+    /// take, or `finish` was called before.
     fn push_sample(&mut self, data: &[u8]) -> Result<()>;
 
     /// Signal end-of-stream. After this, no more `push_sample` calls;
     /// `decode_next` drains remaining frames.
+    ///
+    /// # Errors
+    ///
+    /// When what is still held does not decode.
     fn finish(&mut self) -> Result<()>;
 
+    /// The next decoded frame in display order, or `None` when there is none
+    /// yet.
+    ///
+    /// # Errors
+    ///
+    /// When the next frame could not be decoded or read back.
     fn decode_next(&mut self) -> Result<Option<VideoFrame>>;
 }
 
@@ -304,6 +320,7 @@ fn nvdec_supports(codec_lower: &str) -> bool {
 }
 
 /// Decode backends compiled into this build, in dispatch-preference order.
+#[must_use]
 pub fn decode_backends() -> Vec<&'static str> {
     let mut v = Vec::new();
     if cfg!(feature = "nvidia") {
@@ -345,6 +362,7 @@ pub struct DecodeSupport {
 }
 
 /// Which compiled backends decode each common codec, for `rivet capabilities`.
+#[must_use]
 pub fn decode_capabilities() -> Vec<DecodeSupport> {
     const CODECS: &[&str] = &[
         "h264", "hevc", "vp8", "vp9", "av1", "mpeg2", "mpeg4", "h263", "prores",
@@ -422,7 +440,7 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
 /// then the software tiers: rivet's own decoders (see the module docs). Fails only when no compiled tier
 /// takes the codec.
 /// The threads one of the workspace's own threaded software decoders (VP8,
-/// VP9, MPEG-2, ProRes) decodes on: `env` when it holds a positive count,
+/// VP9, MPEG-2, `ProRes`) decodes on: `env` when it holds a positive count,
 /// else the runtime's available parallelism (which respects a container CPU
 /// quota) held to the [thread budget](crate::threads) of the decode pump
 /// building it (several range pumps, or several jobs, share the machine). A
@@ -456,6 +474,11 @@ pub(crate) fn shared_decode_threads(
         .unwrap_or_else(|| crate::threads::cap((machine / share.max(1)).max(1)))
 }
 
+/// The best decoder this host has for `codec`, on any card.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder(codec: &str, info: StreamInfo) -> Result<Box<dyn Decoder>> {
     create_decoder_on(codec, info, None)
 }
@@ -470,6 +493,10 @@ pub fn create_decoder(codec: &str, info: StreamInfo) -> Result<Box<dyn Decoder>>
 /// this, every QSV session piles onto the first physical Intel card
 /// regardless of what the GPU pool's lease said. See the project memo
 /// on QSV multi-adapter session pinning.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder_on(
     codec: &str,
     info: StreamInfo,
@@ -483,6 +510,10 @@ pub fn create_decoder_on(
 /// A software decoder that spreads over the machine's threads takes a
 /// `1/share` part of them instead, so the decoders together use the machine
 /// once rather than `share` times over. Hardware decoders ignore it.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder_shared(
     codec: &str,
     info: StreamInfo,
@@ -554,7 +585,7 @@ pub fn create_decoder_shared(
             decoder,
             Box::new(move || match other {
                 Some(_) => create_decoder_shared(&codec, info, other, share),
-                None => create_compute_decoder(&codec, info, share, card),
+                None => create_compute_decoder(&codec, info, share, &card),
             }),
         )));
     }
@@ -566,23 +597,21 @@ pub fn create_decoder_shared(
         && other_silicon(&gpus, gpu_index, &codec_lower).is_none()
         && compute_takes(dev.vendor, &codec_lower)
     {
-        return create_compute_decoder(&codec_lower, info, share, dev.clone());
+        return create_compute_decoder(&codec_lower, info, share, dev);
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
     #[cfg(feature = "amd")]
     {
-        let amd = match gpu_index {
-            Some(idx) => gpus
-                .iter()
-                .find(|g| matches!(g.vendor, gpu::GpuVendor::Amd) && g.index == idx),
+        let amd = if let Some(idx) = gpu_index {
+            gpus.iter()
+                .find(|g| matches!(g.vendor, gpu::GpuVendor::Amd) && g.index == idx)
+        } else {
             // The first whose decode block takes it, else the first.
-            None => {
-                let mut amd = gpus.iter().filter(|g| g.vendor == gpu::GpuVendor::Amd);
-                let first = amd.clone().next();
-                amd.find(|g| amf_dec::card_supports(&codec_lower, g.vendor_index))
-                    .or(first)
-            }
+            let mut amd = gpus.iter().filter(|g| g.vendor == gpu::GpuVendor::Amd);
+            let first = amd.clone().next();
+            amd.find(|g| amf_dec::card_supports(&codec_lower, g.vendor_index))
+                .or(first)
         };
         // What AMF refuses, or does not decode on this card, goes to the
         // card's compute units when that tier is on.
@@ -615,7 +644,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -678,7 +707,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -773,9 +802,9 @@ fn create_compute_decoder(
     codec_lower: &str,
     info: StreamInfo,
     share: usize,
-    card: gpu::GpuDevice,
+    card: &gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
-    match try_compute_decoder(codec_lower, &info, share, &card) {
+    match try_compute_decoder(codec_lower, &info, share, card) {
         Some(decoder) => Ok(decoder),
         None => create_software_decoder(codec_lower, info, share),
     }
@@ -920,8 +949,10 @@ fn create_software_decoder(
         return Ok(Box::new(dec));
     }
     bail!(
-        "no decoder available for codec '{}' on this host \n         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \n          Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \n          the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2).",
-        codec_lower
+        "no decoder available for codec '{codec_lower}' on this host \
+         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \
+         Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \
+         the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2)."
     )
 }
 
@@ -940,8 +971,8 @@ fn h26x_disabled() -> bool {
 /// decoder for, except VP9 unless `RIVET_AMF_VP9=1`.
 ///
 /// VP9 is off by default on AMF. On the one AMD GPU this was run on (a Ryzen
-/// 9 9950X iGPU), the WebM project's VP9 vectors drove the video engine into
-/// timeouts (LiveKernelEvent 141 / a2000002) — first through two decoder
+/// 9 9950X iGPU), the `WebM` project's VP9 vectors drove the video engine into
+/// timeouts (`LiveKernelEvent` 141 / a2000002) — first through two decoder
 /// bugs since fixed (`AMF_REPEAT` answered by resubmitting the buffer, frames
 /// larger than the decoder was set up for), then on an eight-frame
 /// superframe the VP9 guard now keeps from it, and then once more on a run
@@ -1149,6 +1180,7 @@ impl Decoder for HardwareThenSoftware {
 /// `create_decoder_on(.., Some(idx))` would dispatch a decoder for — the
 /// `--decode-with-fastest` benchmark times each one and pins the pump to the
 /// quickest. Order follows `detect_gpus()`.
+#[must_use]
 pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
     let codec_lower = codec.to_ascii_lowercase();
     gpu::detect_gpus()
@@ -1238,7 +1270,7 @@ mod rotating_decoder_tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         };
         assert!(nvdec_takes_vp8("vp8", &info));
         (info.width, info.height) = (175, 143);
@@ -1481,14 +1513,14 @@ mod fallback_guard_tests {
         let hw = Box::new(Hardware {
             script,
             pushed: 0,
-            ready: Default::default(),
+            ready: std::collections::VecDeque::new(),
             info: info(),
         });
         let fallback: FallbackBuilder = if software {
             Box::new(move || {
                 Ok(Box::new(Software {
                     seen: seen2,
-                    ready: Default::default(),
+                    ready: std::collections::VecDeque::new(),
                     info: info(),
                 }) as Box<dyn Decoder>)
             })

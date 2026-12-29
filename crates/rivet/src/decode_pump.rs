@@ -124,6 +124,7 @@ pub struct DecodePumpConfig {
 /// The ratio a source at `source_fps` is decimated by when its output is
 /// capped at `max_fps`: `Some(max_fps / source_fps)` when the cap is below the
 /// source's rate, else `None`. An unknown source rate (0) is not decimated.
+#[must_use]
 pub fn decimation(source_fps: f64, max_fps: Option<f64>) -> Option<f64> {
     let cap = max_fps?;
     (source_fps > 0.0 && cap > 0.0 && cap < source_fps * (1.0 - 1e-6)).then_some(cap / source_fps)
@@ -139,6 +140,7 @@ fn out_index(k: u64, ratio: f64) -> u64 {
 
 /// How many output frames `source_frames` consecutive source frame periods
 /// become at `ratio` (see [`DecodePumpConfig::decimate`]).
+#[must_use]
 pub fn output_frames(source_frames: u64, ratio: Option<f64>) -> u64 {
     match ratio {
         Some(r) => out_index(source_frames, r),
@@ -155,6 +157,7 @@ impl DecodePumpConfig {
     ///
     /// What the job engine builds for every clip, and what the paths that
     /// decode a source themselves build too (`FrameNormalizer`).
+    #[must_use]
     pub fn for_source(
         header: &streaming::DemuxHeader,
         spec: &crate::spec::OutputSpec,
@@ -215,6 +218,7 @@ impl DecodeRange {
     /// The single range meaning "decode all of it" — what every path used
     /// before range-parallel decode existed, and the fallback whenever a
     /// source cannot be split safely.
+    #[must_use]
     pub fn whole_source() -> Self {
         Self {
             start_sample: 0,
@@ -226,6 +230,7 @@ impl DecodeRange {
     }
 
     /// A range that starts decoding at its own first sample, with no lead-in.
+    #[must_use]
     pub fn new(start_sample: u64, end_sample: Option<u64>, start_frame: u64) -> Self {
         Self {
             start_sample,
@@ -238,6 +243,7 @@ impl DecodeRange {
 
     /// The `sample_range` a pump config takes for this range: `None` for the
     /// whole source (nothing to skip), the range otherwise.
+    #[must_use]
     pub fn sample_range(&self) -> Option<DecodeRange> {
         if *self == Self::whole_source() {
             None
@@ -248,6 +254,7 @@ impl DecodeRange {
 
     /// The frames this range contributes (lead-in excluded), given the
     /// frames in the whole source and where the next range starts.
+    #[must_use]
     pub fn frames(&self, next_start_frame: Option<u64>, total_frames: u64) -> u64 {
         next_start_frame
             .unwrap_or(total_frames)
@@ -439,6 +446,10 @@ impl ClipSource {
 
 /// Single-input decode pump (no trim, no concat) — the common case. A thin
 /// wrapper over [`run_spliced_decode_pump_blocking`] with one whole clip.
+///
+/// # Errors
+///
+/// As [`run_spliced_decode_pump_blocking`].
 pub fn run_shared_decode_pump_blocking(
     cfg: DecodePumpConfig,
     input_data: Bytes,
@@ -460,6 +471,15 @@ pub fn run_shared_decode_pump_blocking(
 /// If a sender's channel is closed (its rung gave up) the pump keeps going with
 /// the rest; it stops only when *every* sender is closed. `rt` bridges into the
 /// async `send().await`. Returns the total number of frames emitted.
+///
+/// # Errors
+///
+/// A clip cannot be demuxed or decoded, no decoder takes its codec, a frame
+/// cannot be converted or filtered, or a hook rejects the job.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature, made to be moved into `spawn_blocking` with all it holds"
+)]
 pub fn run_spliced_decode_pump_blocking(
     clips: Vec<ClipSource>,
     senders: Vec<tokio::sync::mpsc::Sender<VideoFrame>>,
@@ -470,21 +490,21 @@ pub fn run_spliced_decode_pump_blocking(
     // the job's share of the machine (a range pump's caller may narrow it
     // further), so jobs running at once fit the machine together.
     codec::threads::with_budget(crate::thread_budget::per_job(), || {
-        run_clips(clips, senders, rt)
+        run_clips(&clips, senders, &rt)
     })
 }
 
 fn run_clips(
-    clips: Vec<ClipSource>,
+    clips: &[ClipSource],
     senders: Vec<tokio::sync::mpsc::Sender<VideoFrame>>,
-    rt: tokio::runtime::Handle,
+    rt: &tokio::runtime::Handle,
 ) -> Result<u64> {
     let mut total: u64 = 0;
     let mut joined = JoinedPts::default();
     let result = (|| {
         for (clip_idx, clip) in clips.iter().enumerate() {
             joined.start_clip();
-            match decode_clip(clip_idx, clip, &senders, &rt, &mut total, &mut joined)
+            match decode_clip(clip_idx, clip, &senders, rt, &mut total, &mut joined)
                 .with_context(|| format!("decoding splice clip {clip_idx}"))?
             {
                 Flow::Continue => {}
@@ -851,7 +871,7 @@ fn handle_frame(
                 hooks.emit_encoder_frame(clip_idx, presented, fps, &normalized)?;
             }
             normalized.pts = joined.place(normalized.pts);
-            if !fan_out(senders, normalized, rt)? {
+            if !fan_out(senders, &normalized, rt) {
                 return Ok(FrameAction::StopAll);
             }
             *total += 1;
@@ -895,7 +915,7 @@ fn handle_frame(
         for slot in slots_out {
             let mut copy = normalized.clone();
             copy.pts = joined.place(slot);
-            if !fan_out(senders, copy, rt)? {
+            if !fan_out(senders, &copy, rt) {
                 return Ok(FrameAction::StopAll);
             }
             *total += 1;
@@ -1055,7 +1075,10 @@ fn normalize_frame(
     } else {
         frame
     };
-    let normalized = if !cfg.tonemap_to_sdr {
+    let normalized = if cfg.tonemap_to_sdr {
+        colorspace::convert_to_sdr_bt709(&downsampled, &cfg.source_color_metadata)
+            .context("shared decode pump colorspace convert (HDR-aware)")?
+    } else {
         // Passthrough / HDR output: preserve the source colour and (up to
         // the encoder's 10-bit ceiling) bit depth; only the layout changes.
         let layout = colorspace::normalize_layout_to_420(&downsampled)
@@ -1066,9 +1089,6 @@ fn normalize_frame(
                 .context("shared decode pump SDR → HDR mapping")?,
             None => layout,
         }
-    } else {
-        colorspace::convert_to_sdr_bt709(&downsampled, &cfg.source_color_metadata)
-            .context("shared decode pump colorspace convert (HDR-aware)")?
     };
     let depth_matched = match_output_bit_depth(&normalized, cfg.output_pixel_format)?;
     // Video filters (crop/pad/flip/rotate/grayscale/overlay/colour/denoise)
@@ -1146,7 +1166,7 @@ pub fn fastest_decode_gpu(
                 tracing::warn!(
                     gpu_index = gpu,
                     "decode-with-fastest: no frames; skipping candidate"
-                )
+                );
             }
             Err(e) => tracing::warn!(
                 gpu_index = gpu,
@@ -1182,32 +1202,29 @@ fn bench_decode_gpu(
     let mut decoded = 0usize;
     let mut clock: Option<Instant> = None;
     'outer: loop {
-        match demuxer.next_video_sample().context("bench next sample")? {
-            Some(s) => {
-                decoder.push_sample(&s.data).context("bench push")?;
-                while decoder.decode_next().context("bench decode")?.is_some() {
-                    decoded += 1;
-                    if decoded == WARMUP {
-                        clock = Some(Instant::now());
-                    }
-                    if decoded >= target {
-                        break 'outer;
-                    }
+        if let Some(s) = demuxer.next_video_sample().context("bench next sample")? {
+            decoder.push_sample(&s.data).context("bench push")?;
+            while decoder.decode_next().context("bench decode")?.is_some() {
+                decoded += 1;
+                if decoded == WARMUP {
+                    clock = Some(Instant::now());
+                }
+                if decoded >= target {
+                    break 'outer;
                 }
             }
-            None => {
-                decoder.finish().context("bench finish")?;
-                while decoder.decode_next().context("bench drain")?.is_some() {
-                    decoded += 1;
-                    if decoded == WARMUP {
-                        clock = Some(Instant::now());
-                    }
-                    if decoded >= target {
-                        break 'outer;
-                    }
+        } else {
+            decoder.finish().context("bench finish")?;
+            while decoder.decode_next().context("bench drain")?.is_some() {
+                decoded += 1;
+                if decoded == WARMUP {
+                    clock = Some(Instant::now());
                 }
-                break;
+                if decoded >= target {
+                    break 'outer;
+                }
             }
+            break;
         }
     }
     let measured = decoded.saturating_sub(WARMUP);
@@ -1232,9 +1249,9 @@ fn bench_decode_gpu(
 /// frames it had in hand — logged one warning per rung per frame.
 fn fan_out(
     senders: &[tokio::sync::mpsc::Sender<VideoFrame>],
-    frame: VideoFrame,
+    frame: &VideoFrame,
     rt: &tokio::runtime::Handle,
-) -> Result<bool> {
+) -> bool {
     let mut any_alive = false;
     for (idx, sender) in senders.iter().enumerate() {
         if sender.is_closed() {
@@ -1253,7 +1270,7 @@ fn fan_out(
             }
         }
     }
-    Ok(any_alive)
+    any_alive
 }
 
 #[cfg(test)]
@@ -1398,7 +1415,7 @@ mod tests {
             info_for_decoder: info,
             source_pixel_format: PixelFormat::Yuv420p,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: PixelFormat::Yuv420p,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1658,7 +1675,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1733,7 +1750,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1801,7 +1818,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,

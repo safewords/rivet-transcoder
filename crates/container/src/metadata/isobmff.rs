@@ -1,6 +1,6 @@
 //! ISO base media files (MP4, MOV, M4A, 3GP, HEIF, AVIF): `moov` and track
-//! times, `udta` (QuickTime `©xxx`, 3GPP strings and `loci`, maker boxes),
-//! `meta` with `mdta` keys (QuickTime) or an iTunes `ilst`, HEIF `Exif` / XMP
+//! times, `udta` (`QuickTime` `©xxx`, 3GPP strings and `loci`, maker boxes),
+//! `meta` with `mdta` keys (`QuickTime`) or an iTunes `ilst`, HEIF `Exif` / XMP
 //! items, XMP `uuid` boxes, and the timed metadata tracks a camera records
 //! beside the picture.
 
@@ -59,8 +59,8 @@ pub(crate) fn boxes(data: &[u8]) -> impl Iterator<Item = Mp4Box<'_>> {
     })
 }
 
-fn child<'a>(data: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
-    boxes(data).find(|b| &b.kind == kind).map(|b| b.body)
+fn child(data: &[u8], kind: [u8; 4]) -> Option<&[u8]> {
+    boxes(data).find(|b| b.kind == kind).map(|b| b.body)
 }
 
 pub(crate) fn looks_like(data: &[u8]) -> bool {
@@ -151,8 +151,8 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
                             }
                         }
                         b"minf" => {
-                            stbl = child(c.body, b"stbl");
-                            let stsd = stbl.and_then(|stbl| child(stbl, b"stsd"));
+                            stbl = child(c.body, *b"stbl");
+                            let stsd = stbl.and_then(|stbl| child(stbl, *b"stsd"));
                             if let Some(first) =
                                 stsd.and_then(|s| s.get(8..)).and_then(|s| boxes(s).next())
                             {
@@ -168,7 +168,7 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
     }
     // An audio track's first and last packets: where an encoder names itself.
     if &handler == b"soun" {
-        for (at, len) in stbl.map(first_last_samples).unwrap_or_default() {
+        for (at, len) in stbl.map_or_default(first_last_samples) {
             if let Some(packet) = file.get(at..at.saturating_add(len)) {
                 for ident in super::scrub::encoder_idents(packet) {
                     if !m.embedded_software.contains(&ident) {
@@ -189,7 +189,7 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
     if &fourcc == b"fLaC"
         && let Some(blocks) = entry_body
             .get(28..)
-            .and_then(|c| child(c, b"dfLa"))
+            .and_then(|c| child(c, *b"dfLa"))
             .and_then(|d| d.get(4..))
     {
         super::audio::read_flac_blocks(blocks, m);
@@ -233,10 +233,10 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
 /// (offset, size) of a track's first two and last two samples, from its
 /// `stsz`, `stsc` and `stco` / `co64`.
 fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
-    let (Some(stsz), Some(stsc)) = (child(stbl, b"stsz"), child(stbl, b"stsc")) else {
+    let (Some(stsz), Some(stsc)) = (child(stbl, *b"stsz"), child(stbl, *b"stsc")) else {
         return Vec::new();
     };
-    let (offsets, wide) = match (child(stbl, b"stco"), child(stbl, b"co64")) {
+    let (offsets, wide) = match (child(stbl, *b"stco"), child(stbl, *b"co64")) {
         (Some(c), _) => (c, false),
         (None, Some(c)) => (c, true),
         _ => return Vec::new(),
@@ -259,7 +259,7 @@ fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
         }
     };
     let runs: Vec<(usize, usize)> = (0..be32(stsc, 4).unwrap_or(0) as usize)
-        .filter_map(|r| {
+        .map_while(|r| {
             Some((
                 be32(stsc, 8 + 12 * r)? as usize,
                 be32(stsc, 12 + 12 * r)? as usize,
@@ -281,19 +281,28 @@ fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
         if per == 0 {
             break;
         }
-        if wanted.iter().any(|&w| w >= sample && w < sample + per) {
-            let Some(mut at) = chunk_offset(chunk) else {
+        let end = sample.saturating_add(per);
+        if wanted.iter().any(|&w| w >= sample && w < end) {
+            let Some(start) = chunk_offset(chunk) else {
                 break;
             };
-            for i in sample..sample + per {
-                let Some(len) = size(i) else { break };
-                if wanted.contains(&i) && !out.contains(&(at, len)) {
+            for &i in wanted.iter().filter(|&&w| w >= sample && w < end) {
+                // Behind the samples before it in the chunk.
+                let before = if fixed != 0 {
+                    fixed.checked_mul(i - sample)
+                } else {
+                    (sample..i).try_fold(0usize, |sum, j| sum.checked_add(size(j)?))
+                };
+                let at = before.and_then(|before| start.checked_add(before));
+                let (Some(at), Some(len)) = (at, size(i)) else {
+                    break;
+                };
+                if !out.contains(&(at, len)) {
                     out.push((at, len));
                 }
-                at += len;
             }
         }
-        sample += per;
+        sample = end;
         if sample >= count {
             break;
         }
@@ -309,21 +318,20 @@ fn timecode() -> TimedTrack {
     }
 }
 
-/// A QuickTime `mebx` sample entry: its `keys` name what the track carries.
+/// A `QuickTime` `mebx` sample entry: its `keys` name what the track carries.
 fn mebx_track(entry: &[u8]) -> TimedTrack {
     let keys: Vec<String> = entry
         .get(8..)
-        .and_then(|b| child(b, b"keys"))
-        .map(|keys| {
+        .and_then(|b| child(b, *b"keys"))
+        .map_or_default(|keys| {
             boxes(keys)
                 .filter_map(|k| {
-                    child(k.body, b"keyd")
+                    child(k.body, *b"keyd")
                         .and_then(|d| d.get(4..))
                         .map(super::text)
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     if keys.iter().any(|k| k.contains("location")) {
         TimedTrack {
             kind: TimedTrackKind::Location,
@@ -384,26 +392,26 @@ fn read_udta(udta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
             b"FIRM" => m.set_device(DeviceField::Software, &super::text(b.body)),
             b"LENS" => m.set_device(DeviceField::Lens, &super::text(b.body)),
             b"CAME" | b"MUID" | b"GUMI" | b"BCID" => {
-                m.set_device(DeviceField::Serial, &hex(b.body))
+                m.set_device(DeviceField::Serial, &hex(b.body));
             }
             b"GPMF" | b"SETT" | b"MINF" | b"HMMT" | b"AMBA" | b"MTRX" => {
-                m.present.insert(Category::Device)
+                m.present.insert(Category::Device);
             }
             // Hint information: not metadata.
             b"hnti" | b"hinf" | b"free" | b"skip" | b"wide" => {}
             _ if k[0] == 0xA9 => {
                 let value = quicktime_text(b.body);
-                copyright_atom(m, k, &value, path);
+                copyright_atom(m, *k, &value, path);
             }
-            _ => m.unclassified(format!("{path}/{}", fourcc(k))),
+            _ => m.unclassified(format!("{path}/{}", fourcc(*k))),
         }
     }
 }
 
-/// A QuickTime user-data text item: one or more `(u16 length, u16 language,
+/// A `QuickTime` user-data text item: one or more `(u16 length, u16 language,
 /// text)` records, or an iTunes-style `data` child.
 fn quicktime_text(body: &[u8]) -> String {
-    if let Some(d) = child(body, b"data") {
+    if let Some(d) = child(body, *b"data") {
         return data_value(d);
     }
     match be16(body, 0) {
@@ -415,7 +423,7 @@ fn quicktime_text(body: &[u8]) -> String {
 }
 
 /// A `©xxx` item (in `udta` or an iTunes `ilst`).
-fn copyright_atom(m: &mut Metadata, k: &[u8; 4], value: &str, path: &str) {
+fn copyright_atom(m: &mut Metadata, k: [u8; 4], value: &str, path: &str) {
     match &k[1..] {
         b"xyz" => m.set_location_text(value),
         b"mak" => m.set_device(DeviceField::Make, value),
@@ -453,7 +461,7 @@ fn copyright_atom(m: &mut Metadata, k: &[u8; 4], value: &str, path: &str) {
     }
 }
 
-/// 3GPP `loci`: FullBox, language, name, role, longitude, latitude and
+/// 3GPP `loci`: `FullBox`, language, name, role, longitude, latitude and
 /// altitude as 16.16 fixed point, astronomical body, notes.
 fn read_loci(body: &[u8], m: &mut Metadata) {
     let Some(rest) = body.get(6..) else { return };
@@ -488,16 +496,16 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
     } else {
         meta.get(4..).unwrap_or_default()
     };
-    let handler: [u8; 4] = child(body, b"hdlr")
+    let handler: [u8; 4] = child(body, *b"hdlr")
         .and_then(|h| h.get(8..12))
         .and_then(|h| h.try_into().ok())
         .unwrap_or_default();
-    let keys: Vec<String> = child(body, b"keys").map(read_keys).unwrap_or_default();
+    let keys: Vec<String> = child(body, *b"keys").map_or_default(read_keys);
     for b in boxes(body) {
         match &b.kind {
             b"hdlr" | b"keys" | b"iloc" | b"idat" | b"pitm" | b"iprp" | b"iref" | b"dinf"
             | b"free" | b"grpl" => {}
-            b"ilst" => read_ilst(b.body, &keys, &handler, m, path),
+            b"ilst" => read_ilst(b.body, &keys, handler, m, path),
             b"iinf" => read_heif_items(body, file, m),
             b"ID32" => {
                 if let Some(tag) = b.body.get(6..) {
@@ -511,12 +519,12 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
                 m.present.insert(Category::Descriptive);
             }
             b"uuid" if b.uuid == Some(XMP_UUID) => super::xmp::read(b.body, m),
-            k => m.unclassified(format!("{path}/{}", fourcc(k))),
+            k => m.unclassified(format!("{path}/{}", fourcc(*k))),
         }
     }
 }
 
-/// `keys`: FullBox, count, then (size, namespace, name) records.
+/// `keys`: `FullBox`, count, then (size, namespace, name) records.
 fn read_keys(keys: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let mut at = 8;
@@ -533,15 +541,13 @@ fn read_keys(keys: &[u8]) -> Vec<String> {
     out
 }
 
-fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, path: &str) {
+fn read_ilst(ilst: &[u8], keys: &[String], handler: [u8; 4], m: &mut Metadata, path: &str) {
     for item in boxes(ilst) {
-        let value = child(item.body, b"data")
-            .map(data_value)
-            .unwrap_or_default();
-        let is_picture = child(item.body, b"data")
+        let value = child(item.body, *b"data").map_or_default(data_value);
+        let is_picture = child(item.body, *b"data")
             .and_then(|d| be32(d, 0))
             .is_some_and(|t| matches!(t & 0xFF_FFFF, 13 | 14 | 27));
-        if handler == b"mdta" || (handler != b"mdir" && item.kind[0] == 0 && !keys.is_empty()) {
+        if handler == *b"mdta" || (handler != *b"mdir" && item.kind[0] == 0 && !keys.is_empty()) {
             let index = u32::from_be_bytes(item.kind) as usize;
             match index.checked_sub(1).and_then(|i| keys.get(i)) {
                 Some(_) if is_picture => m.set_descriptive("picture", "present"),
@@ -552,7 +558,7 @@ fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, 
         }
         let k = &item.kind;
         match k {
-            _ if k[0] == 0xA9 => copyright_atom(m, k, &value, path),
+            _ if k[0] == 0xA9 => copyright_atom(m, *k, &value, path),
             b"covr" => m.set_descriptive("picture", "present"),
             b"aART" => m.set_descriptive("album_artist", &value),
             b"cprt" => m.set_descriptive("copyright", &value),
@@ -570,10 +576,9 @@ fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, 
 
 /// An iTunes `----` item: `mean`, `name`, `data`.
 fn freeform(body: &[u8], value: &str, m: &mut Metadata, path: &str) {
-    let name = child(body, b"name")
+    let name = child(body, *b"name")
         .and_then(|n| n.get(4..))
-        .map(super::text)
-        .unwrap_or_default();
+        .map_or_default(super::text);
     match name.as_str() {
         // Gapless playback and loudness: how to play it, not who made it.
         "iTunSMPB" | "iTunNORM" | "iTunes_CDDB_IDs" => {}
@@ -585,7 +590,7 @@ fn freeform(body: &[u8], value: &str, m: &mut Metadata, path: &str) {
     }
 }
 
-/// A QuickTime metadata key (`com.apple.quicktime.make`, …) and its value.
+/// A `QuickTime` metadata key (`com.apple.quicktime.make`, …) and its value.
 pub(crate) fn mdta_key(m: &mut Metadata, key: &str, value: &str, path: &str) {
     let suffix = key
         .strip_prefix("com.apple.quicktime.")
@@ -645,12 +650,8 @@ fn data_value(d: &[u8]) -> String {
             8 => be64(payload, 0).unwrap_or(0).to_string(),
             _ => hex(payload),
         },
-        23 => be32(payload, 0)
-            .map(|v| f32::from_bits(v).to_string())
-            .unwrap_or_default(),
-        24 => be64(payload, 0)
-            .map(|v| f64::from_bits(v).to_string())
-            .unwrap_or_default(),
+        23 => be32(payload, 0).map_or_default(|v| f32::from_bits(v).to_string()),
+        24 => be64(payload, 0).map_or_default(|v| f64::from_bits(v).to_string()),
         13 | 14 | 27 => format!("{} bytes", payload.len()),
         _ => {
             let t = super::text(payload);
@@ -664,6 +665,7 @@ fn data_value(d: &[u8]) -> String {
 }
 
 fn hex(b: &[u8]) -> String {
+    use std::fmt::Write as _;
     let b = match b.iter().rposition(|&x| x != 0) {
         Some(end) => &b[..=end],
         None => return String::new(),
@@ -671,10 +673,13 @@ fn hex(b: &[u8]) -> String {
     if b.iter().all(|c| c.is_ascii_graphic() || *c == b' ') {
         return String::from_utf8_lossy(b).into_owned();
     }
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    b.iter().fold(String::new(), |mut s, x| {
+        let _ = write!(s, "{x:02x}");
+        s
+    })
 }
 
-fn fourcc(k: &[u8; 4]) -> String {
+fn fourcc(k: [u8; 4]) -> String {
     k.iter()
         .map(|&c| {
             if c.is_ascii_graphic() || c == b' ' {
@@ -692,7 +697,7 @@ fn fourcc(k: &[u8; 4]) -> String {
 
 /// The `Exif` and XMP items of a HEIF `meta`.
 fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
-    let Some(iinf) = child(meta, b"iinf") else {
+    let Some(iinf) = child(meta, *b"iinf") else {
         return;
     };
     let version = iinf.first().copied().unwrap_or(0);
@@ -733,8 +738,8 @@ fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
     if wanted.is_empty() {
         return;
     }
-    let idat = child(meta, b"idat").unwrap_or_default();
-    let Some(iloc) = child(meta, b"iloc") else {
+    let idat = child(meta, *b"idat").unwrap_or_default();
+    let Some(iloc) = child(meta, *b"iloc") else {
         return;
     };
     for (id, is_exif) in wanted {
@@ -753,8 +758,9 @@ fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
     }
 }
 
-/// An item's bytes, through `iloc` (ISO/IEC 14496-12 §8.11.3).
-fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>> {
+/// An item's bytes, through `iloc` (ISO/IEC 14496-12 §8.11.3). `None` for an
+/// item whose extents come to more than the file they are in.
+pub(super) fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>> {
     let version = *iloc.first()?;
     let sizes = *iloc.get(4)?;
     let (offset_size, length_size) = (usize::from(sizes >> 4), usize::from(sizes & 15));
@@ -793,26 +799,29 @@ fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>
         let _data_ref = read_n(&mut at, 2)?;
         let base = read_n(&mut at, base_size)?;
         let extents = read_n(&mut at, 2)?;
+        if id != want {
+            at += extents as usize * (index_size + offset_size + length_size);
+            continue;
+        }
         let mut out = Vec::new();
         for _ in 0..extents {
             let _index = read_n(&mut at, index_size)?;
             let off = read_n(&mut at, offset_size)?;
             let len = read_n(&mut at, length_size)?;
-            if id != want {
-                continue;
-            }
             let src = if method == 1 { idat } else { file };
-            let start = usize::try_from(base + off).ok()?;
+            let start = usize::try_from(base.checked_add(off)?).ok()?;
             let end = if len == 0 {
                 src.len()
             } else {
                 start.checked_add(usize::try_from(len).ok()?)?
             };
-            out.extend_from_slice(src.get(start..end)?);
+            let part = src.get(start..end)?;
+            if out.len() + part.len() > src.len() {
+                return None;
+            }
+            out.extend_from_slice(part);
         }
-        if id == want {
-            return Some(out);
-        }
+        return Some(out);
     }
     None
 }

@@ -58,7 +58,7 @@ impl BitWriter {
         }
         self.write_bit(1);
         if z > 0 {
-            let suffix = ((v + 1) - (1u32 << z)) as u64;
+            let suffix = u64::from((v + 1) - (1u32 << z));
             self.write_bits(suffix, z);
         }
     }
@@ -168,7 +168,7 @@ fn make_pes_with_pts(es: &[u8], pts_ticks: u64) -> Vec<u8> {
     pes
 }
 
-fn build_ts_with_video(stream_type: u8, es_bytes: Vec<u8>) -> Vec<u8> {
+fn build_ts_with_video(stream_type: u8, es_bytes: &[u8]) -> Vec<u8> {
     let mut pat = Vec::new();
     pat.push(0x00);
     let pat_len: usize = 5 + 4 + 4;
@@ -201,7 +201,7 @@ fn build_ts_with_video(stream_type: u8, es_bytes: Vec<u8>) -> Vec<u8> {
     // / HEVC Annex-B in-band, not length-prefixed).
     let mut au_a = Vec::new();
     au_a.extend_from_slice(&[0x00, 0x00, 0x00, 0x01]);
-    au_a.extend_from_slice(&es_bytes);
+    au_a.extend_from_slice(es_bytes);
     let pes_a = ts_pkt(0x0200, true, &make_pes(&au_a));
     // Second PES closes the first AU so `scan_first_video_au` returns
     // on the second PUSI.
@@ -226,7 +226,7 @@ fn build_ts_with_video(stream_type: u8, es_bytes: Vec<u8>) -> Vec<u8> {
 #[test]
 fn demux_ts_h264_recovers_sps_dims() {
     let sps = build_h264_baseline_sps_1280x720();
-    let buf = build_ts_with_video(STREAM_TYPE_H264, sps);
+    let buf = build_ts_with_video(STREAM_TYPE_H264, &sps);
     let result = demux::demux(&buf).expect("demux");
     assert_eq!(result.codec, "h264");
     assert_eq!(result.info.width, 1280, "width recovered from H.264 SPS");
@@ -236,7 +236,7 @@ fn demux_ts_h264_recovers_sps_dims() {
 #[test]
 fn demux_ts_hevc_recovers_sps_dims() {
     let sps = build_hevc_sps_1920x1080();
-    let buf = build_ts_with_video(STREAM_TYPE_HEVC, sps);
+    let buf = build_ts_with_video(STREAM_TYPE_HEVC, &sps);
     let result = demux::demux(&buf).expect("demux");
     assert_eq!(result.codec, "h265");
     assert_eq!(result.info.width, 1920);
@@ -246,7 +246,7 @@ fn demux_ts_hevc_recovers_sps_dims() {
 #[test]
 fn demux_ts_mpeg2_recovers_sequence_header_dims() {
     let seq = build_mpeg2_sequence_header_1920x1080();
-    let buf = build_ts_with_video(STREAM_TYPE_MPEG2_VIDEO, seq);
+    let buf = build_ts_with_video(STREAM_TYPE_MPEG2_VIDEO, &seq);
     let result = demux::demux(&buf).expect("demux");
     assert_eq!(result.codec, "mpeg2");
     assert_eq!(result.info.width, 1920);
@@ -256,7 +256,7 @@ fn demux_ts_mpeg2_recovers_sequence_header_dims() {
 #[test]
 fn streaming_ts_h264_populates_header_dims_before_first_sample() {
     let sps = build_h264_baseline_sps_1280x720();
-    let buf = build_ts_with_video(STREAM_TYPE_H264, sps);
+    let buf = build_ts_with_video(STREAM_TYPE_H264, &sps);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let header = demuxer.header();
     assert_eq!(header.codec, "h264");
@@ -270,7 +270,7 @@ fn streaming_ts_h264_populates_header_dims_before_first_sample() {
 #[test]
 fn streaming_ts_hevc_populates_header_dims_before_first_sample() {
     let sps = build_hevc_sps_1920x1080();
-    let buf = build_ts_with_video(STREAM_TYPE_HEVC, sps);
+    let buf = build_ts_with_video(STREAM_TYPE_HEVC, &sps);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let header = demuxer.header();
     assert_eq!(header.codec, "h265");
@@ -281,7 +281,7 @@ fn streaming_ts_hevc_populates_header_dims_before_first_sample() {
 #[test]
 fn streaming_ts_mpeg2_populates_header_dims_before_first_sample() {
     let seq = build_mpeg2_sequence_header_1920x1080();
-    let buf = build_ts_with_video(STREAM_TYPE_MPEG2_VIDEO, seq);
+    let buf = build_ts_with_video(STREAM_TYPE_MPEG2_VIDEO, &seq);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let header = demuxer.header();
     assert_eq!(header.codec, "mpeg2");
@@ -291,10 +291,10 @@ fn streaming_ts_mpeg2_populates_header_dims_before_first_sample() {
 
 /// Variant of `build_ts_with_video` that emits N PES packets with
 /// consecutive PTSes spaced `pts_delta` apart. Lets the demuxer's
-/// frame_rate estimator see a stable inter-PTS window.
+/// `frame_rate` estimator see a stable inter-PTS window.
 fn build_ts_with_n_video_pes(
     stream_type: u8,
-    first_es: Vec<u8>,
+    first_es: &[u8],
     pts_delta: u64,
     n: usize,
 ) -> Vec<u8> {
@@ -333,7 +333,7 @@ fn build_ts_with_n_video_pes(
         let mut au = Vec::new();
         au.extend_from_slice(&[0x00, 0x00, 0x00, 0x01]);
         if i == 0 {
-            au.extend_from_slice(&first_es);
+            au.extend_from_slice(first_es);
         } else {
             au.push(0x41); // non-IDR slice (placeholder)
             au.extend_from_slice(&[0u8; 12]);
@@ -353,20 +353,20 @@ fn streaming_ts_h264_frame_rate_24fps_from_pts_window() {
     // demuxer's scan collects up to 64 PTSes during init; three is
     // enough for median-of-deltas to land on 3750.
     let sps = build_h264_baseline_sps_1280x720();
-    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, sps, 3750, 8);
+    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, &sps, 3750, 8);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let fr = demuxer.header().info.frame_rate;
-    assert!((fr - 24.0).abs() < 1e-6, "expected 24.0 fps, got {}", fr);
+    assert!((fr - 24.0).abs() < 1e-6, "expected 24.0 fps, got {fr}");
 }
 
 #[test]
 fn streaming_ts_h264_frame_rate_30fps_from_pts_window() {
     // 30 fps → 90000/30 = 3000 ticks per frame.
     let sps = build_h264_baseline_sps_1280x720();
-    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, sps, 3000, 8);
+    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, &sps, 3000, 8);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let fr = demuxer.header().info.frame_rate;
-    assert!((fr - 30.0).abs() < 1e-6, "expected 30.0 fps, got {}", fr);
+    assert!((fr - 30.0).abs() < 1e-6, "expected 30.0 fps, got {fr}");
 }
 
 #[test]
@@ -375,13 +375,12 @@ fn streaming_ts_h264_frame_rate_falls_back_to_30_when_only_one_pts() {
     // here we set delta=3750 so fps=24. Regression guard that the
     // "only one PUSI" corner case does NOT crash.
     let sps = build_h264_baseline_sps_1280x720();
-    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, sps, 3750, 2);
+    let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, &sps, 3750, 2);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let fr = demuxer.header().info.frame_rate;
     assert!(
         (fr - 24.0).abs() < 1e-6,
-        "two PTSes still derive a rate, got {}",
-        fr
+        "two PTSes still derive a rate, got {fr}"
     );
 }
 
@@ -395,7 +394,7 @@ fn demux_ts_first_sample_without_sps_leaves_dims_at_zero_not_error() {
     // close-out documented).
     let mut no_sps = vec![0x41u8]; // NAL type=1 (non-IDR slice)
     no_sps.extend_from_slice(&[0u8; 32]);
-    let buf = build_ts_with_video(STREAM_TYPE_H264, no_sps);
+    let buf = build_ts_with_video(STREAM_TYPE_H264, &no_sps);
     let result = demux::demux(&buf).expect("demux should succeed even without an SPS");
     assert_eq!(result.info.width, 0);
     assert_eq!(result.info.height, 0);

@@ -31,6 +31,7 @@ pub enum PcmFormat {
 impl PcmFormat {
     /// The format a codec name stands for (`pcm_s16le`, …); `None` for
     /// anything else.
+    #[must_use]
     pub fn from_codec(codec: &str) -> Option<Self> {
         Some(match codec {
             "pcm_u8" => Self::U8,
@@ -44,6 +45,7 @@ impl PcmFormat {
     }
 
     /// Bytes one sample of one channel takes.
+    #[must_use]
     pub fn bytes_per_sample(self) -> usize {
         match self {
             Self::U8 => 1,
@@ -83,6 +85,12 @@ pub struct PcmDecoder {
 }
 
 impl PcmDecoder {
+    /// A decoder of the PCM format `codec` names (`pcm_s16le`, …).
+    ///
+    /// # Errors
+    ///
+    /// When `codec` is not a PCM format this reads, or the rate or channel
+    /// count is 0.
     pub fn new(codec: &str, sample_rate: u32, channels: u8) -> Result<Self, AudioError> {
         let format = PcmFormat::from_codec(codec)
             .ok_or_else(|| AudioError::Unsupported(format!("PCM sample format {codec}")))?;

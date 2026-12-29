@@ -850,13 +850,13 @@ fn grey_rgb_and_rgba_avif_round_trip_at_their_own_levels() {
 /// A short H.264 clip to take stills from: four seconds of the synthetic
 /// test pattern at 320x240 and 25 fps, made by this workspace's own encoder
 /// and muxer (`crate::synth`).
-fn stills_clip() -> Option<Vec<u8>> {
-    Some(crate::synth::clip(320, 240, 25, 4.0, 0, 0, false))
+fn stills_clip() -> Vec<u8> {
+    crate::synth::clip(320, 240, 25, 4.0, 0, 0, false)
 }
 
 #[test]
 fn stills_are_taken_from_a_video() {
-    let Some(clip) = stills_clip() else { return };
+    let clip = stills_clip();
     let spec = ImageSpec {
         frames: Some(FrameSelection::Count(4)),
         renditions: vec![ImageRendition::new(160, 160)],

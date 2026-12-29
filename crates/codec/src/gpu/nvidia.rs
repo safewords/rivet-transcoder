@@ -38,7 +38,7 @@ pub(super) fn detect_nvidia() -> Vec<GpuDevice> {
                 Err(_) => return Vec::new(),
             };
         let mut count: c_int = 0;
-        if cu_device_get_count(&mut count) != 0 || count <= 0 {
+        if cu_device_get_count(&raw mut count) != 0 || count <= 0 {
             return Vec::new();
         }
 
@@ -55,17 +55,17 @@ pub(super) fn detect_nvidia() -> Vec<GpuDevice> {
         let mut devices = Vec::with_capacity(count as usize);
         for ordinal in 0..count {
             let mut dev: CUdevice = 0;
-            if cu_device_get(&mut dev, ordinal) != 0 {
+            if cu_device_get(&raw mut dev, ordinal) != 0 {
                 continue;
             }
             let mut name_buf = [0i8; 256];
             let name = if cu_device_get_name(
-                name_buf.as_mut_ptr() as *mut c_char,
+                name_buf.as_mut_ptr().cast::<c_char>(),
                 name_buf.len() as c_int,
                 dev,
             ) == 0
             {
-                CStr::from_ptr(name_buf.as_ptr() as *const c_char)
+                CStr::from_ptr(name_buf.as_ptr().cast::<c_char>())
                     .to_string_lossy()
                     .into_owned()
             } else {
@@ -141,13 +141,11 @@ struct NvmlLookup {
 /// `libnvidia-ml.so.1` on Linux and `nvml.dll` on Windows, same shape
 /// as our existing `libcuda` libloading path.
 fn nvidia_nvml_lookup(ordinal: u32) -> NvmlLookup {
-    let nvml = match init_nvml_with_fallback() {
-        Ok(n) => n,
-        Err(_) => return NvmlLookup::default(),
+    let Ok(nvml) = init_nvml_with_fallback() else {
+        return NvmlLookup::default();
     };
-    let device = match nvml.device_by_index(ordinal) {
-        Ok(d) => d,
-        Err(_) => return NvmlLookup::default(),
+    let Ok(device) = nvml.device_by_index(ordinal) else {
+        return NvmlLookup::default();
     };
     let (pci_id, host_pci_address) = match device.pci_info() {
         Ok(p) => {

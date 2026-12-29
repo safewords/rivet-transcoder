@@ -49,7 +49,7 @@
 //! The uncompressed header's `color_space` (BT.601 / BT.709 / BT.2020 /
 //! SMPTE 170 / 240, from the matrix code) and `color_range` are written from
 //! `color_metadata`; primaries and transfer are the container's to carry
-//! (`vpcC`, `colr`, the WebM `Colour` element).
+//! (`vpcC`, `colr`, the `WebM` `Colour` element).
 
 use std::collections::VecDeque;
 
@@ -82,6 +82,7 @@ fn color_space(c: &ColorMetadata) -> vp9::ColorSpace {
 }
 
 /// The bit depth and chroma format of a pixel format VP9 codes, or `None`.
+#[must_use]
 pub fn vp9_layout(format: PixelFormat) -> Option<(u32, vp9::ChromaFormat)> {
     use vp9::ChromaFormat as C;
     Some(match format {
@@ -101,6 +102,16 @@ pub fn vp9_layout(format: PixelFormat) -> Option<(u32, vp9::ChromaFormat)> {
 impl Vp9Encoder {
     /// Build an encoder for `config` (codec VP9; any planar 4:2:0, 4:2:2 or
     /// 4:4:4 format at 8, 10 or 12 bits).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not VP9, the format is not planar YUV, the rate asked
+    /// for is one it does not take (a constant one, one with a buffer, or one
+    /// beside a crf), or the encoder refuses the configuration.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         if config.codec != VideoCodec::Vp9 {
             bail!("the VP9 encoder encodes VP9, not {}", config.codec.label());

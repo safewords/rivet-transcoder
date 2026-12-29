@@ -1,7 +1,7 @@
-//! Reader for the **legacy** `torch.save` container — the format the DRUNet
+//! Reader for the **legacy** `torch.save` container — the format the `DRUNet`
 //! release files (`drunet_gray.pth` / `drunet_color.pth`) are in.
 //!
-//! PyTorch has two on-disk formats. Checkpoints written since 1.6 are zip
+//! `PyTorch` has two on-disk formats. Checkpoints written since 1.6 are zip
 //! archives (`data.pkl` + one file per storage), which candle's own
 //! [`candle_core::pickle`] reads. Older files — and cszn/KAIR's 2020 release
 //! assets — are the *legacy* layout ([`torch/serialization.py`,
@@ -151,7 +151,7 @@ pub(super) fn read_legacy_pth(bytes: &[u8]) -> Result<Vec<PthTensor>> {
     let protocol = read_pickle(&mut cur, "protocol version")?;
     match protocol {
         Object::Int(PROTOCOL_VERSION) => {}
-        Object::Long(v) if v == PROTOCOL_VERSION as i64 => {}
+        Object::Long(v) if v == i64::from(PROTOCOL_VERSION) => {}
         o => bail!("unsupported torch serialization protocol {o:?} (want {PROTOCOL_VERSION})"),
     }
     let sys_info = read_pickle(&mut cur, "sys_info")?;

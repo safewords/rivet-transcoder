@@ -35,7 +35,7 @@ pub unsafe extern "C" fn sequence_callback(
             if user_data.is_null() || format.is_null() {
                 return 0;
             }
-            let state = &mut *(user_data as *mut CallbackState);
+            let state = &mut *user_data.cast::<CallbackState>();
             let fmt = &*format;
 
             // Task #39 hardening: verify the driver-reported codec matches
@@ -64,7 +64,8 @@ pub unsafe extern "C" fn sequence_callback(
             // Honor the parser's declared minimum; pad up for pipelining but
             // cap at 32 so small-VRAM GPUs (e.g. Jetson, T4, A10) don't OOM
             // when the decoder reserves 4K×32 surfaces per stream.
-            let num_surfaces = (fmt.min_num_decode_surfaces as c_uint).clamp(20, 32) as c_ulong;
+            let num_surfaces =
+                c_ulong::from(c_uint::from(fmt.min_num_decode_surfaces).clamp(20, 32));
 
             // The picture is the stream's display area (H.264 frame
             // cropping / HEVC conformance window / AV1 and VP9 frame size),
@@ -189,8 +190,8 @@ pub unsafe extern "C" fn sequence_callback(
                 let mut caps: CuVideoDecodeCaps = std::mem::zeroed();
                 caps.codec_type = state.codec_type;
                 caps.chroma_format = fmt.chroma_format;
-                caps.bit_depth_minus8 = fmt.bit_depth_luma_minus8 as u32;
-                if (state.cuvid_get_decoder_caps)(&mut caps) == 0 {
+                caps.bit_depth_minus8 = u32::from(fmt.bit_depth_luma_minus8);
+                if (state.cuvid_get_decoder_caps)(&raw mut caps) == 0 {
                     if caps.is_supported == 0 {
                         let reason = format!(
                             "GPU NVDEC does not support codec={} chroma={} {}-bit",
@@ -292,8 +293,8 @@ pub unsafe extern "C" fn sequence_callback(
 
             if state.decoder.is_none() {
                 let mut create_info: CuVideoDecodeCreateInfo = std::mem::zeroed();
-                create_info.code_width = geo.coded_width as c_ulong;
-                create_info.coded_height = geo.coded_height as c_ulong;
+                create_info.code_width = c_ulong::from(geo.coded_width);
+                create_info.coded_height = c_ulong::from(geo.coded_height);
                 create_info.num_decode_surfaces = num_surfaces;
                 create_info.codec_type = state.codec_type;
                 create_info.chroma_format = CUVID_CHROMA_420;
@@ -305,7 +306,7 @@ pub unsafe extern "C" fn sequence_callback(
                 // decoder, whose surfaces and locking (`_PreferCUDA` needs a
                 // `vidLock`) differ from what our cuMemcpy2D assumes.
                 create_info.creation_flags = CUVID_CREATE_PREFER_CUVID;
-                create_info.bit_depth_minus8 = fmt.bit_depth_luma_minus8 as c_ulong;
+                create_info.bit_depth_minus8 = c_ulong::from(fmt.bit_depth_luma_minus8);
                 // P016 surface for 10/12-bit, NV12 for 8-bit. P016 lays
                 // out 16 bits per sample with the high-order bits
                 // carrying the actual 10/12-bit value (low bits zero).
@@ -343,8 +344,8 @@ pub unsafe extern "C" fn sequence_callback(
                 create_info.display_area_top = geo.display_top as i16;
                 create_info.display_area_right = geo.display_right as i16;
                 create_info.display_area_bottom = geo.display_bottom as i16;
-                create_info.target_width = geo.width as c_ulong;
-                create_info.target_height = geo.height as c_ulong;
+                create_info.target_width = c_ulong::from(geo.width);
+                create_info.target_height = c_ulong::from(geo.height);
                 create_info.target_rect_left = 0;
                 create_info.target_rect_top = 0;
                 create_info.target_rect_right = geo.width as i16;
@@ -370,7 +371,7 @@ pub unsafe extern "C" fn sequence_callback(
                 state.picture_height = geo.picture_height;
 
                 let mut decoder: CUvideodecoder = ptr::null_mut();
-                let rc = (state.cuvid_create_decoder)(&mut decoder, &mut create_info);
+                let rc = (state.cuvid_create_decoder)(&raw mut decoder, &raw mut create_info);
                 if rc != 0 {
                     state.set_error(format!("cuvidCreateDecoder failed: {rc}"));
                     return 0;
@@ -393,7 +394,7 @@ pub unsafe extern "C" fn decode_callback(
             if user_data.is_null() || pic_params.is_null() {
                 return 0;
             }
-            let state = &mut *(user_data as *mut CallbackState);
+            let state = &mut *user_data.cast::<CallbackState>();
 
             let Some(decoder) = state.decoder else {
                 state.set_error("decode_callback before decoder created");
@@ -420,7 +421,7 @@ pub unsafe extern "C" fn display_callback(
             if user_data.is_null() || disp_info.is_null() {
                 return 0;
             }
-            let state = &mut *(user_data as *mut CallbackState);
+            let state = &mut *user_data.cast::<CallbackState>();
             let info = &*disp_info;
 
             let Some(decoder) = state.decoder else {
@@ -450,9 +451,9 @@ pub unsafe extern "C" fn display_callback(
             let rc = (state.cuvid_map_video_frame)(
                 decoder,
                 info.picture_index,
-                &mut frame_ptr,
-                &mut pitch,
-                &mut proc_params,
+                &raw mut frame_ptr,
+                &raw mut pitch,
+                &raw mut proc_params,
             );
             if rc != 0 {
                 state.set_error(format!("cuvidMapVideoFrame failed: {rc}"));
@@ -496,31 +497,31 @@ pub unsafe extern "C" fn display_callback(
             luma_copy.src_device = frame_ptr;
             luma_copy.src_pitch = pitch as usize;
             luma_copy.dst_memory_type = CU_MEMORYTYPE_HOST;
-            luma_copy.dst_host = host_buf.as_mut_ptr() as *mut c_void;
+            luma_copy.dst_host = host_buf.as_mut_ptr().cast::<c_void>();
             luma_copy.dst_pitch = row_bytes;
             luma_copy.width_in_bytes = row_bytes;
             luma_copy.height = height;
-            let rc = (state.cu_memcpy2d)(&luma_copy);
+            let rc = (state.cu_memcpy2d)(&raw const luma_copy);
             if rc != 0 {
                 (state.cuvid_unmap_video_frame)(decoder, frame_ptr);
                 state.set_error(format!("cuMemcpy2D (luma) failed: {rc}"));
                 return 0;
             }
 
-            let chroma_src = frame_ptr + (pitch as CUdeviceptr) * (height as CUdeviceptr);
+            let chroma_src = frame_ptr + CUdeviceptr::from(pitch) * (height as CUdeviceptr);
             let mut chroma_copy: CudaMemcpy2D = std::mem::zeroed();
             chroma_copy.src_memory_type = CU_MEMORYTYPE_DEVICE;
             chroma_copy.src_device = chroma_src;
             chroma_copy.src_pitch = pitch as usize;
             chroma_copy.dst_memory_type = CU_MEMORYTYPE_HOST;
-            chroma_copy.dst_host = host_buf[y_bytes..].as_mut_ptr() as *mut c_void;
+            chroma_copy.dst_host = host_buf[y_bytes..].as_mut_ptr().cast::<c_void>();
             chroma_copy.dst_pitch = row_bytes;
             chroma_copy.width_in_bytes = row_bytes;
             // ceil(h/2) rows — see host_buf sizing above. The driver
             // always emits ceil(h/2) chroma rows regardless of parity;
             // the previous `height / 2` dropped the last row on odd h.
             chroma_copy.height = chroma_height;
-            let rc = (state.cu_memcpy2d)(&chroma_copy);
+            let rc = (state.cu_memcpy2d)(&raw const chroma_copy);
 
             let _ = (state.cuvid_unmap_video_frame)(decoder, frame_ptr);
 

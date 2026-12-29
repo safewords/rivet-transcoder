@@ -70,7 +70,7 @@ fn info(codec: &str, format: PixelFormat, w: u32, h: u32) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: crate::frame::ColorMetadata::default(),
     }
 }
 fn software_encoder(c: &EncoderConfig) -> Box<dyn Encoder> {
@@ -157,7 +157,7 @@ unsafe extern "C" fn pull(p: *mut c_void, out: *mut Made) -> i32 {
         *out = Made {
             data: open.last.as_ptr(),
             len: open.last.len(),
-            key: key as i32,
+            key: i32::from(key),
             picture,
         };
     }
@@ -277,7 +277,7 @@ fn round_trip(s: &StandIn, codec: VideoCodec, format: PixelFormat, (w, h): (u32,
     let config = config(codec, format, w, h);
     let want = packets(software_encoder(&config), &frames);
     let amf = AmfEncoder::new(config, card).unwrap_or_else(|e| panic!("{what}: {e:#}"));
-    assert_eq!(s.card(), card as i64, "{what}");
+    assert_eq!(s.card(), i64::from(card), "{what}");
     let got = packets(Box::new(amf), &frames);
     let brief = |p: &EncodedPacket| (p.pts, p.is_keyframe, p.data.len());
     assert_eq!(
@@ -410,7 +410,10 @@ fn on_an_old_card() {
     let launches = on.then(|| crate::compute::hip_tests::hook("libOpenCL.so.1"));
     let count = || launches.map_or(0, |(launches, _)| launches());
     assert!(encode::encode_capable_at(&one[0], VideoCodec::H264, false));
-    assert_eq!(decode::decode_capable_gpu_indices("av1").len(), on as usize);
+    assert_eq!(
+        decode::decode_capable_gpu_indices("av1").len(),
+        usize::from(on)
+    );
     assert_eq!(decode::decode_capable_gpu_indices("hevc"), [0]);
     let pinned = |codec| EncoderConfig {
         gpu_vendor: Some(GpuVendor::Amd),
@@ -437,7 +440,7 @@ fn on_an_old_card() {
     let want = pictures(software_decoder(info.clone()), &samples);
     let before = count();
     let shown = decode::create_decoder_on("av1", info, Some(0)).unwrap();
-    assert!(pictures(shown, &samples) == want);
+    assert_eq!(pictures(shown, &samples), want);
     assert_eq!(count() > before, on, "AV1 is OpenCL's");
     s.clean();
 }

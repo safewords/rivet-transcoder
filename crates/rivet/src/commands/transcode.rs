@@ -58,7 +58,7 @@ pub(crate) struct TranscodeArgs {
     pub live: super::LiveArgs,
 }
 
-pub(crate) fn run(args: TranscodeArgs) -> Result<()> {
+pub(crate) fn run(args: &TranscodeArgs) -> Result<()> {
     // A live end — an `ndi://` input, or an `ndi://` output — is the same
     // settings run by the job engine's live path.
     let live_in = rivet::live::is_live_uri(&args.input.to_string_lossy());
@@ -84,7 +84,7 @@ pub(crate) fn run(args: TranscodeArgs) -> Result<()> {
         .settings()?
         .into_spec_for(&probed)
         .context("building output spec")?;
-    run_file(args, bytes, spec)
+    run_file(args, &bytes, &spec)
 }
 
 impl TranscodeArgs {
@@ -189,13 +189,13 @@ impl TranscodeArgs {
     }
 }
 
-fn run_file(args: TranscodeArgs, bytes: bytes::Bytes, spec: rivet::OutputSpec) -> Result<()> {
+fn run_file(args: &TranscodeArgs, bytes: &bytes::Bytes, spec: &rivet::OutputSpec) -> Result<()> {
     // Progress: throttled, with rate / elapsed / ETA / projected size.
     let sink = Arc::new(super::progress::ProgressPrinter::new(spec.rungs.len()));
 
     // Determine output target — by the spec's shape, since an input with no
     // video makes a single-file job an audio-only one.
-    let (output_dir, single_file_target) = plan_output(&args, &spec);
+    let (output_dir, single_file_target) = plan_output(args, spec);
     // Never the source: an output that resolves to the input file would
     // replace it with the transcode. Checked before any work.
     if let Some(file) = &single_file_target {
@@ -222,11 +222,11 @@ fn run_file(args: TranscodeArgs, bytes: bytes::Bytes, spec: rivet::OutputSpec) -
         None => None,
     };
 
-    let out = rivet::run_job_blocking_owned(bytes.clone(), &spec, output_dir.as_deref(), sink)
+    let out = rivet::run_job_blocking_owned(bytes.clone(), spec, output_dir.as_deref(), sink)
         .with_context(|| format!("transcoding {}", args.input.display()))?;
 
     write_outputs(
-        &args,
+        args,
         &out,
         output_dir.as_deref(),
         single_file_target.as_deref(),
@@ -377,10 +377,10 @@ fn parse_wxh(s: &str) -> Result<rivet::settings::RungArg> {
 /// `clip.vp9.webm`. Like every default here, never the input itself (see
 /// [`rivet::output_guard::default_beside_input`]).
 fn default_file(input: &Path, spec: &rivet::OutputSpec) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let codec = spec.video_codec.codec().label();
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{codec}.{}", spec.file_extension()));
@@ -390,20 +390,20 @@ fn default_file(input: &Path, spec: &rivet::OutputSpec) -> PathBuf {
 /// `<stem>.<ext>` beside the input (`--mode audio`: `clip.mp3`), or
 /// `<stem>.rivet.<ext>` when that is the input itself (`x.mp3` from `x.mp3`).
 fn default_file_ext(input: &Path, ext: &str) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{ext}"));
     rivet::output_guard::default_beside_input(out, input)
 }
 
 fn default_dir(input: &Path, suffix: &str) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{suffix}"));
     rivet::output_guard::default_beside_input(out, input)

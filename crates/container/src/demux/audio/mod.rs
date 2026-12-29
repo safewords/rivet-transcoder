@@ -53,14 +53,14 @@ pub(crate) use ac3::{ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channe
 ///   core substream) is not recognised.
 ///
 /// - MP3 / MP2 (`mp4a` entry with objectTypeIndication 0x6B / 0x69, or
-///   QuickTime's `.mp3` entry): emits `codec="mp3"` / `"mp2"` from the
+///   `QuickTime`'s `.mp3` entry): emits `codec="mp3"` / `"mp2"` from the
 ///   first frame header; the frames carry their own configuration.
 /// - FLAC / ALAC: see `lossless`.
 ///
 /// Other audio codecs log a warning and the track is dropped — pipeline
 /// falls back to video-only.
 ///
-/// ─── iPhone / Apple QuickTime resilience ────────────────────────────
+/// ─── iPhone / Apple `QuickTime` resilience ────────────────────────────
 ///
 /// Apple's recorder tooling produces several MOV / MP4 shapes that
 /// trip strict ISOBMFF parsers and the `mp4` crate's classifier in
@@ -71,9 +71,9 @@ pub(crate) use ac3::{ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channe
 ///
 ///   1. **`crates/container/src/mp4_sanitize.rs::sanitize_isobmff_box_sizes`**
 ///      runs at every MP4 demux entry point. Clamps over-reported
-///      child box sizes (legacy QuickTime tooling sometimes emits
+///      child box sizes (legacy `QuickTime` tooling sometimes emits
 ///      `wave` children whose advertised size exceeds the parent),
-///      and CRITICALLY skips the 28-byte AudioSampleEntry fixed prefix
+///      and CRITICALLY skips the 28-byte `AudioSampleEntry` fixed prefix
 ///      ONLY when the parent fourcc is `stsd` — without that
 ///      context-aware prefix handling, the inner `mp4a` inside `wave`
 ///      gets mis-aligned and the recursion loses the `esds` sibling.
@@ -95,7 +95,7 @@ pub(crate) use ac3::{ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channe
 /// Diagnostic logging: every silent-drop path here emits a
 /// `tracing::warn!` with enough context (codec, hex prefix of ASC,
 /// trak structure hint) that the next iPhone-shaped failure mode is
-/// reproducible from CloudWatch alone. If you change this method, do
+/// reproducible from `CloudWatch` alone. If you change this method, do
 /// NOT remove the warns — add new ones for any new fail paths you
 /// introduce.
 ///
@@ -129,10 +129,10 @@ pub(crate) fn extract_mp4_audio(data: &[u8]) -> Option<AudioTrack> {
     let name = if known {
         format!(
             "unreadable_{}",
-            qt::unsupported_codec_name(&entry.fourcc).trim_start_matches("mp4_audio_")
+            qt::unsupported_codec_name(entry.fourcc).trim_start_matches("mp4_audio_")
         )
     } else {
-        qt::unsupported_codec_name(&entry.fourcc)
+        qt::unsupported_codec_name(entry.fourcc)
     };
     tracing::warn!(
         fourcc = %String::from_utf8_lossy(&entry.fourcc),
@@ -155,6 +155,8 @@ pub(crate) fn extract_mp4_audio(data: &[u8]) -> Option<AudioTrack> {
 /// [`extract_mp4_audio`]'s readers, by codec; `None` when none of them
 /// reads the first audio track.
 fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
+    const AAC_LC_CORE_FRAME_SIZE_TICKS: u32 = 1024;
+
     // FLAC (`fLaC` + `dfLa`) and ALAC (`alac` + its cookie): lossless tracks
     // the mp4 crate does not classify.
     if let Some(track) = lossless::extract_mp4_lossless(data) {
@@ -188,7 +190,7 @@ fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
     // object type — which must not be read as an AAC config.
     let is_dts = [b"dtsc", b"dtsh", b"dtsl"]
         .iter()
-        .any(|entry| extract_mp4_audio_config_body(data, entry, b"ddts").is_some())
+        .any(|entry| extract_mp4_audio_config_body(data, **entry, *b"ddts").is_some())
         || matches!(mp4_esds_object_type(data), Some(0xA9..=0xAC));
     // MP3 is an `mp4a` entry too (object type 0x6B, or 0x69 at the MPEG-2
     // rates), or QuickTime's `.mp3` entry; either way the frames carry their
@@ -198,8 +200,7 @@ fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
     let media_type = track.media_type();
     let crate_says_aac = media_type
         .as_ref()
-        .map(|mt| matches!(mt, mp4::MediaType::AAC))
-        .unwrap_or(false);
+        .is_ok_and(|mt| matches!(mt, mp4::MediaType::AAC));
     let manual_says_aac = mp4_has_aac_sample_entry(data);
     let is_aac = (crate_says_aac || manual_says_aac) && !is_dts && !is_mp3;
 
@@ -251,21 +252,18 @@ fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
         // for HE-AAC v1/v2. Falls back to the legacy core-only decoder
         // when the structured parser declines (e.g. unrecognised ASC).
         let parsed = crate::aac_asc::parse_aac_asc(&asc);
-        let sample_rate = match parsed
+        let Some(sample_rate) = parsed
             .as_ref()
             .and_then(|p| p.sbr_sample_rate.or(Some(p.sample_rate)))
             .or_else(|| decode_asc_sample_rate(&asc))
-        {
-            Some(sr) => sr,
-            None => {
-                tracing::warn!(
-                    asc_hex = %hex_prefix(&asc, 16),
-                    "AAC ASC sample rate could not be decoded; dropping audio. \
-                     Likely an extended sampling-frequency-index escape (0x0F) \
-                     pointing at unsupported bytes, or a malformed ASC."
-                );
-                return None;
-            }
+        else {
+            tracing::warn!(
+                asc_hex = %hex_prefix(&asc, 16),
+                "AAC ASC sample rate could not be decoded; dropping audio. \
+                 Likely an extended sampling-frequency-index escape (0x0F) \
+                 pointing at unsupported bytes, or a malformed ASC."
+            );
+            return None;
         };
         let channels = parsed
             .as_ref()
@@ -295,7 +293,6 @@ fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
         // re-derives the natural per-frame duration. Spec-conformant
         // sources (where `sample.duration` carries the real value)
         // are unaffected — fallback only fires on the 0 case.
-        const AAC_LC_CORE_FRAME_SIZE_TICKS: u32 = 1024;
 
         // Fragmented MP4 path. The mp4 crate's `read_sample` returns
         // garbage (typically the bytes of an adjacent moof box header)
@@ -546,7 +543,7 @@ fn extract_mp4_audio_track(data: &[u8]) -> Option<AudioTrack> {
     // pipeline-level mux re-pins to 48000 when emitting.
     let input_sample_rate =
         u32::from_le_bytes([opus_head[4], opus_head[5], opus_head[6], opus_head[7]]);
-    let channels = opus_head[1] as u16;
+    let channels = u16::from(opus_head[1]);
 
     #[allow(unused_mut)]
     let (samples, mut durations) = read_track_samples(data, size, track_id, sample_count)?;
@@ -616,22 +613,22 @@ fn read_track_samples(
 
 // ─── MKV / WebM audio extraction ─────────────────────────────────────────────
 
-/// Pull the audio track out of an MKV / WebM for passthrough. Four codec
+/// Pull the audio track out of an MKV / `WebM` for passthrough. Four codec
 /// families are recognised today (Squad-18 + Squad-23 + Squad-26):
-/// - `A_AAC`: AAC-LC. CodecPrivate carries the AudioSpecificConfig verbatim.
-/// - `A_OPUS`: Opus. CodecPrivate carries the OpusHead body verbatim per
-///   RFC 7845 §5.2 (the WebM spec mirrors this) — same bytes the dOps
-///   writer needs (in OpusHead LE numeric form).
-/// - `A_AC3`: AC-3. CodecPrivate is empty (frames are self-describing); we
+/// - `A_AAC`: AAC-LC. `CodecPrivate` carries the `AudioSpecificConfig` verbatim.
+/// - `A_OPUS`: Opus. `CodecPrivate` carries the `OpusHead` body verbatim per
+///   RFC 7845 §5.2 (the `WebM` spec mirrors this) — same bytes the dOps
+///   writer needs (in `OpusHead` LE numeric form).
+/// - `A_AC3`: AC-3. `CodecPrivate` is empty (frames are self-describing); we
 ///   derive the `dac3` body from the first frame's sync header per
 ///   ETSI TS 102 366 §F.4.
-/// - `A_EAC3`: E-AC-3. Same — empty CodecPrivate; derive `dec3` body from
+/// - `A_EAC3`: E-AC-3. Same — empty `CodecPrivate`; derive `dec3` body from
 ///   the first frame's sync header per ETSI TS 102 366 §F.6.
 ///
 /// Other audio codec IDs (`A_VORBIS`, `A_MPEG/L3`) log a warning and the
 /// track is dropped — pipeline falls back to video-only.
 ///
-/// WebM is a Matroska subset so the same code path covers both.
+/// `WebM` is a Matroska subset so the same code path covers both.
 ///
 /// With the track, the presentation the track's own elements
 /// state: the codec's delay hidden at the start (`CodecDelay`, else an Opus
@@ -667,9 +664,6 @@ pub(crate) fn extract_mkv_audio_and_edit(
 
 /// The track number of the first audio track, and the track.
 fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
-    let cursor = Cursor::new(data);
-    let mut mkv = MatroskaFile::open(cursor).ok()?;
-
     enum MkvAudioKind {
         Aac,
         Opus,
@@ -691,6 +685,8 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
         /// A codec rivet has no path for: surfaced by name, no packets.
         Unsupported(String),
     }
+    let cursor = Cursor::new(data);
+    let mut mkv = MatroskaFile::open(cursor).ok()?;
 
     let (track_number, kind, codec_private_or_empty, sample_rate, channels, default_duration) = {
         let track = mkv
@@ -808,10 +804,9 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
                 cp
             }
             MkvAudioKind::Pcm(_) | MkvAudioKind::Unsupported(_) => Vec::new(),
-            MkvAudioKind::Ac3 | MkvAudioKind::Eac3 | MkvAudioKind::Mp3 | MkvAudioKind::Dts => track
-                .codec_private()
-                .map(|p| p.to_vec())
-                .unwrap_or_default(),
+            MkvAudioKind::Ac3 | MkvAudioKind::Eac3 | MkvAudioKind::Mp3 | MkvAudioKind::Dts => {
+                track.codec_private().map_or_default(|p| p.to_vec())
+            }
             // `fLaC` + metadata blocks / the magic cookie, normalised to the
             // forms the MP4 path produces.
             MkvAudioKind::Flac => {
@@ -865,18 +860,26 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
     //   - AC-3 / E-AC-3: mdhd timescale = sample_rate; natural frame =
     //     1536 samples (6 blocks × 256 / ETSI TS 102 366).
     let timescale = match kind {
-        MkvAudioKind::Aac => sample_rate,
         MkvAudioKind::Opus => 48_000,
-        MkvAudioKind::Ac3 | MkvAudioKind::Eac3 | MkvAudioKind::Dts => sample_rate,
-        // Decode-only kinds never reach a sample table as-is — they're
-        // re-encoded to Opus first — so the timescale only has to make the
-        // per-packet duration fallback below come out sensibly.
-        MkvAudioKind::Vorbis | MkvAudioKind::Mp3 => sample_rate,
-        MkvAudioKind::Flac
+        // The decode-only kinds (Vorbis, MP3) never reach a sample table
+        // as-is — they're re-encoded to Opus first — so for them the timescale
+        // only has to make the per-packet duration fallback below come out
+        // sensibly.
+        MkvAudioKind::Aac
+        | MkvAudioKind::Ac3
+        | MkvAudioKind::Eac3
+        | MkvAudioKind::Dts
+        | MkvAudioKind::Vorbis
+        | MkvAudioKind::Mp3
+        | MkvAudioKind::Flac
         | MkvAudioKind::Alac
         | MkvAudioKind::Pcm(_)
         | MkvAudioKind::Unsupported(_) => sample_rate,
     };
+    #[allow(
+        clippy::match_same_arms,
+        reason = "one arm per codec, each with where its frame size comes from"
+    )]
     let default_frame_samples_at_ts = match kind {
         MkvAudioKind::Aac => 1024u64,
         MkvAudioKind::Opus => 960u64,
@@ -899,25 +902,19 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
     let mut samples: Vec<Vec<u8>> = Vec::new();
     let mut durations: Vec<u32> = Vec::new();
     let mut frame = MkvFrame::default();
-    loop {
-        match mkv.next_frame(&mut frame) {
-            Ok(true) => {
-                if frame.track == track_number {
-                    // Prefer the block's own duration, then default_duration,
-                    // then the codec's natural frame size at the chosen
-                    // mdhd timescale.
-                    let dur_ns = frame.duration.or(default_duration).unwrap_or_else(|| {
-                        1_000_000_000u64 * default_frame_samples_at_ts
-                            / timescale_for_fallback as u64
-                    });
-                    // Convert ns → mdhd timescale ticks.
-                    let dur_ticks = ((dur_ns as u128) * (timescale as u128) / 1_000_000_000) as u32;
-                    durations.push(dur_ticks.max(1));
-                    samples.push(std::mem::take(&mut frame.data));
-                }
-            }
-            Ok(false) => break,
-            Err(_) => break,
+    // To the last frame, or the first that cannot be read.
+    while let Ok(true) = mkv.next_frame(&mut frame) {
+        if frame.track == track_number {
+            // Prefer the block's own duration, then default_duration,
+            // then the codec's natural frame size at the chosen
+            // mdhd timescale.
+            let dur_ns = frame.duration.or(default_duration).unwrap_or_else(|| {
+                1_000_000_000u64 * default_frame_samples_at_ts / u64::from(timescale_for_fallback)
+            });
+            // Convert ns → mdhd timescale ticks.
+            let dur_ticks = (u128::from(dur_ns) * u128::from(timescale) / 1_000_000_000) as u32;
+            durations.push(dur_ticks.max(1));
+            samples.push(std::mem::take(&mut frame.data));
         }
     }
 
@@ -934,7 +931,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
                 let codec = layout.codec()?;
                 let frame_bytes = layout.bytes * usize::from(channels.max(1));
                 let mut samples = samples;
-                for s in samples.iter_mut() {
+                for s in &mut samples {
                     s.truncate(s.len() / layout.bytes * layout.bytes);
                     layout.normalise(s);
                 }
@@ -961,8 +958,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
                 let parsed = crate::aac_asc::parse_aac_asc(&codec_private_or_empty);
                 let aac_channels = parsed
                     .as_ref()
-                    .map(crate::aac_asc::effective_output_channels)
-                    .unwrap_or(channels);
+                    .map_or(channels, crate::aac_asc::effective_output_channels);
                 let aac_sample_rate = parsed
                     .as_ref()
                     .and_then(|p| p.sbr_sample_rate.or(Some(p.sample_rate)))
@@ -1075,19 +1071,16 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
                 // CodecPrivate is empty for AC-3 in MKV. Synthesize the dac3
                 // body by walking the first frame's sync header and re-packing
                 // per ETSI TS 102 366 §F.4. Per-frame samples already collected.
-                let dac3 = match samples
+                let dac3 = if let Some(crate::ac3_sync::SyncInfo::Ac3(s)) = samples
                     .first()
                     .and_then(|f| crate::ac3_sync::parse_sync_info(f).ok())
                 {
-                    Some(crate::ac3_sync::SyncInfo::Ac3(s)) => {
-                        crate::mux::dac3_body_from_sync(&s).to_vec()
-                    }
-                    _ => {
-                        tracing::warn!(
-                            "MKV A_AC3: failed to parse first frame sync header — dropping audio"
-                        );
-                        return None;
-                    }
+                    crate::mux::dac3_body_from_sync(&s).to_vec()
+                } else {
+                    tracing::warn!(
+                        "MKV A_AC3: failed to parse first frame sync header — dropping audio"
+                    );
+                    return None;
                 };
                 // Re-derive sample_rate / channel layout from the parsed sync —
                 // it's the authoritative source.
@@ -1108,17 +1101,14 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
                 // Same story for E-AC-3: derive dec3 from the first frame.
                 // A block is an access unit: independent substream 0 and its
                 // dependent substreams (7.1), which the dec3 names.
-                let (dec3, sr, ch) = match samples
+                let Some((dec3, sr, ch)) = samples
                     .first()
                     .and_then(|f| crate::mux::eac3_config_from_access_unit(f))
-                {
-                    Some(config) => config,
-                    None => {
-                        tracing::warn!(
-                            "MKV A_EAC3: failed to parse first frame sync header — dropping audio"
-                        );
-                        return None;
-                    }
+                else {
+                    tracing::warn!(
+                        "MKV A_EAC3: failed to parse first frame sync header — dropping audio"
+                    );
+                    return None;
                 };
                 AudioTrack {
                     codec: "eac3".into(),
@@ -1135,7 +1125,7 @@ fn extract_mkv_audio_track(data: &[u8]) -> Option<(u64, AudioTrack)> {
     ))
 }
 
-/// A WAVEFORMATEX (`A_MS/ACM` CodecPrivate, a WAV `fmt ` chunk) as linear
+/// A WAVEFORMATEX (`A_MS/ACM` `CodecPrivate`, a WAV `fmt ` chunk) as linear
 /// PCM: `WAVE_FORMAT_PCM` (1), `WAVE_FORMAT_IEEE_FLOAT` (3), or
 /// `WAVE_FORMAT_EXTENSIBLE` naming either; `Err` with a name for any other
 /// format. `None` when too short.
@@ -1200,9 +1190,9 @@ fn mkv_codec_name(codec_id: &str) -> String {
     }
 }
 
-/// Whether an audio track's `stsd` holds QuickTime's `.mp3` sample entry.
+/// Whether an audio track's `stsd` holds `QuickTime`'s `.mp3` sample entry.
 fn mp4_has_dot_mp3_entry(data: &[u8]) -> bool {
-    let Some(moov) = super::find_direct_child(data, b"moov") else {
+    let Some(moov) = super::find_direct_child(data, *b"moov") else {
         return false;
     };
     super::direct_children(moov, b"trak").any(|trak| {

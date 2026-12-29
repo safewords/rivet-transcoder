@@ -45,6 +45,7 @@ pub struct NdiEndpoint {
 }
 
 /// Whether `s` is a live URI rather than a path.
+#[must_use]
 pub fn is_live_uri(s: &str) -> bool {
     let lower = s.trim_start().to_ascii_lowercase();
     lower.starts_with("ndi://") || lower.starts_with("ndi:")
@@ -52,6 +53,11 @@ pub fn is_live_uri(s: &str) -> bool {
 
 impl LiveUri {
     /// Parse `s`; an error names what is wrong with it.
+    ///
+    /// # Errors
+    ///
+    /// `s` is not a live URI, names no source, or has an option that is unknown
+    /// or has a bad value.
     pub fn parse(s: &str) -> Result<Self> {
         let t = s.trim();
         let lower = t.to_ascii_lowercase();
@@ -114,6 +120,7 @@ impl LiveUri {
 
     /// The name a default output file is made from: the source's name, its
     /// characters a file name cannot hold replaced.
+    #[must_use]
     pub fn file_stem(&self) -> String {
         match self {
             LiveUri::Ndi(e) => sanitize_stem(&e.name),

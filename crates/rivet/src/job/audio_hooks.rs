@@ -34,6 +34,11 @@ pub struct AudioHooksOutput {
 /// ([`ActivityGate`](crate::hooks::ActivityGate)), a speech model, a loudness
 /// measurement. A set with no decoded-audio hook is refused: there
 /// would be nothing for the job to do.
+///
+/// # Errors
+///
+/// `hooks` has no decoded-audio hook, the input has no audio that can be
+/// decoded, or a hook rejects the job.
 pub async fn run_audio_hooks(input: Bytes, hooks: &Hooks) -> Result<AudioHooksOutput> {
     if !hooks.wants(Stage::DecodedAudio) {
         bail!("run_audio_hooks needs at least one decoded-audio hook");
@@ -59,6 +64,10 @@ pub async fn run_audio_hooks(input: Bytes, hooks: &Hooks) -> Result<AudioHooksOu
 }
 
 /// [`run_audio_hooks`] on a runtime of its own, for callers without one.
+///
+/// # Errors
+///
+/// The runtime cannot be built, or as [`run_audio_hooks`].
 pub fn run_audio_hooks_blocking(input: &[u8], hooks: &Hooks) -> Result<AudioHooksOutput> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

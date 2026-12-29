@@ -72,6 +72,7 @@ pub struct Strengths {
 
 impl Strengths {
     /// Resolve `ls:cs:lt:ct`, deriving any value that is not positive.
+    #[must_use]
     pub fn resolve(ls: f32, cs: f32, lt: f32, ct: f32) -> Strengths {
         let given = |v: f32| v > 0.0 && v.is_finite();
         let luma_spatial = if given(ls) { ls } else { LUMA_SPATIAL_DEFAULT };
@@ -218,19 +219,19 @@ impl Prepared {
         }
         *state = Some(State { w, h, planes: next });
         let [y, u, v] = out;
-        Ok(assemble(frame, frame.width, frame.height, y, u, v))
+        Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
     }
 }
 
 /// The spatial stage: both directions along rows, then both down columns.
 fn spatial(src: &[u8], w: usize, h: usize, curve: &Curve) -> Vec<f32> {
-    let mut buf: Vec<f32> = src[..w * h].iter().map(|&v| v as f32).collect();
+    let mut buf: Vec<f32> = src[..w * h].iter().map(|&v| f32::from(v)).collect();
     if w == 0 || h == 0 {
         return buf;
     }
     let tier = Tier::detect();
     for_row_bands(&mut buf, w, MIN_BAND_ROWS, |_, rows| {
-        sweep_rows(tier, rows, w, &curve.k)
+        sweep_rows(tier, rows, w, &curve.k);
     });
     columns(tier, &mut buf, w, h, &curve.k);
     buf
@@ -525,7 +526,7 @@ mod tests {
                 let prev: Vec<f32> = (0..w * h).map(|_| (next() % 2560) as f32 / 10.0).collect();
                 for strength in [0.0f32, 1.0, 4.0, 12.0] {
                     let c = Curve::new(strength);
-                    let base: Vec<f32> = src.iter().map(|&v| v as f32).collect();
+                    let base: Vec<f32> = src.iter().map(|&v| f32::from(v)).collect();
                     let mut want_rows = base.clone();
                     sweep_rows_scalar(&mut want_rows, w, &c.k);
                     let mut want_cols = want_rows.clone();

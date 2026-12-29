@@ -8,7 +8,7 @@
 //! Behind every hardware tier — NVDEC (Ampere and newer), AMF and QSV decode
 //! AV1 in fixed-function silicon at hundreds of frames a second — and the
 //! only software tier for AV1. Like the workspace's other own decoders (h26x,
-//! VP8, VP9, MPEG-2, MPEG-4, ProRes) it is always compiled and always in the
+//! VP8, VP9, MPEG-2, MPEG-4, `ProRes`) it is always compiled and always in the
 //! chain: there is no feature to turn it on. (It replaced rav1d, which sat
 //! behind a `rav1d-fallback` feature; that name is kept as a no-op alias.)
 //!
@@ -60,6 +60,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the AV1 tier serves.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(codec_lower, "av1" | "av01")
 }
@@ -105,11 +106,13 @@ enum Engine {
 /// `RIVET_AV1_DECODE_THREADS`, else up to four (the pipeline runs other work
 /// beside the decode, and other decodes beside this one), held to the
 /// building thread's [budget](crate::threads).
+#[must_use]
 pub fn decode_threads() -> usize {
     decode_threads_shared(1)
 }
 
 /// [`decode_threads`] for one of `share` decoders running at once.
+#[must_use]
 pub fn decode_threads_shared(share: usize) -> usize {
     std::env::var("RIVET_AV1_DECODE_THREADS")
         .ok()
@@ -182,17 +185,32 @@ impl Av1Decoder {
     /// dimensions and format are corrected from the first decoded picture,
     /// because a container header and a sequence header do disagree in the
     /// wild.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once ([`decode_threads_shared`]).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         Self::with_decoder(info, share, av1::Decoder::new(), 1, "software")
     }
 
     /// The same decoder with the reconstruction on `device`; what is left
     /// here is the entropy decoding (and film grain).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(
         info: StreamInfo,
@@ -475,7 +493,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

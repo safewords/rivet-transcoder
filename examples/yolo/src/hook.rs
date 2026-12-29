@@ -38,10 +38,10 @@ pub enum Device {
     Cuda(i32),
     /// Any DirectX 12 GPU on Windows (the `directml` feature).
     DirectMl(i32),
-    /// Intel hardware through OpenVINO (the `openvino` feature, and an ONNX
-    /// Runtime build with OpenVINO): the device in OpenVINO's own words, `GPU`
+    /// Intel hardware through `OpenVINO` (the `openvino` feature, and an ONNX
+    /// Runtime build with `OpenVINO`): the device in `OpenVINO`'s own words, `GPU`
     /// (an Arc card or the integrated GPU, which QSV also runs on), `GPU.1`,
-    /// `NPU`, `CPU`, or `AUTO` to let OpenVINO pick.
+    /// `NPU`, `CPU`, or `AUTO` to let `OpenVINO` pick.
     OpenVino(String),
 }
 
@@ -93,7 +93,7 @@ pub struct LoadOptions {
     /// Needs a model whose every node runs on the GPU and whose shapes are
     /// fixed.
     pub cuda_graph: bool,
-    /// On OpenVINO, where to keep compiled models. Compiling for a GPU takes
+    /// On `OpenVINO`, where to keep compiled models. Compiling for a GPU takes
     /// seconds; with a cache, only the first load of a model pays it.
     pub openvino_cache: Option<PathBuf>,
 }
@@ -121,6 +121,10 @@ pub enum Precision {
 
 /// Where one picture's time went.
 #[derive(Debug, Clone, Copy, Default)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the unit; the hook reports each time under the same name"
+)]
 pub struct Timing {
     /// Letterboxing the frame into the model's input tensor.
     pub prepare_ms: f64,
@@ -381,8 +385,8 @@ fn session(model: &Path, options: &LoadOptions) -> Result<Slot> {
 
 impl YoloHook {
     /// Loads `model` (an ONNX export).
-    pub fn load(model: &Path, options: LoadOptions) -> Result<YoloHook> {
-        let first_slot = session(model, &options)?;
+    pub fn load(model: &Path, options: &LoadOptions) -> Result<YoloHook> {
+        let first_slot = session(model, options)?;
         let first = &first_slot.session;
 
         let [input] = first.inputs() else {
@@ -420,16 +424,15 @@ impl YoloHook {
                 .and_then(|s| yolo::parse_names(&s))
                 .unwrap_or_else(|| yolo::COCO.iter().map(|s| s.to_string()).collect()),
         };
-        let layout = match options.layout {
-            Some(l) => l,
-            None => {
-                let out = first.outputs().first().context("the model has no output")?;
-                let shape = out
-                    .dtype()
-                    .tensor_shape()
-                    .context("the model's output isn't a tensor")?;
-                Layout::infer(shape, names.len())?
-            }
+        let layout = if let Some(l) = options.layout {
+            l
+        } else {
+            let out = first.outputs().first().context("the model has no output")?;
+            let shape = out
+                .dtype()
+                .tensor_shape()
+                .context("the model's output isn't a tensor")?;
+            Layout::infer(shape, names.len())?
         };
 
         let input = Input {
@@ -439,7 +442,7 @@ impl YoloHook {
         };
         let mut sessions = vec![Worker::new(first_slot, &input)?];
         for _ in 1..options.sessions.max(1) {
-            sessions.push(Worker::new(session(model, &options)?, &input)?);
+            sessions.push(Worker::new(session(model, options)?, &input)?);
         }
         let mut hook = YoloHook {
             sessions,
@@ -527,7 +530,7 @@ impl YoloHook {
         };
         let found = found
             .into_iter()
-            .map(|d| to_source(d, &letterbox))
+            .map(|d| to_source(&d, &letterbox))
             .collect();
         Ok((
             found,
@@ -595,47 +598,44 @@ fn run(input: &Input, slot: &mut Slot, planar: Vec<f32>) -> Output {
     let (w, h) = input.size;
     let shape = [1usize, 3, h as usize, w as usize];
     let Slot { session, bound } = slot;
-    match bound {
+    if let Some(bound) = bound {
         // Into the host input, up to the bound one, replay, back from the
         // bound output.
-        Some(bound) => {
-            match input.precision {
-                Precision::F32 => bound
+        match input.precision {
+            Precision::F32 => bound
+                .host_input
+                .try_extract_tensor_mut::<f32>()?
+                .1
+                .copy_from_slice(&planar),
+            Precision::F16 => {
+                for (to, from) in bound
                     .host_input
-                    .try_extract_tensor_mut::<f32>()?
+                    .try_extract_tensor_mut::<f16>()?
                     .1
-                    .copy_from_slice(&planar),
-                Precision::F16 => {
-                    for (to, from) in bound
-                        .host_input
-                        .try_extract_tensor_mut::<f16>()?
-                        .1
-                        .iter_mut()
-                        .zip(&planar)
-                    {
-                        *to = f16::from_f32(*from);
-                    }
+                    .iter_mut()
+                    .zip(&planar)
+                {
+                    *to = f16::from_f32(*from);
                 }
             }
-            bound.host_input.copy_into(&mut bound.input)?;
-            let ran = session.run_binding(&bound.binding)?;
-            ran[0]
-                .downcast_ref::<DynTensorValueType>()?
-                .copy_into(&mut bound.host_output)?;
-            as_f32(&bound.host_output)
         }
-        None => {
-            let tensor: DynTensor = match input.precision {
-                Precision::F32 => Tensor::from_array((shape, planar))?.upcast(),
-                Precision::F16 => Tensor::from_array((
-                    shape,
-                    planar.into_iter().map(f16::from_f32).collect::<Vec<_>>(),
-                ))?
-                .upcast(),
-            };
-            let outputs = session.run(ort::inputs![input.name.as_str() => tensor])?;
-            as_f32(&outputs[0])
-        }
+        bound.host_input.copy_into(&mut bound.input)?;
+        let ran = session.run_binding(&bound.binding)?;
+        ran[0]
+            .downcast_ref::<DynTensorValueType>()?
+            .copy_into(&mut bound.host_output)?;
+        as_f32(&bound.host_output)
+    } else {
+        let tensor: DynTensor = match input.precision {
+            Precision::F32 => Tensor::from_array((shape, planar))?.upcast(),
+            Precision::F16 => Tensor::from_array((
+                shape,
+                planar.into_iter().map(f16::from_f32).collect::<Vec<_>>(),
+            ))?
+            .upcast(),
+        };
+        let outputs = session.run(ort::inputs![input.name.as_str() => tensor])?;
+        as_f32(&outputs[0])
     }
 }
 
@@ -643,19 +643,27 @@ fn run(input: &Input, slot: &mut Slot, planar: Vec<f32>) -> Output {
 fn as_f32<T: TensorValueTypeMarker + ?Sized>(
     output: &ort::value::Value<T>,
 ) -> Result<(Vec<i64>, Vec<f32>)> {
-    Ok(match output.try_extract_tensor::<f32>() {
-        Ok((shape, data)) => (shape.to_vec(), data.to_vec()),
-        Err(_) => {
+    Ok(
+        if let Ok((shape, data)) = output.try_extract_tensor::<f32>() {
+            (shape.to_vec(), data.to_vec())
+        } else {
             let (shape, data) = output.try_extract_tensor::<f16>()?;
             (shape.to_vec(), data.iter().map(|v| v.to_f32()).collect())
-        }
-    })
+        },
+    )
 }
 
 /// A detection in the model's input → the frame, through the letterbox.
-fn to_source(d: Detection, letterbox: &Letterbox) -> Detection {
+fn to_source(d: &Detection, letterbox: &Letterbox) -> Detection {
     let (x, y, w, h) = letterbox.box_to_source(d.x, d.y, d.w, d.h);
-    Detection { x, y, w, h, ..d }
+    Detection {
+        class: d.class,
+        score: d.score,
+        x,
+        y,
+        w,
+        h,
+    }
 }
 
 fn round(v: f32, places: i32) -> f64 {

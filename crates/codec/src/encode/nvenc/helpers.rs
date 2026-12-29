@@ -54,12 +54,11 @@ pub(super) const fn pixel_bit_depth_minus8_for(fmt: PixelFormat) -> u32 {
 /// because the AV1 spec has no "unspecified" sentinel for transfer.
 pub(super) fn transfer_to_h273(tf: TransferFn) -> u32 {
     match tf {
-        TransferFn::Bt709 => 1,
+        TransferFn::Bt709 | TransferFn::Unspecified => 1,
         TransferFn::Bt470Bg => 4,
         TransferFn::Linear => 8,
         TransferFn::St2084 => 16,
         TransferFn::AribStdB67 => 18,
-        TransferFn::Unspecified => 1,
     }
 }
 

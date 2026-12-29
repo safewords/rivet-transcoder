@@ -46,7 +46,11 @@ impl PreparedOverlay {
         for r in 0..h {
             for c in 0..w {
                 let p = r * stride + c * 4;
-                let (rr, gg, bb) = (rgba[p] as i32, rgba[p + 1] as i32, rgba[p + 2] as i32);
+                let (rr, gg, bb) = (
+                    i32::from(rgba[p]),
+                    i32::from(rgba[p + 1]),
+                    i32::from(rgba[p + 2]),
+                );
                 y_o[r * w + c] = clamp8(16 + ((47 * rr + 157 * gg + 16 * bb) >> 8));
                 a_y[r * w + c] = rgba[p + 3];
             }
@@ -57,10 +61,10 @@ impl PreparedOverlay {
                 for dy in 0..2 {
                     for dx in 0..2 {
                         let p = (r * 2 + dy) * stride + (c * 2 + dx) * 4;
-                        sr += rgba[p] as i32;
-                        sg += rgba[p + 1] as i32;
-                        sb += rgba[p + 2] as i32;
-                        sa += rgba[p + 3] as i32;
+                        sr += i32::from(rgba[p]);
+                        sg += i32::from(rgba[p + 1]);
+                        sb += i32::from(rgba[p + 2]);
+                        sa += i32::from(rgba[p + 3]);
                     }
                 }
                 let (rr, gg, bb) = (sr / 4, sg / 4, sb / 4);
@@ -96,13 +100,14 @@ impl PreparedOverlay {
                 if fx >= fw {
                     continue;
                 }
-                let a = self.a_y[r * self.w + c] as u32;
+                let a = u32::from(self.a_y[r * self.w + c]);
                 if a == 0 {
                     continue;
                 }
                 let i = fy * fw + fx;
-                y[i] = ((y[i] as u32 * (255 - a) + self.y_o[r * self.w + c] as u32 * a + 127) / 255)
-                    as u8;
+                y[i] =
+                    ((u32::from(y[i]) * (255 - a) + u32::from(self.y_o[r * self.w + c]) * a + 127)
+                        / 255) as u8;
             }
         }
         let (cw, ch) = (self.w / 2, self.h / 2);
@@ -118,17 +123,17 @@ impl PreparedOverlay {
                 if fx >= fcw {
                     continue;
                 }
-                let a = self.a_c[r * cw + c] as u32;
+                let a = u32::from(self.a_c[r * cw + c]);
                 if a == 0 {
                     continue;
                 }
                 let i = fy * fcw + fx;
-                u[i] =
-                    ((u[i] as u32 * (255 - a) + self.u_o[r * cw + c] as u32 * a + 127) / 255) as u8;
-                v[i] =
-                    ((v[i] as u32 * (255 - a) + self.v_o[r * cw + c] as u32 * a + 127) / 255) as u8;
+                u[i] = ((u32::from(u[i]) * (255 - a) + u32::from(self.u_o[r * cw + c]) * a + 127)
+                    / 255) as u8;
+                v[i] = ((u32::from(v[i]) * (255 - a) + u32::from(self.v_o[r * cw + c]) * a + 127)
+                    / 255) as u8;
             }
         }
-        Ok(assemble(frame, frame.width, frame.height, y, u, v))
+        Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
     }
 }

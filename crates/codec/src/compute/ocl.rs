@@ -1,9 +1,9 @@
-//! OpenCL as the table the device calls (`api.rs`), for Intel's cards and AMD's.
+//! `OpenCL` as the table the device calls (`api.rs`), for Intel's cards and AMD's.
 //!
-//! OpenCL is further from CUDA than HIP is, but it has a counterpart for each
+//! `OpenCL` is further from CUDA than HIP is, but it has a counterpart for each
 //! call the device makes. The kernels' parameter blocks are full of plain
 //! addresses, as CUDA has them, and there are two ways to such memory: Intel's
-//! unified shared memory extension, and the shared virtual memory of OpenCL
+//! unified shared memory extension, and the shared virtual memory of `OpenCL`
 //! 2.0, which is what AMD's drivers have ([`Memory`]). What differs is wrapped
 //! here:
 //!
@@ -18,8 +18,13 @@
 //! loads. Mesa's (rusticl) takes the SPIR-V that Intel's does. A card that both
 //! run is used through the first that can.
 //!
-//! Needs an OpenCL loader and a driver at run time (`intel-opencl-icd`,
+//! Needs an `OpenCL` loader and a driver at run time (`intel-opencl-icd`,
 //! `rocm-opencl-runtime` or `mesa-opencl-icd`), nothing at build time.
+
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the table of driver calls and its types"
+)]
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -33,7 +38,7 @@ use anyhow::{Context, Result};
 use super::api::*;
 use crate::gpu::{GpuDevice, GpuVendor};
 
-/// An opaque OpenCL object.
+/// An opaque `OpenCL` object.
 type Cl = *mut c_void;
 type Event = *mut c_void;
 
@@ -148,11 +153,11 @@ cl! {
 enum Memory {
     /// `cl_intel_unified_shared_memory`, whose kernels may follow any address.
     Unified(Unified),
-    /// OpenCL 2.0's, whose kernels are told what they may reach.
+    /// `OpenCL` 2.0's, whose kernels are told what they may reach.
     Virtual(Virtual),
 }
 
-/// OpenCL 2.0's shared virtual memory. Buffers are coarse-grained: they are the
+/// `OpenCL` 2.0's shared virtual memory. Buffers are coarse-grained: they are the
 /// card's, and are only copied to and from.
 #[derive(Default)]
 struct Virtual {
@@ -276,7 +281,7 @@ fn call(f: impl FnOnce(&OpenCl) -> c_int) -> CUresult {
     cl().map_or(result(INVALID_VALUE), |cl| result(f(cl)))
 }
 
-/// An OpenCL error, which is negative, as the table's: positive, apart from
+/// An `OpenCL` error, which is negative, as the table's: positive, apart from
 /// CUDA's two that the device acts on.
 fn result(rc: c_int) -> CUresult {
     match rc {
@@ -294,7 +299,7 @@ unsafe fn device_info<T: Copy + Default>(cl: &OpenCl, d: Cl, what: c_uint) -> Op
     (rc == 0).then_some(v)
 }
 
-/// The cards, Intel's and then AMD's, each in OpenCL's order. With
+/// The cards, Intel's and then AMD's, each in `OpenCL`'s order. With
 /// `RIVET_OPENCL_ANY=1` any device of any vendor, for tests on a CPU.
 fn cards(cl: &OpenCl) -> Vec<Card> {
     let any = super::env_is_on("RIVET_OPENCL_ANY");
@@ -307,14 +312,14 @@ fn cards(cl: &OpenCl) -> Vec<Card> {
     // SAFETY: each list is as long as its count says.
     unsafe {
         let mut n = 0;
-        (cl.platforms)(0, null_mut(), &mut n);
+        (cl.platforms)(0, null_mut(), &raw mut n);
         let mut platforms = vec![null_mut(); n as usize];
         if n == 0 || (cl.platforms)(n, platforms.as_mut_ptr(), null_mut()) != 0 {
             return found;
         }
         for platform in platforms {
             let mut n = 0;
-            (cl.devices)(platform, kind, 0, null_mut(), &mut n);
+            (cl.devices)(platform, kind, 0, null_mut(), &raw mut n);
             let mut devices = vec![null_mut(); n as usize];
             if n == 0 || (cl.devices)(platform, kind, n, devices.as_mut_ptr(), null_mut()) != 0 {
                 continue;
@@ -410,7 +415,7 @@ fn object_in<'a>(bundle: &'a [u8], chip: &str) -> Option<&'a [u8]> {
     None
 }
 
-/// OpenCL's numbers for a card, one for each driver that can run it: by its
+/// `OpenCL`'s numbers for a card, one for each driver that can run it: by its
 /// slot, or for want of one by its place among its vendor's in a driver's list.
 pub(super) fn ordinals(gpu: &GpuDevice) -> Result<Vec<u32>> {
     let cl = cl()?;
@@ -574,7 +579,14 @@ unsafe extern "C" fn ctx_create(ctx: *mut CUcontext, _: c_uint, d: CUdevice) -> 
             return NOT_FOUND;
         };
         let mut rc = 0;
-        let raw = (cl.create_context)(null(), 1, &card.device, null(), null_mut(), &mut rc);
+        let raw = (cl.create_context)(
+            null(),
+            1,
+            &raw const card.device,
+            null(),
+            null_mut(),
+            &raw mut rc,
+        );
         if rc == 0 {
             let made = Box::into_raw(Box::new(ClContext { card, raw, memory }));
             CURRENT.with_borrow_mut(|c| c.push(made));
@@ -607,7 +619,7 @@ unsafe extern "C" fn ctx_pop(_: *mut CUcontext) -> CUresult {
 /// the code it compiles, inside our call, and a worker thread's 2 MiB are little
 /// for the encoders' kernels.
 fn on_a_deep_stack(f: impl FnOnce() -> c_int) -> c_int {
-    /// The handles in `f` are pointers, which OpenCL lets any thread use.
+    /// The handles in `f` are pointers, which `OpenCL` lets any thread use.
     struct Any<F>(F);
     // SAFETY: as above, and the caller waits for the thread.
     unsafe impl<F> Send for Any<F> {}
@@ -650,12 +662,20 @@ unsafe extern "C" fn module_load(
                 return INVALID_BINARY;
             };
             let (len, at) = (object.len(), object.as_ptr());
-            (cl.program_binary)(ctx.raw, 1, &device, &len, &at, null_mut(), &mut rc)
+            (cl.program_binary)(
+                ctx.raw,
+                1,
+                &raw const device,
+                &raw const len,
+                &raw const at,
+                null_mut(),
+                &raw mut rc,
+            )
         } else if text(cl, ctx.card, DEVICE_IL_VERSION).is_empty() {
             tracing::warn!("this OpenCL takes no SPIR-V");
             return COMPILER_NOT_AVAILABLE;
         } else {
-            (cl.program_il)(ctx.raw, image.as_ptr().cast(), len, &mut rc)
+            (cl.program_il)(ctx.raw, image.as_ptr().cast(), len, &raw mut rc)
         };
         if rc != 0 {
             return rc;
@@ -675,7 +695,14 @@ unsafe extern "C" fn module_load(
             c""
         };
         let rc = on_a_deep_stack(|| {
-            (cl.build)(program, 1, &device, options.as_ptr(), null(), null_mut())
+            (cl.build)(
+                program,
+                1,
+                &raw const device,
+                options.as_ptr(),
+                null(),
+                null_mut(),
+            )
         });
         if rc != 0 {
             let (log, size) = (*values, *values.add(1) as usize);
@@ -718,7 +745,7 @@ unsafe extern "C" fn module_function(
             return 0;
         }
         let mut rc = 0;
-        let raw = (cl.create_kernel)(m.program, name.as_ptr(), &mut rc);
+        let raw = (cl.create_kernel)(m.program, name.as_ptr(), &raw mut rc);
         if rc != 0 {
             return rc;
         }
@@ -778,7 +805,7 @@ unsafe extern "C" fn stream_create(s: *mut CUstream, _: c_uint) -> CUresult {
     with(|cl, ctx| unsafe {
         let mut rc = 0;
         // No properties: in order.
-        *s = (cl.create_queue)(ctx.raw, ctx.card.device, null(), &mut rc);
+        *s = (cl.create_queue)(ctx.raw, ctx.card.device, null(), &raw mut rc);
         if rc == 0
             && let Memory::Virtual(v) = &ctx.memory
         {
@@ -819,7 +846,7 @@ unsafe extern "C" fn event_record(e: CUevent, s: CUstream) -> CUresult {
     call(|cl| unsafe {
         let mut last = locked(&(*e.cast::<Mark>()).0);
         let mut marker = null_mut();
-        let rc = (cl.marker)(s, 0, null(), &mut marker);
+        let rc = (cl.marker)(s, 0, null(), &raw mut marker);
         if rc != 0 {
             return rc;
         }
@@ -857,7 +884,7 @@ unsafe extern "C" fn event_sync(e: CUevent) -> CUresult {
         if last.is_null() {
             return 0;
         }
-        (cl.wait)(1, &last)
+        (cl.wait)(1, &raw const last)
     })
 }
 
@@ -868,7 +895,7 @@ unsafe extern "C" fn mem_alloc(p: *mut CUdeviceptr, len: usize) -> CUresult {
         // that of the largest type, 128 bytes, for virtual memory.
         let mem = match &ctx.memory {
             Memory::Unified(m) => {
-                (m.device_alloc)(ctx.raw, ctx.card.device, null(), len, 0, &mut rc)
+                (m.device_alloc)(ctx.raw, ctx.card.device, null(), len, 0, &raw mut rc)
             }
             Memory::Virtual(v) => {
                 // Under the lock: a launch names every buffer there is.
@@ -933,7 +960,7 @@ unsafe extern "C" fn host_alloc(p: *mut *mut c_void, len: usize, _: c_uint) -> C
     with(|cl, ctx| unsafe {
         let mut rc = 0;
         *p = match &ctx.memory {
-            Memory::Unified(m) => (m.host_alloc)(ctx.raw, null(), len, 0, &mut rc),
+            Memory::Unified(m) => (m.host_alloc)(ctx.raw, null(), len, 0, &raw mut rc),
             Memory::Virtual(v) if v.fine => {
                 let flags = MEM_READ_WRITE | MEM_SVM_FINE_GRAIN_BUFFER;
                 (cl.svm_alloc)(ctx.raw, flags, len, 0)
@@ -1067,7 +1094,17 @@ unsafe extern "C" fn launch(
             // are grouped is the driver's to choose.
             None => null(),
         };
-        (cl.range)(s, k.raw, 1, null(), &items, group, 0, null(), null_mut())
+        (cl.range)(
+            s,
+            k.raw,
+            1,
+            null(),
+            &raw const items,
+            group,
+            0,
+            null(),
+            null_mut(),
+        )
     })
 }
 
@@ -1101,7 +1138,7 @@ unsafe extern "C" fn error_name(rc: CUresult, name: *mut *const c_char) -> CUres
 fn text(cl: &OpenCl, card: Card, what: c_uint) -> String {
     let mut size = 0usize;
     // SAFETY: asks for the length alone.
-    unsafe { (cl.device_info)(card.device, what, 0, null_mut(), &mut size) };
+    unsafe { (cl.device_info)(card.device, what, 0, null_mut(), &raw mut size) };
     let mut text = vec![0u8; size.min(1 << 16) + 1];
     let at = text.as_mut_ptr().cast();
     // SAFETY: one byte short of the buffer, so that it ends in a 0.
@@ -1167,7 +1204,7 @@ mod tests {
         assert_eq!(result(-4), OUT_OF_MEMORY);
         assert_eq!(result(NOT_READY), NOT_READY);
         let mut name = null();
-        unsafe { error_name(result(-11), &mut name) };
+        unsafe { error_name(result(-11), &raw mut name) };
         assert_eq!(unsafe { CStr::from_ptr(name) }, c"CL_BUILD_PROGRAM_FAILURE");
     }
 }

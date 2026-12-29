@@ -65,7 +65,7 @@ fn transcribes_speech_with_real_weights() {
     eprintln!(
         "on_heard: {} calls, up to {:.1} s",
         heard.len(),
-        heard.iter().cloned().fold(0.0, f64::max)
+        heard.iter().copied().fold(0.0, f64::max)
     );
     assert!(heard.len() > out.segments.len() / 2, "{heard:?}");
     assert!(
@@ -78,6 +78,10 @@ fn transcribes_speech_with_real_weights() {
     eprintln!("on_words: {} calls", words.len());
     assert!(words.len() > out.segments.len(), "{} calls", words.len());
     assert!(words.last().is_some_and(|w| w.done && w.text.is_empty()));
+    #[allow(
+        clippy::float_cmp,
+        reason = "calls on one stretch of speech carry the same start, copied"
+    )]
     for pair in words.windows(2) {
         if !pair[0].done && !pair[1].done && pair[0].start == pair[1].start {
             assert!(pair[1].text.len() >= pair[0].text.len(), "{pair:?}");

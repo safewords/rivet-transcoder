@@ -40,6 +40,7 @@ const SERIAL: u32 = 0x7269_7674; // "rivt"
 pub const VENDOR: &str = "rivet";
 
 /// Whether `data` opens with an Ogg page.
+#[must_use]
 pub fn sniff(data: &[u8]) -> bool {
     data.len() >= 27 && &data[..4] == b"OggS" && data[4] == 0
 }
@@ -48,6 +49,11 @@ pub fn sniff(data: &[u8]) -> bool {
 /// durations (ticks of `info.timescale`), presented as `edit` says (its
 /// `media_time` is Opus's pre-skip; its `duration`, when given, ends the
 /// stream before the last packet's end). Opus and Vorbis.
+///
+/// # Errors
+///
+/// When there are no packets, the edit starts late, the codec is not Opus or
+/// Vorbis, or its headers are missing or malformed.
 pub fn write_audio(
     info: &AudioInfo,
     packets: &[(Vec<u8>, u32)],
@@ -122,6 +128,11 @@ fn opus_tags() -> Vec<u8> {
 /// track timed by its packets' own durations, and the edit its granule
 /// positions state (Opus: the pre-skip and the end; Vorbis: a leading trim
 /// and the end). `None` for the edit when it presents every decoded sample.
+///
+/// # Errors
+///
+/// When the pages do not parse, the file has Theora video, or there is no
+/// Opus, Vorbis or FLAC stream with readable headers and packets.
 pub fn read_audio(data: &[u8]) -> Result<(AudioTrack, Option<AudioEdit>)> {
     let mut reader = PacketReader::new(data);
     let mut serial = None;
@@ -329,6 +340,7 @@ fn first_offset(granules: &[(usize, i64)], durations: &[u32]) -> i64 {
 
 /// The samples (at 48 kHz) an Opus packet decodes to, from its TOC byte and
 /// frame count (RFC 6716 §3.1–3.2).
+#[must_use]
 pub fn opus_packet_samples(packet: &[u8]) -> Option<u32> {
     let toc = *packet.first()?;
     let config = toc >> 3;

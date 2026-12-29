@@ -6,11 +6,11 @@
 //! is timed. See `docs/decisions.md` §26.
 //!
 //! - **AAC-LC**: 1024 samples per access unit, [`ENCODER_DELAY`] (1024) of
-//!   priming; the AudioSpecificConfig is the plain two-byte one.
+//!   priming; the `AudioSpecificConfig` is the plain two-byte one.
 //! - **HE-AAC** (mono to 7.1) and **HE-AAC v2** (stereo): an AAC-LC core at
 //!   half the rate plus SBR (and parametric stereo), 2048 output samples per
 //!   access unit at 32, 44.1 or 48 kHz, [`HE_AAC_DELAY`] (3586) samples of
-//!   priming at the output rate. The AudioSpecificConfig signals SBR / PS
+//!   priming at the output rate. The `AudioSpecificConfig` signals SBR / PS
 //!   explicitly and hierarchically (audio object type 5 or 29 first, then the
 //!   core's), the form ISO/IEC 14496-3 1.6.5.2 describes for MP4 and Apple's
 //!   players need: `mp4a.40.5` / `mp4a.40.29`. Mono HE-AAC (v1) is the
@@ -49,6 +49,7 @@ pub struct AacConfig {
 /// The output rate an HE-AAC stream from `input` Hz is coded at: 32, 44.1
 /// or 48 kHz, the input's own when it is one, else 44.1 kHz for its family
 /// and 48 kHz for the rest.
+#[must_use]
 pub fn he_aac_rate(input: u32) -> u32 {
     match input {
         r if HE_AAC_RATES.contains(&r) => r,
@@ -65,6 +66,7 @@ pub fn he_aac_rate(input: u32) -> u32 {
 /// allows at that rate (6144 bits a channel a frame, ISO/IEC 13818-7 8.2.2:
 /// 48 kb/s a channel at 8 kHz), in which case the lowest coded rate above
 /// it that takes the bit rate.
+#[must_use]
 pub fn lc_rate(input: u32, channels: u8, bitrate: u32) -> u32 {
     let rate = coding_rate(input);
     if bitrate == 0 || bitrate <= bitrate_range(rate, channels).1 {
@@ -84,6 +86,7 @@ pub fn lc_rate(input: u32, channels: u8, bitrate: u32) -> u32 {
 
 /// The bit rates an HE-AAC profile takes for `channels` (the whole
 /// stream's): what `aac::encode::Encoder::with_profile` accepts.
+#[must_use]
 pub fn he_aac_bitrate_range(profile: Profile, channels: u8) -> (u32, u32) {
     match profile {
         Profile::Lc => bitrate_range(48_000, channels),
@@ -95,8 +98,8 @@ pub fn he_aac_bitrate_range(profile: Profile, channels: u8) -> (u32, u32) {
     }
 }
 
-/// A two-byte AAC-LC AudioSpecificConfig (object type, sampling index,
-/// channel configuration, GASpecificConfig's three flags) followed by the
+/// A two-byte AAC-LC `AudioSpecificConfig` (object type, sampling index,
+/// channel configuration, `GASpecificConfig`'s three flags) followed by the
 /// sync extension of ISO/IEC 14496-3 1.6.2.1 that states no SBR:
 /// `syncExtensionType` 0x2B7, `extensionAudioObjectType` 5,
 /// `sbrPresentFlag` 0, then zero bits to the byte.
@@ -125,11 +128,25 @@ fn encode_error(e: aac::Error) -> AudioError {
 
 impl AacEncoder {
     /// An AAC-LC encoder.
+    ///
+    /// # Errors
+    ///
+    /// When the sample rate is 0, or the AAC encoder refuses the channel count
+    /// or bit rate.
     pub fn new(config: AacConfig) -> Result<Self, AudioError> {
         Self::with_profile(config, Profile::Lc)
     }
 
     /// An encoder of `profile`.
+    ///
+    /// # Errors
+    ///
+    /// When the sample rate is 0, or the AAC encoder refuses the channel count,
+    /// bit rate or profile.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one `new` has"
+    )]
     pub fn with_profile(config: AacConfig, profile: Profile) -> Result<Self, AudioError> {
         if config.sample_rate == 0 {
             return Err(AudioError::Encode("input sample_rate is 0".to_string()));
@@ -157,7 +174,7 @@ impl AacEncoder {
         })
     }
 
-    /// The AudioSpecificConfig (ISO/IEC 14496-3 1.6.2.1) for the MP4 `esds`:
+    /// The `AudioSpecificConfig` (ISO/IEC 14496-3 1.6.2.1) for the MP4 `esds`:
     /// AAC-LC's plain one, HE-AAC's with SBR / PS signalled hierarchically
     /// (mono HE-AAC's backward compatibly, with `psPresentFlag` 0: see the
     /// module notes).
@@ -166,6 +183,7 @@ impl AacEncoder {
     /// then play it at twice the rate), the AAC-LC one ends with the
     /// backward-compatible sync extension saying it does not
     /// (`sbrPresentFlag = 0`).
+    #[must_use]
     pub fn audio_specific_config(&self) -> Vec<u8> {
         match self.inner.profile() {
             Profile::Lc if self.inner.coding_rate() <= 24_000 => {
@@ -182,22 +200,26 @@ impl AacEncoder {
     }
 
     /// The profile coded.
+    #[must_use]
     pub fn profile(&self) -> Profile {
         self.inner.profile()
     }
 
     /// The rate the AAC-LC (core) stream is coded at: half the output rate
     /// for HE-AAC.
+    #[must_use]
     pub fn coding_rate(&self) -> u32 {
         self.inner.coding_rate()
     }
 
-    /// sampling_frequency_index, for an ADTS header (the core's).
+    /// `sampling_frequency_index`, for an ADTS header (the core's).
+    #[must_use]
     pub fn sampling_index(&self) -> u8 {
         self.inner.sampling_index()
     }
 
     /// The channel configuration signalled in the ASC / ADTS header.
+    #[must_use]
     pub fn channel_configuration(&self) -> u8 {
         self.inner.channel_configuration()
     }
@@ -262,7 +284,7 @@ impl AudioEncoder for AacEncoder {
         self.inner.delay() as u16
     }
 
-    /// The AudioSpecificConfig.
+    /// The `AudioSpecificConfig`.
     fn extra_data(&self) -> Vec<u8> {
         self.audio_specific_config()
     }
@@ -441,7 +463,7 @@ mod tests {
     }
 
     /// HE-AAC and HE-AAC v2: 2048 output samples per access unit at the
-    /// output rate, a hierarchical AudioSpecificConfig (object type 5 / 29
+    /// output rate, a hierarchical `AudioSpecificConfig` (object type 5 / 29
     /// first), and the decoder's full-rate output carries the input back
     /// `HE_AAC_DELAY` samples late, the length covering every input sample.
     #[test]

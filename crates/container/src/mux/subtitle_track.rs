@@ -59,11 +59,11 @@ impl SubtitleBuildPlan {
         for cue in cues {
             if cue.start > cursor {
                 samples.push(encode_sample(""));
-                durations.push((cue.start - cursor).min(u32::MAX as u64) as u32);
+                durations.push((cue.start - cursor).min(u64::from(u32::MAX)) as u32);
             }
             samples.push(encode_sample(&cue.text));
             durations.push(cue.duration.max(1));
-            cursor = cue.start + cue.duration.max(1) as u64;
+            cursor = cue.start + u64::from(cue.duration.max(1));
         }
         Some(Self {
             samples,
@@ -83,7 +83,7 @@ impl SubtitleBuildPlan {
 
     /// Total duration in the track's own timescale.
     pub(super) fn total_duration(&self) -> u64 {
-        self.durations.iter().map(|&d| d as u64).sum()
+        self.durations.iter().map(|&d| u64::from(d)).sum()
     }
 }
 
@@ -119,7 +119,7 @@ pub(super) fn build_subtitle_trak(
     chunk_offsets: &[u64],
     use_co64: bool,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&build_subtitle_tkhd(
         track_id,
         width,
@@ -142,7 +142,7 @@ fn build_subtitle_tkhd(
     height: u32,
     duration_in_movie_ts: u64,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0x03]); // track_enabled | track_in_movie
     b.u32(0); // creation_time
@@ -173,7 +173,7 @@ fn build_subtitle_mdia(
     chunk_offsets: &[u64],
     use_co64: bool,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&build_subtitle_mdhd(plan));
     b.extend(&build_subtitle_hdlr());
     b.extend(&build_subtitle_minf(
@@ -190,7 +190,7 @@ fn build_subtitle_mdia(
 /// `undetermined`, and a subtitle track is the one place the language actually
 /// matters to a player's track picker.
 fn build_subtitle_mdhd(plan: &SubtitleBuildPlan) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mdhd");
+    let mut b = BoxBuilder::new(*b"mdhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(0); // creation_time
@@ -209,11 +209,13 @@ fn pack_language(lang: &str) -> u16 {
     let b = lang.as_bytes();
     let valid = b.len() == 3 && b.iter().all(|c| c.is_ascii_lowercase());
     let src: &[u8] = if valid { b } else { b"und" };
-    ((src[0] as u16 - 0x60) << 10) | ((src[1] as u16 - 0x60) << 5) | (src[2] as u16 - 0x60)
+    ((u16::from(src[0]) - 0x60) << 10)
+        | ((u16::from(src[1]) - 0x60) << 5)
+        | (u16::from(src[2]) - 0x60)
 }
 
 fn build_subtitle_hdlr() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"hdlr");
+    let mut b = BoxBuilder::new(*b"hdlr");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(0); // pre_defined
@@ -232,10 +234,10 @@ fn build_subtitle_minf(
     chunk_offsets: &[u64],
     use_co64: bool,
 ) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     // `nmhd` — the null media header, for tracks that are neither video (vmhd)
     // nor sound (smhd). ISO/IEC 14496-12 §8.4.5.2.
-    let mut nmhd = BoxBuilder::new(b"nmhd");
+    let mut nmhd = BoxBuilder::new(*b"nmhd");
     nmhd.u8(0);
     nmhd.extend(&[0, 0, 0]);
     b.extend(&nmhd.finish());
@@ -258,7 +260,7 @@ fn build_subtitle_stbl(
     use_co64: bool,
 ) -> Vec<u8> {
     let sizes = plan.sample_sizes();
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&build_subtitle_stsd(width, height));
     b.extend(&build_subtitle_stts(&plan.durations));
     // One chunk holding every sample — see the module note on why the subtitle
@@ -284,7 +286,7 @@ fn build_subtitle_stts(durations: &[u32]) -> Vec<u8> {
             _ => runs.push((1, d)),
         }
     }
-    let mut b = BoxBuilder::new(b"stts");
+    let mut b = BoxBuilder::new(*b"stts");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(runs.len() as u32);
@@ -296,7 +298,7 @@ fn build_subtitle_stts(durations: &[u32]) -> Vec<u8> {
 }
 
 fn build_subtitle_stsd(width: u32, height: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stsd");
+    let mut b = BoxBuilder::new(*b"stsd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(1); // entry_count
@@ -308,7 +310,7 @@ fn build_subtitle_stsd(width: u32, height: u32) -> Vec<u8> {
 /// what ffmpeg's `mov_text` muxer writes: bottom-centred white text in a box
 /// spanning the video, no background fill.
 fn build_tx3g(width: u32, height: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tx3g");
+    let mut b = BoxBuilder::new(*b"tx3g");
     // SampleEntry base.
     b.extend(&[0u8; 6]); // reserved
     b.u16(1); // data_reference_index
@@ -322,8 +324,8 @@ fn build_tx3g(width: u32, height: u32) -> Vec<u8> {
     // the frame lets the player place the text itself.
     b.u16(0);
     b.u16(0);
-    b.u16(height.min(u16::MAX as u32) as u16);
-    b.u16(width.min(u16::MAX as u32) as u16);
+    b.u16(height.min(u32::from(u16::MAX)) as u16);
+    b.u16(width.min(u32::from(u16::MAX)) as u16);
 
     // StyleRecord default-style: whole-string, font 1, plain, 18pt, opaque white.
     b.u16(0); // startChar
@@ -335,7 +337,7 @@ fn build_tx3g(width: u32, height: u32) -> Vec<u8> {
 
     // FontTableBox: one entry, "Serif" — the font name 3GPP names as the
     // baseline every renderer is expected to resolve.
-    let mut ftab = BoxBuilder::new(b"ftab");
+    let mut ftab = BoxBuilder::new(*b"ftab");
     ftab.u16(1); // entry-count
     ftab.u16(1); // font-ID
     ftab.u8(5); // font-name-length

@@ -12,7 +12,7 @@ use bytes::Bytes;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU payload: a synthetic OBU_SEQUENCE_HEADER with
+/// Minimal AV1 OBU payload: a synthetic `OBU_SEQUENCE_HEADER` with
 /// `obu_has_size_field=1` followed by a short payload that `extract_sequence_header`
 /// will happily re-emit into av1C. We stop caring about parse fidelity past
 /// av1C — `parse_seq_header_params` defaults everything when it runs out of
@@ -37,13 +37,13 @@ fn opaque_packet(size: usize) -> Bytes {
 }
 
 /// Find a 4-cc occurrence in a byte slice.
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
 /// Walk top-level MP4 boxes and return the body of the first box matching
 /// `target` (caller passes the full moov/stbl chain). Returns offset+size.
-fn find_box(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
+fn find_box(data: &[u8], tag: [u8; 4]) -> Option<(usize, usize)> {
     let pos = find_fourcc(data, tag)?;
     // fourcc at `pos` → size field is at `pos - 4`.
     if pos < 4 {
@@ -56,7 +56,7 @@ fn find_box(data: &[u8], tag: &[u8; 4]) -> Option<(usize, usize)> {
 
 /// Parse a co64 box body → Vec<u64> of chunk offsets.
 fn parse_co64(data: &[u8]) -> Vec<u64> {
-    let (pos, size) = find_box(data, b"co64").expect("co64 box present");
+    let (pos, size) = find_box(data, *b"co64").expect("co64 box present");
     // Layout: size(4) type(4) ver(1) flags(3) count(4) entries(8*count)
     let body = &data[pos..pos + size];
     let count = u32::from_be_bytes([body[12], body[13], body[14], body[15]]) as usize;
@@ -79,7 +79,7 @@ fn parse_co64(data: &[u8]) -> Vec<u64> {
 
 /// Parse a stsc box body → entries.
 fn parse_stsc(data: &[u8]) -> Vec<(u32, u32, u32)> {
-    let (pos, size) = find_box(data, b"stsc").expect("stsc box present");
+    let (pos, size) = find_box(data, *b"stsc").expect("stsc box present");
     let body = &data[pos..pos + size];
     let count = u32::from_be_bytes([body[12], body[13], body[14], body[15]]) as usize;
     let mut out = Vec::with_capacity(count);
@@ -106,7 +106,7 @@ fn build_muxer_with_packets(count: u32, fps: f64, other_packet_size: usize) -> B
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(other_packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("add packet");
@@ -119,11 +119,11 @@ fn mux_emits_stco_when_under_u32() {
     // 60 packets @ 30 fps, 1 KB each → ~60 KB output, far under 4 GiB.
     let out = build_muxer_with_packets(60, 30.0, 1024);
     assert!(
-        find_fourcc(&out, b"stco").is_some(),
+        find_fourcc(&out, *b"stco").is_some(),
         "stco missing in small output"
     );
     assert!(
-        find_fourcc(&out, b"co64").is_none(),
+        find_fourcc(&out, *b"co64").is_none(),
         "co64 present in small output"
     );
 }
@@ -172,11 +172,11 @@ fn mux_emits_co64_when_upper_bound_exceeds_u32() {
     // this test catches it before prod.
     let out = build_muxer_with_packets(30, 30.0, 2048);
     assert!(
-        find_fourcc(&out, b"stco").is_some(),
+        find_fourcc(&out, *b"stco").is_some(),
         "small output should use stco"
     );
     assert!(
-        find_fourcc(&out, b"co64").is_none(),
+        find_fourcc(&out, *b"co64").is_none(),
         "small output should not emit co64"
     );
 
@@ -187,9 +187,9 @@ fn mux_emits_co64_when_upper_bound_exceeds_u32() {
     let crafted_co64 = {
         // size(4)='size' | 'co64' | ver flags | count | entries
         let offs: [u64; 3] = [
-            (u32::MAX as u64) + 1,
-            (u32::MAX as u64) + 1_000_000,
-            (u32::MAX as u64) + 2_000_000,
+            u64::from(u32::MAX) + 1,
+            u64::from(u32::MAX) + 1_000_000,
+            u64::from(u32::MAX) + 2_000_000,
         ];
         let body_len = 16 + 8 * offs.len();
         let mut v = Vec::with_capacity(body_len);
@@ -208,7 +208,7 @@ fn mux_emits_co64_when_upper_bound_exceeds_u32() {
     let mut prev = 0u64;
     for v in &parsed {
         assert!(*v > prev, "co64 entries not monotonic BE");
-        assert!(*v > u32::MAX as u64, "co64 entries should be >u32");
+        assert!(*v > u64::from(u32::MAX), "co64 entries should be >u32");
         prev = *v;
     }
 }

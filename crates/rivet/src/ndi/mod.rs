@@ -24,6 +24,10 @@ pub use sink::NdiSink;
 pub use source::{NdiSource, ndi_color, picture_to_frame};
 
 /// Every NDI source seen within `wait`.
+///
+/// # Errors
+///
+/// The NDI runtime cannot be loaded, or its search fails.
 pub fn list_sources(
     options: &ndi::FindOptions,
     wait: Duration,

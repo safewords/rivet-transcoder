@@ -336,8 +336,15 @@ fn stitched_chunks_of_one_encoder_write_avc1_and_hvc1() {
             label: "96p".into(),
             packets: packets.clone(),
         };
-        let out = mux_rung_packets_to_mp4(rp, 30.0, Default::default(), None, &[], (0, 1))
-            .expect("the stitch");
+        let out = mux_rung_packets_to_mp4(
+            rp,
+            30.0,
+            codec::frame::ColorMetadata::default(),
+            None,
+            &[],
+            (0, 1),
+        )
+        .expect("the stitch");
         assert_out_of_band(
             &file_bytes(out.artifact),
             Some(&packets),
@@ -363,9 +370,16 @@ fn stitched_chunks_whose_sets_differ_keep_them_in_band() {
             packets,
         };
         let mp4 = file_bytes(
-            mux_rung_packets_to_mp4(rp, 30.0, Default::default(), None, &[], (0, 1))
-                .unwrap()
-                .artifact,
+            mux_rung_packets_to_mp4(
+                rp,
+                30.0,
+                codec::frame::ColorMetadata::default(),
+                None,
+                &[],
+                (0, 1),
+            )
+            .unwrap()
+            .artifact,
         );
         let expect: &[u8; 4] = if codec == VideoCodec::H264 {
             b"avc3"
@@ -407,7 +421,7 @@ fn hls_codecs(
             W,
             H,
             30_000,
-            Default::default(),
+            codec::frame::ColorMetadata::default(),
             codec,
             CmafVideoMuxerOptions {
                 first_segment_index: first,
@@ -455,16 +469,13 @@ fn hls_codecs_name_avc1_and_hvc1_unless_a_helper_wrote_other_sets() {
         let codecs = hls_codecs(codec, &a, &b, dir.path());
         let init = std::fs::read(dir.path().join("init.mp4")).unwrap();
         let (entry, _) = sample_entry(&init);
-        match codec {
+        if codec == VideoCodec::H264 {
+            assert_eq!(&entry, b"avc1");
             // High (100).
-            VideoCodec::H264 => {
-                assert_eq!(&entry, b"avc1");
-                assert!(codecs.starts_with("avc1.64"), "{codecs}");
-            }
-            _ => {
-                assert_eq!(&entry, b"hvc1");
-                assert!(codecs.starts_with("hvc1.1."), "{codecs}");
-            }
+            assert!(codecs.starts_with("avc1.64"), "{codecs}");
+        } else {
+            assert_eq!(&entry, b"hvc1");
+            assert!(codecs.starts_with("hvc1.1."), "{codecs}");
         }
         let (sets, _) = config_sets(&init, codec);
         assert_eq!(

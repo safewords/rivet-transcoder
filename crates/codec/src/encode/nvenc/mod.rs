@@ -11,19 +11,19 @@
 //! use.
 //!
 //! Session flow:
-//! 1. NvEncodeAPICreateInstance                (get fn table)
-//! 2. cuInit + cuCtxCreate                     (CUDA ctx for device)
-//! 3. fn_list.nvEncOpenEncodeSessionEx         (attach session)
-//! 4. fn_list.nvEncGetEncodePresetConfigEx     (seed encode config)
-//! 5. fn_list.nvEncInitializeEncoder           (AV1 + P5 + tuning)
-//! 6. fn_list.nvEncCreateInputBuffer × N       (IYUV / YUV420p ring)
-//! 7. fn_list.nvEncCreateBitstreamBuffer × N   (output ring)
+//! 1. `NvEncodeAPICreateInstance`                (get fn table)
+//! 2. cuInit + cuCtxCreate                       (CUDA ctx for device)
+//! 3. `fn_list.nvEncOpenEncodeSessionEx`         (attach session)
+//! 4. `fn_list.nvEncGetEncodePresetConfigEx`     (seed encode config)
+//! 5. `fn_list.nvEncInitializeEncoder`           (AV1 + P5 + tuning)
+//! 6. `fn_list.nvEncCreateInputBuffer` × N       (IYUV / `YUV420p` ring)
+//! 7. `fn_list.nvEncCreateBitstreamBuffer` × N   (output ring)
 //! 8. Per frame:
 //!    - lockInputBuffer → copy YUV → unlockInputBuffer  (ring slot i)
-//!    - encodePicture  (NEED_MORE_INPUT is expected for initial B frames)
+//!    - encodePicture  (`NEED_MORE_INPUT` is expected for initial B frames)
 //!    - on success: lockBitstream → extract OBUs → unlockBitstream
 //!    - advance ring index
-//! 9. Flush with PIC_FLAG_EOS, drain every output buffer once
+//! 9. Flush with `PIC_FLAG_EOS`, drain every output buffer once
 //! 10. destroyInputBuffer × N + destroyBitstreamBuffer × N (reverse alloc order)
 //! 11. destroyEncoder → cuCtxDestroy
 //!
@@ -82,8 +82,8 @@ use self::constants::{
 };
 use self::ffi::{
     AV1_BIT_REPEAT_SEQ_HDR, AV1_CHROMA_FORMAT_IDC_420, NV_ENC_BIT_DEPTH_8, NV_ENC_BIT_DEPTH_10,
-    NvEncConfig, NvEncConfigAv1, NvEncConfigHevcBitDepth, NvEncInitializeParams,
-    NvEncOpenEncodeSessionExParams, NvEncPresetConfig,
+    NvEncConfig, NvEncConfigHevcBitDepth, NvEncInitializeParams, NvEncOpenEncodeSessionExParams,
+    NvEncPresetConfig,
 };
 use self::helpers::{
     fps_to_rational, nvenc_buffer_format_for, pixel_bit_depth_minus8_for, transfer_to_h273,
@@ -114,19 +114,19 @@ pub struct NvencEncoder {
     /// taken by the first packet queued after it. AV1 never needs it: its
     /// sequence header is repeated on every keyframe by config.
     pending_headers: Option<Bytes>,
-    /// Current ring index. Advances modulo `RING_SIZE` per EncodePicture.
+    /// Current ring index. Advances modulo `RING_SIZE` per `EncodePicture`.
     ring_idx: usize,
-    /// Per-slot last drained frame_idx (i64 with -1 sentinel for "never
+    /// Per-slot last drained `frame_idx` (i64 with -1 sentinel for "never
     /// drained"). Used by `flush_eos` to discard stale reads from
     /// `NvEncLockBitstream`: on the SDK 13 driver shipped with 595.71.05,
     /// re-locking a slot whose bitstream has already been unlocked once
-    /// returns NV_ENC_SUCCESS with the SAME packet bytes — there is no
+    /// returns `NV_ENC_SUCCESS` with the SAME packet bytes — there is no
     /// "buffer empty" status code. We compare `lock.frameIdx` against
     /// the last drained idx for the slot to detect staleness.
     last_drained_frame_idx: [i64; RING_SIZE],
     /// Slots NVENC has taken a frame for but not yet returned a packet for.
     ///
-    /// Set when EncodePicture answers NEED_MORE_INPUT, which means the encoder
+    /// Set when `EncodePicture` answers `NEED_MORE_INPUT`, which means the encoder
     /// is still holding that input surface. Uploading the next frame into a
     /// slot in this state overwrites a picture the encoder has not read yet —
     /// silently, producing an output frame with the wrong pixels. That is a
@@ -140,7 +140,22 @@ pub struct NvencEncoder {
 }
 
 impl NvencEncoder {
+    /// Opens an NVENC session for `config` on card `gpu_index`.
+    ///
+    /// # Errors
+    ///
+    /// When NVENC does not encode the codec, the format or the rate is one it
+    /// does not take, its library cannot be loaded, or the card refuses the
+    /// session.
     pub fn new(config: EncoderConfig, gpu_index: u32) -> Result<Self> {
+        /// The preset's configuration with room behind it for what a newer
+        /// driver writes past the end of ours: see the call that fills it.
+        #[repr(C)]
+        struct NvEncPresetConfigPadded {
+            base: NvEncPresetConfig,
+            _overflow_pad: [u8; 16384],
+        }
+
         // A constant rate (`rate=cbr`) is coded as `NV_ENC_PARAMS_RC_CBR`
         // (`helpers::apply_constant_rate`); an average rate is refused by
         // name (software tier only).
@@ -198,7 +213,7 @@ impl NvencEncoder {
                 .get(b"NvEncodeAPIGetMaxSupportedVersion")
                 .context("missing NvEncodeAPIGetMaxSupportedVersion")?;
             let mut version: u32 = 0;
-            if get_version(&mut version) != NV_ENC_SUCCESS {
+            if get_version(&raw mut version) != NV_ENC_SUCCESS {
                 bail!("NvEncodeAPIGetMaxSupportedVersion failed");
             }
             let driver_major = version >> 4;
@@ -221,7 +236,7 @@ impl NvencEncoder {
                 .context("missing NvEncodeAPICreateInstance")?;
             let mut fn_list: NvEncFunctionList = std::mem::zeroed();
             fn_list.version = NV_ENCODE_API_FUNCTION_LIST_VER;
-            if create_instance(&mut fn_list) != NV_ENC_SUCCESS {
+            if create_instance(&raw mut fn_list) != NV_ENC_SUCCESS {
                 bail!("NvEncodeAPICreateInstance failed");
             }
 
@@ -248,7 +263,7 @@ impl NvencEncoder {
             tracing::info!(event = "nvenc.cuda.cuDeviceGet", gpu_index, "cuDeviceGet");
             let cu_device_get: libloading::Symbol<FnCuDeviceGet> = cuda_lib.get(b"cuDeviceGet")?;
             let mut device: CUdevice = 0;
-            if cu_device_get(&mut device, gpu_index as c_int) != 0 {
+            if cu_device_get(&raw mut device, gpu_index as c_int) != 0 {
                 tracing::error!(
                     event = "nvenc.cuda.error",
                     fn_name = "cuDeviceGet",
@@ -267,7 +282,7 @@ impl NvencEncoder {
             let cu_ctx_create: libloading::Symbol<FnCuCtxCreate> =
                 cuda_lib.get(b"cuCtxCreate_v2")?;
             let mut cuda_ctx: CUcontext = ptr::null_mut();
-            if cu_ctx_create(&mut cuda_ctx, 0, device) != 0 {
+            if cu_ctx_create(&raw mut cuda_ctx, 0, device) != 0 {
                 tracing::error!(
                     event = "nvenc.cuda.error",
                     fn_name = "cuCtxCreate",
@@ -420,7 +435,7 @@ impl NvencEncoder {
                 height = config.height,
                 "calling NvEncOpenEncodeSessionEx (parallel-init candidate)"
             );
-            let rc = fn_open_session(&mut open_params, &mut encoder);
+            let rc = fn_open_session(&raw mut open_params, &raw mut encoder);
             if rc != NV_ENC_SUCCESS {
                 tracing::error!(
                     event = "nvenc.ffi.error",
@@ -450,9 +465,7 @@ impl NvencEncoder {
             // then check AV1 max resolution + 10-bit against the requested config.
             let cap_err: Option<String> = {
                 let mut guid_count: u32 = 0;
-                if fn_get_guid_count(encoder, &mut guid_count) != NV_ENC_SUCCESS {
-                    Some(format!("NvEncGetEncodeGUIDCount failed on GPU {gpu_index}"))
-                } else {
+                if fn_get_guid_count(encoder, &raw mut guid_count) == NV_ENC_SUCCESS {
                     let mut guids = vec![
                         Guid {
                             data1: 0,
@@ -463,7 +476,7 @@ impl NvencEncoder {
                         guid_count.max(1) as usize
                     ];
                     let mut returned: u32 = 0;
-                    if fn_get_guids(encoder, guids.as_mut_ptr(), guid_count, &mut returned)
+                    if fn_get_guids(encoder, guids.as_mut_ptr(), guid_count, &raw mut returned)
                         != NV_ENC_SUCCESS
                     {
                         Some(format!("NvEncGetEncodeGUIDs failed on GPU {gpu_index}"))
@@ -483,8 +496,9 @@ impl NvencEncoder {
                             p.version = struct_version(1);
                             p.caps_to_query = cap;
                             let mut val: c_int = 0;
-                            let rc = fn_get_encode_caps(encoder, codec_guid, &mut p, &mut val);
-                            if rc != NV_ENC_SUCCESS { -1 } else { val }
+                            let rc =
+                                fn_get_encode_caps(encoder, codec_guid, &raw mut p, &raw mut val);
+                            if rc == NV_ENC_SUCCESS { val } else { -1 }
                         };
                         let w_max = query(NV_ENC_CAPS_WIDTH_MAX);
                         let h_max = query(NV_ENC_CAPS_HEIGHT_MAX);
@@ -516,6 +530,8 @@ impl NvencEncoder {
                             None
                         }
                     }
+                } else {
+                    Some(format!("NvEncGetEncodeGUIDCount failed on GPU {gpu_index}"))
                 }
             };
             if let Some(msg) = cap_err {
@@ -564,11 +580,6 @@ impl NvencEncoder {
             // about in the block below. Backwards-compatible struct
             // growth (driver added new fields at the end) lands in our
             // padding and is silently ignored on read.
-            #[repr(C)]
-            struct NvEncPresetConfigPadded {
-                base: NvEncPresetConfig,
-                _overflow_pad: [u8; 16384],
-            }
             let mut padded: NvEncPresetConfigPadded = std::mem::zeroed();
             padded.base.version = NV_ENC_PRESET_CONFIG_VER;
             padded.base.preset_cfg.version = NV_ENC_CONFIG_VER;
@@ -586,7 +597,7 @@ impl NvencEncoder {
                 codec_guid,
                 preset_guid,
                 tp.tuning_info,
-                &mut padded.base,
+                &raw mut padded.base,
             );
             // Alias `preset_cfg` to the base struct so the rest of the
             // function reads it the same way the original code did.
@@ -617,7 +628,7 @@ impl NvencEncoder {
             // Copy the preset-seeded config. Everything below overrides
             // on top of the driver's recommended defaults for (AV1,
             // preset, tuning).
-            let mut enc_config: NvEncConfig = std::ptr::read(&preset_cfg.preset_cfg);
+            let mut enc_config: NvEncConfig = std::ptr::read(&raw const preset_cfg.preset_cfg);
             enc_config.version = NV_ENC_CONFIG_VER;
             enc_config.gop_length = config.keyframe_interval;
             enc_config.frame_interval_p = 1; // no B-frames by default
@@ -625,53 +636,50 @@ impl NvencEncoder {
 
             // ─── HIGH-3: plumb CQ target into rate control ─────────
             enc_config.rc_params.version = struct_version(1);
-            match config.target {
-                QualityTarget::VisuallyLossless => {
-                    // Archival tier: CONSTQP with low QPs.
-                    // Pick a base QP in the 8..12 band — the
-                    // reviewer's `low in {8..12}` prescription — and
-                    // bias intra < interP < interB so keyframes get
-                    // the most bits.
-                    //
-                    // Clamp within 8..12 even if tp.cq reports lower:
-                    // VisuallyLossless should never drop below QP 8
-                    // under NVENC (below that the rate-control
-                    // accuracy collapses).
-                    let low = (nvenc_cq as u32).clamp(8, 12);
-                    enc_config.rc_params.rate_control_mode = NV_ENC_PARAMS_RC_CONSTQP;
-                    enc_config.rc_params.const_qp_intra = low;
-                    enc_config.rc_params.const_qp_inter_p = low.saturating_add(1);
-                    enc_config.rc_params.const_qp_inter_b = low.saturating_add(2);
-                    // targetQuality is unused under CONSTQP but left
-                    // at a sensible value for diagnostics / logs.
-                    enc_config.rc_params.target_quality = low as u8;
-                }
-                _ => {
-                    // All non-lossless tiers use plain VBR with
-                    // `targetQuality` populated. SDK 12.2 merges the
-                    // old VBR_HQ behaviour into VBR + tuningInfo =
-                    // HIGH_QUALITY (set via init_params.tuning_info
-                    // below), so the HQ flag on the RC mode itself is
-                    // redundant on 12.2.
-                    let rc_mode = match tp.rc_mode {
-                        NvencRateControl::ConstQp => NV_ENC_PARAMS_RC_CONSTQP,
-                        NvencRateControl::VbrTargetQuality => NV_ENC_PARAMS_RC_VBR,
-                    };
-                    enc_config.rc_params.rate_control_mode = rc_mode;
-                    enc_config.rc_params.target_quality = nvenc_cq.min(51);
-                    // targetQualityLSB = 0 — SDK takes integer CQ in
-                    // the whole-step field; 8.8 fractional isn't
-                    // needed for our VMAF bands.
-                    enc_config.rc_params.target_quality_lsb = 0;
-                    // Mirror the CQ into constQP too so driver
-                    // versions that fall back to constQP when
-                    // targetQuality is zero still use the right
-                    // value. Safe under VBR: these fields are only
-                    // read when rate_control_mode == CONSTQP.
-                    enc_config.rc_params.const_qp_intra = nvenc_cq as u32;
-                    enc_config.rc_params.const_qp_inter_p = (nvenc_cq as u32).saturating_add(2);
-                    enc_config.rc_params.const_qp_inter_b = (nvenc_cq as u32).saturating_add(4);
-                }
+            if config.target == QualityTarget::VisuallyLossless {
+                // Archival tier: CONSTQP with low QPs.
+                // Pick a base QP in the 8..12 band — the
+                // reviewer's `low in {8..12}` prescription — and
+                // bias intra < interP < interB so keyframes get
+                // the most bits.
+                //
+                // Clamp within 8..12 even if tp.cq reports lower:
+                // VisuallyLossless should never drop below QP 8
+                // under NVENC (below that the rate-control
+                // accuracy collapses).
+                let low = u32::from(nvenc_cq).clamp(8, 12);
+                enc_config.rc_params.rate_control_mode = NV_ENC_PARAMS_RC_CONSTQP;
+                enc_config.rc_params.const_qp_intra = low;
+                enc_config.rc_params.const_qp_inter_p = low.saturating_add(1);
+                enc_config.rc_params.const_qp_inter_b = low.saturating_add(2);
+                // targetQuality is unused under CONSTQP but left
+                // at a sensible value for diagnostics / logs.
+                enc_config.rc_params.target_quality = low as u8;
+            } else {
+                // All non-lossless tiers use plain VBR with
+                // `targetQuality` populated. SDK 12.2 merges the
+                // old VBR_HQ behaviour into VBR + tuningInfo =
+                // HIGH_QUALITY (set via init_params.tuning_info
+                // below), so the HQ flag on the RC mode itself is
+                // redundant on 12.2.
+                let rc_mode = match tp.rc_mode {
+                    NvencRateControl::ConstQp => NV_ENC_PARAMS_RC_CONSTQP,
+                    NvencRateControl::VbrTargetQuality => NV_ENC_PARAMS_RC_VBR,
+                };
+                enc_config.rc_params.rate_control_mode = rc_mode;
+                enc_config.rc_params.target_quality = nvenc_cq.min(51);
+                // targetQualityLSB = 0 — SDK takes integer CQ in
+                // the whole-step field; 8.8 fractional isn't
+                // needed for our VMAF bands.
+                enc_config.rc_params.target_quality_lsb = 0;
+                // Mirror the CQ into constQP too so driver
+                // versions that fall back to constQP when
+                // targetQuality is zero still use the right
+                // value. Safe under VBR: these fields are only
+                // read when rate_control_mode == CONSTQP.
+                enc_config.rc_params.const_qp_intra = u32::from(nvenc_cq);
+                enc_config.rc_params.const_qp_inter_p = u32::from(nvenc_cq).saturating_add(2);
+                enc_config.rc_params.const_qp_inter_b = u32::from(nvenc_cq).saturating_add(4);
             }
 
             // ChunkSeamMode::ParallelConstQp — force real constant-QP so
@@ -680,7 +688,7 @@ impl NvencEncoder {
             // QP value and fell back to the preset default, we set the QP from
             // the tuning CQ. intra < interP < interB so keyframes get more bits.
             if config.constant_qp {
-                let q = nvenc_cq as u32;
+                let q = u32::from(nvenc_cq);
                 enc_config.rc_params.rate_control_mode = NV_ENC_PARAMS_RC_CONSTQP;
                 enc_config.rc_params.const_qp_intra = q;
                 enc_config.rc_params.const_qp_inter_p = q.saturating_add(1);
@@ -756,11 +764,8 @@ impl NvencEncoder {
                 enc_config.rc_params.flags |= RC_FLAG_ZERO_REORDER_DELAY;
             }
             enc_config.frame_interval_p = u32::from(bframes) + 1;
-            enc_config.rc_params.multi_pass = if config.overrides.multi_pass.unwrap_or(false) {
-                1
-            } else {
-                0
-            };
+            enc_config.rc_params.multi_pass =
+                u32::from(config.overrides.multi_pass.unwrap_or(false));
 
             // ─── AV1 codec-specific config (SDK 13 layout) ───────────
             //
@@ -820,11 +825,11 @@ impl NvencEncoder {
 
                 // Color signalling — wire ColorMetadata into the OBU seq header.
                 let cm = &config.color_metadata;
-                enc_config.codec_config_av1.color_primaries = cm.colour_primaries as u32;
+                enc_config.codec_config_av1.color_primaries = u32::from(cm.colour_primaries);
                 enc_config.codec_config_av1.transfer_characteristics =
                     transfer_to_h273(cm.transfer);
-                enc_config.codec_config_av1.matrix_coefficients = cm.matrix_coefficients as u32;
-                enc_config.codec_config_av1.color_range = cm.full_range as u32;
+                enc_config.codec_config_av1.matrix_coefficients = u32::from(cm.matrix_coefficients);
+                enc_config.codec_config_av1.color_range = u32::from(cm.full_range);
             } else {
                 // H.264 / H.265: the preset's GetEncodePresetConfigEx already
                 // seeded the codec config union (idrPeriod, entropy mode, VUI,
@@ -853,8 +858,8 @@ impl NvencEncoder {
                 // 10-bit hardware path (capability-rejected upstream), so the
                 // poke is gated to H.265 — its layout differs from H.264's.
                 if config.codec == crate::frame::VideoCodec::H265 && bit_depth_minus8 != 0 {
-                    let hevc = &mut *(&mut enc_config.codec_config_av1 as *mut NvEncConfigAv1
-                        as *mut NvEncConfigHevcBitDepth);
+                    let hevc = &mut *(&raw mut enc_config.codec_config_av1)
+                        .cast::<NvEncConfigHevcBitDepth>();
                     hevc.output_bit_depth = bit_depth_enum;
                     hevc.input_bit_depth = bit_depth_enum;
                 }
@@ -885,7 +890,7 @@ impl NvencEncoder {
             init_params.max_encode_height = config.height;
             init_params.tuning_info = tp.tuning_info;
             init_params.buffer_format = buffer_format;
-            init_params.encode_config = (&mut enc_config) as *mut NvEncConfig as *mut c_void;
+            init_params.encode_config = (&raw mut enc_config).cast::<c_void>();
 
             tracing::info!(
                 width = config.width,
@@ -912,7 +917,7 @@ impl NvencEncoder {
                 gpu_index,
                 "calling NvEncInitializeEncoder (4K segfault candidate)"
             );
-            let rc = fn_initialize_encoder(encoder, &mut init_params);
+            let rc = fn_initialize_encoder(encoder, &raw mut init_params);
             if rc != NV_ENC_SUCCESS {
                 tracing::error!(
                     event = "nvenc.ffi.error",
@@ -963,7 +968,7 @@ impl NvencEncoder {
                 input_desc.width = config.width;
                 input_desc.height = config.height;
                 input_desc.buffer_fmt = buffer_format;
-                let rc = fn_create_input_buffer(encoder, &mut input_desc);
+                let rc = fn_create_input_buffer(encoder, &raw mut input_desc);
                 if rc != NV_ENC_SUCCESS {
                     tracing::error!(
                         event = "nvenc.ffi.error",
@@ -993,7 +998,7 @@ impl NvencEncoder {
                 // ring × 4 slots = 64 MB host RAM, negligible compared
                 // to NVDEC's GPU surfaces.
                 bitstream_desc.size = 16 * 1024 * 1024;
-                let rc = fn_create_bitstream_buffer(encoder, &mut bitstream_desc);
+                let rc = fn_create_bitstream_buffer(encoder, &raw mut bitstream_desc);
                 if rc != NV_ENC_SUCCESS {
                     tracing::error!(
                         event = "nvenc.ffi.error",
@@ -1025,7 +1030,7 @@ impl NvencEncoder {
             // is refreshed on every reconfigure anyway.
             let mut enc_config = Box::new(enc_config);
             let mut init_params = Box::new(init_params);
-            init_params.encode_config = &mut *enc_config as *mut NvEncConfig as *mut c_void;
+            init_params.encode_config = (&raw mut *enc_config).cast::<c_void>();
 
             let session = EncodeSession {
                 encoder,
@@ -1086,6 +1091,12 @@ impl NvencEncoder {
         slot: usize,
         do_not_wait: bool,
     ) -> Result<Option<(u32, EncodedPacket)>> {
+        // Defensive cap: the bitstream output buffer is allocated
+        // at 16 MiB (see CreateBitstreamBuffer). Anything larger
+        // would mean the driver wrote past its own buffer or the
+        // NV_ENC_LOCK_BITSTREAM struct layout drifted — refuse
+        // rather than try to allocate gigabytes.
+        const MAX_BITSTREAM_BYTES: usize = 16 * 1024 * 1024;
         unsafe {
             let bitstream_buffer = session.bitstream_buffers[slot];
             let mut lock: NvEncLockBitstream = std::mem::zeroed();
@@ -1096,9 +1107,9 @@ impl NvencEncoder {
             // 1-in-1-out during encode, so there's nothing to flush). Per-frame
             // drains pass false: in sync mode the output is ready right after a
             // SUCCESS EncodePicture, so blocking returns immediately.
-            lock.bitfields = if do_not_wait { 1 } else { 0 };
+            lock.bitfields = u32::from(do_not_wait);
             lock.output_bitstream = bitstream_buffer;
-            let rc = (session.fn_lock_bitstream)(session.encoder, &mut lock);
+            let rc = (session.fn_lock_bitstream)(session.encoder, &raw mut lock);
             match rc {
                 NV_ENC_SUCCESS => { /* fall through to read the bytes */ }
                 // "No packet ready on this slot" — three flavors:
@@ -1132,19 +1143,11 @@ impl NvencEncoder {
             }
 
             let size = lock.bitstream_size_in_bytes as usize;
-            // Defensive cap: the bitstream output buffer is allocated
-            // at 16 MiB (see CreateBitstreamBuffer). Anything larger
-            // would mean the driver wrote past its own buffer or the
-            // NV_ENC_LOCK_BITSTREAM struct layout drifted — refuse
-            // rather than try to allocate gigabytes.
-            const MAX_BITSTREAM_BYTES: usize = 16 * 1024 * 1024;
             if size > MAX_BITSTREAM_BYTES {
                 let _ = (session.fn_unlock_bitstream)(session.encoder, bitstream_buffer);
                 bail!(
-                    "NvEncLockBitstream returned implausible size {} bytes (max {}) — \
-                     likely NV_ENC_LOCK_BITSTREAM struct layout drift",
-                    size,
-                    MAX_BITSTREAM_BYTES
+                    "NvEncLockBitstream returned implausible size {size} bytes (max {MAX_BITSTREAM_BYTES}) — \
+                     likely NV_ENC_LOCK_BITSTREAM struct layout drift"
                 );
             }
             let data = if size > 0 && !lock.bitstream_buffer_ptr.is_null() {
@@ -1237,32 +1240,33 @@ impl NvencEncoder {
             // block on the oldest until it yields, which is the only thing that
             // can free one. That makes buffering safe rather than forbidden,
             // which is what lets lookahead be turned back on.
-            let slot = match (0..RING_SIZE).find(|&i| !self.slot_in_flight[i]) {
-                Some(free) => free,
-                None => {
-                    let oldest = self
-                        .inflight
-                        .pop_front()
-                        .ok_or_else(|| anyhow!("every NVENC slot busy but none recorded"))?;
+            let slot = if let Some(free) = (0..RING_SIZE).find(|&i| !self.slot_in_flight[i]) {
+                free
+            } else {
+                let oldest = self
+                    .inflight
+                    .pop_front()
+                    .ok_or_else(|| anyhow!("every NVENC slot busy but none recorded"))?;
 
-                    // Blocking: the encoder owes us this one, and the wait is
-                    // bounded by it finishing the frame it already has.
-                    match unsafe { Self::drain_bitstream(session, oldest, false)? } {
-                        Some((frame_idx, pkt)) => {
-                            self.last_drained_frame_idx[oldest] = frame_idx as i64;
-                            Self::queue_packet(
-                                &mut self.encoded_packets,
-                                &mut self.pending_headers,
-                                pkt,
-                            );
-                        }
-                        None => bail!(
-                            "NVENC slot {oldest} yielded no packet on a blocking lock. The                              encoder is holding {RING_SIZE} frames and will not release one;                              overwriting a held surface would emit the wrong picture."
-                        ),
+                // Blocking: the encoder owes us this one, and the wait is
+                // bounded by it finishing the frame it already has.
+                match unsafe { Self::drain_bitstream(session, oldest, false)? } {
+                    Some((frame_idx, pkt)) => {
+                        self.last_drained_frame_idx[oldest] = i64::from(frame_idx);
+                        Self::queue_packet(
+                            &mut self.encoded_packets,
+                            &mut self.pending_headers,
+                            pkt,
+                        );
                     }
-                    self.slot_in_flight[oldest] = false;
-                    oldest
+                    None => bail!(
+                        "NVENC slot {oldest} yielded no packet on a blocking lock. The \
+                         encoder is holding {RING_SIZE} frames and will not release one; \
+                         overwriting a held surface would emit the wrong picture."
+                    ),
                 }
+                self.slot_in_flight[oldest] = false;
+                oldest
             };
 
             unsafe {
@@ -1314,7 +1318,7 @@ impl NvencEncoder {
                     pic.encode_pic_flags |= NV_ENC_PIC_FLAG_FORCEIDR;
                 }
 
-                let rc = (session.fn_encode_picture)(session.encoder, &mut pic);
+                let rc = (session.fn_encode_picture)(session.encoder, &raw mut pic);
                 self.frame_counter += 1;
                 self.chunk_frames += 1;
 
@@ -1355,7 +1359,7 @@ impl NvencEncoder {
                             let block = drained == 0;
                             match Self::drain_bitstream(session, front, !block)? {
                                 Some((frame_idx, pkt)) => {
-                                    self.last_drained_frame_idx[front] = frame_idx as i64;
+                                    self.last_drained_frame_idx[front] = i64::from(frame_idx);
                                     Self::queue_packet(
                                         &mut self.encoded_packets,
                                         &mut self.pending_headers,
@@ -1434,7 +1438,7 @@ impl NvencEncoder {
             pic.input_buffer = ptr::null_mut();
             pic.output_bitstream = session.bitstream_buffers[self.ring_idx];
             pic.buffer_fmt = session.buffer_format;
-            let eos_rc = (session.fn_encode_picture)(session.encoder, &mut pic);
+            let eos_rc = (session.fn_encode_picture)(session.encoder, &raw mut pic);
             tracing::info!(
                 target: "nvenc_drain",
                 eos_rc,
@@ -1459,8 +1463,8 @@ impl NvencEncoder {
             let inflight: Vec<usize> = self.inflight.drain(..).collect();
             for slot in inflight {
                 if let Some((frame_idx, pkt)) = Self::drain_bitstream(session, slot, false)? {
-                    if (frame_idx as i64) > self.last_drained_frame_idx[slot] {
-                        self.last_drained_frame_idx[slot] = frame_idx as i64;
+                    if i64::from(frame_idx) > self.last_drained_frame_idx[slot] {
+                        self.last_drained_frame_idx[slot] = i64::from(frame_idx);
                         Self::queue_packet(
                             &mut self.encoded_packets,
                             &mut self.pending_headers,

@@ -1,7 +1,7 @@
 //! Lenient pre-pass for the strict `mp4` crate.
 //!
 //! ISOBMFF box headers carry a `size` field that COULD be wrong —
-//! malformed encoders (older Apple QuickTime, some prosumer cameras,
+//! malformed encoders (older Apple `QuickTime`, some prosumer cameras,
 //! anything that round-trips through a buggy mux) can emit child
 //! boxes whose advertised size exceeds the parent's remaining
 //! payload. The `mp4 0.14` crate (and most strict ISOBMFF parsers)
@@ -56,8 +56,8 @@ const CONTAINER_FOURCCS: &[&[u8; 4]] = &[
 ];
 
 #[inline]
-fn is_container(fourcc: &[u8; 4]) -> bool {
-    CONTAINER_FOURCCS.contains(&fourcc)
+fn is_container(fourcc: [u8; 4]) -> bool {
+    CONTAINER_FOURCCS.contains(&&fourcc)
 }
 
 /// Visual sample entries have a fixed 78-byte header before any
@@ -66,19 +66,19 @@ fn is_container(fourcc: &[u8; 4]) -> bool {
 /// the start of the first child.
 ///
 /// Standard sizes per ISO 14496-12 §8.5.2:
-///   - VisualSampleEntry: 8 (box header) + 6 (reserved) +
-///     2 (data_reference_index) + 2 (pre_defined) +
-///     2 (reserved) + 12 (pre_defined[3]) + 2 (width) + 2 (height) +
-///     8 (resolution) + 4 (reserved) + 2 (frame_count) + 32 (compressorname) +
-///     2 (depth) + 2 (pre_defined) = 86 bytes total. After the box
+///   - `VisualSampleEntry`: 8 (box header) + 6 (reserved) +
+///     2 (`data_reference_index`) + 2 (`pre_defined`) +
+///     2 (reserved) + 12 (`pre_defined`[3]) + 2 (width) + 2 (height) +
+///     8 (resolution) + 4 (reserved) + 2 (`frame_count`) + 32 (compressorname) +
+///     2 (depth) + 2 (`pre_defined`) = 86 bytes total. After the box
 ///     header we read 78 bytes of fixed fields before children.
-///   - AudioSampleEntry: 8 (box header) + 6 (reserved) +
-///     2 (data_reference_index) + 8 (reserved) + 2 (channels) +
-///     2 (sample_size) + 4 (reserved) + 4 (sample_rate) = 36 bytes
+///   - `AudioSampleEntry`: 8 (box header) + 6 (reserved) +
+///     2 (`data_reference_index`) + 8 (reserved) + 2 (channels) +
+///     2 (`sample_size`) + 4 (reserved) + 4 (`sample_rate`) = 36 bytes
 ///     total. After the box header: 28 bytes of fixed fields.
-fn sample_entry_fixed_fields_len(fourcc: &[u8; 4]) -> Option<usize> {
+fn sample_entry_fixed_fields_len(fourcc: [u8; 4]) -> Option<usize> {
     let visual = matches!(
-        fourcc,
+        &fourcc,
         b"av01"
             | b"avc1"
             | b"avc3"
@@ -97,7 +97,7 @@ fn sample_entry_fixed_fields_len(fourcc: &[u8; 4]) -> Option<usize> {
             | b"ap4h"
             | b"ap4x",
     );
-    let audio = matches!(fourcc, b"mp4a" | b"Opus" | b"ac-3" | b"ec-3" | b"enca");
+    let audio = matches!(&fourcc, b"mp4a" | b"Opus" | b"ac-3" | b"ec-3" | b"enca");
     if visual {
         Some(78)
     } else if audio {
@@ -118,8 +118,8 @@ fn sample_entry_fixed_fields_len(fourcc: &[u8; 4]) -> Option<usize> {
 ///
 /// Eight production uploads failed on exactly this: legal fragmented MP4s with
 /// `pasp` and `btrt` ahead of `avcC`, rejected before a frame was read.
-fn required_first_child(fourcc: &[u8; 4]) -> Option<&'static [u8; 4]> {
-    match fourcc {
+fn required_first_child(fourcc: [u8; 4]) -> Option<&'static [u8; 4]> {
+    match &fourcc {
         b"avc1" | b"avc3" => Some(b"avcC"),
         b"hvc1" | b"hev1" | b"hvc2" | b"hev2" | b"dvh1" | b"dvhe" => Some(b"hvcC"),
         _ => None,
@@ -149,16 +149,17 @@ fn child_ranges(data: &[u8], start: usize, end: usize) -> Vec<(usize, usize, [u8
     if cursor == end { out } else { Vec::new() }
 }
 
+#[must_use]
 pub fn sanitize_isobmff_box_sizes(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     // Top-level walk has no parent — `parent` = `*` is fine since
     // top-level fourccs (ftyp, moov, mdat, ...) never need
     // sample-entry prefix handling.
-    walk_and_sanitize(data, 0, data.len(), b"****", &mut out);
+    walk_and_sanitize(data, 0, data.len(), *b"****", &mut out);
     out
 }
 
-/// Walks a parent's payload (data[parent_payload_start..parent_payload_end])
+/// Walks a parent's payload (`data[parent_payload_start..parent_payload_end]`)
 /// emitting box headers, recursing into containers, copying leaves
 /// verbatim, and clamping any child whose advertised size exceeds
 /// the parent's remaining payload.
@@ -166,11 +167,11 @@ pub fn sanitize_isobmff_box_sizes(data: &[u8]) -> Vec<u8> {
 /// `parent` is the parent's four-CC. Used to decide whether a
 /// sample-entry-shaped child (mp4a, av01, etc.) actually IS a
 /// sample entry (parent == stsd) or a plain box used inside a
-/// QuickTime extension (e.g. the inner `mp4a` inside `wave` for
+/// `QuickTime` extension (e.g. the inner `mp4a` inside `wave` for
 /// iPhone-recorded MOVs). Only sample-entry-context children get
 /// the 28/78-byte fixed-prefix skip; plain-context children with
 /// the same fourcc walk like any other container.
-fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], out: &mut Vec<u8>) {
+fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: [u8; 4], out: &mut Vec<u8>) {
     let mut cursor = start;
     while cursor < end {
         // Box header is 8 bytes minimum (4 size + 4 fourcc).
@@ -181,12 +182,12 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             return;
         }
 
-        let raw_size = u32::from_be_bytes([
+        let raw_size = u64::from(u32::from_be_bytes([
             data[cursor],
             data[cursor + 1],
             data[cursor + 2],
             data[cursor + 3],
-        ]) as u64;
+        ]));
         let fourcc: &[u8; 4] = data[cursor + 4..cursor + 8].try_into().unwrap();
 
         // size=0 means "extends to end of file (or parent)" per spec.
@@ -237,7 +238,7 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
         // largesize form unchanged from the source (this is rare —
         // happens only for >4 GiB boxes, where clamping is a no-op
         // because the file is already huge enough to fit).
-        if clamped <= u32::MAX as u64 && header_len == 8 {
+        if u32::try_from(clamped).is_ok() && header_len == 8 {
             out.extend_from_slice(&(clamped as u32).to_be_bytes());
             out.extend_from_slice(fourcc);
         } else {
@@ -257,7 +258,7 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             continue;
         }
 
-        if is_container(fourcc) {
+        if is_container(*fourcc) {
             // Sample-entry boxes (mp4a/Opus/ac-3/ec-3/av01/avc1/...)
             // carry a fixed-field block before their children. They
             // are sample entries ONLY when their parent is `stsd`.
@@ -269,8 +270,8 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             // (FullBox header + entry_count) preamble.
             let prefix_len = if fourcc == b"stsd" {
                 8
-            } else if parent == b"stsd" {
-                sample_entry_fixed_fields_len(fourcc).unwrap_or(0)
+            } else if parent == *b"stsd" {
+                sample_entry_fixed_fields_len(*fourcc).unwrap_or(0)
             } else {
                 0
             };
@@ -281,8 +282,8 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             // insists on it. Reordering is safe: a sample entry's children are
             // independent boxes with no positional meaning, and everything
             // downstream finds them by type.
-            let reordered = required_first_child(fourcc)
-                .filter(|_| parent == b"stsd")
+            let reordered = required_first_child(*fourcc)
+                .filter(|_| parent == *b"stsd")
                 .and_then(|want| {
                     let kids = child_ranges(data, copy_end, payload_end);
                     let at = kids.iter().position(|(_, _, cc)| cc == want)?;
@@ -302,10 +303,10 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             match reordered {
                 Some(order) => {
                     for (s, e, _) in order {
-                        walk_and_sanitize(data, s, e, fourcc, out);
+                        walk_and_sanitize(data, s, e, *fourcc, out);
                     }
                 }
-                None => walk_and_sanitize(data, copy_end, payload_end, fourcc, out),
+                None => walk_and_sanitize(data, copy_end, payload_end, *fourcc, out),
             }
         } else {
             // Leaf box — copy payload verbatim.
@@ -320,44 +321,44 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
 mod tests {
     use super::*;
 
-    fn make_box(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn make_box(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let size = (8 + payload.len()) as u32;
         let mut out = Vec::with_capacity(size as usize);
         out.extend_from_slice(&size.to_be_bytes());
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(payload);
         out
     }
 
-    fn make_sized_box(fourcc: &[u8; 4], reported_size: u32, payload: &[u8]) -> Vec<u8> {
+    fn make_sized_box(fourcc: [u8; 4], reported_size: u32, payload: &[u8]) -> Vec<u8> {
         // Size on the wire reflects the "reported" value, but the
         // payload appended is the actual bytes. Used to fabricate
         // malformed boxes where reported_size != header_len + payload.len().
         let mut out = Vec::with_capacity(8 + payload.len());
         out.extend_from_slice(&reported_size.to_be_bytes());
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(payload);
         out
     }
 
     #[test]
     fn well_formed_file_passes_through_byte_identical() {
-        let esds = make_box(b"esds", &[0x00; 32]);
+        let esds = make_box(*b"esds", &[0x00; 32]);
         let mut mp4a_payload = vec![0u8; 28]; // fixed audio sample entry fields
         mp4a_payload.extend_from_slice(&esds);
-        let mp4a = make_box(b"mp4a", &mp4a_payload);
+        let mp4a = make_box(*b"mp4a", &mp4a_payload);
 
         let stsd = {
             let mut p = vec![0u8, 0, 0, 0]; // version+flags
             p.extend_from_slice(&1u32.to_be_bytes()); // entry_count = 1
             p.extend_from_slice(&mp4a);
-            make_box(b"stsd", &p)
+            make_box(*b"stsd", &p)
         };
-        let stbl = make_box(b"stbl", &stsd);
-        let minf = make_box(b"minf", &stbl);
-        let mdia = make_box(b"mdia", &minf);
-        let trak = make_box(b"trak", &mdia);
-        let moov = make_box(b"moov", &trak);
+        let stbl = make_box(*b"stbl", &stsd);
+        let minf = make_box(*b"minf", &stbl);
+        let mdia = make_box(*b"mdia", &minf);
+        let trak = make_box(*b"trak", &mdia);
+        let moov = make_box(*b"moov", &trak);
 
         let sanitized = sanitize_isobmff_box_sizes(&moov);
         assert_eq!(
@@ -372,11 +373,11 @@ mod tests {
         // reported size exceeds the parent mp4a's remaining payload.
         // Reported size = 100 (way more than the 16 actual bytes
         // including header).
-        let bad_esds = make_sized_box(b"esds", 100, &[0xAB; 8]);
+        let bad_esds = make_sized_box(*b"esds", 100, &[0xAB; 8]);
 
         let mut mp4a_payload = vec![0u8; 28]; // fixed audio fields
         mp4a_payload.extend_from_slice(&bad_esds);
-        let mp4a = make_box(b"mp4a", &mp4a_payload);
+        let mp4a = make_box(*b"mp4a", &mp4a_payload);
 
         // mp4a is only treated as a sample entry (with the 28-byte
         // prefix) when its parent is `stsd`. Wrap properly.
@@ -386,7 +387,7 @@ mod tests {
             p.extend_from_slice(&mp4a);
             p
         };
-        let stsd = make_box(b"stsd", &stsd_payload);
+        let stsd = make_box(*b"stsd", &stsd_payload);
 
         let sanitized = sanitize_isobmff_box_sizes(&stsd);
 
@@ -429,10 +430,10 @@ mod tests {
         // This test reproduces the iPhone audio drop and asserts
         // the sanitizer's output is structurally walk-able by the
         // manual ASC extractor.
-        let inner_mp4a = make_box(b"mp4a", &[0u8; 24]); // QuickTime audio config blob
-        let frma = make_box(b"frma", b"mp4a");
+        let inner_mp4a = make_box(*b"mp4a", &[0u8; 24]); // QuickTime audio config blob
+        let frma = make_box(*b"frma", b"mp4a");
         let esds_body = vec![0u8; 32];
-        let esds = make_box(b"esds", &esds_body);
+        let esds = make_box(*b"esds", &esds_body);
 
         let wave_payload = {
             let mut p = Vec::new();
@@ -441,12 +442,12 @@ mod tests {
             p.extend_from_slice(&esds);
             p
         };
-        let wave = make_box(b"wave", &wave_payload);
+        let wave = make_box(*b"wave", &wave_payload);
 
         // Outer mp4a: 28 fixed audio fields + the wave atom.
         let mut outer_mp4a_payload = vec![0u8; 28];
         outer_mp4a_payload.extend_from_slice(&wave);
-        let outer_mp4a = make_box(b"mp4a", &outer_mp4a_payload);
+        let outer_mp4a = make_box(*b"mp4a", &outer_mp4a_payload);
 
         let stsd_payload = {
             let mut p = vec![0u8; 4];
@@ -454,7 +455,7 @@ mod tests {
             p.extend_from_slice(&outer_mp4a);
             p
         };
-        let stsd = make_box(b"stsd", &stsd_payload);
+        let stsd = make_box(*b"stsd", &stsd_payload);
 
         let sanitized = sanitize_isobmff_box_sizes(&stsd);
         // Round-trip byte-identical (no clamping needed — every
@@ -468,10 +469,10 @@ mod tests {
     #[test]
     fn sanitizer_is_idempotent() {
         // Running sanitize twice should be a no-op the second time.
-        let bad_esds = make_sized_box(b"esds", 100, &[0u8; 8]);
+        let bad_esds = make_sized_box(*b"esds", 100, &[0u8; 8]);
         let mut mp4a_payload = vec![0u8; 28];
         mp4a_payload.extend_from_slice(&bad_esds);
-        let mp4a = make_box(b"mp4a", &mp4a_payload);
+        let mp4a = make_box(*b"mp4a", &mp4a_payload);
 
         let once = sanitize_isobmff_box_sizes(&mp4a);
         let twice = sanitize_isobmff_box_sizes(&once);
@@ -493,9 +494,9 @@ mod tests {
 mod first_child_tests {
     use super::*;
 
-    fn bx(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn bx(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut out = ((8 + payload.len()) as u32).to_be_bytes().to_vec();
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(payload);
         out
     }
@@ -504,12 +505,12 @@ mod first_child_tests {
     fn file_with(order: &[&[u8; 4]]) -> Vec<u8> {
         let mut entry = vec![0u8; 78];
         for fourcc in order {
-            entry.extend_from_slice(&bx(fourcc, &[0xAB; 8]));
+            entry.extend_from_slice(&bx(**fourcc, &[0xAB; 8]));
         }
         let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1];
-        stsd.extend_from_slice(&bx(b"avc1", &entry));
-        let stbl = bx(b"stbl", &bx(b"stsd", &stsd));
-        bx(b"moov", &bx(b"trak", &bx(b"mdia", &bx(b"minf", &stbl))))
+        stsd.extend_from_slice(&bx(*b"avc1", &entry));
+        let stbl = bx(*b"stbl", &bx(*b"stsd", &stsd));
+        bx(*b"moov", &bx(*b"trak", &bx(*b"mdia", &bx(*b"minf", &stbl))))
     }
 
     /// The four-CCs of the `avc1` entry's children, in output order.

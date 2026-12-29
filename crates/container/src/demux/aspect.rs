@@ -62,8 +62,7 @@ pub(crate) fn from_bitstream(
     match codec {
         "h264" | "avc" | "avc1" | "h265" | "hevc" => {
             let in_band: Vec<Vec<u8>> = first_au
-                .map(|au| h26x::nal::annexb_nals(au).map(<[u8]>::to_vec).collect())
-                .unwrap_or_default();
+                .map_or_default(|au| h26x::nal::annexb_nals(au).map(<[u8]>::to_vec).collect());
             from_parameter_sets(codec, parameter_sets)
                 .or_else(|| from_parameter_sets(codec, &in_band))
         }

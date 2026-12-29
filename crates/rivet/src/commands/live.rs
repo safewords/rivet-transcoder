@@ -12,7 +12,7 @@ use rivet::{JobOutput, LiveTarget, OutputMode, OutputSpec, RungArtifact};
 
 use super::transcode::TranscodeArgs;
 
-pub(crate) fn run(args: TranscodeArgs, live_in: bool) -> Result<()> {
+pub(crate) fn run(args: &TranscodeArgs, live_in: bool) -> Result<()> {
     let settings = args.settings()?;
     let stop = super::ctrl_c_flag();
     let input = args.input.to_string_lossy().into_owned();

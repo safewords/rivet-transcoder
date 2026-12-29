@@ -20,7 +20,7 @@ use bytes::Bytes;
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::tuning::{QualityTarget, SpeedTier};
 use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 fn var(name: &str, or: u64) -> u64 {
     std::env::var(name).map_or(or, |v| v.parse().expect(name))
@@ -111,7 +111,7 @@ fn info(codec: &str) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -176,7 +176,7 @@ fn compare(name: &str, codec: &str, samples: &[Vec<u8>]) {
 }
 
 fn h26x_streams(hevc: bool) {
-    use h26x::ChromaFormat::*;
+    use h26x::ChromaFormat::{Yuv420, Yuv422, Yuv444};
     use h26x::encode::{Config, Entropy, RateControl, h264::H264Encoder, h265::H265Encoder};
     for case in cases() {
         let mut r = Random::new(case);
@@ -335,10 +335,11 @@ fn streams_of_noise() {
 
 #[test]
 fn av1_streams() {
+    use ::av1::ChromaFormat::{Mono, Yuv420, Yuv422, Yuv444};
+
     if !card::wanted("av1") {
         return;
     }
-    use ::av1::ChromaFormat::*;
     for case in cases() {
         let mut r = Random::new(case);
         let size = (
@@ -442,15 +443,12 @@ fn encodes(codec: VideoCodec) {
                 VideoFrame::new(p.into(), w, h, format, ColorSpace::Bt709, t as u64)
             })
             .collect();
-        let host: anyhow::Result<Box<dyn Encoder>> = match codec {
-            VideoCodec::Av1 => {
-                let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
-                Av1Encoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
-            }
-            _ => {
-                let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
-                H26xEncoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
-            }
+        let host: anyhow::Result<Box<dyn Encoder>> = if codec == VideoCodec::Av1 {
+            let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
+            Av1Encoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
+        } else {
+            let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
+            H26xEncoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
         };
         let host = match host {
             Ok(e) => e,
