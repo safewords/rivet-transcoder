@@ -1,15 +1,3 @@
-//! 4:4:4 → 4:2:0 chroma downsample: write both filters' output for
-//! measurement, and time box vs Lanczos and Lanczos scalar vs AVX2.
-//!
-//! ```text
-//! downsample_ab <raw yuv444p> <width> <height> <out prefix> [frames] [reps]
-//! ```
-//!
-//! Writes `<prefix>_box.yuv` and `<prefix>_lanczos.yuv` (raw yuv420p, same
-//! frame count) so a script can compare them against libswscale's output and
-//! against the 4:4:4 source after a round trip. Timing is paired and
-//! alternating with a same-path control, as `tonemap_ab` does.
-
 use std::time::Instant;
 
 use color::colorspace::{
@@ -33,7 +21,7 @@ fn spread(v: &[f64]) -> (f64, f64) {
     )
 }
 
-fn main() {
+pub fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 5 {
         eprintln!(

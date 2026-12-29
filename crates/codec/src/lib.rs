@@ -5,7 +5,7 @@ pub use ::amf::hwtest as amf_hwtest;
 #[cfg(test)]
 mod amf_standin_tests;
 pub mod bench;
-pub mod codec_strings;
+
 // The codecs on a card's general cores.
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub mod compute;
@@ -20,7 +20,7 @@ pub use ::color::{colorspace, tonemap};
 pub use ::cpu::{simd, threads};
 pub use ::filter;
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
-pub use ::frame::pixel_format;
+pub use ::frame::{codec_strings, pixel_format};
 pub mod probe;
 pub mod quality;
 pub use ::backend::vp9_header;

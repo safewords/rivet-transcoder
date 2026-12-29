@@ -11,6 +11,7 @@
 //! but these types. So does [`hdr_sei`] — HDR10 static metadata read from an
 //! H.264 / HEVC stream's SEI messages.
 
+pub mod codec_strings;
 pub mod hdr_sei;
 pub mod pixel_format;
 

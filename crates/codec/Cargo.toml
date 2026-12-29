@@ -157,7 +157,6 @@ qsv = { workspace = true, optional = true }
 anyhow.workspace = true
 tracing.workspace = true
 bytes.workspace = true
-libloading.workspace = true
 
 # mp4 crate is still needed by the container demuxer side.
 mp4.workspace = true
@@ -231,6 +230,7 @@ kernels = { workspace = true, features = ["sources"] }
 amf = { workspace = true, features = ["stand-in"] }
 container = { path = "../container", package = "rivet-container" }
 criterion = { workspace = true }
+libloading = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [[bench]]
