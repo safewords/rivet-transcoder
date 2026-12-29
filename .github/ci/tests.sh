@@ -87,6 +87,9 @@ group_codec_lib() {
 # alacconvert through rivet's MP4 and Matroska code (mkvmerge) — required.
 group_codec_tests() {
   RIVET_REQUIRE_LOSSLESS_ORACLES=1 t -p rivet-codec --release --features serde --locked --tests
+  # The CUDA decoders against the software ones, their kernels run on the
+  # CPU (no runner has an NVIDIA card).
+  t -p rivet-codec --release --features serde,nvidia --locked --test cuda_decode
 }
 
 # rivet-transcoder's unit tests. Still images included: every format

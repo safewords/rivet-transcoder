@@ -55,7 +55,9 @@ qsv = []
 # NVENC AV1 needs Ada+; NVDEC decodes H.264/HEVC/AV1/VP8/VP9/MPEG-2/MPEG-4 +
 # 10-bit P016.
 #   cargo build --features nvidia   (Windows or Linux)
-nvidia = []
+# With it come the CUDA decoders (`decode/cuda`): H.264, HEVC and AV1 on the
+# card's CUDA cores for what its NVDEC refuses. Off unless RIVET_CUDA_DECODE=1.
+nvidia = ["h26x/gpu", "av1/gpu"]
 
 # `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`encode/amf.rs`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no

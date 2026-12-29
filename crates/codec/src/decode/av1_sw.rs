@@ -69,6 +69,11 @@ pub fn supports(codec_lower: &str) -> bool {
 /// that decoded 4K frames do not pile up.
 const IN_FLIGHT: usize = 3;
 
+/// How many temporal units may be on a device at once: while it reconstructs
+/// one, the worker parses the next.
+#[cfg(feature = "nvidia")]
+const ON_DEVICE: usize = 3;
+
 /// What the worker sends back for each temporal unit.
 type Decoded = std::result::Result<Vec<av1::Frame>, av1::Error>;
 
@@ -128,6 +133,50 @@ fn worker_disabled() -> bool {
     )
 }
 
+/// The worker: decodes `samples` in order, one result each, up to `ahead` of
+/// them begun and not finished (more than one is of use only with a device,
+/// where a unit is begun once it is parsed and launched).
+///
+/// It never sits on a result waiting for input: with no sample to begin, it
+/// finishes the oldest, since the caller may be waiting for that frame before
+/// it sends another.
+fn decode_samples(
+    mut decoder: av1::Decoder,
+    ahead: usize,
+    samples: &mpsc::Receiver<Vec<u8>>,
+    results: &mpsc::Sender<Decoded>,
+) {
+    loop {
+        let begun = decoder.queued();
+        let next = if begun == 0 {
+            match samples.recv() {
+                Ok(sample) => Some(sample),
+                Err(_) => return,
+            }
+        } else if begun < ahead {
+            samples.try_recv().ok()
+        } else {
+            None
+        };
+        if let Some(sample) = next {
+            decoder.queue(&sample);
+            continue;
+        }
+        let Some(decoded) = decoder.wait() else {
+            continue;
+        };
+        let failed = decoded.is_err();
+        if results.send(decoded).is_err() || failed {
+            // The adapter is gone, or the stream is broken. rivet-av1 would
+            // hold back the frames that depend on the corrupt unit and resume
+            // at the next key frame, but a transcode that silently drops
+            // frames is worse than one that fails, so the error ends the
+            // stream here.
+            return;
+        }
+    }
+}
+
 impl Av1Decoder {
     /// Build a decoder. `info` is what the container already knows; the
     /// dimensions and format are corrected from the first decoded picture,
@@ -139,37 +188,43 @@ impl Av1Decoder {
 
     /// One of `share` decoders running at once ([`decode_threads_shared`]).
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
+        Self::with_decoder(info, share, av1::Decoder::new(), 1, "software")
+    }
+
+    /// The same decoder with the reconstruction on `device`; what is left
+    /// here is the entropy decoding (and film grain).
+    #[cfg(feature = "nvidia")]
+    pub fn on_device(
+        info: StreamInfo,
+        share: usize,
+        device: Box<dyn av1::gpu::device::Device>,
+    ) -> Result<Self> {
+        let mut decoder = av1::Decoder::new();
+        decoder.set_device(device);
+        Self::with_decoder(info, share, decoder, ON_DEVICE, "CUDA")
+    }
+
+    fn with_decoder(
+        info: StreamInfo,
+        share: usize,
+        mut decoder: av1::Decoder,
+        ahead: usize,
+        on: &'static str,
+    ) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
             bail!("the AV1 decoder decodes AV1, not '{codec}'");
         }
         let threads = decode_threads_shared(share);
+        decoder.set_threads(threads);
         let engine = if worker_disabled() {
-            let mut decoder = av1::Decoder::new();
-            decoder.set_threads(threads);
             Engine::Inline(Box::new(decoder))
         } else {
             let (sample_tx, sample_rx) = mpsc::sync_channel::<Vec<u8>>(IN_FLIGHT);
             let (result_tx, results) = mpsc::channel::<Decoded>();
             let handle = std::thread::Builder::new()
                 .name("rivet-av1-decode".into())
-                .spawn(move || {
-                    let mut decoder = av1::Decoder::new();
-                    decoder.set_threads(threads);
-                    for sample in sample_rx {
-                        let decoded = decoder.decode_all(&sample);
-                        let failed = decoded.is_err();
-                        if result_tx.send(decoded).is_err() || failed {
-                            // The adapter is gone, or the stream is broken.
-                            // rivet-av1 would hold back the frames that
-                            // depend on the corrupt unit and resume at the
-                            // next key frame, but a transcode that silently
-                            // drops frames is worse than one that fails, so
-                            // the error ends the stream here.
-                            return;
-                        }
-                    }
-                })
+                .spawn(move || decode_samples(decoder, ahead, &sample_rx, &result_tx))
                 .context("starting the AV1 decode thread")?;
             Engine::Worker {
                 samples: Some(sample_tx),
@@ -183,7 +238,7 @@ impl Av1Decoder {
             width = info.width,
             height = info.height,
             threads,
-            "AV1 software decode engaged (rivet's own decoder)"
+            "AV1 {on} decode engaged (rivet's own decoder)"
         );
         Ok(Self {
             info,

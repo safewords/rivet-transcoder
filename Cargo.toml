@@ -31,7 +31,8 @@ members = [
 # kit beside the three codecs: its crates are path dependencies here, built
 # and tested from its own root (`cargo test --manifest-path
 # crates/imagecodecs/Cargo.toml`), not members of this workspace.
-exclude = ["crates/imagecodecs"]
+# rivet-cuda-kernels builds for nvptx64-nvidia-cuda only (see its build.sh).
+exclude = ["crates/imagecodecs", "crates/cuda-kernels"]
 
 # GPU hardware codec FFI (NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL) is hand-rolled
 # in-tree (crates/codec/src/{encode,decode}/) — no external wrapper crates. The

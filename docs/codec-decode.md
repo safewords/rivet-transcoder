@@ -62,6 +62,7 @@ produced the pixels.
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
 | [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | The `Decoder` trait + `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, shared NV12/P010 deinterleave helpers, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
 | [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
+| [`src/decode/cuda/`](../crates/codec/src/decode/cuda/mod.rs) | H.264, HEVC and AV1 on an NVIDIA card's CUDA cores, for what its NVDEC refuses (`RIVET_CUDA_DECODE=1`). `api.rs` (the driver's entry points), `device.rs` (memory, copies and launches on one stream), `ptx/` (the kernels, generated). See [CUDA cores](#cuda-cores--decodecuda). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
 | [`src/amf_ffi.rs`](../crates/codec/src/amf_ffi.rs), [`src/amf_runtime.rs`](../crates/codec/src/amf_runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
@@ -186,6 +187,10 @@ tries, in order:
    fallback. NVIDIA wins ties because NVDEC is generally lower-latency on the
    standard codec set and is what the fleet is tuned against (comment at
    `create_decoder`).
+   With `RIVET_CUDA_DECODE=1`, the H.264, HEVC and AV1 it refuses (or is
+   disabled for) go to the same card's CUDA cores next
+   ([`create_cuda_decoder`](../crates/codec/src/decode/mod.rs)), and to the
+   software decoders only if those cannot take it either.
 2. **AMF** (`amd` feature) — first AMD device (or the requested one) +
    [`amf_dec::host_supports`](../crates/codec/src/decode/amf_dec.rs#L142), a
    per-process probe of which decoder components this host's AMD GPU actually
@@ -457,6 +462,84 @@ surface is used and a warning logged.
 - The library handles are stored **last** on the struct so Rust's source-order
   drop tears down decoder/parser/context before unloading the `.so`/`.dll` whose
   fn pointers they reference.
+
+
+### CUDA cores — `decode/cuda/`
+
+**What.** NVDEC takes what its generation was built for: no AV1 before
+Ampere, no 10-bit or 4:2:2 H.264 before Blackwell. Every one of those cards
+still has CUDA cores. This tier decodes H.264, HEVC and AV1 with them. It is on
+only with `RIVET_CUDA_DECODE=1`.
+
+**How the work is split.** Entropy decoding is serial: each symbol's meaning
+depends on the ones before it. That stays on the CPU, in rivet-h26x and
+rivet-av1. Those crates record what the syntax says to do to the samples, and
+the card does it: motion compensation, intra prediction, inverse transforms and
+the in-loop filters. Blocks that depend on each other's samples (intra) run in
+levels, each level once the one before it is done. How each codec does this is
+in its own repository (`docs/gpu*.md`).
+
+**One source, two builds.** A kernel is a Rust function of its parameters and
+one item's index. The codec crates run it on the CPU through `HostDevice`,
+which takes the items in a scrambled order so that a hidden dependence between
+them shows. [`crates/cuda-kernels`](../crates/cuda-kernels/build.sh) compiles
+the same files to PTX, committed under `ptx/`. **Run `build.sh` whenever a
+kernel changes**; the PTX does not follow by itself. It targets `sm_50`
+(Maxwell), which every later card runs. Building rivet needs no CUDA toolkit,
+and running it needs only the driver, which compiles the PTX for the card when
+a decoder first uses it.
+
+**The device.** [`CudaDevice`](../crates/codec/src/decode/cuda/device.rs) puts
+everything on one CUDA stream, which keeps it in order while the CPU parses the
+next picture. Uploads go through page-locked blocks, because a copy from
+ordinary memory would make the driver wait for the stream. A picture's copy back
+starts with its launches, and the decoder asks whether it has arrived rather
+than waiting for it. When some 700 launches are queued the next one sleeps: the
+driver's own queue holds about a thousand, and a launch into a full one spins a
+CPU core. Decoders on the same card share a context and its compiled modules.
+
+**Several cards.** Each card has its own context, compiled kernels and streams,
+and nothing is shared between cards. A card with CUDA cores counts as able to
+decode H.264, HEVC and AV1 when the tier is on, so a job's decode ranges are
+dealt to all of them, as they are for NVDEC.
+
+**What to expect.** The card takes the sample work; reading the symbols stays on
+the CPU and sets the pace. Against rivet's own software decoders, on a host with
+a GTX 1080 and 24 threads of an old Xeon:
+
+| | Frames a second: card, software | CPU time a frame: card, software |
+|---|---|---|
+| H.264, 1280x720 | 182, 435 | 18 ms, 17 ms |
+| H.265, 1280x720 | 200, 197 | 14 ms, 21 ms |
+| AV1, 1920x1080 | 20, 16 | 75 ms, 175 ms |
+| H.264, 1920x1080, 4:2:2 10-bit | 47, 117 | |
+| H.265, 1920x1080, 4:2:2 10-bit | 75, 110 | |
+
+So the tier **pays for AV1**, and for H.265 where the CPU has other work. It
+**does not pay for H.264**: its samples are cheap to make on a CPU, and most of
+the work is the symbols. A picture's intra blocks wait for each other, which
+costs the card hundreds of short launches; a stream of intra pictures gains
+least. That is why the tier stays off unless asked for.
+
+**What has been checked.** On a GTX 1080 (Pascal), an RTX 2060 SUPER (Turing)
+and an RTX 5060 (Blackwell), every frame is compared with the software
+decoders', in thousands of random streams and in films. The check in this crate:
+
+- `tests/cuda_decode.rs`: a stream of each format NVDEC tends to refuse, and any
+  files in `RIVET_CUDA_STREAMS`. It prints both speeds.
+
+Without a card it runs the kernels on the CPU. `cuda/tests.rs` checks the
+device against a stand-in driver that does no work until something waits.
+
+```bash
+RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia --test cuda_decode -- --nocapture
+```
+
+The conformance suites have not been run through this tier. **Run this on a
+card after changing a kernel**: two faults of NVIDIA's compiler only
+showed there. One read back wrongly a byte that a 16-bit store had written to
+the stack; the other lost a value shared by all threads once they parted. The
+kernels avoid both, and say where.
 
 ### QSV (Intel) — `decode/qsv_dec.rs`
 

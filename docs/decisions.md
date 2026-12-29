@@ -1774,3 +1774,33 @@ spreads over every card.
 `AppState`), [`server/handlers.rs`](../crates/rivet/src/server/handlers.rs)
 (`run_job_task`), [`thread_budget.rs`](../crates/rivet/src/thread_budget.rs),
 [cli.md](cli.md#rivet-serve), [api.md](api.md#concepts).
+
+---
+
+## Decode on CUDA cores
+
+### 46. What NVDEC refuses can be decoded on the card's CUDA cores, with the CPU reading the symbols
+**Decision.** H.264, HEVC and AV1 have a tier between NVDEC and the software
+decoders (`decode/cuda`, `nvidia` builds): the codec crates decode the syntax on
+the CPU and record the reconstruction, which runs as kernels on the card. It is
+**off unless `RIVET_CUDA_DECODE=1`**: on real cards it saves CPU time for AV1
+and H.265 but none for H.264, and a strong CPU decodes H.264 faster by itself.
+
+**Why split it there.** Entropy decoding has no parallelism to give a GPU
+inside a slice or tile. Everything after it does, block by block, and none of
+the three syntaxes ever reads a sample, so the two halves come apart cleanly.
+
+**Why Rust kernels and committed PTX.** The kernels are the codec crates' own
+code, so the CPU can run them against the conformance streams; a second
+implementation in CUDA C could only be tested on a card. rustc stops at LLVM
+bitcode and `llc` writes the PTX, since rustc no longer targets cards older
+than Volta, which are the ones that most need this. The PTX is committed so
+that building rivet needs neither. The driver compiles it: no toolkit, no NVRTC.
+
+**Why the software decoders stay behind it.** A failure before the first frame
+falls through to them with the samples replayed, as from any hardware tier.
+
+**Where.** [`decode/cuda`](../crates/codec/src/decode/cuda/mod.rs),
+[`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs), `src/gpu` in
+rivet-h26x and rivet-av1,
+[codec-decode.md](codec-decode.md#cuda-cores--decodecuda).
