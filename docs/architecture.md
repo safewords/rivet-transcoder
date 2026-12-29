@@ -67,13 +67,12 @@ is in [decisions.md](decisions.md)):
 
 ## The crates
 
-Why the lines run where they do, and what is about to change:
-[crates.md](crates.md).
+Why the lines run where they do: [crates.md](crates.md).
 
 Three crates carry the transcoder: `rivet`, `codec` and `container`. The ones
 underneath them hold shared types, the parts of those three that stand alone,
-the codecs written in Rust here and the NDI bindings; the codecs and the NDI
-bindings are git submodules. (`examples/yolo` is an example crate.)
+the drivers for graphics cards, the codecs written in Rust here and the NDI
+bindings; each of those is a git submodule. (`examples/yolo` is an example crate.)
 
 ```mermaid
 flowchart TD

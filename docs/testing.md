@@ -41,26 +41,25 @@ makes rivet-webp's git dependency on rivet-vp8 the `crates/vp8` submodule.
 
 ## The gate
 
-Every test target of every crate — unit tests, integration tests and doc
-tests — under each feature set below. No `--lib`, no `--test` lists: every
-target compiles without its hardware feature now, so a plain `cargo test -p`
-runs all of them, and a new test file is in the gate the moment it exists.
+**A crate is tested in its own repository.** Its CI runs its unit tests, its
+vectors and the outside tools it is checked against, so a mistake in a codec or a
+driver shows there, before rivet takes the new commit. Run `cargo test` in the
+crate's folder to do the same here; its workflow
+(`crates/<name>/.github/workflows/ci.yml`) has the rest.
+
+**rivet-transcoder's CI tests how the crates work together:** that `rivet-codec`
+picks the right decoder and encoder and falls back as it should, the job engine,
+whole jobs from file to file, and that `rivet-kernels` was compiled from the
+codecs' source as it is. A test that needs one crate alone goes to that crate.
+
+The integration gate is every test target, unit and integration and doc tests,
+of the crates that live here, under each feature set below. No `--lib`, no
+`--test` lists: every target compiles without its hardware feature, so a plain
+`cargo test -p` runs all of them, and a new test file is in the gate the moment
+it exists.
 
 ```sh
-cargo test --no-fail-fast -p rivet-frame
 cargo test --no-fail-fast -p rivet-container
-cargo test --no-fail-fast -p rivet-aac --release
-cargo test --no-fail-fast -p rivet-ac3 --release
-cargo test --no-fail-fast -p rivet-dts --release
-cargo test --no-fail-fast -p rivet-opus -p rivet-mp3 -p rivet-vorbis --release
-cargo test --no-fail-fast -p rivet-lossless --release
-cargo test --no-fail-fast -p rivet-prores -p rivet-vp8 -p rivet-vp9 -p rivet-mpeg2 -p rivet-mpeg4 --release
-cargo test --no-fail-fast -p rivet-av1 --release
-cargo test --no-fail-fast -p rivet-png -p rivet-jpeg -p rivet-webp --release
-cargo test --no-fail-fast --manifest-path crates/imagecodecs/Cargo.toml --workspace --release
-
-cargo test --no-fail-fast -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --features rivet-filter/serde,rivet-audio/serde
-cargo test --no-fail-fast -p rivet-metadata -p rivet-hooks
 
 cargo test --no-fail-fast -p rivet-codec
 cargo test --no-fail-fast -p rivet-codec --features serde

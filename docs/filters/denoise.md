@@ -269,7 +269,7 @@ traffic, which cuDNN's implicit-GEMM kernels remove.)
 
 What the pipeline actually pays per frame — `rivet transcode … --filter
 denoise=dpir:7 --codec h264` on the 30-frame clip below, with
-`RUST_LOG=codec::filter::dpir=debug`, which logs every frame's cost
+`RUST_LOG=filter::dpir=debug`, which logs every frame's cost
 (`dpir: frame denoised width=… height=… ms=…`); the software H.264 encoder
 running on the same box; **mean of the frames after the first**, default
 tiling (CPU 512-px tiles, GPU whole frame — see [Tiling](#tiling)):
