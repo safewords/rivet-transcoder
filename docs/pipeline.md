@@ -285,11 +285,13 @@ flowchart LR
   card that mismatches hands the chunk back and leaves that rung to the others.
   The level has to be equal too. Only with encoding on general cores turned on
   for some vendor may a chunk ask for a lower level than the rung's first one
-  did (never a higher one). The encoders on general cores write the headers
-  QSV does on an Arc A310: every field for AV1 and H.264; for H.265 the level is
-  at least the Arc's, which at some sizes is more than the stream needs (4.0 for
-  720p). So a rung takes the chunks of both, whichever comes first
-  (`tests/cbr_rates.rs`). The software encoders keep their own levels.
+  did (never a higher one). Where such a card and one that encodes with its
+  silicon take chunks of the same rungs, the scheduler tells the encoder on
+  general cores (`EncodeOverrides::beside_silicon`), and it writes what QSV
+  writes on an Arc: the same levels, and no B pictures for H.264 and H.265
+  unless the rung names some. An Arc's decoder returns the pictures of a chunk
+  with a B pyramid in the wrong order when the chunk before had none. So a rung
+  takes the chunks of both, whichever comes first (`tests/cbr_rates.rs`). The software encoders keep their own levels.
 
 Each unit of work is one chunk of one rung. For HLS the worker encodes its K
 frames and writes one CMAF segment (a fresh `CmafVideoMuxer` per segment,

@@ -1182,6 +1182,14 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
         })
         .unzip();
     let workers = leases.len();
+    let on_compute: Vec<bool> = leases
+        .iter()
+        .map(|l| {
+            l.gpu_index()
+                .is_some_and(|i| codec::encode::encodes_on_compute(i, params.codec, ten_bit))
+        })
+        .collect();
+    let beside_silicon = beside_silicon(&on_compute, params.encode.pins_rungs());
     for (idx, count) in ladder.serving_workers.iter().enumerate() {
         count.store(
             serves_by_slot.iter().filter(|s| s.contains(&idx)).count(),
@@ -1202,12 +1210,14 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
         ))
     });
     for ((slot, lease), serves) in leases.into_iter().enumerate().zip(serves_by_slot) {
+        let beside_silicon = beside_silicon[slot];
         spawn_ladder_worker(
             ctx,
             slot,
             rungs,
             serves,
             lease,
+            beside_silicon,
             Arc::clone(ladder),
             Arc::clone(&encode),
             gate.clone(),
@@ -1235,6 +1245,14 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
         );
     }
     Ok((worker_tasks, workers))
+}
+
+/// Which workers encode on general cores into rungs that a card's silicon also
+/// codes chunks of (see [`codec::encode::tuning::EncodeOverrides::beside_silicon`]), given which encode
+/// on general cores. None where each card has rungs of its own.
+fn beside_silicon(on_compute: &[bool], own_rungs: bool) -> Vec<bool> {
+    let mixed = !own_rungs && on_compute.iter().any(|c| !c);
+    on_compute.iter().map(|c| *c && mixed).collect()
 }
 
 /// What bears on how many encoders a card runs at once on its general cores.
@@ -1335,6 +1353,7 @@ fn spawn_ladder_worker<T: Send + 'static>(
     rungs: &[Rung],
     serves: Vec<usize>,
     lease: Arc<GpuLease>,
+    beside_silicon: bool,
     ladder: Arc<Ladder<T>>,
     encode: Arc<dyn EncodeUnit<T>>,
     gate: Option<Arc<EncodeGate>>,
@@ -1351,13 +1370,15 @@ fn spawn_ladder_worker<T: Send + 'static>(
         .iter()
         .enumerate()
         .map(|(idx, rung)| {
-            rung_worker_config(
+            let mut config = rung_worker_config(
                 ctx,
                 idx,
                 rung,
                 &lease,
                 Arc::clone(&ladder.rung_invariants[idx]),
-            )
+            );
+            config.overrides.beside_silicon = beside_silicon;
+            config
         })
         .collect();
 
@@ -1945,6 +1966,7 @@ mod tests {
             &two_rungs(),
             vec![0, 1],
             Arc::new(lease),
+            false,
             Arc::clone(ladder),
             unit,
             None,
@@ -2221,6 +2243,14 @@ mod tests {
                 },
             );
         }
+    }
+
+    #[test]
+    fn only_general_cores_that_share_rungs_with_silicon_give_up_b_pictures() {
+        assert_eq!(beside_silicon(&[false, true], false), [false, true]);
+        assert_eq!(beside_silicon(&[true, true], false), [false, false]);
+        assert_eq!(beside_silicon(&[false, false], false), [false, false]);
+        assert_eq!(beside_silicon(&[false, true], true), [false, false]);
     }
 
     #[test]

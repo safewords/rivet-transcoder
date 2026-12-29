@@ -212,6 +212,36 @@ fn check(codec: VideoCodec) {
     }
 }
 
+/// Sharing rungs with a card's silicon: no B pictures unless the rung names
+/// some, so packets come in the order they are shown. Only then.
+#[test]
+fn beside_silicon_pictures_are_coded_in_order() {
+    let frames = clip(9, 176, 144, PixelFormat::Yuv420p);
+    for codec in [VideoCodec::H264, VideoCodec::H265] {
+        for (beside, bframes, in_order) in [
+            (false, None, false),
+            (true, None, true),
+            (true, Some(2), false),
+            (false, Some(0), true),
+        ] {
+            let mut config = EncoderConfig {
+                width: 176,
+                height: 144,
+                codec,
+                ..Default::default()
+            };
+            config.overrides.beside_silicon = beside;
+            config.overrides.bframes = bframes;
+            let packets = encode(on_host(config).unwrap().as_mut(), &frames).unwrap();
+            assert_eq!(
+                packets.is_sorted_by_key(|p| p.pts),
+                in_order,
+                "{codec:?} {beside} {bframes:?}"
+            );
+        }
+    }
+}
+
 /// On a card: how fast 1080p is, beside the software encoder.
 #[test]
 fn speed_on_a_card() {

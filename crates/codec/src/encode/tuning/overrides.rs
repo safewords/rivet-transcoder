@@ -234,6 +234,18 @@ pub struct EncodeOverrides {
     /// for which backends code which, and for the default rate a
     /// constant-rate rung with no rate of its own is given.
     pub rate_mode: Option<super::RateMode>,
+    /// Set by the scheduler, not by a rung: the encoder runs on a card's general
+    /// cores ([`compute`](crate::compute)) and codes chunks of rungs that another
+    /// card's silicon also codes chunks of. It then writes what NVENC and QSV do
+    /// by default, so that the chunks make one stream: no B pictures for H.264
+    /// and H.265 unless the rung names some, and QSV's levels.
+    ///
+    /// The B pictures matter to who reads the stream: a decoder set up for a
+    /// chunk without them may keep that through the next key frame's header. An
+    /// Arc's does, and returns the pictures of a B pyramid in the wrong order.
+    ///
+    /// The software encoders do not read it.
+    pub beside_silicon: bool,
 }
 
 impl EncodeOverrides {
@@ -264,6 +276,7 @@ impl EncodeOverrides {
             bitrate: other.bitrate.or(self.bitrate),
             buffer_ms: other.buffer_ms.or(self.buffer_ms),
             rate_mode: other.rate_mode.or(self.rate_mode),
+            beside_silicon: other.beside_silicon || self.beside_silicon,
         }
     }
 }

@@ -272,7 +272,10 @@ mod shared_rung {
         Cores,
     }
 
-    fn encoder(cfg: EncoderConfig, by: By) -> anyhow::Result<Box<dyn Encoder>> {
+    fn encoder(mut cfg: EncoderConfig, by: By) -> anyhow::Result<Box<dyn Encoder>> {
+        if let By::Cores = by {
+            cfg.overrides.beside_silicon = true;
+        }
         Ok(match (by, cfg.codec) {
             (By::Qsv, _) => select_encoder(cfg, Some(EncoderBackend::Qsv))?,
             (_, VideoCodec::Av1) => Box::new(Av1Encoder::on_device(
@@ -433,7 +436,10 @@ mod shared_rung {
             let on_card = pictures(create_decoder(key, info).unwrap(), &stream);
             assert_eq!(on_card.len(), 2 * CHUNK, "{name}: pictures from the card");
             for (i, (a, b)) in cpu.iter().zip(&on_card).enumerate() {
-                assert!((a - b).abs() < 0.01, "{name} {i}: {a} and {b}");
+                assert!(
+                    (a - b).abs() < 0.01,
+                    "{name}, picture {i} from the CPU and the card: {a} and {b}\n{cpu:.3?}\n{on_card:.3?}"
+                );
             }
         }
     }
@@ -467,6 +473,14 @@ mod shared_rung {
                 (426, 240, 30),
                 (2560, 1440, 30),
                 (3840, 2160, 30),
+                (3840, 2160, 60),
+                (2560, 1440, 60),
+                (1920, 1080, 24),
+                (1080, 1920, 30),
+                (1600, 900, 30),
+                (1280, 544, 30),
+                (480, 270, 30),
+                (320, 180, 30),
             ] {
                 for format in [PixelFormat::Yuv420p, PixelFormat::Yuv420p10le] {
                     if codec == VideoCodec::H264 && format != PixelFormat::Yuv420p {

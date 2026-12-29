@@ -303,9 +303,11 @@ impl Av1Encoder {
         }
 
         if device.is_some() {
-            // The level the hardware encoders write too: chunks of one rung may
-            // come from both, and have to describe themselves alike.
-            cfg.level = cfg.lowest_level(fps);
+            // The level that the hardware encoders write: chunks of one rung may
+            // come from both, and have to describe themselves alike. An Arc A310
+            // writes that of 30 frames a second for 60 as well.
+            let beside = config.overrides.beside_silicon;
+            cfg.level = cfg.lowest_level(if beside { fps.min(30.0) } else { fps });
         }
 
         let inner = build_inner(&cfg, device.as_ref())?;
