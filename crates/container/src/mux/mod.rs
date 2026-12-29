@@ -1,15 +1,13 @@
+use crate::AudioInfo;
+use crate::nal_mux::{NalMuxCodec, NalSampleWriter};
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use frame::EncodedPacket;
 use frame::{ColorMetadata, VideoCodec};
-
-use crate::nal_mux::{NalMuxCodec, NalSampleWriter};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-
-use crate::AudioInfo;
 
 mod audio_track;
 mod boxes;
@@ -22,23 +20,24 @@ mod tests;
 mod video_track;
 
 // Re-exports for external crate callers that import from `container::mux::*`.
-pub(crate) use audio_track::build_audio_stsd;
-pub use audio_track::{
+pub(crate) use bitstream::boxes::build_edts;
+pub(crate) use bitstream::sample_entry::transfer_to_h273;
+pub use bitstream::sample_entry::{
     MP3_CODEC_STRING, dac3_body_from_sync, ddts_body_from_sync, dec3_body_from_programme,
     dec3_body_from_sync, eac3_config_from_access_unit, mp3_object_type,
 };
-pub(crate) use boxes::build_edts;
-pub(crate) use boxes::{BoxBuilder, extract_sequence_header, write_unity_matrix};
 pub use lossless::{write_audio_mp4, write_native_flac};
-pub(crate) use video_track::{build_av01, build_avc1, build_avcc, build_hvc1, build_hvcc};
-pub(crate) use video_track::{build_mp4v, build_prores_entry, build_vpx_entry, transfer_to_h273};
 
 // Internal imports used by impl Av1Mp4Muxer below.
-use boxes::{build_ftyp, build_moov_any};
-use sample_table::{AudioBuildPlan, chunk_count_of, plan_interleaved_layout};
-
 use crate::edit::{TrackEdit, rescale_round};
 use crate::reorder::{composition_offsets, is_reordered};
+use bitstream::obu::extract_sequence_header;
+use bitstream::sample_entry::{
+    AudioCodecKind, build_av01, build_avc1, build_avcc, build_hvc1, build_hvcc, build_mp4v,
+    build_prores_entry, build_vpx_entry,
+};
+use boxes::{build_ftyp, build_moov_any};
+use sample_table::{AudioBuildPlan, chunk_count_of, plan_interleaved_layout};
 
 /// Streams mdat payload bytes to a tempfile while keeping only small
 /// per-packet metadata vectors in RAM. At 15 min 1080p60 and ~500 kB/sample
@@ -135,47 +134,6 @@ struct AudioTrackState {
     durations: Vec<u32>,
     total_duration_ticks: u64,
     mdat_payload_bytes: u64,
-}
-
-/// Internal discriminator chosen at `with_audio` time. Saves us re-parsing
-/// the codec string at every builder call site (`build_audio_stsd`, etc.) and
-/// keeps the AAC / Opus / AC-3 / E-AC-3 dispatch in one place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum AudioCodecKind {
-    Aac,
-    Opus,
-    Ac3,
-    Eac3,
-    Dts,
-    /// MPEG-1/2 Audio Layer III in an `mp4a` entry (ISO/IEC 14496-14 §3.1.2
-    /// object types 0x6B / 0x69).
-    Mp3,
-    Flac,
-    Alac,
-}
-
-impl AudioCodecKind {
-    pub(super) fn from_codec_tag(codec: &str) -> Option<Self> {
-        if codec.eq_ignore_ascii_case("aac") {
-            Some(Self::Aac)
-        } else if codec.eq_ignore_ascii_case("opus") {
-            Some(Self::Opus)
-        } else if codec.eq_ignore_ascii_case("ac3") || codec.eq_ignore_ascii_case("ac-3") {
-            Some(Self::Ac3)
-        } else if codec.eq_ignore_ascii_case("eac3") || codec.eq_ignore_ascii_case("e-ac-3") {
-            Some(Self::Eac3)
-        } else if codec.eq_ignore_ascii_case("dts") {
-            Some(Self::Dts)
-        } else if codec.eq_ignore_ascii_case("mp3") {
-            Some(Self::Mp3)
-        } else if codec.eq_ignore_ascii_case("flac") {
-            Some(Self::Flac)
-        } else if codec.eq_ignore_ascii_case("alac") {
-            Some(Self::Alac)
-        } else {
-            None
-        }
-    }
 }
 
 impl Av1Mp4Muxer {

@@ -60,7 +60,7 @@ cargo test --no-fail-fast -p rivet-png -p rivet-jpeg -p rivet-webp --release
 cargo test --no-fail-fast --manifest-path crates/imagecodecs/Cargo.toml --workspace --release
 
 cargo test --no-fail-fast -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --features rivet-filter/serde,rivet-audio/serde
-cargo test --no-fail-fast -p rivet-metadata -p rivet-hooks
+cargo test --no-fail-fast -p rivet-metadata -p rivet-hooks -p rivet-quality -p rivet-bitstream
 
 cargo test --no-fail-fast -p rivet-codec
 cargo test --no-fail-fast -p rivet-codec --features serde

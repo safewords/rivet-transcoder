@@ -10,7 +10,8 @@ use frame::ColorMetadata;
 
 use crate::AudioInfo;
 use crate::edit::TrackEdit;
-use crate::mux::{BoxBuilder, build_audio_stsd, build_av01, build_edts, write_unity_matrix};
+use bitstream::boxes::{BoxBuilder, build_edts, write_unity_matrix};
+use bitstream::sample_entry::{build_audio_stsd, build_av01};
 
 use super::{SampleFlags, brand};
 

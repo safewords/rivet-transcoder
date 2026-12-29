@@ -24,10 +24,9 @@ use aac::{
 use ac3::{extract_mp4_ac3_dac3_body, extract_mp4_audio_config_body, extract_mp4_eac3_dec3_body};
 use opus::{dops_to_opus_head, extract_mp4_opus_dops_body};
 
-// Preserve pub(super) visibility for the two decoder helpers so the original
-// `super::audio::ac3_sample_rate_channels_from_dac3` / `..._eac3_...` call
-// paths from demux siblings remain valid.
-pub(crate) use ac3::{ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channels_from_dec3};
+use bitstream::sample_entry::{
+    ac3_sample_rate_channels_from_dac3, eac3_sample_rate_channels_from_dec3,
+};
 
 // ─── MP4 / MOV audio extraction ──────────────────────────────────────────────
 

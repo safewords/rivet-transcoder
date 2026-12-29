@@ -6,8 +6,8 @@
 //! helpers (`build_trun_video`, `build_trun_audio`, `build_traf`) are used
 //! only by the two `build_moof_*` compositors and stay crate-private.
 
-use crate::mux::BoxBuilder;
 use crate::reorder::is_reordered;
+use bitstream::boxes::BoxBuilder;
 
 use super::{CmafSample, SampleFlags};
 

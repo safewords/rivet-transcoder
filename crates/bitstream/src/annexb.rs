@@ -14,7 +14,7 @@
 
 /// Parsed AVC configuration: SPS + PPS NAL units plus the sample
 /// length-prefix size in bytes.
-pub(crate) struct AvcConfig {
+pub struct AvcConfig {
     /// 1, 2, or 4 bytes per NAL length prefix.
     pub length_size: u8,
     /// SPS NAL units followed by PPS NAL units, payload only (no start code,
@@ -24,7 +24,7 @@ pub(crate) struct AvcConfig {
 
 /// Parsed HEVC configuration: VPS + SPS + PPS (+ optional SEI) NAL units
 /// in the array order declared by the hvcC record, plus length-prefix size.
-pub(crate) struct HevcConfig {
+pub struct HevcConfig {
     pub length_size: u8,
     pub parameter_sets: Vec<Vec<u8>>,
 }
@@ -37,13 +37,14 @@ pub(crate) struct HevcConfig {
 ///   u8  `AVCLevelIndication`
 ///   u8  reserved(6)|lengthSizeMinusOne(2)
 ///   u8  reserved(3)|numOfSequenceParameterSets(5)
-///   // per SPS: u16 nalUnitLength, u8[nalUnitLength]
+///   // per SPS: u16 nalUnitLength, `u8[nalUnitLength]`
 ///   u8  numOfPictureParameterSets
-///   // per PPS: u16 nalUnitLength, u8[nalUnitLength]
+///   // per PPS: u16 nalUnitLength, `u8[nalUnitLength]`
 ///
 /// Returns `None` on truncation or an impossible record (so callers can
 /// fall back to a 4-byte length-prefix default rather than panicking).
-pub(crate) fn parse_avcc(avcc: &[u8]) -> Option<AvcConfig> {
+#[must_use]
+pub fn parse_avcc(avcc: &[u8]) -> Option<AvcConfig> {
     if avcc.len() < 7 {
         return None;
     }
@@ -111,11 +112,12 @@ pub(crate) fn parse_avcc(avcc: &[u8]) -> Option<AvcConfig> {
 ///   // per array:
 ///   //   u8  `array_completeness(1)|reserved(1)|NAL_unit_type(6)`
 ///   //   u16 numNalus
-///   //   // per nalu:  u16 nalUnitLength, u8[nalUnitLength]
+///   //   // per nalu:  u16 nalUnitLength, `u8[nalUnitLength]`
 ///
 /// Parameter sets are emitted in the order the arrays appear in the record
 /// (typically VPS=32, SPS=33, PPS=34, optional prefix-SEI=39 / suffix-SEI=40).
-pub(crate) fn parse_hvcc(hvcc: &[u8]) -> Option<HevcConfig> {
+#[must_use]
+pub fn parse_hvcc(hvcc: &[u8]) -> Option<HevcConfig> {
     if hvcc.len() < 23 {
         return None;
     }
@@ -156,7 +158,7 @@ pub(crate) fn parse_hvcc(hvcc: &[u8]) -> Option<HevcConfig> {
 /// header with `nal_unit_type` in the low 5 bits; HEVC has a 2-byte
 /// header with `nal_unit_type` in bits 1..7 of byte 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NaluCodec {
+pub enum NaluCodec {
     Avc,
     Hevc,
 }
@@ -178,7 +180,7 @@ pub(crate) enum NaluCodec {
 ///
 /// State is per-stream (one tracker per `samples` iteration). Reusing
 /// across streams would conflate emission state and mis-skip prepend.
-pub(crate) struct ParamSetTracker {
+pub struct ParamSetTracker {
     codec: NaluCodec,
     /// Whether SPS has been emitted (either via `param_sets` prepend or
     /// inline in a previous sample we already converted).
@@ -191,7 +193,8 @@ pub(crate) struct ParamSetTracker {
 }
 
 impl ParamSetTracker {
-    pub(crate) fn new(codec: NaluCodec) -> Self {
+    #[must_use]
+    pub fn new(codec: NaluCodec) -> Self {
         Self {
             codec,
             sps_emitted: false,
@@ -205,7 +208,7 @@ impl ParamSetTracker {
     /// before any samples). Avoids redundant prepending on the first
     /// IRAP seen in the bitstream.
     #[allow(dead_code)]
-    pub(crate) fn note_param_sets_emitted(&mut self, nalus: &[Vec<u8>]) {
+    pub fn note_param_sets_emitted(&mut self, nalus: &[Vec<u8>]) {
         for n in nalus {
             self.observe(n);
         }
@@ -288,7 +291,11 @@ enum NalKind {
 ///
 /// Inline parameter sets continue to count: a sample that contains
 /// `SPS PPS IDR` will emit verbatim and mark both sets as fresh.
-pub(crate) fn length_prefixed_to_annexb_tracked(
+///
+/// # Panics
+///
+/// In a debug build, when `length_size` is not 1, 2 or 4.
+pub fn length_prefixed_to_annexb_tracked(
     sample: &[u8],
     length_size: u8,
     tracker: &mut ParamSetTracker,

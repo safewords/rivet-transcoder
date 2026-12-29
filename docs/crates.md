@@ -105,6 +105,7 @@ speaks its own format does not.**
 |---|:---:|---|
 | `rivet-codec` | yes | Its traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
+| `rivet-bitstream` | yes | A sample entry states the colour, as `ColorMetadata` |
 | `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
 | `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
@@ -138,6 +139,7 @@ features.
 | `rivet-audio` | One interface over the audio codecs; resampling, remixing | `codec::audio` |
 | `rivet-quality` | PSNR and SSIM between two pictures | `codec::quality` |
 | `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
+| `rivet-bitstream` | Coded streams as MP4 carries them: parameter sets, sync headers, sample entries, edit lists | `container::{aac_asc, ac3_sync, dts_sync, edit, language, mpeg_es, nal_mux, reorder, vpx}`, `container::AudioInfo` |
 | `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
 
 ```mermaid
@@ -153,6 +155,8 @@ flowchart TD
     C --> Q["rivet-quality"]
     Q --> F
     K --> M["rivet-metadata"]
+    K --> B["rivet-bitstream"]
+    B --> F
     CO --> CPU["rivet-cpu"]
     FI --> CPU
     A --> CPU
@@ -163,11 +167,14 @@ flowchart TD
     A --> AC["rivet-aac, rivet-ac3<br/>rivet-dts, rivet-opus<br/>rivet-mp3, rivet-vorbis<br/>rivet-lossless"]
 ```
 
-Two things that look odd:
+Three things that look odd:
 
 - **The MP3 frame header is in `rivet-metadata`.** Encoders leave their name
   between MP3 frames, so finding it means reading the headers.
   `rivet-container`, which reads and writes the files, takes it from there.
+- **`rivet-bitstream` writes MP4 boxes.** It knows no file format, but a
+  sample entry (`avc1` with its `avcC`, `mp4a` with its `esds`) is a codec's
+  configuration in the form MP4 and CMAF share, so both writers take it there.
 - **`rivet-hooks` does not know a file format.** Its set of hooks is
   `Hooks<S>`, and `S` says what a file's first bytes look like.
   `rivet::hooks::Hooks` is that set with rivet's own formats.
@@ -273,6 +280,7 @@ or there would be two copies.
 | How a picture is scored (PSNR, SSIM) | `crates/quality` |
 | How an audio codec is called, resampling | `crates/audio` |
 | A file format | `crates/container` |
+| What an MP4 says of a codec, parameter sets | `crates/bitstream` |
 | Tags, EXIF, dates | `crates/metadata` |
 | What a hook is given or may answer | `crates/hooks` |
 | A still-image format | Its crate, then `crates/rivet/src/image` |

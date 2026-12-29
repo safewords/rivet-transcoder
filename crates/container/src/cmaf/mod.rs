@@ -57,9 +57,10 @@ use crate::output_fs::{SharedOutputFs, std_fs};
 use std::path::{Path, PathBuf};
 
 use crate::AudioInfo;
-use crate::mux::{build_avc1, build_avcc, build_hvc1, build_hvcc, extract_sequence_header};
 use crate::nal_mux::{NalMuxCodec, NalSampleWriter};
 use crate::reorder::{composition_offsets, is_reordered};
+use bitstream::obu::extract_sequence_header;
+use bitstream::sample_entry::{build_avc1, build_avcc, build_hvc1, build_hvcc};
 
 mod fragment;
 mod init;
@@ -822,7 +823,7 @@ impl CmafVideoMuxer {
                     frame_rate,
                     &self.color_metadata,
                 );
-                let entry = crate::mux::build_vpx_entry(
+                let entry = bitstream::sample_entry::build_vpx_entry(
                     *b"vp09",
                     self.width,
                     self.height,

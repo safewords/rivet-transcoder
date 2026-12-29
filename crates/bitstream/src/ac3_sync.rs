@@ -583,7 +583,8 @@ mod tests {
         assert_eq!(p.bytes, 320);
         assert_eq!(p.dependents.len(), 1);
         assert_eq!((p.chan_loc(), p.channels()), (0x002, 8));
-        let (dec3, rate, channels) = crate::mux::eac3_config_from_access_unit(&au).unwrap();
+        let (dec3, rate, channels) =
+            crate::sample_entry::eac3_config_from_access_unit(&au).unwrap();
         assert_eq!((dec3.len(), rate, channels), (6, 48_000, 8));
         // num_dep_sub (4 bits) then chan_loc (9 bits) after the 35 bits
         // before them: 0001 0 0000 0010 (chan_loc bit 1, Lrs/Rrs, Table
@@ -595,14 +596,15 @@ mod tests {
         );
         assert_eq!(dec3[5], 0b0000_0010, "chan_loc: Lrs/Rrs");
         assert_eq!(
-            crate::demux::audio::eac3_sample_rate_channels_from_dec3(&dec3),
+            crate::sample_entry::eac3_sample_rate_channels_from_dec3(&dec3),
             Some((48_000, 8))
         );
         // The independent substream alone: 5.1, a 5-byte dec3.
-        let (dec3, _, channels) = crate::mux::eac3_config_from_access_unit(&au[..200]).unwrap();
+        let (dec3, _, channels) =
+            crate::sample_entry::eac3_config_from_access_unit(&au[..200]).unwrap();
         assert_eq!((dec3.len(), channels), (5, 6));
         assert_eq!(
-            crate::demux::audio::eac3_sample_rate_channels_from_dec3(&dec3),
+            crate::sample_entry::eac3_sample_rate_channels_from_dec3(&dec3),
             Some((48_000, 6))
         );
     }
@@ -623,7 +625,8 @@ mod tests {
             (p.dependents.len(), p.chan_loc(), p.channels()),
             (1, 0x002, 8)
         );
-        let (dec3, rate, channels) = crate::mux::eac3_config_from_access_unit(&au).unwrap();
+        let (dec3, rate, channels) =
+            crate::sample_entry::eac3_config_from_access_unit(&au).unwrap();
         assert_eq!((dec3.len(), rate, channels), (6, 48_000, 8));
         assert_eq!(
             (dec3[4] & 0x1F, dec3[5]),
@@ -631,7 +634,7 @@ mod tests {
             "num_dep_sub 1, chan_loc Lrs/Rrs"
         );
         assert_eq!(
-            crate::demux::audio::eac3_sample_rate_channels_from_dec3(&dec3),
+            crate::sample_entry::eac3_sample_rate_channels_from_dec3(&dec3),
             Some((48_000, 8))
         );
     }

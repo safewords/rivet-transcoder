@@ -1123,8 +1123,8 @@ the `*_sw.rs` adapters, `native.rs`);
 [`spec/policy.rs`](../crates/rivet/src/spec/policy.rs) (`VideoCodecPolicy`,
 `Container`); [`container/src/webm.rs`](../crates/container/src/webm.rs),
 [`mux/video_track.rs`](../crates/container/src/mux/video_track.rs),
-[`vpx.rs`](../crates/container/src/vpx.rs),
-[`mpeg_es.rs`](../crates/container/src/mpeg_es.rs);
+[`vpx.rs`](../crates/bitstream/src/vpx.rs),
+[`mpeg_es.rs`](../crates/bitstream/src/mpeg_es.rs);
 [codec-encode.md](codec-encode.md), [container.md](container.md),
 [output-spec.md](output-spec.md).
 

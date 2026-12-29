@@ -396,7 +396,7 @@ impl NalSampleWriter {
 /// The parameter sets a stream holds, one per (kind, id) — what a config box
 /// can describe.
 #[derive(Debug)]
-pub(crate) struct ParamSetLedger {
+pub struct ParamSetLedger {
     codec: NalMuxCodec,
     vps: Vec<Vec<u8>>,
     sps: Vec<Vec<u8>>,
@@ -404,7 +404,8 @@ pub(crate) struct ParamSetLedger {
 }
 
 impl ParamSetLedger {
-    pub(crate) fn new(codec: NalMuxCodec) -> Self {
+    #[must_use]
+    pub fn new(codec: NalMuxCodec) -> Self {
         Self {
             codec,
             vps: Vec::new(),
@@ -426,14 +427,14 @@ impl ParamSetLedger {
     }
 
     /// Hold a set from a config box: a set it already holds is a repeat.
-    pub(crate) fn seed(&mut self, nal: &[u8]) {
+    pub fn seed(&mut self, nal: &[u8]) {
         let _ = self.hold(nal);
     }
 
     /// Whether `nal` is described by the sets held — anything but a parameter
     /// set, or a byte-identical repeat of one. A parameter set this ledger has
     /// not seen, or one changed under its id, is not. Held either way.
-    pub(crate) fn describes(&mut self, nal: &[u8]) -> bool {
+    pub fn describes(&mut self, nal: &[u8]) -> bool {
         matches!(self.hold(nal), None | Some(Kept::Repeat))
     }
 }
@@ -888,7 +889,7 @@ mod tests {
             "avc1: the re-sent PPS lives in avcC"
         );
         // And the record lists both: numOfPictureParameterSets = 2, id 0 first.
-        let avcc = crate::mux::build_avcc(&w.sps, &w.pps);
+        let avcc = crate::sample_entry::build_avcc(&w.sps, &w.pps);
         let at = 8 + 6 + 2 + H264_SPS.len();
         assert_eq!(avcc[at], 2, "numOfPictureParameterSets");
         let first_len = u16::from_be_bytes([avcc[at + 1], avcc[at + 2]]) as usize;

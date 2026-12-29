@@ -102,6 +102,8 @@ flowchart TD
     filter --> cpu
     audio --> cpu
     container --> metadata
+    container --> bitstream
+    bitstream --> frame
     codec --> frame
     codec --> h26x
     audio --> aac
@@ -131,6 +133,7 @@ flowchart TD
     color["color — scaling, colour conversion, tone mapping"]
     filter["filter — video filters, denoisers"]
     audio["audio — one interface over the audio codecs, resampling, remixing"]
+    bitstream["bitstream — parameter sets, sync headers, sample entries, edit lists"]
     metadata["metadata — source metadata read, kept subset written"]
     hooks["hooks — what a user plugs into a job"]
     h26x["h26x (submodule) — H.264/H.265 codecs"]

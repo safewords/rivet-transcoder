@@ -2322,6 +2322,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-bitstream"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-frame",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-bmp"
 version = "0.1.0"
 
@@ -2381,6 +2391,7 @@ dependencies = [
  "bytes",
  "matroska-demuxer",
  "mp4",
+ "rivet-bitstream",
  "rivet-codec",
  "rivet-frame",
  "rivet-h26x",

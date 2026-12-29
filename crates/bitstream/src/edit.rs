@@ -119,7 +119,7 @@ pub enum FramePlace {
 }
 
 /// What a source's audio track presents, in ticks of the track's own timescale
-/// ([`AudioTrack::timescale`](crate::demux::AudioTrack::timescale)), on the
+/// (`AudioTrack::timescale`), on the
 /// timeline where the first sample starts at zero and every sample follows the
 /// last (the running sum of the track's durations).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,7 +143,7 @@ impl AudioEdit {
 /// Silence a source's audio track holds between two packets: time its
 /// timestamps leave between them that no packet fills (a transport stream's
 /// audio PES packets lost in reception). The packet before it already lasts
-/// that much longer ([`AudioTrack::durations`](crate::demux::AudioTrack::durations)),
+/// that much longer (`AudioTrack::durations`),
 /// which places a passed-through packet after it; a track that is decoded is
 /// given the silence as samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

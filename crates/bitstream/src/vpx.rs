@@ -217,7 +217,7 @@ impl VpxConfig {
             chroma_subsampling,
             full_range: info.full_range || color.full_range,
             colour_primaries: color.colour_primaries,
-            transfer_characteristics: crate::mux::transfer_to_h273(color.transfer),
+            transfer_characteristics: crate::sample_entry::transfer_to_h273(color.transfer),
             matrix_coefficients: color.matrix_coefficients,
         }
     }

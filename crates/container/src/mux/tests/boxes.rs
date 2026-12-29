@@ -1,12 +1,11 @@
 // Box primitives, sample-table builders, chunk-offset switching.
-// 13 #[test] functions.
 
-use super::super::boxes::{BoxBuilder, build_ftyp, build_moov, read_leb128, write_leb128};
+use super::super::boxes::{build_ftyp, build_moov};
 use super::super::sample_table::{build_co64, build_stco, build_stsc, compute_chunk_offsets};
 use super::find_fourcc;
 use frame::VideoCodec;
 
-// ---- ftyp / leb128 / BoxBuilder ------------------------------------------
+// ---- ftyp  ------------------------------------------
 
 #[test]
 fn ftyp_starts_with_size_and_type() {
@@ -14,25 +13,6 @@ fn ftyp_starts_with_size_and_type() {
     let size = u32::from_be_bytes([ftyp[0], ftyp[1], ftyp[2], ftyp[3]]);
     assert_eq!(size as usize, ftyp.len());
     assert_eq!(&ftyp[4..8], b"ftyp");
-}
-
-#[test]
-fn leb128_roundtrip() {
-    let mut buf = Vec::new();
-    write_leb128(&mut buf, 300);
-    let (v, n) = read_leb128(&buf).unwrap();
-    assert_eq!(v, 300);
-    assert_eq!(n, buf.len());
-}
-
-#[test]
-fn box_builder_sizes_correctly() {
-    let mut b = BoxBuilder::new(*b"test");
-    b.u32(0xDEADBEEF);
-    let out = b.finish();
-    assert_eq!(out.len(), 12);
-    assert_eq!(&out[4..8], b"test");
-    assert_eq!(u32::from_be_bytes([out[0], out[1], out[2], out[3]]), 12);
 }
 
 // ---- stsc chunk-run tests -------------------------------------------------
