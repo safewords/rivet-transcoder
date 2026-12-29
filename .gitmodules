@@ -98,3 +98,47 @@
 	path = crates/opencl
 	url = https://github.com/safewords/rivet-opencl.git
 	branch = develop
+[submodule "crates/frame"]
+	path = crates/frame
+	url = https://github.com/safewords/rivet-frame.git
+	branch = develop
+[submodule "crates/cpu"]
+	path = crates/cpu
+	url = https://github.com/safewords/rivet-cpu.git
+	branch = develop
+[submodule "crates/backend"]
+	path = crates/backend
+	url = https://github.com/safewords/rivet-backend.git
+	branch = develop
+[submodule "crates/color"]
+	path = crates/color
+	url = https://github.com/safewords/rivet-color.git
+	branch = develop
+[submodule "crates/filter"]
+	path = crates/filter
+	url = https://github.com/safewords/rivet-filter.git
+	branch = develop
+[submodule "crates/audio"]
+	path = crates/audio
+	url = https://github.com/safewords/rivet-audio.git
+	branch = develop
+[submodule "crates/metadata"]
+	path = crates/metadata
+	url = https://github.com/safewords/rivet-metadata.git
+	branch = develop
+[submodule "crates/hooks"]
+	path = crates/hooks
+	url = https://github.com/safewords/rivet-hooks.git
+	branch = develop
+[submodule "crates/nvenc"]
+	path = crates/nvenc
+	url = https://github.com/safewords/rivet-nvenc.git
+	branch = develop
+[submodule "crates/amf"]
+	path = crates/amf
+	url = https://github.com/safewords/rivet-amf.git
+	branch = develop
+[submodule "crates/qsv"]
+	path = crates/qsv
+	url = https://github.com/safewords/rivet-qsv.git
+	branch = develop

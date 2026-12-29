@@ -1,2 +1,0 @@
-# Names of products, not of code: no backticks in documentation.
-doc-valid-idents = ["ROCm", "oneVPL", ".."]
