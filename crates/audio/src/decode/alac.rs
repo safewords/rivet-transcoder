@@ -10,8 +10,8 @@
 
 pub use lossless::alac::{Config as AlacConfig, decode_frame};
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 /// ALAC through the [`AudioDecoder`] surface.
 pub struct AlacDecoder {
@@ -113,7 +113,7 @@ impl AudioDecoder for AlacDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::{AudioCodec, AudioEncoderConfig, create_encoder};
+    use crate::{AudioCodec, AudioEncoderConfig, create_encoder};
 
     /// Every count reports its layout — the 6.1 of a seven-channel stream
     /// included, which is the pipeline's default for seven and so used to

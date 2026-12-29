@@ -6,7 +6,7 @@
 //!   [`opus::MultistreamEncoder`] under channel-mapping family 0; 3.0 to 7.1
 //!   are family 1 (RFC 7845 §5.1.1.2), whose streams take their input in the
 //!   Vorbis channel order, so the pipeline's native order is permuted on the
-//!   way in ([`crate::audio::rfc7845_family1_order`]).
+//!   way in ([`crate::rfc7845_family1_order`]).
 //! - **48 kHz.** Opus is coded at 48 kHz whatever the input; other rates go
 //!   through an [`AlignedResampler`] first, whose delay is trimmed, so the
 //!   stream's pre-skip is the encoder's own lookahead alone
@@ -20,8 +20,8 @@
 //! - [`AudioEncoder::extra_data`] is the `OpusHead` body (RFC 7845 §5.1,
 //!   without the magic; the `dOps` box's fields, little-endian as in Ogg).
 
-use crate::audio::resample::AlignedResampler;
-use crate::audio::{
+use crate::resample::AlignedResampler;
+use crate::{
     AudioCodec, AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket,
 };
 
@@ -151,7 +151,7 @@ impl OpusEncoder {
     fn drain(&mut self) -> Result<Vec<EncodedAudioPacket>, AudioError> {
         let ch = usize::from(self.channels);
         let len = FRAME_SAMPLES * ch;
-        let order = crate::audio::rfc7845_family1_order(self.channels);
+        let order = crate::rfc7845_family1_order(self.channels);
         let mut out = Vec::new();
         let mut at = 0;
         let mut frame = vec![0.0f32; len];
@@ -235,8 +235,8 @@ impl AudioEncoder for OpusEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::AudioDecoder;
-    use crate::audio::decode::opus::OpusDecoder;
+    use crate::AudioDecoder;
+    use crate::decode::opus::OpusDecoder;
 
     fn config(sample_rate: u32, channels: u8, bitrate: u32) -> AudioEncoderConfig {
         AudioEncoderConfig {

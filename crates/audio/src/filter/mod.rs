@@ -1,7 +1,7 @@
 //! Audio filters — per-frame transforms applied to decoded [`AudioFrame`]s
 //! **between decode and encode**.
 //!
-//! The video side's [`crate::filter`] shape, mirrored for audio: a list of
+//! The video side's `rivet-filter` shape, mirrored for audio: a list of
 //! [`AudioFilter`] values is the canonical representation, with an
 //! ffmpeg-`-filter:a`-style textual serialization that round-trips
 //! (`parse_chain(&chain_to_string(c)) == c`).

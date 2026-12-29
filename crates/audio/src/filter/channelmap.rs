@@ -17,7 +17,7 @@ use std::str::FromStr;
 use anyhow::{Result, anyhow, bail};
 
 use super::AudioFilter;
-use crate::audio::AudioFrame;
+use crate::AudioFrame;
 
 /// A speaker position. The names are ffmpeg's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -102,11 +102,11 @@ impl From<ChannelLabel> for String {
 pub struct ChannelLayout(Vec<ChannelLabel>);
 
 /// The named layouts, in **ffmpeg's native channel order** for the same
-/// names — the order every decoder in `crate::audio::decode` emits and every
+/// names — the order every decoder in `crate::decode` emits and every
 /// filter sees. It is *not* the RFC 7845 §5.1.1.2 order Opus channel-mapping
 /// family 1 (and Vorbis) use (5.1 there is FL FC FR RL RR LFE); the Opus
 /// encoder permutes into that order at the boundary and the Vorbis decoder
-/// out of it (`crate::audio::rfc7845_family1_order`). Keeping one order
+/// out of it (`crate::rfc7845_family1_order`). Keeping one order
 /// across demux → filter → encode is what makes a `channelmap` mean the
 /// same thing at every stage.
 const NAMED_LAYOUTS: &[(&str, &[ChannelLabel])] = {

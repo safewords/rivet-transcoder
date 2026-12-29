@@ -11,7 +11,7 @@ pub use lossless::flac::{
     BLOCK_SIZE, Encoder as FlacEncoder, EncoderConfig as FlacEncoderConfig, Level as FlacLevel,
 };
 
-use crate::audio::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
+use crate::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
 
 /// FLAC through the [`AudioEncoder`] surface: pipeline f32 samples are
 /// taken at `bits_per_sample` (exactly, for audio that came from integers

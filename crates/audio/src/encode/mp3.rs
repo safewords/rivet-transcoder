@@ -11,7 +11,7 @@
 //!   stereo, 64k mono.
 //! - **Channels.** One or two; joint stereo (mid/side chosen frame by frame)
 //!   for two. A wider layout is the caller's to downmix first
-//!   ([`crate::audio::remix::mp3_layout`]).
+//!   ([`crate::remix::mp3_layout`]).
 //! - **Delay.** The decoded stream starts [`AudioEncoder::pre_skip`] samples
 //!   late: the encoder's delay ([`mp3::encode::ENCODER_DELAY`], 528) and the
 //!   decoder's ([`mp3::xing::DECODER_DELAY`], 529). A container hides them
@@ -22,8 +22,8 @@
 //!   the head of an `.mp3` file only: in an MP4 it would be a sample that
 //!   decodes to a frame of silence.
 
-use crate::audio::resample::AlignedResampler;
-use crate::audio::{
+use crate::resample::AlignedResampler;
+use crate::{
     AudioCodec, AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket,
     MP3_BITRATES, MP3_FRAME_SAMPLES, mp3_default_bitrate, mp3_sample_rate,
 };

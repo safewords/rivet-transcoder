@@ -18,7 +18,7 @@
 //! - [`AudioEncoder::extra_data`] is the three header packets in Xiph lacing,
 //!   Matroska's `CodecPrivate`.
 
-use crate::audio::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
+use crate::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
 
 /// The quality used when none is given.
 pub const DEFAULT_QUALITY: f32 = 5.0;
@@ -85,7 +85,7 @@ impl VorbisEncoder {
             inner,
             channels: config.channels,
             sample_rate: config.sample_rate,
-            order: crate::audio::rfc7845_family1_order(config.channels),
+            order: crate::rfc7845_family1_order(config.channels),
             granule: 0,
             first_pts: None,
             buf: Vec::new(),
@@ -172,8 +172,8 @@ impl AudioEncoder for VorbisEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::decode::vorbis::VorbisDecoder;
-    use crate::audio::{AudioCodec, AudioDecoder};
+    use crate::decode::vorbis::VorbisDecoder;
+    use crate::{AudioCodec, AudioDecoder};
 
     fn config(sample_rate: u32, channels: u8, quality: Option<f32>) -> AudioEncoderConfig {
         AudioEncoderConfig {

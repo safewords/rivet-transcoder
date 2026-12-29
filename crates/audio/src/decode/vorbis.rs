@@ -14,7 +14,7 @@
 //! the channels are permuted on the way out. Samples are clamped to ±1.0
 //! (Vorbis can exceed full scale).
 
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub struct VorbisDecoder {
     inner: ::vorbis::Decoder,
@@ -60,7 +60,7 @@ impl VorbisDecoder {
             )));
         }
         let channels = channels as u8;
-        let source_of = match crate::audio::rfc7845_family1_order(channels) {
+        let source_of = match crate::rfc7845_family1_order(channels) {
             Some(order) => (0..usize::from(channels))
                 .map(|native| order.iter().position(|&n| n == native).unwrap_or(native))
                 .collect(),

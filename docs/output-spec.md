@@ -437,7 +437,7 @@ the track's layout and coding rate fails the encode, saying the range.
 Downmixes are ITU-R BS.775 — centre and surrounds at −3 dB into the fronts,
 the **LFE dropped** — normalised so no output can clip: 5.1 → stereo is
 `L = 0.414·FL + 0.293·FC + 0.293·SL`, mono the stereo downmix folded at −3 dB
-([`codec::audio::remix`](../crates/codec/src/audio/remix.rs)). **rivet never
+([`codec::audio::remix`](../crates/audio/src/remix.rs)). **rivet never
 upmixes**: asking for more channels than the source has is an error (a stereo
 source with `Surround51` fails, rather than coming out as stereo or as six
 channels made up from two). Asking for the width the source already has is a

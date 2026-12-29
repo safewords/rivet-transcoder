@@ -9,7 +9,7 @@
 //! end on a frame. A partial frame at the end of a packet waits for the
 //! next one.
 
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 /// One PCM sample encoding, by the codec name the demuxers give it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

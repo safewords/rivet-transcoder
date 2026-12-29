@@ -28,8 +28,8 @@ pub use aac::encode::{
     default_he_aac_bitrate,
 };
 
-use crate::audio::resample::AlignedResampler;
-use crate::audio::{AudioEncoder, AudioError, AudioFrame, EncodedAudioPacket};
+use crate::resample::AlignedResampler;
+use crate::{AudioEncoder, AudioError, AudioFrame, EncodedAudioPacket};
 
 /// Encoder settings.
 #[derive(Clone, Debug)]
@@ -498,10 +498,8 @@ mod tests {
                 let p = aac::decode::AudioSpecificConfig::parse(&asc).unwrap();
                 let parsed = (p.object_type, p.sbr.explicit_sbr, p.sbr.explicit_ps);
                 assert_eq!(parsed, (2, true, false), "mono HE-AAC: LC core, SBR, no PS");
-                // The container's reader (and the `codecs` string) sees
-                // explicit SBR without PS.
-                let c = container::aac_asc::parse_aac_asc(&asc).unwrap();
-                assert!(!c.ps_present && c.sbr_present, "{c:?}");
+                // That rivet-container reads it so too is a test of
+                // rivet-codec's (`tests/aac_config.rs`).
             } else {
                 assert_eq!(
                     asc[0] >> 3,

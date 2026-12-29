@@ -17,7 +17,6 @@ mod amf_standin_tests;
 /// A Vulkan device on a named AMD card, for hosts with several.
 #[cfg(all(feature = "amd", not(windows)))]
 pub(crate) mod amf_vulkan;
-pub mod audio;
 pub mod bench;
 pub mod codec_strings;
 /// The codecs on a card's general cores.
@@ -30,6 +29,7 @@ pub mod frame;
 pub mod gpu;
 pub mod hevc_sei;
 /// Parts that are crates of their own, at the paths they have always had here.
+pub use ::audio;
 pub use ::color::{colorspace, tonemap};
 pub use ::cpu::{simd, threads};
 pub use ::filter;

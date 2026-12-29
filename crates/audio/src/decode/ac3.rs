@@ -17,8 +17,8 @@
 //!   7.1: FL FR FC LFE BL BR SL SR), which [`AudioDecoder::layout`] names.
 //!   No downmix here — `channelmap` does that on PCM.
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub use ac3::{Features, FrameDecoder, Header, Options as Ac3Options, frame_crc_ok, parse_header};
 
@@ -222,8 +222,7 @@ mod tests {
     /// as arbitrary packet boundaries, stamped from the first packet's pts.
     #[test]
     fn adapter_reassembles_split_frames_and_stamps_them() {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../rivet/tests/data/audio/tones_51.ac3");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/tones_51.ac3");
         let es = std::fs::read(&path).expect("tones_51.ac3");
         let mut direct = ac3::Decoder::new();
         let mut expected: Vec<f32> = direct

@@ -10,7 +10,7 @@
 
 pub use lossless::alac::Encoder as AlacEncoder;
 
-use crate::audio::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
+use crate::{AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket};
 
 /// ALAC through the [`AudioEncoder`] surface: pipeline f32 samples are
 /// taken at `bits_per_sample`.

@@ -19,8 +19,8 @@
 
 pub use aac::decode::HE_AAC_CORE_NOTE;
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub struct AacDecoder {
     inner: aac::decode::Decoder,
@@ -161,8 +161,8 @@ pub fn probe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::AudioEncoder;
-    use crate::audio::encode::aac::{AacConfig, AacEncoder, adts_frame};
+    use crate::AudioEncoder;
+    use crate::encode::aac::{AacConfig, AacEncoder, adts_frame};
 
     fn encode(rate: u32, channels: u8) -> (AacEncoder, Vec<Vec<u8>>) {
         let mut enc = AacEncoder::new(AacConfig {
@@ -235,7 +235,7 @@ mod tests {
     /// its core at half of it; the probe says which.
     #[test]
     fn he_aac_decodes_in_full_or_as_its_core() {
-        use crate::audio::encode::aac::Profile;
+        use crate::encode::aac::Profile;
         let mut enc = AacEncoder::with_profile(
             AacConfig {
                 sample_rate: 48_000,

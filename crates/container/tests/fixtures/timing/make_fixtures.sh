@@ -65,10 +65,10 @@ mux() { launch mpegtsmux name=m ! filesink location="$1" $2 ! h264parse ! m.sink
 mux video_first.ts "$(video 10) ! $X264" "$(audio 400 60) ! $AAC"
 mux audio_first.ts "$(video 10 100) ! $X264" "$(audio 400) ! $AAC"
 # AC-3: GStreamer's only AC-3 encoder is gst-libav's, so the elementary stream is the aften-made
-# crates/rivet/tests/data/audio/tones_51.ac3 (5.1, 448 kbit/s, 0.5 s; its make_fixtures.sh), or
+# crates/audio/tests/data/tones_51.ac3 (5.1, 448 kbit/s, 0.5 s; crates/rivet/tests/data/audio/make_fixtures.sh), or
 # $AC3. pushfilesrc gives ac3parse a time segment to stamp the frames on; shift_ts.py then moves
 # the AC-3 PES 80 ms on (7200 ticks), the muxer having put both streams at the program's start.
-AC3="${AC3:-../../../../rivet/tests/data/audio/tones_51.ac3}"
+AC3="${AC3:-../../../../audio/tests/data/tones_51.ac3}"
 launch mpegtsmux name=m ! filesink location=ac3_src.ts $(video 10) ! $X264 ! h264parse ! m.sink_256 \
   pushfilesrc location="$AC3" time-segment=true initial-timestamp=0 ! ac3parse ! m.sink_257
 "$PY" shift_ts.py ac3_src.ts ac3_video_first.ts --pid 0x101 7200

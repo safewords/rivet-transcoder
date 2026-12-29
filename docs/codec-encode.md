@@ -54,11 +54,11 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs), [`vp8_sw.rs`](../crates/codec/src/encode/vp8_sw.rs), [`mpeg2_sw.rs`](../crates/codec/src/encode/mpeg2_sw.rs), [`mpeg4_sw.rs`](../crates/codec/src/encode/mpeg4_sw.rs), [`prores_sw.rs`](../crates/codec/src/encode/prores_sw.rs) + [`native.rs`](../crates/codec/src/encode/native.rs) | The workspace's own VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes encoders (`crates/{vp9,vp8,mpeg2,mpeg4,prores}`) behind `Encoder`, and what they share (frame checks, the frame rate as a ratio, the quantiser a rung asks for, reference-first picture timestamps). The only encoders of their codecs: built directly, in every build. See [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores). |
 | [`colorspace/`](../crates/color/src/colorspace/mod.rs) | Frame normalization: chroma-layout convert (`chroma_convert.rs`), BT.601→709 matrix (`bt601_to_709*.rs`), 4:4:4→4:2:0 downsample (`downsample_444.rs`, `downsample_fir.rs`), bit-depth narrowing / widening (`depth.rs`), bilinear scaling and `scale_region` crop / resize / pad (`scale.rs`), SDR placed in an HDR signal (`sdr_in_hdr.rs`) — scalar + AVX2 runtime dispatch. |
 | [`tonemap.rs`](../crates/color/src/tonemap.rs) | HDR→SDR tonemap: PQ/HLG inverse EOTF → BT.2020→709 gamut → Hable filmic curve → 8-bit BT.709. |
-| [`audio/mod.rs`](../crates/codec/src/audio/mod.rs) | Audio framework: traits, wire types, `create_decoder` / `create_encoder`, the MP3 output parameters. |
-| [`audio/decode/`](../crates/codec/src/audio/decode/mod.rs) | Decoders → interleaved f32 PCM, adapters onto the workspace's codec crates: MP3 / MP2 / MP1 (`crates/mp3`), Vorbis (`crates/vorbis`), Opus (`crates/opus`), AC-3 / E-AC-3 and DTS (`crates/ac3`, `crates/dts`), AAC / HE-AAC (`crates/aac`), FLAC and ALAC (`crates/lossless`), linear PCM. [codec-decode.md](codec-decode.md) describes the AC-3 / E-AC-3, AAC, FLAC and ALAC decoders. |
-| [`audio/encode/`](../crates/codec/src/audio/encode/mod.rs) | Encoders, adapters onto the same crates: Opus (`opus.rs`), MP3 (`mp3.rs`), Vorbis (`vorbis.rs`), AAC-LC / HE-AAC / HE-AAC v2 (`aac.rs`), AC-3 / E-AC-3 (`ac3.rs`), DTS (`dts.rs`), FLAC (`flac.rs`) and ALAC (`alac.rs`). |
-| [`audio/remix.rs`](../crates/codec/src/audio/remix.rs) | Layout-to-layout downmix matrices (ITU-R BS.775) and the layout each codec carries a source in. |
-| [`audio/resample.rs`](../crates/codec/src/audio/resample.rs) | Sample-rate conversion: `AlignedResampler`, rivet's own windowed-sinc (Kaiser, 120 dB) resampler, which an encoder puts in front of itself — no delay at all (each output sample is the input at its own time), pass band flat to 90 % of the lower Nyquist frequency, length exact — e.g. 44.1 kHz → 48 kHz Opus, 96 → 48 kHz AAC. |
+| [`audio/mod.rs`](../crates/audio/src/lib.rs) | Audio framework: traits, wire types, `create_decoder` / `create_encoder`, the MP3 output parameters. |
+| [`audio/decode/`](../crates/audio/src/decode/mod.rs) | Decoders → interleaved f32 PCM, adapters onto the workspace's codec crates: MP3 / MP2 / MP1 (`crates/mp3`), Vorbis (`crates/vorbis`), Opus (`crates/opus`), AC-3 / E-AC-3 and DTS (`crates/ac3`, `crates/dts`), AAC / HE-AAC (`crates/aac`), FLAC and ALAC (`crates/lossless`), linear PCM. [codec-decode.md](codec-decode.md) describes the AC-3 / E-AC-3, AAC, FLAC and ALAC decoders. |
+| [`audio/encode/`](../crates/audio/src/encode/mod.rs) | Encoders, adapters onto the same crates: Opus (`opus.rs`), MP3 (`mp3.rs`), Vorbis (`vorbis.rs`), AAC-LC / HE-AAC / HE-AAC v2 (`aac.rs`), AC-3 / E-AC-3 (`ac3.rs`), DTS (`dts.rs`), FLAC (`flac.rs`) and ALAC (`alac.rs`). |
+| [`audio/remix.rs`](../crates/audio/src/remix.rs) | Layout-to-layout downmix matrices (ITU-R BS.775) and the layout each codec carries a source in. |
+| [`audio/resample.rs`](../crates/audio/src/resample.rs) | Sample-rate conversion: `AlignedResampler`, rivet's own windowed-sinc (Kaiser, 120 dB) resampler, which an encoder puts in front of itself — no delay at all (each output sample is the input at its own time), pass band flat to 90 % of the lower Nyquist frequency, length exact — e.g. 44.1 kHz → 48 kHz Opus, 96 → 48 kHz AAC. |
 
 ---
 
@@ -2069,7 +2069,7 @@ Two implementation "why"s worth flagging:
 
 ## The audio pipeline: decode → Opus / AAC / HE-AAC / MP3 / Vorbis / AC-3 / E-AC-3 / DTS / FLAC / ALAC
 
-> Source: [`crates/codec/src/audio/`](../crates/codec/src/audio/mod.rs)
+> Source: [`crates/audio/src/`](../crates/audio/src/lib.rs)
 
 ### What
 
@@ -2104,12 +2104,12 @@ decodes in full (SBR at the full rate, parametric stereo to two channels); the
 
 This crate owns the decode, remix and encode steps; the routing itself is
 rivet's (`job/audio.rs`). The wire model
-([audio/mod.rs](../crates/codec/src/audio/mod.rs)):
+([audio/mod.rs](../crates/audio/src/lib.rs)):
 
-- [`AudioFrame`](../crates/codec/src/audio/mod.rs) — interleaved f32 PCM in
+- [`AudioFrame`](../crates/audio/src/lib.rs) — interleaved f32 PCM in
   [-1.0, 1.0] (`LRLR…`) + rate/channels + µs PTS. The canonical exchange type.
-- [`AudioDecoder`](../crates/codec/src/audio/mod.rs) /
-  [`AudioEncoder`](../crates/codec/src/audio/mod.rs) — object-safe traits;
+- [`AudioDecoder`](../crates/audio/src/lib.rs) /
+  [`AudioEncoder`](../crates/audio/src/lib.rs) — object-safe traits;
   `create_decoder("mp3"|"mp2"|"vorbis"|"opus"|"ac3"|"eac3"|"dts"|"aac"|"flac"|"alac"|"pcm_s16le"|…, …)` and
   `create_encoder(AudioEncoderConfig { codec: AudioCodec::Opus | Mp3 | Aac | HeAac | HeAacV2 | Vorbis | Ac3 | Eac3 | Dts | Flac { .. } | Alac { .. }, .. })`
   are the routing entry points. `AudioEncoderConfig` carries the input rate and
@@ -2123,7 +2123,7 @@ rivet's (`job/audio.rs`). The wire model
   AudioSpecificConfig, the Vorbis headers in Xiph lacing; empty for MP3, AC-3
   and DTS, whose frames describe themselves) and, for MP3, the bare file's tag
   frame (`file_header`).
-- [`AlignedResampler`](../crates/codec/src/audio/resample.rs) puts an encoder's
+- [`AlignedResampler`](../crates/audio/src/resample.rs) puts an encoder's
   input at a rate it codes: rivet's own band-limited resampler, a Kaiser-
   windowed sinc (120 dB stop band from the lower rate's Nyquist frequency,
   pass band to 90 % of it, flat to well under ±0.01 dB, each polyphase phase
@@ -2142,7 +2142,7 @@ rivet's (`job/audio.rs`). The wire model
   [lossless-audio.md](lossless-audio.md)):
   [`FlacEncoder`](../crates/lossless/src/flac/encode.rs) (`lossless::flac::Encoder`,
   behind `FlacAudioEncoder`, its `AudioEncoder` adapter in
-  [`encode/flac.rs`](../crates/codec/src/audio/encode/flac.rs); ALAC likewise) — 4096-sample
+  [`encode/flac.rs`](../crates/audio/src/encode/flac.rs); ALAC likewise) — 4096-sample
   frames; per subframe the cheapest of constant, verbatim, fixed orders 0–4
   and LPC (Tukey-windowed autocorrelation → Levinson-Durbin → quantised with
   error feedback), with a Rice partition search and raw-bits escapes; stereo
@@ -2150,13 +2150,13 @@ rivet's (`job/audio.rs`). The wire model
   STREAMINFO with the MD5; three efforts (`FlacLevel`).
   [`AlacEncoder`](../crates/lossless/src/alac/encode.rs) (`lossless::alac::Encoder`,
   behind `AlacAudioEncoder` in
-  [`encode/alac.rs`](../crates/codec/src/audio/encode/alac.rs)) — ALAC's
+  [`encode/alac.rs`](../crates/audio/src/encode/alac.rs)) — ALAC's
   sign-LMS adaptive predictor seeded per frame from LPC (orders 4 and 8), the
   adaptive Rice coder, weighted pair mixing, low-byte splitting for 20/24-bit
   (the Rice parameter caps at 14 bits) and an escape to raw samples when
   smaller, keeping the predictor's arithmetic within the 32-bit range a
   reference decoder uses.
-- [`remix`](../crates/codec/src/audio/remix.rs) builds the matrix between two
+- [`remix`](../crates/audio/src/remix.rs) builds the matrix between two
   layouts (ITU-R BS.775 downmix, LFE dropped, side/back surrounds relabelled
   or folded, a back centre split into the surround pair, mono as the folded
   stereo downmix, normalised so nothing clips) and says which layout each
@@ -2170,7 +2170,7 @@ rivet's (`job/audio.rs`). The wire model
 
 Decoders:
 
-- [`Mp3Decoder`](../crates/codec/src/audio/decode/mp3.rs) adapts the
+- [`Mp3Decoder`](../crates/audio/src/decode/mp3.rs) adapts the
   `crates/mp3` decoder (Layers I, II and III; MPEG-1, MPEG-2 LSF, MPEG-2.5) to
   packets: byte runs in any chunking, sync confirmed against the next header,
   ID3 tags and garbage skipped, a Xing / Info / VBRI frame recognised and not
@@ -2178,17 +2178,17 @@ Decoders:
   tag, which `container::mp3::read_file` turns into one) is applied by the job —
   so the output keeps the encoder's delay plus the decoder's 529 samples. MP2
   and MP1 tracks (`"mp2"`, `"mp1"`) go to the same decoder.
-- [`VorbisDecoder`](../crates/codec/src/audio/decode/vorbis.rs) adapts the
+- [`VorbisDecoder`](../crates/audio/src/decode/vorbis.rs) adapts the
   `crates/vorbis` decoder. It takes Matroska's `CodecPrivate` (the three
   Xiph-laced headers; an Ogg file's demuxer laces them the same way) as
   `extra_data`, decodes each packet to the overlapping halves, and permutes
   Vorbis order (5.1 = FL FC FR RL RR LFE) into the native one.
-- [`OpusDecoder`](../crates/codec/src/audio/decode/opus.rs) adapts the
+- [`OpusDecoder`](../crates/audio/src/decode/opus.rs) adapts the
   `crates/opus` multistream decoder for every layout (family 0 as one stream,
   family 1 permuted from the RFC 7845 order back into the native one, the head's
   output gain applied); it keeps the pre-skip, which the container's edit (or
   the `OpusHead`, when the container states none) hides.
-- [`PcmDecoder`](../crates/codec/src/audio/decode/pcm.rs) converts AVI's WAVE
+- [`PcmDecoder`](../crates/audio/src/decode/pcm.rs) converts AVI's WAVE
   linear PCM (`pcm_u8`, `pcm_s16le`, `pcm_s24le`, `pcm_s32le`, `pcm_f32le`,
   `pcm_f64le`) to f32.
 - AC-3 / E-AC-3, DTS, AAC, FLAC and ALAC decode through adapters onto the
@@ -2197,7 +2197,7 @@ Decoders:
 
 Encoders:
 
-- [`OpusEncoder`](../crates/codec/src/audio/encode/opus.rs) adapts the
+- [`OpusEncoder`](../crates/audio/src/encode/opus.rs) adapts the
   `crates/opus` encoder (written from RFC 6716 / 8251 / 7845): one
   `MultistreamEncoder` for every layout — family 0 for mono and stereo, family
   1 for 3.0 to 7.1, whose input is in Vorbis order, so each 20 ms frame is
@@ -2211,7 +2211,7 @@ Encoders:
   The bit rate is the total for all streams, 6–510 kb/s per stream; 0 is 64k
   per mono and 96k per coupled stream (96k stereo, 320k 5.1, 416k 7.1).
   `extra_data` is the `OpusHead` body (the `dOps` box's fields).
-- [`Mp3Encoder`](../crates/codec/src/audio/encode/mp3.rs) adapts the
+- [`Mp3Encoder`](../crates/audio/src/encode/mp3.rs) adapts the
   `crates/mp3` Layer III encoder (written from ISO/IEC 11172-3 / 13818-3):
   CBR on the MPEG-1 ladder (128k stereo / 64k mono by default), joint stereo
   chosen frame by frame, at 32 / 44.1 / 48 kHz (other rates resampled: the
@@ -2224,14 +2224,14 @@ Encoders:
   string ignores the fields under `rivetmp3` (ffmpeg does); the encoder string
   stays honest, and MP3 in an `.m4a` (`audio-container=mp4`) is the gapless
   form for those, its edit list hiding the 1057 samples.
-- [`VorbisEncoder`](../crates/codec/src/audio/encode/vorbis.rs) adapts the
+- [`VorbisEncoder`](../crates/audio/src/encode/vorbis.rs) adapts the
   `crates/vorbis` encoder: quality −1 to 10 (5 by default; no bit rate:
   Vorbis is variable-rate by design), 8 to 192 kHz as the input has it, mono
   to 7.1 permuted into Vorbis order. Packets are timed by their granule
   positions — the first lasts zero samples, the last ends at the input's
   length — so the durations add up to the input exactly; no priming.
   `extra_data` is the three headers in Xiph lacing (WebM's `CodecPrivate`).
-- [`AacEncoder`](../crates/codec/src/audio/encode/aac.rs) adapts the encoder of
+- [`AacEncoder`](../crates/audio/src/encode/aac.rs) adapts the encoder of
   the `crates/aac` submodule (the rivet-aac repository, written from ISO/IEC
   13818-7 / 14496-3; provenance in
   [decisions.md §26](decisions.md#26-aac-lc-is-encoded-and-decoded-here-from-the-standards)),
@@ -2262,7 +2262,7 @@ Encoders:
   data, as ISO/IEC 14496-3 allows), so a decoder has to be ready for stereo, and
   ffmpeg reported rivet's mono HE-AAC as two channels until 2026-10-03. It is
   still `mp4a.40.5`.
-- [`Ac3Encoder`](../crates/codec/src/audio/encode/ac3.rs) adapts the
+- [`Ac3Encoder`](../crates/audio/src/encode/ac3.rs) adapts the
   `crates/ac3` encoder (written from ATSC A/52:2018, Annex E for E-AC-3):
   **AC-3** at Table 5.18's rates (32–640 kb/s; 96k mono, 192k stereo, 384k for
   three or four channels, 448k for 5.1 by default) and **E-AC-3** at 32–6144
@@ -2271,7 +2271,7 @@ Encoders:
   reordered into the encoder's. Whole syncframes, 1536 samples each; 256
   samples of transform delay (`pre_skip`). The muxer derives `dac3` / `dec3`
   from the first syncframe (`AudioInfo::from_ac3_frame`).
-- [`DtsEncoder`](../crates/codec/src/audio/encode/dts.rs) adapts the
+- [`DtsEncoder`](../crates/audio/src/encode/dts.rs) adapts the
   `crates/dts` core encoder (ETSI TS 102 114): the core arrangements (mono,
   stereo, 3.0, 3.0(back), 4.0, quad(side), 5.0(side), each with or without the
   LFE) at 48 / 44.1 / 32 kHz and Table 5-7's rates (1536 / 1411.2 / 1024 kb/s,

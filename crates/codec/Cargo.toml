@@ -31,7 +31,7 @@ default = []
 # sense to (de)serialize — currently `filter::VideoFilter` + `FilterSpec`, so a
 # YAML/JSON DSL can express a filter chain as structured objects. Off by
 # default (keeps the low-level crate lean); rivet's `batch`/`server` enable it.
-serde = ["dep:serde", "filter/serde"]
+serde = ["filter/serde", "audio/serde"]
 
 # PLATFORM NOTE for the three GPU features below (`nvidia`, `amd`, `qsv`):
 # they are this crate's own FFI, dlopening the vendor runtime at load time — no
@@ -139,13 +139,14 @@ cpu.workspace = true
 color.workspace = true
 # The video filters, re-exported as `filter`.
 filter.workspace = true
+# The audio decoders and encoders, resampling and remixing, re-exported as
+# `audio`.
+audio.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
 gpu = { workspace = true, features = ["cards"] }
 anyhow.workspace = true
-thiserror.workspace = true
 tracing.workspace = true
 bytes.workspace = true
-serde = { version = "1", features = ["derive"], optional = true }
 libloading.workspace = true
 # Unpacks the compiled kernels of `compute`, which are stored deflated: this
 # workspace's own codec (`crates/png`, the rivet-png repository).
@@ -191,42 +192,6 @@ av1.workspace = true
 # `RIVET_DISABLE_H26X=1` takes it out at run time.
 h26x.workspace = true
 
-# AAC-LC, HE-AAC and HE-AAC v2 encode and decode: this workspace's own codec
-# (`crates/aac`, the rivet-aac repository). Pure Rust, no system library;
-# `audio=aac` / `he-aac` / `he-aacv2` output and AAC input that has to be
-# decoded (downmix, another codec) all go through it.
-aac.workspace = true
-
-# AC-3 / E-AC-3 decode and encode: this workspace's own codec (`crates/ac3`,
-# the rivet-ac3 repository), written from ATSC A/52. Pure Rust, no system
-# library.
-ac3.workspace = true
-
-# DTS decode and core encode: this workspace's own codec (`crates/dts`, the
-# rivet-dts repository), written from ETSI TS 102 114. Pure Rust, no system
-# library.
-dts.workspace = true
-
-# Opus encode and decode: this workspace's own codec (`crates/opus`, the
-# rivet-opus repository), written from RFC 6716 / 8251 / 7845. Pure Rust: no
-# libopus, no CMake.
-opus.workspace = true
-
-# MPEG audio decode (Layers I-III) and MP3 encode: this workspace's own codec
-# (`crates/mp3`, the rivet-mp3 repository), written from ISO/IEC 11172-3 and
-# 13818-3. Pure Rust: no minimp3, no LAME.
-mp3.workspace = true
-
-# Vorbis decode and encode: this workspace's own codec (`crates/vorbis`, the
-# rivet-vorbis repository), written from the Vorbis I specification. Pure
-# Rust: no lewton, no libvorbis.
-vorbis.workspace = true
-
-# FLAC and ALAC, decode and encode: this workspace's own codecs
-# (`crates/lossless`, the rivet-lossless repository), written from the format
-# specifications. Pure Rust, no system library.
-lossless.workspace = true
-
 # ProRes decode (and encode): this workspace's own codec (`crates/prores`, the
 # rivet-prores repository), written clean-room from SMPTE RDD 36. Pure Rust.
 prores.workspace = true
@@ -265,7 +230,6 @@ gpu = { workspace = true, features = ["stand-in"] }
 container = { path = "../container", package = "rivet-container" }
 criterion = { workspace = true }
 tracing-subscriber = { workspace = true }
-serde_json = "1"
 
 [[bench]]
 name = "nvdec_decode"

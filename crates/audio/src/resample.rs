@@ -47,7 +47,7 @@
 //! the scalar form spells them out, so the output is the same bytes on
 //! every CPU and at every SIMD level (`RIVET_PIPE_MAX_SIMD`).
 
-use crate::audio::{AudioError, AudioFrame};
+use crate::{AudioError, AudioFrame};
 
 /// Stop-band rejection, dB.
 const ATTENUATION_DB: f64 = 120.0;
@@ -202,16 +202,16 @@ pub struct AlignedResampler {
     scratch: Vec<f32>,
     /// The SIMD level the dot products run at (every level writes the
     /// same samples; see the module notes).
-    level: crate::simd::Level,
+    level: cpu::simd::Level,
 }
 
 /// The dot product of `x` and `t` (equal lengths) in the fixed order the
 /// module notes describe, at `level`.
 #[inline]
-fn dot(level: crate::simd::Level, x: &[f32], t: &[f32]) -> f32 {
+fn dot(level: cpu::simd::Level, x: &[f32], t: &[f32]) -> f32 {
     debug_assert_eq!(x.len(), t.len());
     #[cfg(target_arch = "x86_64")]
-    if level >= crate::simd::Level::Avx2 {
+    if level >= cpu::simd::Level::Avx2 {
         // SAFETY: the level is Avx2 or above only on a CPU with AVX2
         // (`Level::host`); the kernel reads `x` and `t` within their
         // (equal) lengths.
@@ -369,7 +369,7 @@ impl AlignedResampler {
             samples_in: 0,
             samples_out: 0,
             scratch: Vec::new(),
-            level: crate::simd::Level::get(),
+            level: cpu::simd::Level::get(),
         })
     }
 
@@ -535,12 +535,12 @@ mod tests {
             ((seed >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
         };
         let levels = [
-            crate::simd::Level::Scalar,
-            crate::simd::Level::Avx2,
-            crate::simd::Level::Avx512,
+            cpu::simd::Level::Scalar,
+            cpu::simd::Level::Avx2,
+            cpu::simd::Level::Avx512,
         ]
         .into_iter()
-        .filter(|&l| l <= crate::simd::Level::host());
+        .filter(|&l| l <= cpu::simd::Level::host());
         let levels: Vec<_> = levels.collect();
         for n in 0..=70 {
             for scale in [1.0f32, 1e-3, 1e6] {

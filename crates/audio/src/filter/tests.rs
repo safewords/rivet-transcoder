@@ -38,7 +38,7 @@ fn channel_values(f: &AudioFrame) -> Vec<f32> {
 
 #[test]
 fn rfc7845_order_is_a_permutation_of_the_native_layout() {
-    use crate::audio::rfc7845_family1_order;
+    use crate::rfc7845_family1_order;
     // Native 5.1 is FL FR FC LFE BL BR; RFC 7845 §5.1.1.2 wants FL FC FR RL RR LFE.
     assert_eq!(rfc7845_family1_order(6).unwrap(), &[0, 2, 1, 4, 5, 3]);
     assert_eq!(rfc7845_family1_order(8).unwrap(), &[0, 2, 1, 6, 7, 4, 5, 3]);

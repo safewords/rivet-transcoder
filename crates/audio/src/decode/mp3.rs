@@ -17,7 +17,7 @@
 //! frame then steps it by its own length (1152 samples per MPEG-1 Layer II /
 //! III frame, 576 per LSF Layer III frame, 384 per Layer I frame).
 
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub struct Mp3Decoder {
     inner: ::mp3::Decoder,

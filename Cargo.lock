@@ -2270,6 +2270,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-aac",
+ "rivet-ac3",
+ "rivet-cpu",
+ "rivet-dts",
+ "rivet-lossless",
+ "rivet-mp3",
+ "rivet-opus",
+ "rivet-vorbis",
+ "serde",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-av1"
 version = "0.1.0"
 dependencies = [
@@ -2293,30 +2311,21 @@ dependencies = [
  "libloading 0.8.9",
  "mp4",
  "nvml-wrapper",
- "rivet-aac",
- "rivet-ac3",
+ "rivet-audio",
  "rivet-av1",
  "rivet-color",
  "rivet-container",
  "rivet-cpu",
- "rivet-dts",
  "rivet-filter",
  "rivet-frame",
  "rivet-gpu",
  "rivet-h26x",
- "rivet-lossless",
- "rivet-mp3",
  "rivet-mpeg2",
  "rivet-mpeg4",
- "rivet-opus",
  "rivet-png",
  "rivet-prores",
- "rivet-vorbis",
  "rivet-vp8",
  "rivet-vp9",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
  "tracing",
  "tracing-subscriber",
 ]

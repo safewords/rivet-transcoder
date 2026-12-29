@@ -5,11 +5,11 @@
 //! - **Layouts.** The core's arrangements, each with or without the LFE:
 //!   mono, stereo, 3.0, 3.0(back), 4.0, quad(side), 5.0(side) (and 2.1, 3.1,
 //!   4.1, 5.1(side)) — the same set as AC-3
-//!   ([`crate::audio::remix::surround_core_layout`]). The input's speakers
+//!   ([`crate::remix::surround_core_layout`]). The input's speakers
 //!   come from [`AudioEncoderConfig::layout`] and are reordered into the
 //!   encoder's.
 //! - **Rates.** 48, 44.1 and 32 kHz; other input is resampled to
-//!   [`crate::audio::dolby_dts_sample_rate`] of it.
+//!   [`crate::dolby_dts_sample_rate`] of it.
 //! - **Bit rate.** One of ETSI TS 102 114 Table 5-7's ([`DTS_BITRATES`]),
 //!   32 to 1536 kb/s; `0` is the full rate for the sample rate
 //!   ([`default_bitrate`]: 1536 kb/s at 48 kHz, 1411.2 at 44.1, 1024 at 32).
@@ -22,9 +22,9 @@
 //! - [`AudioEncoder::extra_data`] is empty: the muxer derives `ddts` from the
 //!   first frame's core header.
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::resample::AlignedResampler;
-use crate::audio::{
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::resample::AlignedResampler;
+use crate::{
     AudioCodec, AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket,
     dolby_dts_sample_rate,
 };
@@ -230,8 +230,8 @@ impl AudioEncoder for DtsEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::AudioDecoder;
-    use crate::audio::decode::dts::DtsDecoder;
+    use crate::AudioDecoder;
+    use crate::decode::dts::DtsDecoder;
 
     fn config(rate: u32, layout: &str, bitrate: u32) -> AudioEncoderConfig {
         let layout = ChannelLayout::named(layout);

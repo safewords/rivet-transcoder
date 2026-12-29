@@ -7,7 +7,7 @@
 //! (Vorbis layouts, 1–8 channels) and 255 (no defined layout) carry their
 //! stream counts and mapping in the `OpusHead`. Family 1 output is in RFC
 //! 7845 §5.1.1.2's (Vorbis) order and is permuted into the pipeline's native
-//! order ([`crate::audio::rfc7845_family1_order`]); family 255 has no speaker
+//! order ([`crate::rfc7845_family1_order`]); family 255 has no speaker
 //! positions to give its channels, so it is refused by name. The head's
 //! output gain is applied.
 //!
@@ -19,7 +19,7 @@
 
 pub use ::opus::OpusHead;
 
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub struct OpusDecoder {
     inner: ::opus::MultistreamDecoder,
@@ -58,7 +58,7 @@ impl OpusDecoder {
         };
         let order = match head.family {
             0 => None,
-            1 if head.channels <= 8 => crate::audio::rfc7845_family1_order(head.channels),
+            1 if head.channels <= 8 => crate::rfc7845_family1_order(head.channels),
             f => {
                 return Err(AudioError::Unsupported(format!(
                     "opus channel-mapping family {f} ({} channels) names no speaker positions",

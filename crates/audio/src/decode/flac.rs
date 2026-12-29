@@ -14,7 +14,7 @@
 
 pub use lossless::flac::{DecodedFrame, FrameHeader, StreamInfo, decode_frame, parse_frame_header};
 
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 /// FLAC through the [`AudioDecoder`] surface.
 pub struct FlacDecoder {

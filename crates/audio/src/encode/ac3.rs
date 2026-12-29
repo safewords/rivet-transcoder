@@ -4,17 +4,17 @@
 //!
 //! - **Layouts.** A/52's arrangements, 1/0 to 3/2, each with or without the
 //!   LFE: mono, stereo, 2.1, 3.0, 3.0(back), 3.1, 4.0, quad(side), 4.1,
-//!   5.0(side), 5.1(side) ([`crate::audio::remix::surround_core_layout`]
+//!   5.0(side), 5.1(side) ([`crate::remix::surround_core_layout`]
 //!   picks one for a source); and for E-AC-3 7.1 as ETSI TS 102 366
 //!   §E.2.8.2 lays it out: independent substream 0 a 3/2 + LFE 5.1 downmix
 //!   of the whole programme (the back surrounds folded into the surrounds
 //!   at −3 dB, so a 5.1 decoder plays every channel), and a 2/2 dependent
 //!   substream mapped to Ls, Rs and Lrs/Rrs whose side surrounds replace
-//!   the downmixed ones ([`crate::audio::remix::eac3_layout`]). The input's speakers come from
+//!   the downmixed ones ([`crate::remix::eac3_layout`]). The input's speakers come from
 //!   [`AudioEncoderConfig::layout`] (or the count's default) and are
 //!   reordered into the encoder's.
 //! - **Rates.** 48, 44.1 and 32 kHz; other input is resampled to
-//!   [`crate::audio::dolby_dts_sample_rate`] of it through an
+//!   [`crate::dolby_dts_sample_rate`] of it through an
 //!   [`AlignedResampler`].
 //! - **Bit rate.** AC-3: one of Table 5.18's ([`AC3_BITRATES`]), 32–640
 //!   kb/s; E-AC-3: 32–6144 kb/s in whole kb/s. `0` picks [`default_bitrate`].
@@ -28,9 +28,9 @@
 //! is an access unit: for 7.1 the independent syncframe and the dependent
 //! one, as an MP4 sample holds them.
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::resample::AlignedResampler;
-use crate::audio::{
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::resample::AlignedResampler;
+use crate::{
     AudioCodec, AudioEncoder, AudioEncoderConfig, AudioError, AudioFrame, EncodedAudioPacket,
     dolby_dts_sample_rate,
 };
@@ -315,8 +315,8 @@ impl AudioEncoder for Ac3Encoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::AudioDecoder;
-    use crate::audio::decode::ac3::Ac3Decoder;
+    use crate::AudioDecoder;
+    use crate::decode::ac3::Ac3Decoder;
 
     fn config(codec: AudioCodec, rate: u32, layout: &str, bitrate: u32) -> AudioEncoderConfig {
         let layout = ChannelLayout::named(layout);

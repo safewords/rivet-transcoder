@@ -1,6 +1,9 @@
 //! Audio codec framework: the decoder/encoder traits, the wire types the
 //! job layer's audio pipeline consumes, and the constructors.
 //!
+//! `rivet-codec` re-exports this crate as `codec::audio`. It opens no files:
+//! `rivet-container` takes the packets out of them and writes them.
+//!
 //! Every codec is this workspace's own, written clean-room in its own
 //! repository and brought in as a submodule: Opus (`crates/opus`), MPEG
 //! audio / MP3 (`crates/mp3`), Vorbis (`crates/vorbis`), AAC-LC / HE-AAC /

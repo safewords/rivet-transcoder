@@ -22,10 +22,10 @@ its `AudioDecoder` / `AudioEncoder` traits.
   [`lpc.rs`](../crates/lossless/src/lpc.rs) (LPC analysis),
   [`pcm.rs`](../crates/lossless/src/pcm.rs) (integer PCM ↔ f32),
   [`layout.rs`](../crates/lossless/src/layout.rs) (speaker names)
-- Adapters in `codec`: [`audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs),
-  [`audio/decode/alac.rs`](../crates/codec/src/audio/decode/alac.rs),
-  [`audio/encode/flac.rs`](../crates/codec/src/audio/encode/flac.rs),
-  [`audio/encode/alac.rs`](../crates/codec/src/audio/encode/alac.rs)
+- Adapters in `codec`: [`audio/decode/flac.rs`](../crates/audio/src/decode/flac.rs),
+  [`audio/decode/alac.rs`](../crates/audio/src/decode/alac.rs),
+  [`audio/encode/flac.rs`](../crates/audio/src/encode/flac.rs),
+  [`audio/encode/alac.rs`](../crates/audio/src/encode/alac.rs)
 - Containers: [`demux/audio/lossless.rs`](../crates/container/src/demux/audio/lossless.rs),
   [`mux/lossless.rs`](../crates/container/src/mux/lossless.rs)
 

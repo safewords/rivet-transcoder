@@ -15,8 +15,8 @@
 //! - The container's rate and channel count are only a cross-check: the
 //!   core frame header is authoritative, and a disagreement is logged once.
 
-use crate::audio::filter::{ChannelLabel, ChannelLayout};
-use crate::audio::{AudioDecoder, AudioError, AudioFrame};
+use crate::filter::{ChannelLabel, ChannelLayout};
+use crate::{AudioDecoder, AudioError, AudioFrame};
 
 pub struct DtsDecoder {
     inner: dts::Decoder,
