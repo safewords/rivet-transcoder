@@ -2299,6 +2299,7 @@ dependencies = [
  "rivet-ac3",
  "rivet-av1",
  "rivet-container",
+ "rivet-cpu",
  "rivet-dts",
  "rivet-frame",
  "rivet-gpu",
@@ -2335,6 +2336,13 @@ dependencies = [
  "rivet-vorbis",
  "tempfile",
  "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "rivet-cpu"
+version = "0.1.0"
+dependencies = [
  "tracing",
 ]
 

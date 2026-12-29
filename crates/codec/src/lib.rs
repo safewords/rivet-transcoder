@@ -31,14 +31,14 @@ pub mod filter;
 pub mod frame;
 pub mod gpu;
 pub mod hevc_sei;
+/// Parts that are crates of their own, at the paths they have always had here.
+pub use ::cpu::{simd, threads};
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
 pub use ::frame::pixel_format;
 pub mod probe;
 #[cfg(feature = "qsv")]
 pub(crate) mod qsv_ffi;
 pub mod quality;
-pub mod simd;
-pub mod threads;
 pub mod tonemap;
 pub mod vp9_header;
 

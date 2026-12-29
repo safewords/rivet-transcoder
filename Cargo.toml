@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/frame",
     "crates/gpu",
+    "crates/cpu",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -94,6 +95,7 @@ tokio              = { version = "1", features = ["rt-multi-thread", "sync", "ma
 # Member crates. path = local build; version + package = crates.io publish
 # (published as rivet-codec / rivet-container; imported as codec / container).
 gpu       = { path = "crates/gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
+cpu       = { path = "crates/cpu", version = "0.1.0", package = "rivet-cpu" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
 aac       = { path = "crates/aac", version = "0.1.0", package = "rivet-aac" }

@@ -1,4 +1,4 @@
-//! A thread budget for the work this crate splits across threads on its
+//! A thread budget for the work rivet's crates split across threads on their
 //! own: the picture conversions' row bands (tonemap, SDR into HDR), the
 //! denoisers' bands, and the decoders that size a pool when not told.
 //!

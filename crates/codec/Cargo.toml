@@ -132,6 +132,8 @@ dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 
 [dependencies]
 frame.workspace = true
+# The SIMD level and the thread budget; re-exported as `simd` and `threads`.
+cpu.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
 gpu = { workspace = true, features = ["cards"] }
 anyhow.workspace = true

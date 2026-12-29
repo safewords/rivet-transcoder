@@ -62,13 +62,16 @@ t() {
 
 # ---- the groups ---------------------------------------------------------
 
-# rivet-codec's and rivet-container's unit tests, and the workspace's debug build.
+# The unit tests of rivet-codec, of the crates split from it and of
+# rivet-container, and the workspace's debug build.
 group_codec_lib() {
   echo "::group::cargo build --workspace"
   cargo build --workspace --locked
   echo "::endgroup::"
   .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
+  # The crates that came out of rivet-codec and are tested with it.
+  t -p rivet-cpu --locked
   # The GPU backends' pure unit tests (parameter layouts, property
   # sequences): dlopen FFI, so they build and run with no card.
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
