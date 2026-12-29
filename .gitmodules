@@ -82,3 +82,19 @@
 	path = crates/gpu
 	url = https://github.com/safewords/rivet-gpu.git
 	branch = develop
+[submodule "crates/kernels"]
+	path = crates/kernels
+	url = https://github.com/safewords/rivet-kernels.git
+	branch = develop
+[submodule "crates/cuda"]
+	path = crates/cuda
+	url = https://github.com/safewords/rivet-cuda.git
+	branch = develop
+[submodule "crates/hip"]
+	path = crates/hip
+	url = https://github.com/safewords/rivet-hip.git
+	branch = develop
+[submodule "crates/opencl"]
+	path = crates/opencl
+	url = https://github.com/safewords/rivet-opencl.git
+	branch = develop
