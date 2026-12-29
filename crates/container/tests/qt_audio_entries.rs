@@ -7,14 +7,14 @@
 use bytes::Bytes;
 use container::streaming::demux_audio;
 
-fn boxed(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn boxed(fourcc: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = ((8 + body.len()) as u32).to_be_bytes().to_vec();
-    out.extend_from_slice(fourcc);
+    out.extend_from_slice(&fourcc);
     out.extend_from_slice(body);
     out
 }
 
-fn full(fourcc: &[u8; 4], version: u8, body: &[u8]) -> Vec<u8> {
+fn full(fourcc: [u8; 4], version: u8, body: &[u8]) -> Vec<u8> {
     let mut b = vec![version, 0, 0, 0];
     b.extend_from_slice(body);
     boxed(fourcc, &b)
@@ -27,7 +27,7 @@ fn be32(v: u32) -> [u8; 4] {
 /// A sound description of `version` (0, 1 or 2) for `fourcc`, with
 /// `children` after its fixed fields.
 fn sound_entry(
-    fourcc: &[u8; 4],
+    fourcc: [u8; 4],
     version: u16,
     channels: u16,
     bits: u16,
@@ -85,11 +85,11 @@ struct Track<'a> {
     timescale: u32,
 }
 
-fn movie(t: Track<'_>) -> Vec<u8> {
-    let mut out = boxed(b"ftyp", b"qt  \0\0\x02\0qt  ");
+fn movie(t: &Track<'_>) -> Vec<u8> {
+    let mut out = boxed(*b"ftyp", b"qt  \0\0\x02\0qt  ");
     let mdat_body: Vec<u8> = t.chunks.concat();
     let mdat_at = out.len() + 8;
-    out.extend(boxed(b"mdat", &mdat_body));
+    out.extend(boxed(*b"mdat", &mdat_body));
     let mut offsets = Vec::new();
     let mut at = mdat_at as u32;
     for c in t.chunks {
@@ -120,11 +120,11 @@ fn movie(t: Track<'_>) -> Vec<u8> {
         stco.extend_from_slice(&be32(o));
     }
     let stbl = [
-        full(b"stsd", 0, &stsd),
-        full(b"stts", 0, &stts),
-        full(b"stsc", 0, &stsc),
-        full(b"stsz", 0, &stsz),
-        full(b"stco", 0, &stco),
+        full(*b"stsd", 0, &stsd),
+        full(*b"stts", 0, &stts),
+        full(*b"stsc", 0, &stsc),
+        full(*b"stsz", 0, &stsz),
+        full(*b"stco", 0, &stco),
     ]
     .concat();
     let duration = total * t.delta;
@@ -136,17 +136,17 @@ fn movie(t: Track<'_>) -> Vec<u8> {
     hdlr.extend_from_slice(b"soun");
     hdlr.extend_from_slice(&[0; 13]);
     let mut dref = be32(1).to_vec();
-    dref.extend(full(b"url ", 1, &[]));
+    dref.extend(full(*b"url ", 1, &[]));
     let minf = [
-        full(b"smhd", 0, &[0; 4]),
-        boxed(b"dinf", &full(b"dref", 0, &dref)),
-        boxed(b"stbl", &stbl),
+        full(*b"smhd", 0, &[0; 4]),
+        boxed(*b"dinf", &full(*b"dref", 0, &dref)),
+        boxed(*b"stbl", &stbl),
     ]
     .concat();
     let mdia = [
-        full(b"mdhd", 0, &mdhd),
-        full(b"hdlr", 0, &hdlr),
-        boxed(b"minf", &minf),
+        full(*b"mdhd", 0, &mdhd),
+        full(*b"hdlr", 0, &hdlr),
+        boxed(*b"minf", &minf),
     ]
     .concat();
     let mut tkhd = vec![0u8; 8];
@@ -155,13 +155,13 @@ fn movie(t: Track<'_>) -> Vec<u8> {
     tkhd.extend_from_slice(&be32(duration));
     tkhd.extend_from_slice(&[0; 52]);
     tkhd.extend_from_slice(&[0; 8]);
-    let trak = [full(b"tkhd", 0, &tkhd), boxed(b"mdia", &mdia)].concat();
+    let trak = [full(*b"tkhd", 0, &tkhd), boxed(*b"mdia", &mdia)].concat();
     let mut mvhd = vec![0u8; 8];
     mvhd.extend_from_slice(&be32(t.timescale));
     mvhd.extend_from_slice(&be32(duration));
     mvhd.extend_from_slice(&[0; 80]);
-    let moov = [full(b"mvhd", 0, &mvhd), boxed(b"trak", &trak)].concat();
-    out.extend(boxed(b"moov", &moov));
+    let moov = [full(*b"mvhd", 0, &mvhd), boxed(*b"trak", &trak)].concat();
+    out.extend(boxed(*b"moov", &moov));
     out
 }
 
@@ -217,16 +217,16 @@ fn chunked(bytes: &[u8], frame_bytes: usize, frames: &[u32]) -> Vec<Vec<u8>> {
 /// demux to the decoder's little-endian forms and decode to the signal.
 #[test]
 fn every_quicktime_pcm_encoding_reads_and_decodes_exactly() {
+    // (fourcc, version, bits, little-endian, float, children, expected codec)
+    type Case<'a> = (&'a [u8; 4], u16, u16, bool, bool, Vec<u8>, &'a str);
     const FRAMES: usize = 3000;
     let frames_per_chunk = [1024u32, 1024, 952];
     let wave_enda = |fourcc: &[u8; 4]| {
         boxed(
-            b"wave",
-            &[boxed(b"frma", fourcc), boxed(b"enda", &[0, 1])].concat(),
+            *b"wave",
+            &[boxed(*b"frma", fourcc), boxed(*b"enda", &[0, 1])].concat(),
         )
     };
-    // (fourcc, version, bits, little-endian, float, children, expected codec)
-    type Case<'a> = (&'a [u8; 4], u16, u16, bool, bool, Vec<u8>, &'a str);
     let cases: Vec<Case> = vec![
         (b"twos", 0, 16, false, false, Vec::new(), "pcm_s16le"),
         (b"sowt", 0, 16, true, false, Vec::new(), "pcm_s16le"),
@@ -286,9 +286,9 @@ fn every_quicktime_pcm_encoding_reads_and_decodes_exactly() {
             stored.extend(b);
             expect.push(value as f32);
         }
-        let entry = sound_entry(fourcc, version, 2, bits, 48_000, &children);
+        let entry = sound_entry(*fourcc, version, 2, bits, 48_000, &children);
         let chunks = chunked(&stored, bytes_per * 2, &frames_per_chunk);
-        let file = movie(Track {
+        let file = movie(&Track {
             entry,
             chunks: &chunks,
             samples_per_chunk: &frames_per_chunk,
@@ -350,14 +350,14 @@ fn alac_with_its_cookie_in_a_wave_atom_reads_and_decodes_bit_exact() {
     let cookie = enc.extra_data();
     assert_eq!(cookie.len(), 24, "the bare ALACSpecificConfig");
     let wave = [
-        boxed(b"frma", b"alac"),
-        full(b"alac", 0, &cookie),
+        boxed(*b"frma", b"alac"),
+        full(*b"alac", 0, &cookie),
         [0u8, 0, 0, 8, 0, 0, 0, 0].to_vec(),
     ]
     .concat();
-    let entry = sound_entry(b"alac", 1, 2, 16, 44_100, &boxed(b"wave", &wave));
+    let entry = sound_entry(*b"alac", 1, 2, 16, 44_100, &boxed(*b"wave", &wave));
     let chunks: Vec<Vec<u8>> = packets.iter().map(|p| p.data.clone()).collect();
-    let file = movie(Track {
+    let file = movie(&Track {
         entry,
         sizes: chunks.iter().map(|c| c.len() as u32).collect(),
         samples_per_chunk: &vec![1; chunks.len()],
@@ -380,7 +380,7 @@ fn alac_with_its_cookie_in_a_wave_atom_reads_and_decodes_bit_exact() {
 /// mistaken for "no audio": it is surfaced by name, with no packets.
 #[test]
 fn an_unsupported_audio_entry_is_named_not_hidden() {
-    let damr = boxed(b"damr", &[b'r', b'v', b't', b' ', 0, 0x81, 0xFF, 0, 1]);
+    let damr = boxed(*b"damr", &[b'r', b'v', b't', b' ', 0, 0x81, 0xFF, 0, 1]);
     let mut b = vec![0u8; 6];
     b.extend_from_slice(&1u16.to_be_bytes());
     b.extend_from_slice(&[0; 8]);
@@ -390,8 +390,8 @@ fn an_unsupported_audio_entry_is_named_not_hidden() {
     b.extend_from_slice(&be32(8000 << 16));
     b.extend(damr);
     let chunks = vec![vec![0x3C; 32]];
-    let file = movie(Track {
-        entry: boxed(b"samr", &b),
+    let file = movie(&Track {
+        entry: boxed(*b"samr", &b),
         chunks: &chunks,
         samples_per_chunk: &[1],
         sizes: vec![32],
@@ -403,5 +403,5 @@ fn an_unsupported_audio_entry_is_named_not_hidden() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "amr_nb");
-    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
 }

@@ -168,7 +168,7 @@ pub(super) fn parse_indx_body(body: &[u8]) -> Option<Vec<(usize, usize)>> {
         return None;
     }
     let longs_per_entry = u16::from_le_bytes([body[0], body[1]]);
-    let _index_sub_type = body[2];
+    // body[2] is bIndexSubType.
     let index_type = body[3];
     let n_entries = u32::from_le_bytes([body[4], body[5], body[6], body[7]]) as usize;
     // Index-of-chunks form (rare) is handled by the cursor backend.
@@ -234,7 +234,7 @@ pub(super) fn parse_ix_chunk(
     data: &[u8],
     ix_header_off: usize,
     _ix_size: usize,
-    prefix: &[u8; 2],
+    prefix: [u8; 2],
     out: &mut Vec<(usize, usize)>,
 ) {
     // The ix_header_off given by the indx superindex points at the
@@ -256,7 +256,7 @@ pub(super) fn parse_ix_chunk(
     }
     let body = &data[body_start..body_end];
     let longs_per_entry = u16::from_le_bytes([body[0], body[1]]);
-    let _index_sub_type = body[2];
+    // body[2] is bIndexSubType.
     let index_type = body[3];
     let n_entries = u32::from_le_bytes([body[4], body[5], body[6], body[7]]) as usize;
     let chunk_id: [u8; 4] = body[8..12].try_into().unwrap();

@@ -60,6 +60,12 @@ use sample_entry::{
 // Public demux entry point
 // ---------------------------------------------------------------------------
 
+/// Read a whole MP4 / MOV file: every video sample, and the audio.
+///
+/// # Errors
+///
+/// When the box tree does not parse, there is no video track, or a sample
+/// cannot be read.
 pub fn demux_mp4(data: &[u8]) -> Result<DemuxResult> {
     // Pre-pass to clamp any over-reported child box sizes (common
     // on iPhone-recorded MP4s where the legacy QuickTime `wave`

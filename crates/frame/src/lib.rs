@@ -203,6 +203,7 @@ pub enum PixelFormat {
 
 impl PixelFormat {
     #[must_use]
+    #[allow(clippy::match_same_arms, reason = "one arm per plane layout")]
     pub fn bytes_per_frame(&self, width: u32, height: u32) -> usize {
         let pixels = (width as usize) * (height as usize);
         match self {
@@ -244,6 +245,10 @@ impl PixelFormat {
     }
 
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "the table is complete, and the last arm a default for anything else"
+    )]
     pub fn from_chroma_and_depth(chroma_idc: u8, bit_depth: u8) -> Self {
         match (chroma_idc, bit_depth) {
             (1, 8) => Self::Yuv420p,

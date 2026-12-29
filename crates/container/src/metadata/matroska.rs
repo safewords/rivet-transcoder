@@ -8,7 +8,6 @@ const SEGMENT: u32 = 0x1853_8067;
 const INFO: u32 = 0x1549_A966;
 const TAGS: u32 = 0x1254_C367;
 const ATTACHMENTS: u32 = 0x1941_A469;
-const CLUSTER: u32 = 0x1F43_B675;
 const TITLE: u32 = 0x7BA9;
 const MUXING_APP: u32 = 0x4D80;
 const WRITING_APP: u32 = 0x5741;
@@ -105,7 +104,7 @@ fn read_segment(segment: &[u8], m: &mut Metadata) {
                 }
             }
             ATTACHMENTS => m.set_descriptive("attachments", "present"),
-            CLUSTER => {}
+            // The Clusters and the rest carry none.
             _ => {}
         }
     }
@@ -144,9 +143,8 @@ fn read_simple_tag(st: &[u8], m: &mut Metadata) {
     }
     let upper = name.to_ascii_uppercase();
     match upper.as_str() {
-        "" => {}
-        // How the streams are coded and muxed, not who made them.
-        "DURATION" | "BPS" | "NUMBER_OF_FRAMES" | "NUMBER_OF_BYTES" | "LANGUAGE"
+        // No name; or how the streams are coded and muxed, not who made them.
+        "" | "DURATION" | "BPS" | "NUMBER_OF_FRAMES" | "NUMBER_OF_BYTES" | "LANGUAGE"
         | "MAJOR_BRAND" | "MINOR_VERSION" | "COMPATIBLE_BRANDS" | "HANDLER_NAME" | "VENDOR_ID"
         | "ENCODER_OPTIONS" => {}
         s if s.starts_with("_STATISTICS") => {}

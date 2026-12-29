@@ -269,6 +269,10 @@ impl AudioInfo {
     /// none (Matroska, a transport stream). For E-AC-3 `frame` is the access
     /// unit: independent substream 0 and the dependent substreams after it,
     /// which the `dec3` and the channel count take in (7.1: eight).
+    ///
+    /// # Errors
+    ///
+    /// When the syncframe or the access unit does not parse.
     pub fn from_ac3_frame(frame: &[u8]) -> anyhow::Result<Self> {
         use crate::ac3_sync::{self, SyncInfo};
         match ac3_sync::parse_sync_info(frame)? {
@@ -293,6 +297,10 @@ impl AudioInfo {
 
     /// A DTS track described by its first frame's core header: the rate,
     /// the channel count and the `ddts` body.
+    ///
+    /// # Errors
+    ///
+    /// When the core header does not parse ([`dts_sync::parse_core_sync`]).
     pub fn from_dts_frame(frame: &[u8]) -> anyhow::Result<Self> {
         let core = dts_sync::parse_core_sync(frame)?;
         let hd = dts_sync::has_hd_extension(frame, &core);

@@ -49,6 +49,11 @@ pub fn sniff(data: &[u8]) -> bool {
 /// durations (ticks of `info.timescale`), presented as `edit` says (its
 /// `media_time` is Opus's pre-skip; its `duration`, when given, ends the
 /// stream before the last packet's end). Opus and Vorbis.
+///
+/// # Errors
+///
+/// When there are no packets, the edit starts late, the codec is not Opus or
+/// Vorbis, or its headers are missing or malformed.
 pub fn write_audio(
     info: &AudioInfo,
     packets: &[(Vec<u8>, u32)],
@@ -123,6 +128,11 @@ fn opus_tags() -> Vec<u8> {
 /// track timed by its packets' own durations, and the edit its granule
 /// positions state (Opus: the pre-skip and the end; Vorbis: a leading trim
 /// and the end). `None` for the edit when it presents every decoded sample.
+///
+/// # Errors
+///
+/// When the pages do not parse, the file has Theora video, or there is no
+/// Opus, Vorbis or FLAC stream with readable headers and packets.
 pub fn read_audio(data: &[u8]) -> Result<(AudioTrack, Option<AudioEdit>)> {
     let mut reader = PacketReader::new(data);
     let mut serial = None;

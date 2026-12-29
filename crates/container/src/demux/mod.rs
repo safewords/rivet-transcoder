@@ -104,6 +104,10 @@ pub struct AudioTrack {
 // ---------------------------------------------------------------------------
 
 /// Dispatch to the right demuxer based on container magic bytes.
+///
+/// # Errors
+///
+/// When the container is not one rivet reads video from, or its demuxer fails.
 pub fn demux(data: &[u8]) -> Result<DemuxResult> {
     match detect_container(data) {
         // MOV shares its demuxer with MP4 — same ISOBMFF box tree, same
@@ -157,7 +161,7 @@ pub(crate) fn detect_container(data: &[u8]) -> &'static str {
 pub(super) fn find_box_body<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
     let mut slice = data;
     for (i, target) in path.iter().enumerate() {
-        let found = find_direct_child(slice, target)?;
+        let found = find_direct_child(slice, **target)?;
         if i + 1 == path.len() {
             return Some(found);
         }
@@ -187,7 +191,10 @@ pub(super) fn find_box_body<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a
 /// existed.
 #[must_use]
 pub fn video_rotation_degrees(data: &[u8]) -> u32 {
-    let Some(moov) = find_direct_child(data, b"moov") else {
+    /// 1.0 in the matrix's 16.16 fixed point.
+    const ONE: i32 = 65536;
+
+    let Some(moov) = find_direct_child(data, *b"moov") else {
         return 0;
     };
 
@@ -200,7 +207,7 @@ pub fn video_rotation_degrees(data: &[u8]) -> u32 {
             continue;
         }
 
-        let Some(tkhd) = find_direct_child(trak, b"tkhd") else {
+        let Some(tkhd) = find_direct_child(trak, *b"tkhd") else {
             continue;
         };
         if tkhd.is_empty() {
@@ -226,7 +233,6 @@ pub fn video_rotation_degrees(data: &[u8]) -> u32 {
         };
         // Only a, b, c, d matter; the third column is the perspective part and
         // is 0,0,1 for every rotation.
-        const ONE: i32 = 65536;
         let (a, b, c, d) = (fixed(0), fixed(4), fixed(12), fixed(16));
 
         return match (a, b, c, d) {
@@ -260,7 +266,7 @@ pub fn video_rotation_degrees(data: &[u8]) -> u32 {
 /// single-track files and anything with a missing or unusual `hdlr` working
 /// exactly as before.
 pub(super) fn find_video_stsd(data: &[u8]) -> Option<&[u8]> {
-    let moov = find_direct_child(data, b"moov")?;
+    let moov = find_direct_child(data, *b"moov")?;
 
     let mut first_stsd = None;
     for trak in direct_children(moov, b"trak") {
@@ -329,10 +335,10 @@ pub(super) fn box_at(data: &[u8], pos: usize) -> Option<([u8; 4], usize, usize)>
     (end <= data.len()).then_some((kind, body, end))
 }
 
-pub(super) fn find_direct_child<'a>(data: &'a [u8], target: &[u8; 4]) -> Option<&'a [u8]> {
+pub(super) fn find_direct_child(data: &[u8], target: [u8; 4]) -> Option<&[u8]> {
     let mut pos = 0;
     while let Some((kind, body, end)) = box_at(data, pos) {
-        if &kind == target {
+        if kind == target {
             return Some(&data[body..end]);
         }
         pos = end;

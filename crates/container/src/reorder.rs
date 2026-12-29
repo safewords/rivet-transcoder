@@ -40,8 +40,14 @@ use anyhow::{Result, bail};
 /// where `DT(i)` is the running sum of the durations before `i` and `CT(i)`
 /// is the decode time of the sample whose display rank `i` holds.
 ///
-/// Fails on a duplicated `pts`, or on an offset that would not fit the
-/// 32-bit field.
+/// # Errors
+///
+/// When the two lists differ in length, on a duplicated `pts`, or on an offset
+/// that would not fit the 32-bit field.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "every timestamp is in the sorted copy of the list"
+)]
 pub fn composition_offsets(pts: &[u64], durations: &[u32]) -> Result<Vec<i32>> {
     if pts.len() != durations.len() {
         bail!(
@@ -52,11 +58,10 @@ pub fn composition_offsets(pts: &[u64], durations: &[u32]) -> Result<Vec<i32>> {
     }
     let mut sorted = pts.to_vec();
     sorted.sort_unstable();
-    if let Some(w) = sorted.windows(2).find(|w| w[0] == w[1]) {
+    if let Some([twice, ..]) = sorted.windows(2).find(|w| w[0] == w[1]) {
         bail!(
-            "composition offsets: presentation timestamp {} appears on two samples; \
-             a display order is undefined",
-            w[0]
+            "composition offsets: presentation timestamp {twice} appears on two samples; \
+             a display order is undefined"
         );
     }
     // Decode time of each arrival: prefix sums of the durations.
@@ -117,10 +122,10 @@ mod tests {
         let mut ct: Vec<i64> = offsets
             .iter()
             .enumerate()
-            .map(|(i, &o)| i as i64 * t as i64 + o as i64)
+            .map(|(i, &o)| i as i64 * i64::from(t) + i64::from(o))
             .collect();
         ct.sort_unstable();
-        assert_eq!(ct, (0..7).map(|k| k * t as i64).collect::<Vec<_>>());
+        assert_eq!(ct, (0..7).map(|k| k * i64::from(t)).collect::<Vec<_>>());
     }
 
     /// Timestamps need not start at zero or step by one — only their order
@@ -154,6 +159,6 @@ mod tests {
 
     #[test]
     fn empty_is_empty() {
-        assert!(composition_offsets(&[], &[]).unwrap().is_empty());
+        assert_eq!(composition_offsets(&[], &[]).unwrap(), [] as [i32; 0]);
     }
 }

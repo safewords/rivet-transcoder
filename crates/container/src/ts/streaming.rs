@@ -5,7 +5,7 @@
 //! EOF for the final pending sample).
 
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::AudioTrack;
 use crate::streaming::{DemuxHeader, Sample, StreamingDemuxer};
@@ -38,6 +38,10 @@ use crate::edit::{AudioEdit, AudioGap, VideoPresentation};
 ///   typed warn ("encrypted TS stream; we don't carry CA tables —
 ///   drop video output") and switch to a "drop everything" mode where
 ///   `next_video_sample` returns `Ok(None)` without further parsing.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "latches that are set independently of each other, not one state"
+)]
 pub struct TsStreamingDemuxer {
     data: bytes::Bytes,
     header: DemuxHeader,
@@ -48,7 +52,7 @@ pub struct TsStreamingDemuxer {
     /// Every program the PAT advertised, in PAT order. Each entry's
     /// PMT was walked at init to populate its video/audio stream lists.
     /// Programs whose PMT we couldn't parse are still listed (with
-    /// empty `video_streams/audio_streams`) so callers see them.
+    /// empty `video_streams` / `audio_streams`) so callers see them.
     programs: Vec<ProgramInfo>,
     /// Index into `programs` of the currently active program. Default:
     /// the first program with a recognised video stream.
@@ -263,7 +267,7 @@ pub(crate) fn demux_ts_streaming_init(data: bytes::Bytes) -> Result<TsStreamingD
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
     // Nor a sample aspect ratio: the stream's is the only one.
     let sample_aspect = crate::demux::aspect::resolve(
@@ -283,7 +287,7 @@ pub(crate) fn demux_ts_streaming_init(data: bytes::Bytes) -> Result<TsStreamingD
     // beside it are the source's colour (the same rule as `demux_ts`).
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         scan.colour_au(),
@@ -392,6 +396,11 @@ impl TsStreamingDemuxer {
     /// (if any). For single-program files (the common case) callers
     /// don't need to touch this; the constructor already picked program
     /// 0 by default.
+    ///
+    /// # Errors
+    ///
+    /// When the PAT has no `program_number`, the program has no video stream rivet
+    /// reads, or its audio cannot be read.
     pub fn select_program(&mut self, program_number: u16) -> Result<()> {
         let new_idx = self
             .programs
@@ -416,8 +425,8 @@ impl TsStreamingDemuxer {
         self.video_pid = video.pid;
         // Refresh the codec / pixel-format fields on the cached header
         // — `info.codec` flows out of `header()` to the pipeline.
-        self.header.codec = codec.clone();
-        self.header.info.codec = codec.clone();
+        self.header.codec.clone_from(&codec);
+        self.header.info.codec.clone_from(&codec);
         self.header.info.pixel_format = PixelFormat::Yuv420p;
         self.pixel_format_detected = false;
         // Re-probe width/height + frame_rate from the new program's
@@ -444,7 +453,7 @@ impl TsStreamingDemuxer {
         self.header.info.frame_rate = estimate_frame_rate_from_ptses(&scan.ptses).unwrap_or(30.0);
         // Colour and pixel format are the new program's stream's, not the old
         // program's: start from the defaults and read its first access unit.
-        self.header.info.color_metadata = Default::default();
+        self.header.info.color_metadata = ColorMetadata::default();
         self.header.info.color_space = ColorSpace::Bt709;
         self.header.sample_aspect = crate::demux::aspect::resolve(
             None,
@@ -453,7 +462,7 @@ impl TsStreamingDemuxer {
         );
         crate::demux::hdr::resolve_source_colour(
             &mut self.header.info,
-            Default::default(),
+            crate::demux::hdr::ContainerColour::default(),
             &codec,
             &[],
             scan.colour_au(),

@@ -129,6 +129,10 @@ fn ms_of(ticks: u64, timescale: u32) -> u64 {
 /// per-segment `EXTINF` values are the video's, and a player switching
 /// variants never sees the subtitle rendition disagree about where a segment
 /// starts.
+///
+/// # Errors
+///
+/// When the directory cannot be created or a segment cannot be written.
 pub fn write_webvtt_rendition(
     dir: &Path,
     track: &SubtitleTrack,
@@ -139,6 +143,10 @@ pub fn write_webvtt_rendition(
 
 /// [`write_webvtt_rendition`], storing the segments through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the directory cannot be created or a segment cannot be written.
 pub fn write_webvtt_rendition_with(
     out: &dyn crate::output_fs::OutputFs,
     dir: &Path,
@@ -290,10 +298,9 @@ mod tests {
         assert_eq!(cues.len(), 1);
         assert_eq!(cues[0].2, "late");
         let t2 = track(vec![cue(0, 4_000, "edge")]);
-        assert!(
-            parse(&render_segment(&t2, 120_000, 240_000, 30_000))
-                .2
-                .is_empty()
+        assert_eq!(
+            parse(&render_segment(&t2, 120_000, 240_000, 30_000)).2,
+            [] as [(String, String, String); 0]
         );
     }
 

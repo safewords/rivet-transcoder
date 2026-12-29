@@ -44,9 +44,9 @@ fn drain<D: StreamingDemuxer + ?Sized>(d: &mut D) -> Vec<Sample> {
 /// Build the same minimal XVID AVI fixture used by the avi.rs in-module
 /// test, then drain via the streaming path and compare against legacy.
 fn synth_avi_xvid_three_samples() -> Vec<u8> {
-    fn chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn chunk(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(8 + payload.len());
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         out.extend_from_slice(payload);
         if out.len() & 1 == 1 {
@@ -54,15 +54,15 @@ fn synth_avi_xvid_three_samples() -> Vec<u8> {
         }
         out
     }
-    fn list(list_type: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn list(list_type: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut body = Vec::with_capacity(4 + payload.len());
-        body.extend_from_slice(list_type);
+        body.extend_from_slice(&list_type);
         body.extend_from_slice(payload);
-        chunk(b"LIST", &body)
+        chunk(*b"LIST", &body)
     }
     fn video_strl(
-        handler: &[u8; 4],
-        compression: &[u8; 4],
+        handler: [u8; 4],
+        compression: [u8; 4],
         w: u32,
         h: u32,
         rate: u32,
@@ -70,12 +70,12 @@ fn synth_avi_xvid_three_samples() -> Vec<u8> {
     ) -> Vec<u8> {
         let mut strh = Vec::with_capacity(56);
         strh.extend_from_slice(b"vids");
-        strh.extend_from_slice(handler);
+        strh.extend_from_slice(&handler);
         strh.extend_from_slice(&[0u8; 12]);
         strh.extend_from_slice(&scale.to_le_bytes());
         strh.extend_from_slice(&rate.to_le_bytes());
         strh.extend_from_slice(&[0u8; 24]);
-        let strh_chunk = chunk(b"strh", &strh);
+        let strh_chunk = chunk(*b"strh", &strh);
 
         let mut strf = Vec::with_capacity(40);
         strf.extend_from_slice(&40u32.to_le_bytes());
@@ -83,27 +83,27 @@ fn synth_avi_xvid_three_samples() -> Vec<u8> {
         strf.extend_from_slice(&(h as i32).to_le_bytes());
         strf.extend_from_slice(&1u16.to_le_bytes());
         strf.extend_from_slice(&24u16.to_le_bytes());
-        strf.extend_from_slice(compression);
+        strf.extend_from_slice(&compression);
         strf.extend_from_slice(&[0u8; 20]);
-        let strf_chunk = chunk(b"strf", &strf);
+        let strf_chunk = chunk(*b"strf", &strf);
 
         let mut strl_body = Vec::new();
         strl_body.extend_from_slice(&strh_chunk);
         strl_body.extend_from_slice(&strf_chunk);
-        list(b"strl", &strl_body)
+        list(*b"strl", &strl_body)
     }
 
     let mut hdrl_body = Vec::new();
-    hdrl_body.extend_from_slice(&chunk(b"avih", &[0u8; 56]));
-    hdrl_body.extend_from_slice(&video_strl(b"XVID", b"XVID", 320, 240, 30, 1));
-    let hdrl = list(b"hdrl", &hdrl_body);
+    hdrl_body.extend_from_slice(&chunk(*b"avih", &[0u8; 56]));
+    hdrl_body.extend_from_slice(&video_strl(*b"XVID", *b"XVID", 320, 240, 30, 1));
+    let hdrl = list(*b"hdrl", &hdrl_body);
 
     let mut movi_body = Vec::new();
-    movi_body.extend_from_slice(&chunk(b"00dc", b"frame-1-bytes"));
-    movi_body.extend_from_slice(&chunk(b"01wb", b"audio-ignored"));
-    movi_body.extend_from_slice(&chunk(b"00dc", b"frame-2"));
-    movi_body.extend_from_slice(&chunk(b"00dc", b"frame-3-payload"));
-    let movi = list(b"movi", &movi_body);
+    movi_body.extend_from_slice(&chunk(*b"00dc", b"frame-1-bytes"));
+    movi_body.extend_from_slice(&chunk(*b"01wb", b"audio-ignored"));
+    movi_body.extend_from_slice(&chunk(*b"00dc", b"frame-2"));
+    movi_body.extend_from_slice(&chunk(*b"00dc", b"frame-3-payload"));
+    let movi = list(*b"movi", &movi_body);
 
     let mut riff_body = Vec::new();
     riff_body.extend_from_slice(b"AVI ");
@@ -185,9 +185,9 @@ fn avi_streaming_total_frames_comes_from_avih_not_from_drained_samples() {
 /// re-implemented here so this integration test does not depend on
 /// avi.rs's pub(super) test helpers.
 fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
-    fn chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn chunk(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(8 + payload.len());
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         out.extend_from_slice(payload);
         if out.len() & 1 == 1 {
@@ -195,11 +195,11 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
         }
         out
     }
-    fn list(list_type: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn list(list_type: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut body = Vec::with_capacity(4 + payload.len());
-        body.extend_from_slice(list_type);
+        body.extend_from_slice(&list_type);
         body.extend_from_slice(payload);
-        chunk(b"LIST", &body)
+        chunk(*b"LIST", &body)
     }
     fn build_indx(entries: &[(u64, u32, u32)]) -> Vec<u8> {
         let mut body = Vec::new();
@@ -214,7 +214,7 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
             body.extend_from_slice(&dw_size.to_le_bytes());
             body.extend_from_slice(&dw_dur.to_le_bytes());
         }
-        chunk(b"indx", &body)
+        chunk(*b"indx", &body)
     }
     fn build_ix00(entries: &[(usize, usize)], qw_base_offset: u64) -> Vec<u8> {
         let mut body = Vec::new();
@@ -229,7 +229,7 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
             body.extend_from_slice(&(*data_off as u32).to_le_bytes());
             body.extend_from_slice(&(*data_size as u32).to_le_bytes());
         }
-        chunk(b"ix00", &body)
+        chunk(*b"ix00", &body)
     }
     fn build_hdrl(indx_chunk: &[u8], dmlh_total: u32, avih_total: u32) -> Vec<u8> {
         let mut avih_body = Vec::with_capacity(56);
@@ -237,7 +237,7 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
         avih_body.extend_from_slice(&[0u8; 12]);
         avih_body.extend_from_slice(&avih_total.to_le_bytes());
         avih_body.extend_from_slice(&[0u8; 32]);
-        let avih_c = chunk(b"avih", &avih_body);
+        let avih_c = chunk(*b"avih", &avih_body);
         let strh_c = {
             let mut s = Vec::with_capacity(56);
             s.extend_from_slice(b"vids");
@@ -246,7 +246,7 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
             s.extend_from_slice(&1u32.to_le_bytes());
             s.extend_from_slice(&30u32.to_le_bytes());
             s.extend_from_slice(&[0u8; 24]);
-            chunk(b"strh", &s)
+            chunk(*b"strh", &s)
         };
         let strf_c = {
             let mut s = Vec::with_capacity(40);
@@ -257,24 +257,24 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
             s.extend_from_slice(&24u16.to_le_bytes());
             s.extend_from_slice(b"XVID");
             s.extend_from_slice(&[0u8; 20]);
-            chunk(b"strf", &s)
+            chunk(*b"strf", &s)
         };
         let mut strl_body = Vec::new();
         strl_body.extend_from_slice(&strh_c);
         strl_body.extend_from_slice(&strf_c);
         strl_body.extend_from_slice(indx_chunk);
-        let strl_c = list(b"strl", &strl_body);
+        let strl_c = list(*b"strl", &strl_body);
         let dmlh_c = {
             let mut b = Vec::new();
             b.extend_from_slice(&dmlh_total.to_le_bytes());
-            chunk(b"dmlh", &b)
+            chunk(*b"dmlh", &b)
         };
-        let odml_c = list(b"odml", &dmlh_c);
+        let odml_c = list(*b"odml", &dmlh_c);
         let mut hdrl_body = Vec::new();
         hdrl_body.extend_from_slice(&avih_c);
         hdrl_body.extend_from_slice(&strl_c);
         hdrl_body.extend_from_slice(&odml_c);
-        list(b"hdrl", &hdrl_body)
+        list(*b"hdrl", &hdrl_body)
     }
 
     let payloads: Vec<Vec<u8>> = (0..6)
@@ -286,18 +286,18 @@ fn synth_opendml_two_movi_six_samples() -> (Vec<u8>, Vec<Vec<u8>>) {
     let mut data_offsets_1 = Vec::new();
     for p in &payloads[0..3] {
         let cur = movi1_body.len();
-        movi1_body.extend_from_slice(&chunk(b"00dc", p));
+        movi1_body.extend_from_slice(&chunk(*b"00dc", p));
         data_offsets_1.push((cur + 8, p.len()));
     }
     let mut movi2_body = Vec::new();
     let mut data_offsets_2 = Vec::new();
     for p in &payloads[3..6] {
         let cur = movi2_body.len();
-        movi2_body.extend_from_slice(&chunk(b"00dc", p));
+        movi2_body.extend_from_slice(&chunk(*b"00dc", p));
         data_offsets_2.push((cur + 8, p.len()));
     }
-    let movi1_chunk = list(b"movi", &movi1_body);
-    let movi2_chunk = list(b"movi", &movi2_body);
+    let movi1_chunk = list(*b"movi", &movi1_body);
+    let movi2_chunk = list(*b"movi", &movi2_body);
 
     // Sized hdrl with placeholder indx so we can compute layout.
     let placeholder_indx = build_indx(&[(0, 0, 0), (0, 0, 0)]);

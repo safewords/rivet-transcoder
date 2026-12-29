@@ -24,10 +24,10 @@ pub(crate) struct BoxBuilder {
 }
 
 impl BoxBuilder {
-    pub(crate) fn new(box_type: &[u8; 4]) -> Self {
+    pub(crate) fn new(box_type: [u8; 4]) -> Self {
         let mut buf = Vec::with_capacity(64);
         buf.extend_from_slice(&[0, 0, 0, 0]); // size placeholder
-        buf.extend_from_slice(box_type);
+        buf.extend_from_slice(&box_type);
         Self { buf }
     }
 
@@ -79,7 +79,7 @@ impl BoxBuilder {
 /// `isom`/`mp41`-major file with a co64 box (mp41 predates the v6
 /// definition) accepts the output.
 pub(super) fn build_ftyp(codec: VideoCodec, quicktime: bool) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ftyp");
+    let mut b = BoxBuilder::new(*b"ftyp");
     if quicktime {
         // A QuickTime movie: major and only compatible brand `qt  ` (the
         // QuickTime File Format), minor version 512 as for the MP4 below.
@@ -211,7 +211,7 @@ pub(super) fn build_moov_any(
         video_edit.map(|(edts, _)| edts),
     );
 
-    let mut b = BoxBuilder::new(b"moov");
+    let mut b = BoxBuilder::new(*b"moov");
     b.extend(&mvhd);
     b.extend(&video_trak);
     if let Some(plan) = audio_plan {
@@ -261,7 +261,7 @@ pub(crate) fn build_edts(delay: u64, media_time: u64, segment_duration: u64) -> 
     let wide = entries
         .iter()
         .any(|&(d, t)| d > u64::from(u32::MAX) || t > i64::from(i32::MAX));
-    let mut elst = BoxBuilder::new(b"elst");
+    let mut elst = BoxBuilder::new(*b"elst");
     elst.u8(u8::from(wide));
     elst.extend(&[0, 0, 0]);
     elst.u32(entries.len() as u32);
@@ -276,13 +276,13 @@ pub(crate) fn build_edts(delay: u64, media_time: u64, segment_duration: u64) -> 
         elst.u16(1); // media_rate_integer
         elst.u16(0); // media_rate_fraction
     }
-    let mut edts = BoxBuilder::new(b"edts");
+    let mut edts = BoxBuilder::new(*b"edts");
     edts.extend(&elst.finish());
     edts.finish()
 }
 
 fn build_mvhd_v2(timescale: u32, duration: u64, next_track_id: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mvhd");
+    let mut b = BoxBuilder::new(*b"mvhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(0); // creation_time
@@ -479,8 +479,7 @@ pub(super) fn parse_seq_header_params(obu: &[u8]) -> (u8, u8, u8, bool, bool, bo
         let _enable_masked = br.bits(1);
         let _enable_warped = br.bits(1);
         let _enable_dual_filter = br.bits(1);
-        let _enable_order_hint = br.bits(1);
-        let enable_order_hint = _enable_order_hint.unwrap_or(0);
+        let enable_order_hint = br.bits(1).unwrap_or(0);
         if enable_order_hint != 0 {
             let _enable_jnt_comp = br.bits(1);
             let _enable_ref_frame_mvs = br.bits(1);

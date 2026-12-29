@@ -74,9 +74,9 @@ fn flac_bits(blocks: &[u8]) -> u16 {
 }
 
 pub(super) fn build_flac_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"fLaC");
+    let mut b = BoxBuilder::new(*b"fLaC");
     audio_sample_entry_head(&mut b, info, flac_bits(&info.codec_private));
-    let mut dfla = BoxBuilder::new(b"dfLa");
+    let mut dfla = BoxBuilder::new(*b"dfLa");
     dfla.u32(0); // version 0, flags 0
     dfla.extend(&info.codec_private);
     b.extend(&dfla.finish());
@@ -99,14 +99,14 @@ fn alac_layout_tag(channels: u16) -> Option<u32> {
 }
 
 pub(super) fn build_alac_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"alac");
+    let mut b = BoxBuilder::new(*b"alac");
     audio_sample_entry_head(&mut b, info, u16::from(info.codec_private[5]));
-    let mut cookie = BoxBuilder::new(b"alac");
+    let mut cookie = BoxBuilder::new(*b"alac");
     cookie.u32(0); // version 0, flags 0
     cookie.extend(&info.codec_private);
     b.extend(&cookie.finish());
     if let Some(tag) = alac_layout_tag(info.channels) {
-        let mut chan = BoxBuilder::new(b"chan");
+        let mut chan = BoxBuilder::new(*b"chan");
         chan.u32(0); // version 0, flags 0
         chan.u32(tag);
         chan.u32(0); // channel bitmap
@@ -152,6 +152,12 @@ pub(super) fn check_lossless(info: &AudioInfo, flac: bool) -> Result<()> {
 /// (packet, duration in `info.timescale` ticks); `edit` places them as
 /// [`Av1Mp4Muxer::set_audio_edit`](crate::mux::Av1Mp4Muxer::set_audio_edit)
 /// does.
+///
+/// # Errors
+///
+/// When an MP4 cannot carry the track (see
+/// [`Av1Mp4Muxer::check_audio`](crate::mux::Av1Mp4Muxer::check_audio)) or
+/// `samples` is empty.
 pub fn write_audio_mp4(
     info: &AudioInfo,
     samples: &[(Vec<u8>, u32)],
@@ -188,7 +194,7 @@ pub fn write_audio_mp4(
     let duration = edts.as_ref().map_or(total, |(_, d)| *d);
     let payload: u64 = samples.iter().map(|(p, _)| p.len() as u64).sum();
     let ftyp = {
-        let mut b = BoxBuilder::new(b"ftyp");
+        let mut b = BoxBuilder::new(*b"ftyp");
         b.extend(b"M4A ");
         b.u32(0);
         b.extend(b"M4A ");
@@ -221,7 +227,7 @@ pub fn write_audio_mp4(
             use_co64,
             edts.as_ref().map(|(e, _)| e.as_slice()),
         );
-        let mut mvhd = BoxBuilder::new(b"mvhd");
+        let mut mvhd = BoxBuilder::new(*b"mvhd");
         mvhd.u8(0);
         mvhd.extend(&[0, 0, 0]);
         mvhd.u32(0); // creation_time
@@ -238,7 +244,7 @@ pub fn write_audio_mp4(
             mvhd.u32(0);
         }
         mvhd.u32(3); // next_track_ID (the audio track is 2)
-        let mut moov = BoxBuilder::new(b"moov");
+        let mut moov = BoxBuilder::new(*b"moov");
         moov.extend(&mvhd.finish());
         moov.extend(&trak);
         moov.finish()
@@ -271,12 +277,22 @@ const SEEK_POINT_SECONDS: u64 = 10;
 /// `blocks`, a SEEKTABLE with a point every ten seconds on a frame start,
 /// and a `VORBIS_COMMENT` with an empty vendor string and no comments), then
 /// the frames. `frames` are (frame, samples in it), in order.
+///
+/// # Errors
+///
+/// When `blocks` does not open with a STREAMINFO block that has a sample rate,
+/// or a seek point's frame is over 65535 samples.
 pub fn write_native_flac(blocks: &[u8], frames: &[(Vec<u8>, u32)]) -> Result<Vec<u8>> {
     write_native_flac_with_vendor(blocks, frames, b"")
 }
 
 /// [`write_native_flac`] with `vendor` as the `VORBIS_COMMENT` vendor string,
 /// for a caller that wants its files to name what wrote them.
+///
+/// # Errors
+///
+/// When `blocks` does not open with a STREAMINFO block that has a sample rate,
+/// or a seek point's frame is over 65535 samples.
 pub fn write_native_flac_with_vendor(
     blocks: &[u8],
     frames: &[(Vec<u8>, u32)],

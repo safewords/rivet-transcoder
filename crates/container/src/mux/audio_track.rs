@@ -24,7 +24,7 @@ pub(super) fn build_audio_trak(
     let tkhd = build_audio_tkhd(duration_in_movie_ts);
     let mdia = build_audio_mdia(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&tkhd);
     if let Some(edts) = edts {
         b.extend(edts);
@@ -34,7 +34,7 @@ pub(super) fn build_audio_trak(
 }
 
 fn build_audio_tkhd(duration_in_movie_ts: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0x03]); // flags: track_enabled | track_in_movie
     b.u32(0); // creation_time
@@ -59,7 +59,7 @@ fn build_audio_mdia(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
     let hdlr = build_audio_hdlr();
     let minf = build_audio_minf(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&mdhd);
     b.extend(&hdlr);
     b.extend(&minf);
@@ -67,7 +67,7 @@ fn build_audio_mdia(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
 }
 
 fn build_audio_hdlr() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"hdlr");
+    let mut b = BoxBuilder::new(*b"hdlr");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(0); // pre_defined
@@ -84,7 +84,7 @@ fn build_audio_minf(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
     let dinf = build_dinf();
     let stbl = build_audio_stbl(plan, chunk_offsets, use_co64);
 
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     b.extend(&smhd);
     b.extend(&dinf);
     b.extend(&stbl);
@@ -92,7 +92,7 @@ fn build_audio_minf(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
 }
 
 fn build_smhd() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"smhd");
+    let mut b = BoxBuilder::new(*b"smhd");
     b.u8(0);
     b.extend(&[0, 0, 0]); // flags
     b.u16(0); // balance (0 = center)
@@ -111,7 +111,7 @@ fn build_audio_stbl(plan: &AudioBuildPlan, chunk_offsets: &[u64], use_co64: bool
         build_stco(chunk_offsets)
     };
 
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&stsd);
     b.extend(&stts);
     b.extend(&stsc);
@@ -138,7 +138,7 @@ pub(crate) fn build_audio_stsd(info: &AudioInfo) -> Vec<u8> {
         AudioCodecKind::Flac => super::lossless::build_flac_sample_entry(info),
         AudioCodecKind::Alac => super::lossless::build_alac_sample_entry(info),
     };
-    let mut b = BoxBuilder::new(b"stsd");
+    let mut b = BoxBuilder::new(*b"stsd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(1); // entry_count
@@ -157,7 +157,7 @@ pub(crate) fn build_audio_stsd(info: &AudioInfo) -> Vec<u8> {
 /// `QuickTime` / `AVFoundation` render the correct multichannel layout
 /// rather than defaulting to L+R downmix.
 pub(super) fn build_mp4a(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mp4a");
+    let mut b = BoxBuilder::new(*b"mp4a");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -228,7 +228,7 @@ pub(crate) fn build_chan_box(asc: &[u8]) -> Option<Vec<u8>> {
         .iter()
         .find(|(_, speakers)| *speakers == order.as_slice())?;
     let tag = *tag;
-    let mut b = BoxBuilder::new(b"chan");
+    let mut b = BoxBuilder::new(*b"chan");
     b.u32(0); // version (u8) = 0, flags (u24) = 0
     b.u32(tag); // mChannelLayoutTag
     b.u32(0); // mChannelBitmap
@@ -297,7 +297,7 @@ pub(crate) const AAC_LAYOUT_TAGS: &[(u32, &[Speaker])] = {
 /// (matches `OutputChannelCount` in dOps for ChannelMappingFamily=0).
 pub(super) fn build_opus_sample_entry(info: &AudioInfo) -> Vec<u8> {
     // RFC 7845 §4.4: 4-cc is exactly 'Opus' (capital O).
-    let mut b = BoxBuilder::new(b"Opus");
+    let mut b = BoxBuilder::new(*b"Opus");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -378,7 +378,7 @@ pub(super) fn build_dops(info: &AudioInfo) -> Vec<u8> {
     let output_gain = i16::from_le_bytes([p[8], p[9]]);
     let channel_mapping_family = p[10];
 
-    let mut b = BoxBuilder::new(b"dOps");
+    let mut b = BoxBuilder::new(*b"dOps");
     b.u8(0); // Version (RFC 7845 §4.5: MUST be 0)
     b.u8(output_channels); // OutputChannelCount
     b.u16(pre_skip); // PreSkip (BE — was LE in OpusHead)
@@ -452,7 +452,7 @@ pub(super) fn build_dops(info: &AudioInfo) -> Vec<u8> {
 /// (acmod-derived) — informational; players use the dac3 body for the
 /// authoritative channel layout.
 pub(super) fn build_ac3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ac-3");
+    let mut b = BoxBuilder::new(*b"ac-3");
     // SampleEntry header
     for _ in 0..6 {
         b.u8(0);
@@ -473,7 +473,7 @@ pub(super) fn build_ac3_sample_entry(info: &AudioInfo) -> Vec<u8> {
 /// `ec-3` `AudioSampleEntry` per ETSI TS 102 366 §F.5. Mirrors `ac-3` with a
 /// different 4cc and a `dec3` (rather than `dac3`) child config box.
 pub(super) fn build_ec3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ec-3");
+    let mut b = BoxBuilder::new(*b"ec-3");
     for _ in 0..6 {
         b.u8(0);
     }
@@ -512,7 +512,7 @@ pub(super) fn build_dac3(info: &AudioInfo) -> Vec<u8> {
         3,
         "with_audio gate must enforce dac3 body == 3 bytes"
     );
-    let mut b = BoxBuilder::new(b"dac3");
+    let mut b = BoxBuilder::new(*b"dac3");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -546,7 +546,7 @@ pub(super) fn build_dec3(info: &AudioInfo) -> Vec<u8> {
         info.codec_private.len() >= 5,
         "with_audio gate must enforce dec3 body >= 5 bytes"
     );
-    let mut b = BoxBuilder::new(b"dec3");
+    let mut b = BoxBuilder::new(*b"dec3");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -700,7 +700,7 @@ impl MsbBitWriter {
 /// configuration. The `codecs` string that goes with it is
 /// [`MP3_CODEC_STRING`].
 pub(super) fn build_mp3_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mp4a");
+    let mut b = BoxBuilder::new(*b"mp4a");
     for _ in 0..6 {
         b.u8(0);
     } // reserved[6] = 0
@@ -784,7 +784,7 @@ fn build_esds(object_type: u8, dsi_payload: Option<&[u8]>) -> Vec<u8> {
     es.extend_from_slice(&es_payload);
 
     // FullBox(0)
-    let mut b = BoxBuilder::new(b"esds");
+    let mut b = BoxBuilder::new(*b"esds");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.extend(&es);
@@ -816,7 +816,7 @@ pub(super) fn write_descriptor_length(buf: &mut Vec<u8>, len: u32) {
 /// single (count, delta) entry, but we handle runs defensively — some
 /// demuxed streams have a shorter tail sample.
 pub(super) fn build_audio_stts(durations: &[u32]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"stts");
+    let mut b = BoxBuilder::new(*b"stts");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     // First pass: count runs.
@@ -848,7 +848,7 @@ pub(super) fn build_audio_stts(durations: &[u32]) -> Vec<u8> {
 /// flavours, which passthrough doesn't need to since the payload is
 /// byte-identical either way.
 pub(super) fn build_dts_sample_entry(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"dtsc");
+    let mut b = BoxBuilder::new(*b"dtsc");
     for _ in 0..6 {
         b.u8(0);
     } // reserved[6]
@@ -888,7 +888,7 @@ pub(super) fn build_dts_sample_entry(info: &AudioInfo) -> Vec<u8> {
 ///   Reserved               5 bits
 /// ```
 pub(super) fn build_ddts(info: &AudioInfo) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ddts");
+    let mut b = BoxBuilder::new(*b"ddts");
     b.extend(&info.codec_private);
     b.finish()
 }
@@ -946,6 +946,10 @@ pub fn ddts_body_from_sync(s: &crate::dts_sync::DtsSyncInfo, hd: bool) -> Vec<u8
 /// are described; anything else falls back to the front pair so the field is
 /// never garbage.
 fn channel_layout_mask(s: &crate::dts_sync::DtsSyncInfo) -> u32 {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "one arm per AMODE, then the default for a reserved one"
+    )]
     let mut mask = match s.amode {
         0 => 0x0001,      // mono: centre
         1..=4 => 0x0002,  // stereo variants: L/R

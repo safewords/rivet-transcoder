@@ -139,7 +139,7 @@ fn extract_eac3_frames_from_synthetic_ts_yields_passthrough_track() {
     assert_eq!(audio.sample_rate, 48_000);
     // dec3 single-substream body is 5 bytes per ETSI TS 102 366 §F.6.
     assert_eq!(audio.codec_private.len(), 5);
-    assert!(!audio.samples.is_empty());
+    assert_ne!(audio.samples, [] as [Vec<u8>; 0]);
     assert_eq!(
         &audio.samples[0][..2],
         &[0x0B, 0x77],
@@ -174,7 +174,7 @@ fn dac3_body_synthesized_from_first_ts_frame_matches_sync_header() {
     let audio = d.audio.expect("AC-3 audio");
     let parsed = match crate::ac3_sync::parse_sync_info(&frame).unwrap() {
         crate::ac3_sync::SyncInfo::Ac3(s) => s,
-        _ => panic!("expected AC-3"),
+        crate::ac3_sync::SyncInfo::Eac3(_) => panic!("expected AC-3"),
     };
     let expected = crate::mux::dac3_body_from_sync(&parsed);
     assert_eq!(

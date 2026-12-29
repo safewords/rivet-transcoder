@@ -119,6 +119,10 @@ impl Categories {
 
     /// A comma-separated list of category names; `none` or empty is the
     /// empty set, `all` every category.
+    ///
+    /// # Errors
+    ///
+    /// When a word names no category.
     pub fn parse_list(s: &str) -> Result<Categories, String> {
         let mut set = Categories::NONE;
         for word in s.split(',').map(str::trim).filter(|w| !w.is_empty()) {
@@ -238,6 +242,10 @@ impl Keep {
     /// (`location,descriptive`); `category:level` keeps less or more
     /// (`location:approximate`, `capture_time:date`, `device:all`); `all`
     /// keeps everything; `none` or nothing keeps nothing.
+    ///
+    /// # Errors
+    ///
+    /// When a word names no category, or a level its category does not have.
     pub fn parse(s: &str) -> Result<Keep, String> {
         let mut k = Keep::NONE;
         for word in s.split(',').map(str::trim).filter(|w| !w.is_empty()) {
@@ -458,6 +466,7 @@ impl Metadata {
     /// location rounded, a date without its time, a device without its
     /// serial numbers and owner unless all of it is kept; no timed tracks,
     /// no presence-only categories, nothing unclassified, no encoder names.
+    #[must_use]
     pub fn kept(&self, keep: Keep) -> Metadata {
         let location = match keep.location {
             LocationKeep::Strip => None,
@@ -765,6 +774,7 @@ fn date_only(t: &str) -> Option<String> {
 /// A date as RFC 3339 where it has a recognisable form: EXIF's
 /// `YYYY:MM:DD HH:MM:SS`, ISO 8601 with a `-hhmm` offset, or a bare year.
 pub(crate) fn normalize_date(raw: &str) -> String {
+    use std::fmt::Write as _;
     let s = raw.trim();
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| {
@@ -812,7 +822,7 @@ pub(crate) fn normalize_date(raw: &str) -> String {
                             .chain(mm[..2].bytes())
                             .all(|c| c.is_ascii_digit())
                     {
-                        out.push_str(&format!("{}{hh}:{}", &rest[..1], &mm[..2]));
+                        let _ = write!(out, "{}{hh}:{}", &rest[..1], &mm[..2]);
                     }
                 }
             }

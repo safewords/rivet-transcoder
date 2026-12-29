@@ -16,16 +16,16 @@ use frame::{ContentLightLevel, MasteringDisplay};
 
 // === Box helpers ===
 
-fn box_(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+fn box_(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
     let size = 8 + payload.len();
     let mut out = Vec::with_capacity(size);
     out.extend_from_slice(&(size as u32).to_be_bytes());
-    out.extend_from_slice(fourcc);
+    out.extend_from_slice(&fourcc);
     out.extend_from_slice(payload);
     out
 }
 
-fn full_box_(fourcc: &[u8; 4], version: u8, flags: u32, payload: &[u8]) -> Vec<u8> {
+fn full_box_(fourcc: [u8; 4], version: u8, flags: u32, payload: &[u8]) -> Vec<u8> {
     let mut body = Vec::with_capacity(4 + payload.len());
     body.push(version);
     let f = flags & 0x00FF_FFFF;
@@ -50,14 +50,14 @@ fn build_mdcv(md: &MasteringDisplay) -> Vec<u8> {
     p.extend_from_slice(&md.white_point_y.to_be_bytes());
     p.extend_from_slice(&md.max_luminance.to_be_bytes());
     p.extend_from_slice(&md.min_luminance.to_be_bytes());
-    box_(b"mdcv", &p)
+    box_(*b"mdcv", &p)
 }
 
-fn build_clli(cll: &ContentLightLevel) -> Vec<u8> {
+fn build_clli(cll: ContentLightLevel) -> Vec<u8> {
     let mut p = Vec::new();
     p.extend_from_slice(&cll.max_cll.to_be_bytes());
     p.extend_from_slice(&cll.max_fall.to_be_bytes());
-    box_(b"clli", &p)
+    box_(*b"clli", &p)
 }
 
 /// Build a minimal MP4 carrying an HEVC video track with optional
@@ -76,9 +76,9 @@ fn build_synthetic_mp4_with_hdr_boxes(
         0x01, 0x01, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF0, 0x00, 0xFC, 0xFD, 0xFA,
         0xFA, 0x00, 0x00,
     ];
-    let hvcc = box_(b"hvcC", &hvcc_body);
+    let hvcc = box_(*b"hvcC", &hvcc_body);
 
-    let ftyp = box_(b"ftyp", &{
+    let ftyp = box_(*b"ftyp", &{
         let mut p = Vec::new();
         p.extend_from_slice(b"isom");
         p.extend_from_slice(&0u32.to_be_bytes());
@@ -87,7 +87,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p
     });
 
-    let mvhd = full_box_(b"mvhd", 0, 0, &{
+    let mvhd = full_box_(*b"mvhd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
@@ -111,7 +111,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p
     });
 
-    let tkhd = full_box_(b"tkhd", 0, 0x000007, &{
+    let tkhd = full_box_(*b"tkhd", 0, 0x000007, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
@@ -137,7 +137,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p
     });
 
-    let mdhd = full_box_(b"mdhd", 0, 0, &{
+    let mdhd = full_box_(*b"mdhd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
@@ -147,7 +147,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p.extend_from_slice(&0u16.to_be_bytes());
         p
     });
-    let hdlr = full_box_(b"hdlr", 0, 0, &{
+    let hdlr = full_box_(*b"hdlr", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(b"vide");
@@ -155,20 +155,20 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p.push(0);
         p
     });
-    let vmhd = full_box_(b"vmhd", 0, 0x000001, &{
+    let vmhd = full_box_(*b"vmhd", 0, 0x000001, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u16.to_be_bytes());
         p.extend_from_slice(&[0u8; 6]);
         p
     });
-    let url = full_box_(b"url ", 0, 0x000001, &[]);
-    let dref = full_box_(b"dref", 0, 0, &{
+    let url = full_box_(*b"url ", 0, 0x000001, &[]);
+    let dref = full_box_(*b"dref", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes());
         p.extend_from_slice(&url);
         p
     });
-    let dinf = box_(b"dinf", &dref);
+    let dinf = box_(*b"dinf", &dref);
 
     // hvc1 sample entry — VisualSampleEntry header + hvcC + optional
     // mdcv + optional clli.
@@ -195,9 +195,9 @@ fn build_synthetic_mp4_with_hdr_boxes(
         if let Some(b) = clli_box {
             p.extend_from_slice(&b);
         }
-        box_(b"hvc1", &p)
+        box_(*b"hvc1", &p)
     };
-    let stsd = full_box_(b"stsd", 0, 0, &{
+    let stsd = full_box_(*b"stsd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes());
         p.extend_from_slice(&hvc1);
@@ -207,14 +207,14 @@ fn build_synthetic_mp4_with_hdr_boxes(
     // One sample (placeholder) so demux_mp4 has a sample to walk.
     let samples = vec![vec![0u8, 0, 0, 4, 0x40, 0x01, 0xFF, 0xFF]];
 
-    let stts = full_box_(b"stts", 0, 0, &{
+    let stts = full_box_(*b"stts", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes());
         p.extend_from_slice(&(samples.len() as u32).to_be_bytes());
         p.extend_from_slice(&1000u32.to_be_bytes());
         p
     });
-    let stsc = full_box_(b"stsc", 0, 0, &{
+    let stsc = full_box_(*b"stsc", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes());
         p.extend_from_slice(&1u32.to_be_bytes());
@@ -222,7 +222,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p.extend_from_slice(&1u32.to_be_bytes());
         p
     });
-    let stsz = full_box_(b"stsz", 0, 0, &{
+    let stsz = full_box_(*b"stsz", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&(samples.len() as u32).to_be_bytes());
@@ -233,7 +233,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
     });
 
     let build_moov = |stco_offsets: &[u32]| -> Vec<u8> {
-        let stco = full_box_(b"stco", 0, 0, &{
+        let stco = full_box_(*b"stco", 0, 0, &{
             let mut p = Vec::new();
             p.extend_from_slice(&(stco_offsets.len() as u32).to_be_bytes());
             for off in stco_offsets {
@@ -242,13 +242,13 @@ fn build_synthetic_mp4_with_hdr_boxes(
             p
         });
         let stbl = box_(
-            b"stbl",
+            *b"stbl",
             &[stsd.clone(), stts.clone(), stsc.clone(), stsz.clone(), stco].concat(),
         );
-        let minf = box_(b"minf", &[vmhd.clone(), dinf.clone(), stbl].concat());
-        let mdia = box_(b"mdia", &[mdhd.clone(), hdlr.clone(), minf].concat());
-        let trak = box_(b"trak", &[tkhd.clone(), mdia].concat());
-        box_(b"moov", &[mvhd.clone(), trak].concat())
+        let minf = box_(*b"minf", &[vmhd.clone(), dinf.clone(), stbl].concat());
+        let mdia = box_(*b"mdia", &[mdhd.clone(), hdlr.clone(), minf].concat());
+        let trak = box_(*b"trak", &[tkhd.clone(), mdia].concat());
+        box_(*b"moov", &[mvhd.clone(), trak].concat())
     };
 
     let mut stco_offsets = vec![0u32; samples.len()];
@@ -266,7 +266,7 @@ fn build_synthetic_mp4_with_hdr_boxes(
         "moov size must be deterministic"
     );
     let mdat_payload: Vec<u8> = samples.iter().flatten().copied().collect();
-    let mdat = box_(b"mdat", &mdat_payload);
+    let mdat = box_(*b"mdat", &mdat_payload);
 
     let mut out = Vec::new();
     out.extend_from_slice(&ftyp);
@@ -313,7 +313,7 @@ fn mp4_clli_box_in_hvc1_sample_entry_extracts_to_color_metadata() {
         max_cll: 4000,
         max_fall: 800,
     };
-    let mp4 = build_synthetic_mp4_with_hdr_boxes(1920, 1080, None, Some(build_clli(&cll)));
+    let mp4 = build_synthetic_mp4_with_hdr_boxes(1920, 1080, None, Some(build_clli(cll)));
     let res = demux_mp4(&mp4).expect("demux MP4");
     let extracted = res
         .info
@@ -335,7 +335,7 @@ fn mp4_both_mdcv_and_clli_round_trip() {
         3840,
         2160,
         Some(build_mdcv(&md)),
-        Some(build_clli(&cll)),
+        Some(build_clli(cll)),
     );
     let res = demux_mp4(&mp4).expect("demux MP4");
     assert_eq!(res.info.color_metadata.mastering_display, Some(md));

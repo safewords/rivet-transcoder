@@ -117,6 +117,10 @@ pub(super) fn skip_hevc_profile_tier_level(
 /// output luma dimensions = `pic_width_in_luma_samples - SubWidthC *
 /// (conf_win_left + conf_win_right)` (and analogously for height).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct HevcSpsInfo {
     pub sps_video_parameter_set_id: u8,
     pub sps_seq_parameter_set_id: u8,
@@ -185,6 +189,10 @@ pub struct H265VpsInfo {
 
 /// Parsed HEVC PPS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct H265PpsInfo {
     pub pps_pic_parameter_set_id: u8,
     pub pps_seq_parameter_set_id: u8,
@@ -230,6 +238,10 @@ pub struct H265PpsInfo {
 
 /// HEVC slice header — subset needed for `StdVideoDecodeH265PictureInfo`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct H265SliceHeader {
     pub first_slice_segment_in_pic_flag: bool,
     pub nal_unit_type: u8,
@@ -424,11 +436,9 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
         chroma_format_idc
     };
     let (sub_w, sub_h) = match chroma_array_type {
-        0 => (1u32, 1u32),
-        1 => (2, 2),
-        2 => (2, 1),
-        3 => (1, 1),
-        _ => (1, 1),
+        1 => (2u32, 2u32), // 4:2:0
+        2 => (2, 1),       // 4:2:2
+        _ => (1, 1),       // 4:4:4, monochrome
     };
     let width = pic_width.saturating_sub(sub_w.saturating_mul(cl.saturating_add(cr)));
     let height = pic_height.saturating_sub(sub_h.saturating_mul(ct.saturating_add(cb)));

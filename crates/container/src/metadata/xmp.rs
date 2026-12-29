@@ -110,7 +110,7 @@ fn prop(xml: &str, name: &str) -> Option<String> {
             if quote == '"' || quote == '\'' {
                 let body = &rest[1..];
                 let end = body.find(quote)?;
-                return non_empty(unescape(&body[..end]));
+                return non_empty(&unescape(&body[..end]));
             }
         }
     }
@@ -129,16 +129,16 @@ fn prop(xml: &str, name: &str) -> Option<String> {
         let li = &body[li..];
         let start = li.find('>')? + 1;
         let end = li[start..].find("</rdf:li>")? + start;
-        return non_empty(unescape(&li[start..end]));
+        return non_empty(&unescape(&li[start..end]));
     }
     if body.contains('<') {
         // Structured (a contact-info struct): present, with no one value.
         return Some("(structured)".to_string());
     }
-    non_empty(unescape(body))
+    non_empty(&unescape(body))
 }
 
-fn non_empty(s: String) -> Option<String> {
+fn non_empty(s: &str) -> Option<String> {
     let t = s.trim();
     (!t.is_empty()).then(|| t.to_string())
 }

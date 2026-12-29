@@ -96,6 +96,7 @@ fn decode(track: &container::demux::AudioTrack) -> Vec<f32> {
 
 #[test]
 fn matroska_pcm_in_each_mapping_reads_and_decodes_exactly() {
+    type Enc = fn(i32) -> (Vec<u8>, f32);
     // 480 stereo frames per block (10 ms at 48 kHz), three blocks.
     let values: Vec<i32> = (0..3 * 480 * 2)
         .map(|i| ((i * 7919) % 65_536) - 32_768)
@@ -112,7 +113,6 @@ fn matroska_pcm_in_each_mapping_reads_and_decodes_exactly() {
         f
     };
     // (codec ID, CodecPrivate, BitDepth, encode one sample, its expected value)
-    type Enc = fn(i32) -> (Vec<u8>, f32);
     let cases: Vec<(&str, Vec<u8>, u64, Enc, &str)> = vec![
         (
             "A_PCM/INT/LIT",
@@ -214,6 +214,6 @@ fn a_matroska_audio_codec_without_a_reader_is_named() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "truehd");
-    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
     assert_eq!(src.track.channels, 6);
 }

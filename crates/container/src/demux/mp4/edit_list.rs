@@ -113,14 +113,14 @@ pub(crate) struct TrackEditList {
 /// that track has none (or the file has no such track).
 pub(crate) fn track_edit_list(data: &[u8], track_id: u32) -> Result<Option<TrackEditList>> {
     use super::super::{direct_children, find_box_body, find_direct_child};
-    let Some(moov) = find_direct_child(data, b"moov") else {
+    let Some(moov) = find_direct_child(data, *b"moov") else {
         return Ok(None);
     };
-    let Some(movie_timescale) = find_direct_child(moov, b"mvhd").and_then(timescale_of) else {
+    let Some(movie_timescale) = find_direct_child(moov, *b"mvhd").and_then(timescale_of) else {
         return Ok(None);
     };
     for trak in direct_children(moov, b"trak") {
-        if find_direct_child(trak, b"tkhd").and_then(track_id_of) != Some(track_id) {
+        if find_direct_child(trak, *b"tkhd").and_then(track_id_of) != Some(track_id) {
             continue;
         }
         let Some(elst) = find_box_body(trak, &[b"edts", b"elst"]) else {
@@ -584,9 +584,9 @@ mod tests {
 
     #[test]
     fn finds_the_edit_list_of_the_named_track_in_a_box_tree() {
-        fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
             let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
-            b.extend_from_slice(kind);
+            b.extend_from_slice(&kind);
             b.extend_from_slice(body);
             b
         }
@@ -597,17 +597,17 @@ mod tests {
             b
         }
         let trak = |id: u32, media_ts: u32, elst: Option<Vec<u8>>| {
-            let mut body = bx(b"tkhd", &full_v0(id));
+            let mut body = bx(*b"tkhd", &full_v0(id));
             if let Some(e) = elst {
-                body.extend(bx(b"edts", &bx(b"elst", &e)));
+                body.extend(bx(*b"edts", &bx(*b"elst", &e)));
             }
-            body.extend(bx(b"mdia", &bx(b"mdhd", &full_v0(media_ts))));
-            bx(b"trak", &body)
+            body.extend(bx(*b"mdia", &bx(*b"mdhd", &full_v0(media_ts))));
+            bx(*b"trak", &body)
         };
-        let mut moov = bx(b"mvhd", &full_v0(1000));
+        let mut moov = bx(*b"mvhd", &full_v0(1000));
         moov.extend(trak(1, 15_360, Some(elst_v0(&[(10_000, 8704, 1, 0)]))));
         moov.extend(trak(2, 48_000, None));
-        let file = [bx(b"ftyp", b"isom"), bx(b"moov", &moov)].concat();
+        let file = [bx(*b"ftyp", b"isom"), bx(*b"moov", &moov)].concat();
 
         let video = track_edit_list(&file, 1)
             .unwrap()
@@ -853,9 +853,9 @@ mod tests {
 
     #[test]
     fn the_audio_edit_must_agree_across_audio_tracks() {
-        fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
             let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
-            b.extend_from_slice(kind);
+            b.extend_from_slice(&kind);
             b.extend_from_slice(body);
             b
         }
@@ -864,21 +864,21 @@ mod tests {
         }
         let trak = |id: u32, media_time: i32| {
             let body = [
-                bx(b"tkhd", &full_v0(id)),
+                bx(*b"tkhd", &full_v0(id)),
                 bx(
-                    b"edts",
-                    &bx(b"elst", &elst_v0(&[(10_000, media_time, 1, 0)])),
+                    *b"edts",
+                    &bx(*b"elst", &elst_v0(&[(10_000, media_time, 1, 0)])),
                 ),
-                bx(b"mdia", &bx(b"mdhd", &full_v0(48_000))),
+                bx(*b"mdia", &bx(*b"mdhd", &full_v0(48_000))),
             ]
             .concat();
-            bx(b"trak", &body)
+            bx(*b"trak", &body)
         };
         let file = |traks: &[Vec<u8>]| {
-            let moov = [vec![bx(b"mvhd", &full_v0(1000))], traks.to_vec()]
+            let moov = [vec![bx(*b"mvhd", &full_v0(1000))], traks.to_vec()]
                 .concat()
                 .concat();
-            [bx(b"ftyp", b"isom"), bx(b"moov", &moov)].concat()
+            [bx(*b"ftyp", b"isom"), bx(*b"moov", &moov)].concat()
         };
         let track = crate::demux::AudioTrack {
             codec: "aac".into(),

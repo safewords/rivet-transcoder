@@ -40,7 +40,7 @@ mod tests;
 
 use anyhow::{Result, bail};
 use bytes::Bytes;
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::AudioTrack;
 use crate::sniff::ContainerKind;
@@ -168,7 +168,7 @@ fn build(data: Bytes, ix: Indexed) -> Result<EsStreamingDemuxer> {
         } else {
             0
         },
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
     info.pixel_format = frame::pixel_format::detect(codec, std::slice::from_ref(&first));
     // The colour and the sample shape are the bitstream's: there is nothing
@@ -195,7 +195,7 @@ fn build(data: Bytes, ix: Indexed) -> Result<EsStreamingDemuxer> {
     );
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         codec,
         &[],
         Some(&head_au),

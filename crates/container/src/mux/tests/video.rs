@@ -13,7 +13,7 @@ use frame::{ColorMetadata, VideoCodec};
 // ---- Apple-compat: ftyp brands -------------------------------------------
 
 /// AV1-ISOBMFF v1.3.0 §2.1 mandates `av01` in `compatible_brands`. Apple
-/// QuickTime / iOS Safari additionally need a structural ISOBMFF brand
+/// `QuickTime` / iOS Safari additionally need a structural ISOBMFF brand
 /// (`iso6` covers co64 / largesize from 14496-12 sixth edition). `mp42`
 /// is conventional for AAC parsing rules.
 #[test]
@@ -26,8 +26,7 @@ fn ftyp_lists_av01_and_iso6_and_mp42_brands() {
     let brands: Vec<&[u8]> = compat.as_chunks::<4>().0.iter().map(|c| &c[..]).collect();
     assert!(
         brands.contains(&b"av01".as_ref()),
-        "compatible_brands must list av01 per AV1-ISOBMFF §2.1; got {:?}",
-        brands
+        "compatible_brands must list av01 per AV1-ISOBMFF §2.1; got {brands:?}"
     );
     assert!(
         brands.contains(&b"iso6".as_ref()),
@@ -49,7 +48,7 @@ fn av01_sample_entry_includes_colr_nclx_box() {
     let config_obus = vec![0x0Au8, 0x03, 0x00, 0x00, 0x00];
     let _ = (&sample_sizes, &chunk_offsets);
     let moov = build_av01(1920, 1080, &config_obus, &cm);
-    let colr_pos = find_fourcc(&moov, b"colr").expect("colr atom missing");
+    let colr_pos = find_fourcc(&moov, *b"colr").expect("colr atom missing");
     // Body layout: [pos-4..pos] = size, [pos..pos+4] = 'colr',
     // [pos+4..pos+8] = colour_type, then 6 bytes nclx fields.
     assert_eq!(
@@ -136,7 +135,7 @@ fn colr_lives_inside_av01_sample_entry() {
     let config_obus = vec![0x0Au8, 0x03, 0x00, 0x00, 0x00];
     let _ = (&sample_sizes, &chunk_offsets);
     let moov = build_av01(1920, 1080, &config_obus, &cm);
-    let av01_pos = find_fourcc(&moov, b"av01").expect("av01 sample entry missing");
+    let av01_pos = find_fourcc(&moov, *b"av01").expect("av01 sample entry missing");
     let av01_size = u32::from_be_bytes([
         moov[av01_pos - 4],
         moov[av01_pos - 3],
@@ -144,16 +143,13 @@ fn colr_lives_inside_av01_sample_entry() {
         moov[av01_pos - 1],
     ]) as usize;
     let av01_end = av01_pos - 4 + av01_size;
-    let colr_pos = find_fourcc(&moov, b"colr").expect("colr missing");
+    let colr_pos = find_fourcc(&moov, *b"colr").expect("colr missing");
     assert!(
         colr_pos > av01_pos && colr_pos < av01_end,
-        "colr must be nested inside av01 sample entry: av01@{}..{} colr@{}",
-        av01_pos,
-        av01_end,
-        colr_pos
+        "colr must be nested inside av01 sample entry: av01@{av01_pos}..{av01_end} colr@{colr_pos}"
     );
     assert_eq!(
-        count_fourcc_occurrences(&moov, b"colr"),
+        count_fourcc_occurrences(&moov, *b"colr"),
         1,
         "exactly one colr atom expected"
     );
@@ -161,7 +157,7 @@ fn colr_lives_inside_av01_sample_entry() {
 
 // ---- mdat 64-bit largesize / transfer_to_h273 ----------------------------
 
-/// transfer_to_h273 should round-trip through the H.273 codes the
+/// `transfer_to_h273` should round-trip through the H.273 codes the
 /// pipeline knows about. The Bt709 enum variant collapses 4 H.273
 /// codes (1, 6, 14, 15) — we always emit the canonical 1 on write.
 #[test]
@@ -232,7 +228,7 @@ fn clli_box_4_byte_payload_layout() {
         max_cll: 1000,
         max_fall: 400,
     };
-    let clli = build_clli(&cll);
+    let clli = build_clli(cll);
     assert_eq!(
         clli.len(),
         12,
@@ -247,7 +243,7 @@ fn clli_box_4_byte_payload_layout() {
     assert_eq!(max_fall, 400, "max_fall");
 }
 
-/// When mastering_display is None, the av01 sample entry must omit
+/// When `mastering_display` is None, the av01 sample entry must omit
 /// the `mdcv` box entirely. SDR sources should produce a moov with
 /// no `mdcv` 4cc anywhere.
 #[test]
@@ -280,12 +276,12 @@ fn mdcv_omitted_when_none() {
         None,
     );
     assert!(
-        find_fourcc(&moov, b"mdcv").is_none(),
+        find_fourcc(&moov, *b"mdcv").is_none(),
         "SDR (mastering_display=None) moov must NOT contain mdcv box"
     );
 }
 
-/// When content_light_level is None, the av01 sample entry must omit
+/// When `content_light_level` is None, the av01 sample entry must omit
 /// the `clli` box entirely.
 #[test]
 fn clli_omitted_when_none() {
@@ -317,7 +313,7 @@ fn clli_omitted_when_none() {
         None,
     );
     assert!(
-        find_fourcc(&moov, b"clli").is_none(),
+        find_fourcc(&moov, *b"clli").is_none(),
         "SDR (content_light_level=None) moov must NOT contain clli box"
     );
 }
@@ -345,7 +341,7 @@ fn av01_sample_entry_emits_mdcv_and_clli_in_order() {
     let config_obus = vec![0x0Au8, 0x03, 0x00, 0x00, 0x00];
     let _ = (&sample_sizes, &chunk_offsets);
     let moov = build_av01(1920, 1080, &config_obus, &cm);
-    let av01_pos = find_fourcc(&moov, b"av01").expect("av01 sample entry missing");
+    let av01_pos = find_fourcc(&moov, *b"av01").expect("av01 sample entry missing");
     let av01_size = u32::from_be_bytes([
         moov[av01_pos - 4],
         moov[av01_pos - 3],
@@ -368,24 +364,20 @@ fn av01_sample_entry_emits_mdcv_and_clli_in_order() {
         .expect("clli nested in av01");
     assert!(
         colr_rel < mdcv_rel,
-        "colr ({}) must precede mdcv ({})",
-        colr_rel,
-        mdcv_rel
+        "colr ({colr_rel}) must precede mdcv ({mdcv_rel})"
     );
     assert!(
         mdcv_rel < clli_rel,
-        "mdcv ({}) must precede clli ({})",
-        mdcv_rel,
-        clli_rel
+        "mdcv ({mdcv_rel}) must precede clli ({clli_rel})"
     );
     // Exactly one of each, all under av01.
     assert_eq!(
-        count_fourcc_occurrences(&moov, b"mdcv"),
+        count_fourcc_occurrences(&moov, *b"mdcv"),
         1,
         "exactly one mdcv expected"
     );
     assert_eq!(
-        count_fourcc_occurrences(&moov, b"clli"),
+        count_fourcc_occurrences(&moov, *b"clli"),
         1,
         "exactly one clli expected"
     );
@@ -393,7 +385,7 @@ fn av01_sample_entry_emits_mdcv_and_clli_in_order() {
 
 // ---- colr nclx HDR transfer-code coverage (Squad-18 verification) --------
 
-/// PQ transfer (HDR10) is H.273 transfer_characteristics = 16. Apple
+/// PQ transfer (HDR10) is H.273 `transfer_characteristics` = 16. Apple
 /// and browsers key off this code to apply the ST 2084 EOTF; emitting
 /// 1 (BT.709) here would render HDR10 as washed-out SDR.
 #[test]
@@ -410,7 +402,7 @@ fn colr_handles_pq_transfer_code_16() {
     assert_eq!(tc, 16, "PQ transfer must encode as H.273 code 16");
 }
 
-/// HLG transfer is H.273 transfer_characteristics = 18. Same role as
+/// HLG transfer is H.273 `transfer_characteristics` = 18. Same role as
 /// PQ but for broadcast HDR; players that support HLG read 18 to
 /// activate the ARIB STD-B67 OETF.
 #[test]
@@ -427,7 +419,7 @@ fn colr_handles_hlg_transfer_code_18() {
     assert_eq!(tc, 18, "HLG transfer must encode as H.273 code 18");
 }
 
-/// BT.2020 colour_primaries = 9, matrix_coefficients = 9 (NCL) or 10
+/// BT.2020 `colour_primaries` = 9, `matrix_coefficients` = 9 (NCL) or 10
 /// (CL). Both must round-trip verbatim — the pipeline preserves the
 /// raw u8 from the source SPS so the encode side can pick the right
 /// matrix back out.
@@ -470,10 +462,14 @@ fn unhex(s: &str) -> Vec<u8> {
 }
 
 fn hex(b: &[u8]) -> String {
-    b.iter().map(|v| format!("{v:02x}")).collect()
+    use std::fmt::Write as _;
+    b.iter().fold(String::new(), |mut s, x| {
+        let _ = write!(s, "{x:02x}");
+        s
+    })
 }
 
-/// The record `build_avcc` writes is byte for byte the one GStreamer's
+/// The record `build_avcc` writes is byte for byte the one `GStreamer`'s
 /// h264parse builds (its `codec_data`) for the same SPS / PPS — x264enc's
 /// Main and High encodes of a 64x64 `videotestsrc` frame, and rivet's h26x
 /// encoder's High 10 one, the parameter sets taken from those records: Main

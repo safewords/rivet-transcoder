@@ -27,6 +27,10 @@ pub struct AtomicFile {
 
 impl AtomicFile {
     /// Start writing `target`. Its directory must exist.
+    ///
+    /// # Errors
+    ///
+    /// When the temporary file cannot be made in the directory of `target`.
     pub fn create(target: &Path) -> io::Result<Self> {
         let dir = match target.parent() {
             Some(p) if !p.as_os_str().is_empty() => p,
@@ -53,6 +57,10 @@ impl AtomicFile {
     }
 
     /// Flush, sync and rename the complete file over the target.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written out, synced or renamed.
     pub fn commit(self) -> io::Result<()> {
         let tmp = self.tmp.into_inner().map_err(|e| e.into_error())?;
         tmp.as_file().sync_all()?;
@@ -76,6 +84,10 @@ impl Write for AtomicFile {
 }
 
 /// Write `bytes` to `path` whole or not at all (see [`AtomicFile`]).
+///
+/// # Errors
+///
+/// When the temporary file cannot be made, written, synced or renamed.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut f = AtomicFile::create(path)?;
     f.write_all(bytes)?;
@@ -85,6 +97,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// The temporary files [`AtomicFile`] leaves while a write is in flight are
 /// named `.<target>.<random>.part`: whether `name` is one.
 #[must_use]
+#[allow(
+    clippy::case_sensitive_file_extension_comparisons,
+    reason = "this module writes the suffix, always in lower case"
+)]
 pub fn is_temporary_name(name: &str) -> bool {
     name.starts_with('.') && name.ends_with(".part")
 }

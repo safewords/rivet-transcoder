@@ -216,37 +216,31 @@ pub fn extract_mkv_subtitle_tracks(data: &[u8]) -> Vec<SubtitleTrack> {
     }
 
     let mut frame = MkvFrame::default();
-    loop {
-        match mkv.next_frame(&mut frame) {
-            Ok(true) => {
-                let Some(slot) = tracks.iter_mut().find(|t| t.0 == frame.track) else {
-                    continue;
-                };
-                let Ok(raw) = std::str::from_utf8(&frame.data) else {
-                    tracing::warn!("subtitle cue skipped: not valid UTF-8");
-                    continue;
-                };
-                let text = strip_markup(raw, slot.1);
-                if text.is_empty() {
-                    continue;
-                }
-                // Block timestamps and durations are in TimestampScale units;
-                // convert both to milliseconds.
-                let to_ms =
-                    |v: u64| (u128::from(v) * u128::from(timestamp_scale) / 1_000_000) as u64;
-                let start = to_ms(frame.timestamp);
-                // A cue with no duration is a bug in the source; give it a
-                // readable two seconds rather than a zero-length flash.
-                let duration = frame.duration.map_or(2_000, to_ms).max(1) as u32;
-                slot.3.push(SubtitleCue {
-                    start,
-                    duration,
-                    text,
-                });
-            }
-            Ok(false) => break,
-            Err(_) => break,
+    // To the last frame, or the first that cannot be read.
+    while let Ok(true) = mkv.next_frame(&mut frame) {
+        let Some(slot) = tracks.iter_mut().find(|t| t.0 == frame.track) else {
+            continue;
+        };
+        let Ok(raw) = std::str::from_utf8(&frame.data) else {
+            tracing::warn!("subtitle cue skipped: not valid UTF-8");
+            continue;
+        };
+        let text = strip_markup(raw, slot.1);
+        if text.is_empty() {
+            continue;
         }
+        // Block timestamps and durations are in TimestampScale units;
+        // convert both to milliseconds.
+        let to_ms = |v: u64| (u128::from(v) * u128::from(timestamp_scale) / 1_000_000) as u64;
+        let start = to_ms(frame.timestamp);
+        // A cue with no duration is a bug in the source; give it a
+        // readable two seconds rather than a zero-length flash.
+        let duration = frame.duration.map_or(2_000, to_ms).max(1) as u32;
+        slot.3.push(SubtitleCue {
+            start,
+            duration,
+            text,
+        });
     }
 
     tracks

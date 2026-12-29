@@ -12,7 +12,7 @@ use crate::ac3_sync::{Ac3SyncInfo, Eac3SyncInfo};
 // ---- local fixtures -------------------------------------------------------
 
 /// Canonical 5.1 384 kbps 48 kHz AC-3:
-///   fscod=0, bsid=8, bsmod=0, acmod=7 (3/2), lfeon=1, bit_rate_code=14.
+///   fscod=0, bsid=8, bsmod=0, acmod=7 (3/2), lfeon=1, `bit_rate_code=14`.
 fn ac3_sync_5_1_384k_48k() -> Ac3SyncInfo {
     Ac3SyncInfo {
         fscod: 0,
@@ -59,7 +59,7 @@ fn eac3_info_5_1_384k() -> AudioInfo {
 
 /// `dac3` is exactly 11 bytes total (8-byte box header + 3-byte body).
 /// Body field positions per ETSI TS 102 366 §F.4: fscod 2b | bsid 5b |
-/// bsmod 3b | acmod 3b | lfeon 1b | bit_rate_code 5b | reserved 5b.
+/// bsmod 3b | acmod 3b | lfeon 1b | `bit_rate_code` 5b | reserved 5b.
 #[test]
 fn dac3_box_3_byte_payload_layout() {
     let info = ac3_info_5_1_384k();
@@ -69,7 +69,7 @@ fn dac3_box_3_byte_payload_layout() {
     assert_eq!(size, dac3.len(), "size field equals box length");
     assert_eq!(&dac3[4..8], b"dac3", "box type 'dac3'");
     // Body bit-extract (24 bits, MSB-first across 3 bytes 8..11).
-    let raw = ((dac3[8] as u32) << 16) | ((dac3[9] as u32) << 8) | dac3[10] as u32;
+    let raw = (u32::from(dac3[8]) << 16) | (u32::from(dac3[9]) << 8) | u32::from(dac3[10]);
     assert_eq!((raw >> 22) & 0x03, 0, "fscod = 0 (48 kHz)");
     assert_eq!((raw >> 17) & 0x1F, 8, "bsid = 8 (AC-3)");
     assert_eq!((raw >> 14) & 0x07, 0, "bsmod = 0");
@@ -79,7 +79,7 @@ fn dac3_box_3_byte_payload_layout() {
     assert_eq!(raw & 0x1F, 0, "reserved 5 bits = 0");
 }
 
-/// `ac-3` AudioSampleEntry per ETSI TS 102 366 §F.2.
+/// `ac-3` `AudioSampleEntry` per ETSI TS 102 366 §F.2.
 /// Total = 36-byte sample-entry preamble + 11-byte dac3 = 47 bytes.
 /// 4cc is `ac-3` exactly (with the hyphen at byte index 6 = 0x2D).
 #[test]
@@ -116,7 +116,7 @@ fn ac3_sample_entry_size_and_fourcc() {
 
 /// `dec3` for a single independent substream (Squad-26's scope) is
 /// 13 bytes total = 8-byte box header + 5-byte body (no dependent
-/// substreams = no chan_loc tail). Body layout per ETSI TS 102 366
+/// substreams = no `chan_loc` tail). Body layout per ETSI TS 102 366
 /// §F.6.
 #[test]
 fn dec3_box_5_byte_payload_layout() {
@@ -127,7 +127,7 @@ fn dec3_box_5_byte_payload_layout() {
     assert_eq!(size, dec3.len(), "size field equals box length");
     assert_eq!(&dec3[4..8], b"dec3", "box type 'dec3'");
     // Body header: data_rate(13) + num_ind_sub-1(3) packed in bytes 8..10.
-    let header = ((dec3[8] as u16) << 8) | dec3[9] as u16;
+    let header = (u16::from(dec3[8]) << 8) | u16::from(dec3[9]);
     let data_rate = (header >> 3) & 0x1FFF;
     assert_eq!(data_rate, 384, "data_rate = 384 kbps (F.6.2.2)");
     let num_ind_sub_minus_1 = header & 0x07;
@@ -144,7 +144,7 @@ fn dec3_box_5_byte_payload_layout() {
     //   bit 7..5   reserved
     //   bit 4..1   num_dep_sub (=0)
     //   bit 0      reserved
-    let sub = ((dec3[10] as u32) << 16) | ((dec3[11] as u32) << 8) | dec3[12] as u32;
+    let sub = (u32::from(dec3[10]) << 16) | (u32::from(dec3[11]) << 8) | u32::from(dec3[12]);
     assert_eq!((sub >> 22) & 0x03, 0, "fscod = 0 (48 kHz)");
     assert_eq!((sub >> 17) & 0x1F, 16, "bsid = 16 (E-AC-3 marker)");
     assert_eq!((sub >> 12) & 0x07, 0, "bsmod = 0");
@@ -153,7 +153,7 @@ fn dec3_box_5_byte_payload_layout() {
     assert_eq!((sub >> 1) & 0x0F, 0, "num_dep_sub = 0 (single substream)");
 }
 
-/// `ec-3` AudioSampleEntry per ETSI TS 102 366 §F.5.
+/// `ec-3` `AudioSampleEntry` per ETSI TS 102 366 §F.5.
 /// Total = 36-byte sample-entry preamble + 13-byte dec3 = 49 bytes.
 #[test]
 fn ec3_sample_entry_size_and_fourcc() {
@@ -292,7 +292,7 @@ fn with_audio_rejects_ac3_more_than_6_channels() {
 
 /// Round-trip: parse a synthetic 5.1 AC-3 sync header → derive dac3
 /// body → pack into an `ac-3` sample entry → walk the bytes back out
-/// and recover fscod / acmod / lfeon / bit_rate_code unchanged.
+/// and recover fscod / acmod / lfeon / `bit_rate_code` unchanged.
 #[test]
 fn ac3_sync_to_dac3_to_sample_entry_roundtrip() {
     let sync = ac3_sync_5_1_384k_48k();
@@ -303,12 +303,12 @@ fn ac3_sync_to_dac3_to_sample_entry_roundtrip() {
     // body bytes).
     let dac3_pos = entry.windows(4).position(|w| w == b"dac3").unwrap();
     let dac3_body_start = dac3_pos + 4;
-    let raw = ((entry[dac3_body_start] as u32) << 16)
-        | ((entry[dac3_body_start + 1] as u32) << 8)
-        | entry[dac3_body_start + 2] as u32;
-    assert_eq!((raw >> 22) & 0x03, sync.fscod as u32);
-    assert_eq!((raw >> 17) & 0x1F, sync.bsid as u32);
-    assert_eq!((raw >> 11) & 0x07, sync.acmod as u32);
-    assert_eq!((raw >> 10) & 0x01, sync.lfeon as u32);
-    assert_eq!((raw >> 5) & 0x1F, sync.bit_rate_code as u32);
+    let raw = (u32::from(entry[dac3_body_start]) << 16)
+        | (u32::from(entry[dac3_body_start + 1]) << 8)
+        | u32::from(entry[dac3_body_start + 2]);
+    assert_eq!((raw >> 22) & 0x03, u32::from(sync.fscod));
+    assert_eq!((raw >> 17) & 0x1F, u32::from(sync.bsid));
+    assert_eq!((raw >> 11) & 0x07, u32::from(sync.acmod));
+    assert_eq!((raw >> 10) & 0x01, u32::from(sync.lfeon));
+    assert_eq!((raw >> 5) & 0x1F, u32::from(sync.bit_rate_code));
 }

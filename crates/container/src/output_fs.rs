@@ -30,9 +30,17 @@ pub trait OutputFs: Send + Sync + Debug {
     /// parent directory exists. A live package's playlists are rewritten
     /// while a player polls them, so a reader of `path` must find the file
     /// that was there before or the new one, never part of either.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be stored.
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
 
     /// The bytes last stored at `path` by [`write`](Self::write).
+    ///
+    /// # Errors
+    ///
+    /// When there is no such file, or it cannot be read.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
 }
 
@@ -68,7 +76,7 @@ pub(crate) mod tests {
     use std::path::PathBuf;
     use std::sync::Mutex;
 
-    /// An `OutputFs` that keeps every file in memory, XORed so a test can
+    /// An `OutputFs` that keeps every file in memory, `XORed` so a test can
     /// prove nothing reached the disk readable — and nothing at all.
     #[derive(Debug, Default)]
     pub struct MemFs {

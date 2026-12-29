@@ -25,7 +25,7 @@
 //! does: a program stream has no index to seek by.
 
 use anyhow::{Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::AudioTrack;
 use crate::edit::{AudioEdit, rescale_round};
@@ -211,6 +211,10 @@ pub struct PsStreamingDemuxer {
     audio_edit: Option<AudioEdit>,
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every container's streaming reader takes the shared buffer this way"
+)]
 pub(crate) fn demux_ps_streaming_init(data: bytes::Bytes) -> Result<PsStreamingDemuxer> {
     let packets = pes_packets(&data);
     let Some(video_id) = packets
@@ -259,7 +263,7 @@ pub(crate) fn demux_ps_streaming_init(data: bytes::Bytes) -> Result<PsStreamingD
         color_space: ColorSpace::Bt709,
         total_frames: frames.len() as u64,
         bitrate: (data.len() as f64 * 8.0 / (frames.len() as f64 / frame_rate)) as u64,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
     let sample_aspect = crate::demux::aspect::resolve(
         None,
@@ -268,7 +272,7 @@ pub(crate) fn demux_ps_streaming_init(data: bytes::Bytes) -> Result<PsStreamingD
     );
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         Some(&frames[0]),

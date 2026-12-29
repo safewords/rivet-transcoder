@@ -59,8 +59,8 @@ pub(crate) fn boxes(data: &[u8]) -> impl Iterator<Item = Mp4Box<'_>> {
     })
 }
 
-fn child<'a>(data: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
-    boxes(data).find(|b| &b.kind == kind).map(|b| b.body)
+fn child(data: &[u8], kind: [u8; 4]) -> Option<&[u8]> {
+    boxes(data).find(|b| b.kind == kind).map(|b| b.body)
 }
 
 pub(crate) fn looks_like(data: &[u8]) -> bool {
@@ -151,8 +151,8 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
                             }
                         }
                         b"minf" => {
-                            stbl = child(c.body, b"stbl");
-                            let stsd = stbl.and_then(|stbl| child(stbl, b"stsd"));
+                            stbl = child(c.body, *b"stbl");
+                            let stsd = stbl.and_then(|stbl| child(stbl, *b"stsd"));
                             if let Some(first) =
                                 stsd.and_then(|s| s.get(8..)).and_then(|s| boxes(s).next())
                             {
@@ -189,7 +189,7 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
     if &fourcc == b"fLaC"
         && let Some(blocks) = entry_body
             .get(28..)
-            .and_then(|c| child(c, b"dfLa"))
+            .and_then(|c| child(c, *b"dfLa"))
             .and_then(|d| d.get(4..))
     {
         super::audio::read_flac_blocks(blocks, m);
@@ -233,10 +233,10 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
 /// (offset, size) of a track's first two and last two samples, from its
 /// `stsz`, `stsc` and `stco` / `co64`.
 fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
-    let (Some(stsz), Some(stsc)) = (child(stbl, b"stsz"), child(stbl, b"stsc")) else {
+    let (Some(stsz), Some(stsc)) = (child(stbl, *b"stsz"), child(stbl, *b"stsc")) else {
         return Vec::new();
     };
-    let (offsets, wide) = match (child(stbl, b"stco"), child(stbl, b"co64")) {
+    let (offsets, wide) = match (child(stbl, *b"stco"), child(stbl, *b"co64")) {
         (Some(c), _) => (c, false),
         (None, Some(c)) => (c, true),
         _ => return Vec::new(),
@@ -313,11 +313,11 @@ fn timecode() -> TimedTrack {
 fn mebx_track(entry: &[u8]) -> TimedTrack {
     let keys: Vec<String> = entry
         .get(8..)
-        .and_then(|b| child(b, b"keys"))
+        .and_then(|b| child(b, *b"keys"))
         .map_or_default(|keys| {
             boxes(keys)
                 .filter_map(|k| {
-                    child(k.body, b"keyd")
+                    child(k.body, *b"keyd")
                         .and_then(|d| d.get(4..))
                         .map(super::text)
                 })
@@ -392,9 +392,9 @@ fn read_udta(udta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
             b"hnti" | b"hinf" | b"free" | b"skip" | b"wide" => {}
             _ if k[0] == 0xA9 => {
                 let value = quicktime_text(b.body);
-                copyright_atom(m, k, &value, path);
+                copyright_atom(m, *k, &value, path);
             }
-            _ => m.unclassified(format!("{path}/{}", fourcc(k))),
+            _ => m.unclassified(format!("{path}/{}", fourcc(*k))),
         }
     }
 }
@@ -402,7 +402,7 @@ fn read_udta(udta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
 /// A `QuickTime` user-data text item: one or more `(u16 length, u16 language,
 /// text)` records, or an iTunes-style `data` child.
 fn quicktime_text(body: &[u8]) -> String {
-    if let Some(d) = child(body, b"data") {
+    if let Some(d) = child(body, *b"data") {
         return data_value(d);
     }
     match be16(body, 0) {
@@ -414,7 +414,7 @@ fn quicktime_text(body: &[u8]) -> String {
 }
 
 /// A `©xxx` item (in `udta` or an iTunes `ilst`).
-fn copyright_atom(m: &mut Metadata, k: &[u8; 4], value: &str, path: &str) {
+fn copyright_atom(m: &mut Metadata, k: [u8; 4], value: &str, path: &str) {
     match &k[1..] {
         b"xyz" => m.set_location_text(value),
         b"mak" => m.set_device(DeviceField::Make, value),
@@ -487,16 +487,16 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
     } else {
         meta.get(4..).unwrap_or_default()
     };
-    let handler: [u8; 4] = child(body, b"hdlr")
+    let handler: [u8; 4] = child(body, *b"hdlr")
         .and_then(|h| h.get(8..12))
         .and_then(|h| h.try_into().ok())
         .unwrap_or_default();
-    let keys: Vec<String> = child(body, b"keys").map_or_default(read_keys);
+    let keys: Vec<String> = child(body, *b"keys").map_or_default(read_keys);
     for b in boxes(body) {
         match &b.kind {
             b"hdlr" | b"keys" | b"iloc" | b"idat" | b"pitm" | b"iprp" | b"iref" | b"dinf"
             | b"free" | b"grpl" => {}
-            b"ilst" => read_ilst(b.body, &keys, &handler, m, path),
+            b"ilst" => read_ilst(b.body, &keys, handler, m, path),
             b"iinf" => read_heif_items(body, file, m),
             b"ID32" => {
                 if let Some(tag) = b.body.get(6..) {
@@ -510,7 +510,7 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
                 m.present.insert(Category::Descriptive);
             }
             b"uuid" if b.uuid == Some(XMP_UUID) => super::xmp::read(b.body, m),
-            k => m.unclassified(format!("{path}/{}", fourcc(k))),
+            k => m.unclassified(format!("{path}/{}", fourcc(*k))),
         }
     }
 }
@@ -532,13 +532,13 @@ fn read_keys(keys: &[u8]) -> Vec<String> {
     out
 }
 
-fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, path: &str) {
+fn read_ilst(ilst: &[u8], keys: &[String], handler: [u8; 4], m: &mut Metadata, path: &str) {
     for item in boxes(ilst) {
-        let value = child(item.body, b"data").map_or_default(data_value);
-        let is_picture = child(item.body, b"data")
+        let value = child(item.body, *b"data").map_or_default(data_value);
+        let is_picture = child(item.body, *b"data")
             .and_then(|d| be32(d, 0))
             .is_some_and(|t| matches!(t & 0xFF_FFFF, 13 | 14 | 27));
-        if handler == b"mdta" || (handler != b"mdir" && item.kind[0] == 0 && !keys.is_empty()) {
+        if handler == *b"mdta" || (handler != *b"mdir" && item.kind[0] == 0 && !keys.is_empty()) {
             let index = u32::from_be_bytes(item.kind) as usize;
             match index.checked_sub(1).and_then(|i| keys.get(i)) {
                 Some(_) if is_picture => m.set_descriptive("picture", "present"),
@@ -549,7 +549,7 @@ fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, 
         }
         let k = &item.kind;
         match k {
-            _ if k[0] == 0xA9 => copyright_atom(m, k, &value, path),
+            _ if k[0] == 0xA9 => copyright_atom(m, *k, &value, path),
             b"covr" => m.set_descriptive("picture", "present"),
             b"aART" => m.set_descriptive("album_artist", &value),
             b"cprt" => m.set_descriptive("copyright", &value),
@@ -567,7 +567,7 @@ fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, 
 
 /// An iTunes `----` item: `mean`, `name`, `data`.
 fn freeform(body: &[u8], value: &str, m: &mut Metadata, path: &str) {
-    let name = child(body, b"name")
+    let name = child(body, *b"name")
         .and_then(|n| n.get(4..))
         .map_or_default(super::text);
     match name.as_str() {
@@ -656,6 +656,7 @@ fn data_value(d: &[u8]) -> String {
 }
 
 fn hex(b: &[u8]) -> String {
+    use std::fmt::Write as _;
     let b = match b.iter().rposition(|&x| x != 0) {
         Some(end) => &b[..=end],
         None => return String::new(),
@@ -663,10 +664,13 @@ fn hex(b: &[u8]) -> String {
     if b.iter().all(|c| c.is_ascii_graphic() || *c == b' ') {
         return String::from_utf8_lossy(b).into_owned();
     }
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    b.iter().fold(String::new(), |mut s, x| {
+        let _ = write!(s, "{x:02x}");
+        s
+    })
 }
 
-fn fourcc(k: &[u8; 4]) -> String {
+fn fourcc(k: [u8; 4]) -> String {
     k.iter()
         .map(|&c| {
             if c.is_ascii_graphic() || c == b' ' {
@@ -684,7 +688,7 @@ fn fourcc(k: &[u8; 4]) -> String {
 
 /// The `Exif` and XMP items of a HEIF `meta`.
 fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
-    let Some(iinf) = child(meta, b"iinf") else {
+    let Some(iinf) = child(meta, *b"iinf") else {
         return;
     };
     let version = iinf.first().copied().unwrap_or(0);
@@ -725,8 +729,8 @@ fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
     if wanted.is_empty() {
         return;
     }
-    let idat = child(meta, b"idat").unwrap_or_default();
-    let Some(iloc) = child(meta, b"iloc") else {
+    let idat = child(meta, *b"idat").unwrap_or_default();
+    let Some(iloc) = child(meta, *b"iloc") else {
         return;
     };
     for (id, is_exif) in wanted {

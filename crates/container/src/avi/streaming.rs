@@ -3,7 +3,7 @@
 //! `OpenDML` index walk (`Backend::OpenDml`).
 
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::annexb::ParamSetTracker;
 use crate::demux::AudioTrack;
@@ -105,13 +105,13 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
 
     let video: VideoStream = find_video_stream(&owned[hdrl_start..hdrl_end])
         .context("AVI: no video stream found in hdrl")?;
-    let codec = fourcc_to_codec(&video.handler)
-        .or_else(|| fourcc_to_codec(&video.compression))
+    let codec = fourcc_to_codec(video.handler)
+        .or_else(|| fourcc_to_codec(video.compression))
         .with_context(|| {
             format!(
                 "AVI: unsupported video fourcc {:?}/{:?}",
-                ascii(&video.handler),
-                ascii(&video.compression)
+                ascii(video.handler),
+                ascii(video.compression)
             )
         })?;
 
@@ -145,13 +145,13 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
             // its sample chunks to one big list, in superindex order.
             let mut samples: Vec<(usize, usize)> = Vec::new();
             for (ix_off, ix_size) in ix_refs {
-                parse_ix_chunk(&owned, ix_off, ix_size, &prefix, &mut samples);
+                parse_ix_chunk(&owned, ix_off, ix_size, prefix, &mut samples);
             }
             let chunks = samples.len() as u64;
             let positions: Vec<u64> = (0..chunks).filter(|&i| samples[i as usize].1 > 0).collect();
             (Backend::OpenDml { samples, cursor: 0 }, chunks, positions)
         } else {
-            let (chunks, positions) = video_frame_positions(&owned, &movi_lists, &prefix);
+            let (chunks, positions) = video_frame_positions(&owned, &movi_lists, prefix);
             (Backend::Cursor(movi_lists), chunks, positions)
         };
     let frames = positions.len() as u64;
@@ -208,7 +208,7 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
         duration,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
         total_frames,
         bitrate: 0,
     };
@@ -246,7 +246,7 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
         let codec = demuxer.header.codec.clone();
         crate::demux::hdr::resolve_source_colour(
             &mut demuxer.header.info,
-            Default::default(),
+            crate::demux::hdr::ContainerColour::default(),
             &codec,
             &[],
             Some(&head.annexb),

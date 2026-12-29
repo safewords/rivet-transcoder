@@ -47,13 +47,13 @@ pub(super) fn colour_to_pipeline(colour: &MkvColour) -> (ColorSpace, ColorMetada
     let range = colour.range();
 
     let color_space = match colour.matrix_coefficients() {
-        Some(MatrixCoefficients::Bt709) => ColorSpace::Bt709,
         Some(MatrixCoefficients::Bt470bg | MatrixCoefficients::Smpte170) => ColorSpace::Bt601,
         Some(
             MatrixCoefficients::Bt2020Ncl
             | MatrixCoefficients::Bt2020Cl
             | MatrixCoefficients::Bt2100,
         ) => ColorSpace::Bt2020,
+        // BT.709 itself, and the default.
         _ => ColorSpace::Bt709,
     };
 

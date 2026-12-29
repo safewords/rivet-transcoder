@@ -272,6 +272,10 @@ pub fn parse_h264_sps(sample: &[u8]) -> Option<H264SpsInfo> {
     })
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 struct H264Dims {
     width: u32,
     height: u32,
@@ -362,11 +366,9 @@ fn parse_h264_sps_dims(
         chroma_format_idc
     };
     let (sub_w, sub_h) = match chroma_array_type {
-        0 => (1u32, 1u32), // monochrome (cropping units below use 1,2-flag)
-        1 => (2, 2),       // 4:2:0
+        1 => (2u32, 2u32), // 4:2:0
         2 => (2, 1),       // 4:2:2
-        3 => (1, 1),       // 4:4:4
-        _ => (1, 1),
+        _ => (1, 1),       // 4:4:4, monochrome (cropping units below use 1,2-flag)
     };
     let (crop_x, crop_y) = if chroma_array_type == 0 {
         (1u32, 2u32 - frame_mbs_only_flag)
@@ -447,6 +449,10 @@ pub fn h264_first_slice_nal_offset(data: &[u8]) -> Option<u32> {
 /// `bottom_field_pic_order_in_frame_present_flag` +
 /// `redundant_pic_cnt_present_flag` as branching predicates).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct H264PpsInfo {
     pub pic_parameter_set_id: u8,
     pub seq_parameter_set_id: u8,

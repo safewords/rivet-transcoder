@@ -21,16 +21,16 @@ use container::demux;
 // We ship the smallest set of boxes needed for `mp4-rust` to find the
 // avc1 sample entry, the avcC config, and one mdat sample.
 
-fn box_(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+fn box_(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
     let size = 8 + payload.len();
     let mut out = Vec::with_capacity(size);
     out.extend_from_slice(&(size as u32).to_be_bytes());
-    out.extend_from_slice(fourcc);
+    out.extend_from_slice(&fourcc);
     out.extend_from_slice(payload);
     out
 }
 
-fn full_box_(fourcc: &[u8; 4], version: u8, flags: u32, payload: &[u8]) -> Vec<u8> {
+fn full_box_(fourcc: [u8; 4], version: u8, flags: u32, payload: &[u8]) -> Vec<u8> {
     let mut body = Vec::with_capacity(4 + payload.len());
     body.push(version);
     let f = flags & 0x00FF_FFFF;
@@ -77,7 +77,7 @@ fn lp4_sample(nalus: &[&[u8]]) -> Vec<u8> {
 /// stsc/stco/stsz, and yields each sample bytewise to our demuxer.
 fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]) -> Vec<u8> {
     // ftyp
-    let ftyp = box_(b"ftyp", &{
+    let ftyp = box_(*b"ftyp", &{
         let mut p = Vec::new();
         p.extend_from_slice(b"isom"); // major_brand
         p.extend_from_slice(&0u32.to_be_bytes()); // minor_version
@@ -88,7 +88,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // mvhd: timescale=1000, duration=1000 (1s of clip)
-    let mvhd = full_box_(b"mvhd", 0, 0, &{
+    let mvhd = full_box_(*b"mvhd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes()); // creation_time
         p.extend_from_slice(&0u32.to_be_bytes()); // modification_time
@@ -114,7 +114,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // tkhd: track_id=1
-    let tkhd = full_box_(b"tkhd", 0, 0x000007, &{
+    let tkhd = full_box_(*b"tkhd", 0, 0x000007, &{
         // flags: track_enabled | track_in_movie | track_in_preview
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes()); // creation_time
@@ -143,7 +143,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // mdhd: timescale=1000, duration=1000, lang=und
-    let mdhd = full_box_(b"mdhd", 0, 0, &{
+    let mdhd = full_box_(*b"mdhd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
@@ -155,7 +155,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // hdlr: vide
-    let hdlr = full_box_(b"hdlr", 0, 0, &{
+    let hdlr = full_box_(*b"hdlr", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes()); // pre_defined
         p.extend_from_slice(b"vide");
@@ -165,7 +165,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // vmhd
-    let vmhd = full_box_(b"vmhd", 0, 0x000001, &{
+    let vmhd = full_box_(*b"vmhd", 0, 0x000001, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u16.to_be_bytes()); // graphicsmode
         p.extend_from_slice(&[0u8; 6]); // opcolor
@@ -173,14 +173,14 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // dref → url with self-contained flag
-    let url = full_box_(b"url ", 0, 0x000001, &[]);
-    let dref = full_box_(b"dref", 0, 0, &{
+    let url = full_box_(*b"url ", 0, 0x000001, &[]);
+    let dref = full_box_(*b"dref", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes()); // entry_count
         p.extend_from_slice(&url);
         p
     });
-    let dinf = box_(b"dinf", &dref);
+    let dinf = box_(*b"dinf", &dref);
 
     // stsd → avc1 sample entry
     let avc1 = {
@@ -205,11 +205,11 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
         p.extend_from_slice(&0x0018u16.to_be_bytes()); // depth = 24
         p.extend_from_slice(&0xFFFFu16.to_be_bytes()); // pre_defined
         // child boxes: avcC
-        let avcc_box = box_(b"avcC", avcc);
+        let avcc_box = box_(*b"avcC", avcc);
         p.extend_from_slice(&avcc_box);
-        box_(b"avc1", &p)
+        box_(*b"avc1", &p)
     };
-    let stsd = full_box_(b"stsd", 0, 0, &{
+    let stsd = full_box_(*b"stsd", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes()); // entry_count
         p.extend_from_slice(&avc1);
@@ -218,7 +218,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
 
     // stts: 1 entry, sample_count=N, sample_delta=1000/N
     let per_sample_dur = 1000u32 / (samples.len() as u32).max(1);
-    let stts = full_box_(b"stts", 0, 0, &{
+    let stts = full_box_(*b"stts", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes()); // entry_count
         p.extend_from_slice(&(samples.len() as u32).to_be_bytes());
@@ -227,7 +227,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // stsc: every chunk has the same number of samples (1 here for simplicity)
-    let stsc = full_box_(b"stsc", 0, 0, &{
+    let stsc = full_box_(*b"stsc", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&1u32.to_be_bytes()); // entry_count
         p.extend_from_slice(&1u32.to_be_bytes()); // first_chunk
@@ -237,7 +237,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     });
 
     // stsz: variable-size samples
-    let stsz = full_box_(b"stsz", 0, 0, &{
+    let stsz = full_box_(*b"stsz", 0, 0, &{
         let mut p = Vec::new();
         p.extend_from_slice(&0u32.to_be_bytes()); // sample_size = 0 (use entries)
         p.extend_from_slice(&(samples.len() as u32).to_be_bytes());
@@ -253,7 +253,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     // offset (both u32). The two-pass approach lets us compute mdat's
     // payload start without parsing.
     let build_moov = |stco_offsets: &[u32]| -> Vec<u8> {
-        let stco = full_box_(b"stco", 0, 0, &{
+        let stco = full_box_(*b"stco", 0, 0, &{
             let mut p = Vec::new();
             p.extend_from_slice(&(stco_offsets.len() as u32).to_be_bytes());
             for off in stco_offsets {
@@ -262,13 +262,13 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
             p
         });
         let stbl = box_(
-            b"stbl",
+            *b"stbl",
             &[stsd.clone(), stts.clone(), stsc.clone(), stsz.clone(), stco].concat(),
         );
-        let minf = box_(b"minf", &[vmhd.clone(), dinf.clone(), stbl].concat());
-        let mdia = box_(b"mdia", &[mdhd.clone(), hdlr.clone(), minf].concat());
-        let trak = box_(b"trak", &[tkhd.clone(), mdia].concat());
-        box_(b"moov", &[mvhd.clone(), trak].concat())
+        let minf = box_(*b"minf", &[vmhd.clone(), dinf.clone(), stbl].concat());
+        let mdia = box_(*b"mdia", &[mdhd.clone(), hdlr.clone(), minf].concat());
+        let trak = box_(*b"trak", &[tkhd.clone(), mdia].concat());
+        box_(*b"moov", &[mvhd.clone(), trak].concat())
     };
 
     let mut stco_offsets = vec![0u32; samples.len()];
@@ -291,7 +291,7 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
     );
 
     let mdat_payload: Vec<u8> = samples.iter().flatten().copied().collect();
-    let mdat = box_(b"mdat", &mdat_payload);
+    let mdat = box_(*b"mdat", &mdat_payload);
 
     let mut out = Vec::new();
     out.extend_from_slice(&ftyp);
@@ -355,6 +355,10 @@ fn collect_nal_first_bytes(buf: &[u8]) -> Vec<u8> {
 ///   - sample 1 Annex-B has PPS prepended (first IRAP), but NOT SPS
 ///     (already emitted inline upstream)
 #[test]
+#[allow(
+    clippy::naive_bytecount,
+    reason = "a few NAL header bytes; the bytecount crate is not worth a dependency"
+)]
 fn mp4_exoplayer_sps_only_then_idr_pps_prepended_on_irap() {
     // SPS NAL header byte: 0x67 (forbidden_zero=0, nal_ref_idc=3, type=7)
     let sps: Vec<u8> = vec![0x67, 0x42, 0x00, 0x1E, 0xAA, 0xBB];
@@ -441,6 +445,10 @@ fn mp4_avcc_only_first_sample_idr_prepends_both() {
 /// Synthetic Jellyfin-like MP4: avcC has SPS+PPS *and* sample 0 has
 /// `SPS + PPS + IDR` inline. The demuxer must NOT duplicate them.
 #[test]
+#[allow(
+    clippy::naive_bytecount,
+    reason = "a few NAL header bytes; the bytecount crate is not worth a dependency"
+)]
 fn mp4_inline_sps_pps_idr_no_duplication() {
     let sps: Vec<u8> = vec![0x67, 0x42, 0x00, 0x1E, 0xAA];
     let pps: Vec<u8> = vec![0x68, 0xCE, 0x3C, 0x80];
@@ -490,7 +498,7 @@ fn mp4_exoplayer_h264_main_720p_first_irap_has_pps() {
         }
     };
     assert_eq!(demuxed.codec, "h264");
-    assert_ne!(demuxed.samples, [] as [std::vec::Vec<u8>; 0]);
+    assert_ne!(demuxed.samples, [] as [Vec<u8>; 0]);
 
     // Walk samples, classifying NALs. By the time we see the first IDR
     // (or first slice if there's no IDR — open GOP), both SPS (type 7)

@@ -137,10 +137,9 @@ fn detect_vp9(sample: &[u8]) -> Option<PixelFormat> {
     };
 
     let chroma_idc = match (sx, sy) {
-        (1, 1) => 1, // 4:2:0
         (1, 0) => 2, // 4:2:2
         (0, 0) => 3, // 4:4:4
-        _ => 1,
+        _ => 1,      // 4:2:0
     };
 
     Some(PixelFormat::from_chroma_and_depth(chroma_idc, bit_depth))

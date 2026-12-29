@@ -181,8 +181,9 @@ pub(crate) fn read_tiff(data: &[u8], m: &mut Metadata) {
         match e.tag {
             TAG_MAKE => m.set_device(DeviceField::Make, &ascii(e.value)),
             TAG_MODEL => m.set_device(DeviceField::Model, &ascii(e.value)),
-            TAG_SOFTWARE => m.set_device(DeviceField::Software, &ascii(e.value)),
-            TAG_HOST_COMPUTER => m.set_device(DeviceField::Software, &ascii(e.value)),
+            TAG_SOFTWARE | TAG_HOST_COMPUTER => {
+                m.set_device(DeviceField::Software, &ascii(e.value));
+            }
             TAG_DATE_TIME => date_other = Some(ascii(e.value)),
             TAG_ARTIST => m.set_descriptive("artist", &ascii(e.value)),
             TAG_COPYRIGHT => m.set_descriptive("copyright", &ascii(e.value)),

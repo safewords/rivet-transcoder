@@ -241,6 +241,10 @@ pub struct XingTag {
 
 impl XingTag {
     /// The tag in `frame`, if it is a Xing / Info frame.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "a four-byte slice always converts to a four-byte array"
+    )]
     #[must_use]
     pub fn parse(frame: &[u8]) -> Option<Self> {
         let h = FrameHeader::parse(frame)?;
@@ -309,6 +313,11 @@ pub struct Gapless {
 /// the LAME-style extension: the encoder delay and end padding a gapless
 /// player trims, and the CRC that marks the extension valid. Without them the tag says only how long
 /// the stream is, which a player then plays whole — delay included.
+///
+/// # Errors
+///
+/// When there are no frames, the first has no valid header, the gapless figures
+/// do not fit the stream, or no frame size holds the tag.
 pub fn write_file(
     frames: &[Vec<u8>],
     gapless: Option<Gapless>,
@@ -467,6 +476,10 @@ pub fn sniff(data: &[u8]) -> bool {
 /// presents exactly the encoded audio. The track's `codec_private` then
 /// holds the encoder name the tag gave, so a passthrough into another
 /// `.mp3` can write the same gapless information under the same name.
+///
+/// # Errors
+///
+/// When there is no MPEG audio frame after the ID3 tags, or only a tag frame.
 pub fn read_file(data: &[u8]) -> Result<(AudioTrack, Option<AudioEdit>)> {
     let mut start = 0usize;
     // ID3v2 (id3.org, v2.4 §3.1): "ID3", version, flags, a 28-bit syncsafe

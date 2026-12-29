@@ -59,7 +59,7 @@ pub struct Eac3SyncInfo {
     /// in bytes = (frmsiz + 1) * 2). Squad-26 uses this only to derive
     /// `data_rate` for the dec3 box.
     pub frmsiz: u16,
-    /// fscod (2 bits): 0=48k 1=44.1k 2=32k `3=use_fscod2` (reduced-rate).
+    /// fscod (2 bits): 0=48k 1=44.1k 2=32k 3=use `fscod2` (reduced-rate).
     pub fscod: u8,
     /// fscod2 (2 bits): only valid when fscod==3. 0=24k 1=22.05k 2=16k.
     pub fscod2: u8,
@@ -112,6 +112,11 @@ pub enum SyncError {
 /// frmsiz reordering at bytes 2-4). The shared "bsid is the top 5 bits
 /// of byte 5" property gives us the discriminator without parsing the
 /// rest first.
+///
+/// # Errors
+///
+/// When `bytes` is too short for the header, does not open with the sync word,
+/// or has a `bsid` or `fscod` this parser does not take.
 pub fn parse_sync_info(bytes: &[u8]) -> Result<SyncInfo, SyncError> {
     if bytes.len() < 6 {
         return Err(SyncError::Truncated);
@@ -357,6 +362,10 @@ pub fn chan_loc_channels(chan_loc: u16) -> u16 {
 /// Read an E-AC-3 access unit: independent substream 0's syncframe at the
 /// start of `au`, and every dependent substream's syncframe after it, up to
 /// the next independent syncframe or the end.
+///
+/// # Errors
+///
+/// When the first syncframe does not parse ([`parse_sync_info`]) or is AC-3.
 pub fn parse_eac3_programme(au: &[u8]) -> Result<Eac3Programme, SyncError> {
     let independent = match parse_sync_info(au)? {
         SyncInfo::Eac3(s) => s,
@@ -397,6 +406,10 @@ fn eac3_frame_bytes(frmsiz: u16) -> usize {
 /// 3.1 / 2.2 / 3.2 plus an optional LFE.
 #[must_use]
 pub fn channel_count(acmod: u8, lfeon: bool) -> u16 {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "one arm per acmod, as Table F.4 lists them"
+    )]
     let base = match acmod {
         0 => 2, // 1+1 (dual mono)
         1 => 1, // 1/0 (mono)
@@ -560,7 +573,7 @@ mod tests {
     /// 7.1 as E-AC-3 carries it: a 3/2 + LFE independent substream and a
     /// 2/0 dependent one mapped to Lrs/Rrs; the access unit reads as both,
     /// eight channels, `chan_loc` Lrs/Rrs, and the dec3 says so (6 bytes,
-    /// num_dep_sub 1) and reads back as eight channels.
+    /// `num_dep_sub` 1) and reads back as eight channels.
     #[test]
     fn a_dependent_substream_makes_seven_one() {
         let mut au = eac3_frame(0, 7, true, None, 100);
@@ -629,7 +642,7 @@ mod tests {
     /// matter for our parser. Field order (bit-by-bit) per §F.5.4.2:
     ///   syncword 0x0B77 | crc1=0 | fscod | frmsizecod | bsid bsmod acmod
     ///   [optional 2/4 bits] | lfeon | rest...
-    /// `frmsizecod` upper 5 bits encode bit_rate_code per Table F.6; lower
+    /// `frmsizecod` upper 5 bits encode `bit_rate_code` per Table F.6; lower
     /// 1 bit is the 1/2-frame indicator we don't care about. So
     /// `frmsizecod = bit_rate_code << 1`.
     fn synth_ac3_header(
@@ -643,11 +656,11 @@ mod tests {
         let mut bw = BitWriter::new();
         bw.put(16, 0x0B77); // syncword
         bw.put(16, 0); // crc1 (don't care)
-        bw.put(2, fscod as u32);
-        bw.put(6, (bit_rate_code as u32) << 1);
-        bw.put(5, bsid as u32);
-        bw.put(3, bsmod as u32);
-        bw.put(3, acmod as u32);
+        bw.put(2, u32::from(fscod));
+        bw.put(6, u32::from(bit_rate_code) << 1);
+        bw.put(5, u32::from(bsid));
+        bw.put(3, u32::from(bsmod));
+        bw.put(3, u32::from(acmod));
         if (acmod & 0x01) != 0 && acmod != 0x01 {
             bw.put(2, 0); // cmixlev
         }
@@ -657,7 +670,7 @@ mod tests {
         if acmod == 0x02 {
             bw.put(2, 0); // dsurmod
         }
-        bw.put(1, if lfeon { 1 } else { 0 });
+        bw.put(1, u32::from(lfeon));
         // Pad with zeros so the buffer has the minimum length the parser
         // checks (7 bytes is enough but we go to 12 for safety).
         while bw.bytes.len() < 12 {
@@ -678,13 +691,13 @@ mod tests {
     ) -> Vec<u8> {
         let mut bw = BitWriter::new();
         bw.put(16, 0x0B77);
-        bw.put(2, strmtyp as u32);
-        bw.put(3, substreamid as u32);
-        bw.put(11, frmsiz as u32);
-        bw.put(2, fscod as u32);
-        bw.put(2, numblkscod as u32);
-        bw.put(3, acmod as u32);
-        bw.put(1, if lfeon { 1 } else { 0 });
+        bw.put(2, u32::from(strmtyp));
+        bw.put(3, u32::from(substreamid));
+        bw.put(11, u32::from(frmsiz));
+        bw.put(2, u32::from(fscod));
+        bw.put(2, u32::from(numblkscod));
+        bw.put(3, u32::from(acmod));
+        bw.put(1, u32::from(lfeon));
         bw.put(5, 16); // bsid = 16 for E-AC-3
         bw.put(5, 0); // dialnorm
         bw.put(1, 0); // compre = 0
@@ -741,7 +754,7 @@ mod tests {
                 assert_eq!(ac3_bit_rate_kbps(ac3.bit_rate_code), 384);
                 assert_eq!(ac3_sample_rate_hz(ac3.fscod), 48_000);
             }
-            _ => panic!("expected AC-3"),
+            SyncInfo::Eac3(_) => panic!("expected AC-3"),
         }
     }
 
@@ -757,7 +770,7 @@ mod tests {
                 assert_eq!(channel_count(ac3.acmod, ac3.lfeon), 2);
                 assert_eq!(ac3_bit_rate_kbps(ac3.bit_rate_code), 192);
             }
-            _ => panic!("expected AC-3"),
+            SyncInfo::Eac3(_) => panic!("expected AC-3"),
         }
     }
 
@@ -771,7 +784,7 @@ mod tests {
                 assert_eq!(channel_count(ac3.acmod, ac3.lfeon), 1);
                 assert_eq!(ac3_bit_rate_kbps(ac3.bit_rate_code), 64);
             }
-            _ => panic!("AC-3 expected"),
+            SyncInfo::Eac3(_) => panic!("AC-3 expected"),
         }
     }
 
@@ -795,7 +808,7 @@ mod tests {
                 assert_eq!(eac3_samples_per_frame(e.numblkscod), 1536);
                 assert_eq!(eac3_sample_rate_hz(e.fscod, e.fscod2), 48_000);
             }
-            _ => panic!("expected E-AC-3"),
+            SyncInfo::Ac3(_) => panic!("expected E-AC-3"),
         }
     }
 

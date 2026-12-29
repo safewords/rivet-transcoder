@@ -9,7 +9,7 @@
 //! (ASC) — both come from the first ADTS header.
 //!
 //! References:
-//! - ADTS frame layout: ISO/IEC 13818-7 §6.2 (the "_`adts_frame()`" syntax
+//! - ADTS frame layout: ISO/IEC 13818-7 §6.2 (the `adts_frame()` syntax
 //!   table — 7-byte fixed header without CRC, 9-byte with CRC).
 //! - ASC layout: ISO/IEC 14496-3 §1.6.2 (`AudioSpecificConfig` →
 //!   `GetAudioObjectType` + `samplingFrequencyIndex` + `channelConfiguration`
@@ -249,9 +249,8 @@ pub(crate) fn aac_from_adts_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usiz
     }
 
     // Scan for the first valid ADTS sync, derive ASC.
-    let mut cursor = match find_adts_sync(es, 0) {
-        Some(idx) => idx,
-        None => return Ok(None),
+    let Some(mut cursor) = find_adts_sync(es, 0) else {
+        return Ok(None);
     };
     let first = parse_adts_header(&es[cursor..]).context("ADTS: first frame failed to parse")?;
     let sample_rate = decode_sample_rate_index(first.sampling_frequency_index)
@@ -362,7 +361,7 @@ fn find_ac3_sync(es: &[u8], from: usize) -> Option<usize> {
 /// Compute the byte length of one AC-3 syncframe given its bit-rate
 /// code and fscod. ETSI TS 102 366 §F Table F.7 gives the wire-byte
 /// count per (`bit_rate_code`, fscod) pair; the closed form is:
-///   for fscod=0 (48k):  `frame_size_bytes` = 2 * `frame_size_words`[brc]
+///   for fscod=0 (48k):  `frame_size_bytes` = 2 * `frame_size_words[brc]`
 ///                       where `frame_size_words` = `bit_rate_kbps` * 32 / 48 / 2
 ///                       reduces to: bytes = `bit_rate_kbps` * 4 / 3
 /// For 44.1k and 32k there's a per-(brc,fscod) padding offset table; we
@@ -453,9 +452,8 @@ pub(crate) fn ac3_from_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usize>)>>
     if es.is_empty() {
         return Ok(None);
     }
-    let mut cursor = match find_ac3_sync(es, 0) {
-        Some(idx) => idx,
-        None => return Ok(None),
+    let Some(mut cursor) = find_ac3_sync(es, 0) else {
+        return Ok(None);
     };
     // Parse the first frame's BSI to derive dac3 + sample_rate + channels.
     let first = match ac3_sync::parse_sync_info(&es[cursor..])
@@ -553,9 +551,8 @@ pub(crate) fn eac3_from_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usize>)>
     if es.is_empty() {
         return Ok(None);
     }
-    let mut cursor = match find_ac3_sync(es, 0) {
-        Some(idx) => idx,
-        None => return Ok(None),
+    let Some(mut cursor) = find_ac3_sync(es, 0) else {
+        return Ok(None);
     };
     let first: Eac3SyncInfo = match ac3_sync::parse_sync_info(&es[cursor..])
         .context("E-AC-3: first frame failed to parse sync header")?
@@ -1141,6 +1138,10 @@ pub(crate) fn dts_from_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usize>)>>
 /// one sample per frame, sliced by [`crate::mp3::frames`], which confirms
 /// each header against the next before it trusts it. The first frame's
 /// header gives the rate, channel count and layer (`mp3` / `mp2`).
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "one of the per-codec extractors, which share a signature"
+)]
 fn extract_ts_mpeg_audio(
     data: &[u8],
     packets: usize,

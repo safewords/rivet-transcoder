@@ -146,9 +146,9 @@ fn id3_text(body: &[u8]) -> String {
     };
     let s = match enc {
         1 => match rest {
-            [0xFF, 0xFE, r @ ..] => super::utf16(r, false),
             [0xFE, 0xFF, r @ ..] => super::utf16(r, true),
-            r => super::utf16(r, false),
+            // Little-endian by its mark, or with no mark at all.
+            [0xFF, 0xFE, r @ ..] | r => super::utf16(r, false),
         },
         2 => super::utf16(rest, true),
         3 => super::text(rest),
@@ -292,6 +292,7 @@ pub(crate) fn read_riff_info(data: &[u8], m: &mut Metadata) {
 /// Encoder names in an MP3 stream's first and last few frames (its LAME
 /// tag, and the padding some encoders fill with their name).
 pub(crate) fn read_mp3_idents(data: &[u8], m: &mut Metadata) {
+    const SPAN: usize = 4096;
     let mut start = 0;
     while data.get(start..start + 3) == Some(b"ID3") && start + 10 <= data.len() {
         start += 10 + syncsafe(&data[start + 6..start + 10]);
@@ -304,7 +305,6 @@ pub(crate) fn read_mp3_idents(data: &[u8], m: &mut Metadata) {
     let Some(audio) = data.get(start..end) else {
         return;
     };
-    const SPAN: usize = 4096;
     let head = &audio[..audio.len().min(SPAN)];
     let tail = &audio[audio.len().saturating_sub(SPAN)..];
     for part in [head, tail] {

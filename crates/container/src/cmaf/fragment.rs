@@ -27,7 +27,7 @@ use super::{CmafSample, SampleFlags};
 /// ```
 #[must_use]
 pub fn build_mfhd(sequence_number: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mfhd");
+    let mut b = BoxBuilder::new(*b"mfhd");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(sequence_number);
@@ -69,7 +69,7 @@ pub fn build_tfhd(
         tf_flags |= 0x000020;
     }
 
-    let mut b = BoxBuilder::new(b"tfhd");
+    let mut b = BoxBuilder::new(*b"tfhd");
     b.u8(0); // version
     let flag_bytes = tf_flags.to_be_bytes();
     b.extend(&flag_bytes[1..]); // 24-bit flags (drop high byte)
@@ -107,7 +107,7 @@ pub fn build_tfhd(
 /// ```
 #[must_use]
 pub fn build_tfdt(base_media_decode_time: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tfdt");
+    let mut b = BoxBuilder::new(*b"tfdt");
     b.u8(1); // version 1
     b.extend(&[0, 0, 0]); // flags
     b.u64(base_media_decode_time);
@@ -145,7 +145,7 @@ pub fn build_tfdt(base_media_decode_time: u64) -> Vec<u8> {
 fn build_trun_video(samples: &[CmafSample]) -> (Vec<u8>, usize) {
     let offsets: Vec<i32> = samples.iter().map(|s| s.composition_offset).collect();
     let reordered = is_reordered(&offsets);
-    let mut b = BoxBuilder::new(b"trun");
+    let mut b = BoxBuilder::new(*b"trun");
     // Version 1 only when the signed composition-offset column is present.
     b.u8(u8::from(reordered));
     // Flags: data-offset (1) | first-sample-flags (4) | duration (0x100) | size (0x200)
@@ -192,7 +192,7 @@ fn build_trun_video(samples: &[CmafSample]) -> (Vec<u8>, usize) {
 /// AAC-LC / Opus / AC-3 / E-AC-3), so we don't emit first-sample-flags
 /// — the default in `trex` / `tfhd` covers them all.
 fn build_trun_audio(samples: &[CmafSample]) -> (Vec<u8>, usize) {
-    let mut b = BoxBuilder::new(b"trun");
+    let mut b = BoxBuilder::new(*b"trun");
     b.u8(0); // version
     // Flags: data-offset (1) | duration (0x100) | size (0x200)
     let flags: u32 = 0x000001 | 0x000100 | 0x000200;
@@ -217,7 +217,7 @@ fn build_trun_audio(samples: &[CmafSample]) -> (Vec<u8>, usize) {
 /// CMAF mandates exactly one `traf` per `moof` (§7.3.2.1: "Each CMAF
 /// Fragment SHALL contain exactly one Track Fragment Box.").
 fn build_traf(tfhd: &[u8], tfdt: &[u8], trun: &[u8]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"traf");
+    let mut b = BoxBuilder::new(*b"traf");
     b.extend(tfhd);
     b.extend(tfdt);
     b.extend(trun);
@@ -301,7 +301,7 @@ pub fn build_moof_video(
         + data_offset_pos_within_trun;
 
     let traf = build_traf(&tfhd, &tfdt, &trun);
-    let mut b = BoxBuilder::new(b"moof");
+    let mut b = BoxBuilder::new(*b"moof");
     b.extend(&mfhd);
     b.extend(&traf);
     let bytes = b.finish();
@@ -339,7 +339,7 @@ pub fn build_moof_audio(
         + data_offset_pos_within_trun;
 
     let traf = build_traf(&tfhd, &tfdt, &trun);
-    let mut b = BoxBuilder::new(b"moof");
+    let mut b = BoxBuilder::new(*b"moof");
     b.extend(&mfhd);
     b.extend(&traf);
     let bytes = b.finish();

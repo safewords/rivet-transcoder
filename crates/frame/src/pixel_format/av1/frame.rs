@@ -12,6 +12,10 @@ use super::sequence::Av1SequenceHeader;
 /// and its 7 sub-struct pointers for a Vulkan Video AV1 decode submit.
 /// Vec fields (tile MI-unit arrays) forced the drop of `Copy`.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct Av1FrameHeader {
     pub show_frame: bool,
     pub showable_frame: bool,

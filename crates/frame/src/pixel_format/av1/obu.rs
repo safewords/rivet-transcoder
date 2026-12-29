@@ -248,7 +248,8 @@ pub fn av1_packet_is_keyframe(sample: &[u8]) -> bool {
             }
 
             // KEY_FRAME = 0, INTER = 1, INTRA_ONLY = 2, SWITCH = 3.
-            return (first >> 5) & 0b11 == 0;
+            let frame_type = (first >> 5) & 0b11;
+            return frame_type == 0;
         }
 
         p += size as usize;

@@ -3,6 +3,7 @@
 //! written here from the container's specification around pictures from
 //! rivet's own encoders, then demuxed and decoded.
 
+use codec::encode::tuning::EncodeOverrides;
 use codec::encode::{Encoder, EncoderConfig, QualityTarget, SpeedTier};
 use container::streaming::demux_streaming;
 use frame::{ColorMetadata, ColorSpace, PixelFormat, VideoCodec, VideoFrame};
@@ -16,7 +17,7 @@ fn luma(n: usize) -> impl Fn(usize, usize) -> u8 {
 }
 
 /// An ISO BMFF box.
-fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut b = ((8 + body.len()) as u32).to_be_bytes().to_vec();
     b.extend(kind);
     b.extend(body);
@@ -24,7 +25,7 @@ fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
 }
 
 /// A `FullBox`: version 0, no flags.
-fn full(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn full(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut b = vec![0, 0, 0, 0];
     b.extend(body);
     bx(kind, &b)
@@ -33,7 +34,7 @@ fn full(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
 /// A 3GP file (ISO/IEC 14496-12 boxes, 3GPP TS 26.244's `s263` entry) with
 /// one video track of `pictures`, one per sample, at 15 a second.
 fn three_gp(pictures: &[Vec<u8>]) -> Vec<u8> {
-    let ftyp = bx(b"ftyp", b"3gp4\0\0\x02\x003gp4isom");
+    let ftyp = bx(*b"ftyp", b"3gp4\0\0\x02\x003gp4isom");
     let timescale = 15_000u32;
     let delta = 1_000u32;
     let duration = delta * pictures.len() as u32;
@@ -61,7 +62,7 @@ fn three_gp(pictures: &[Vec<u8>]) -> Vec<u8> {
     tkhd.extend(&m);
     tkhd.extend((W << 16).to_be_bytes());
     tkhd.extend((H << 16).to_be_bytes());
-    let tkhd = bx(b"tkhd", &tkhd);
+    let tkhd = bx(*b"tkhd", &tkhd);
 
     let mut mdhd = Vec::new();
     mdhd.extend([0u8; 8]);
@@ -90,9 +91,9 @@ fn three_gp(pictures: &[Vec<u8>]) -> Vec<u8> {
     s263.extend([0u8; 32]);
     s263.extend(0x18u16.to_be_bytes());
     s263.extend((-1i16).to_be_bytes());
-    s263.extend(bx(b"d263", b"rivt\x00\x0a\x00"));
+    s263.extend(bx(*b"d263", b"rivt\x00\x0a\x00"));
     let mut stsd = 1u32.to_be_bytes().to_vec();
-    stsd.extend(bx(b"s263", &s263));
+    stsd.extend(bx(*b"s263", &s263));
 
     let mut stts = 1u32.to_be_bytes().to_vec();
     stts.extend((pictures.len() as u32).to_be_bytes());
@@ -110,39 +111,39 @@ fn three_gp(pictures: &[Vec<u8>]) -> Vec<u8> {
         let mut stco = 1u32.to_be_bytes().to_vec();
         stco.extend(chunk_offset.to_be_bytes());
         let stbl = [
-            full(b"stsd", &stsd),
-            full(b"stts", &stts),
-            full(b"stsc", &stsc),
-            full(b"stsz", &stsz),
-            full(b"stco", &stco),
+            full(*b"stsd", &stsd),
+            full(*b"stts", &stts),
+            full(*b"stsc", &stsc),
+            full(*b"stsz", &stsz),
+            full(*b"stco", &stco),
         ]
         .concat();
         let dref = full(
-            b"dref",
-            &[1u32.to_be_bytes().to_vec(), bx(b"url ", &[0, 0, 0, 1])].concat(),
+            *b"dref",
+            &[1u32.to_be_bytes().to_vec(), bx(*b"url ", &[0, 0, 0, 1])].concat(),
         );
         let minf = [
-            full(b"vmhd", &[0u8; 8]),
-            bx(b"dinf", &dref),
-            bx(b"stbl", &stbl),
+            full(*b"vmhd", &[0u8; 8]),
+            bx(*b"dinf", &dref),
+            bx(*b"stbl", &stbl),
         ]
         .concat();
         let mdia = [
-            full(b"mdhd", &mdhd),
-            full(b"hdlr", &hdlr),
-            bx(b"minf", &minf),
+            full(*b"mdhd", &mdhd),
+            full(*b"hdlr", &hdlr),
+            bx(*b"minf", &minf),
         ]
         .concat();
-        let trak = [tkhd.clone(), bx(b"mdia", &mdia)].concat();
+        let trak = [tkhd.clone(), bx(*b"mdia", &mdia)].concat();
         bx(
-            b"moov",
-            &[full(b"mvhd", &mvhd), bx(b"trak", &trak)].concat(),
+            *b"moov",
+            &[full(*b"mvhd", &mvhd), bx(*b"trak", &trak)].concat(),
         )
     };
     let moov_len = build(0).len();
     let mdat_body: Vec<u8> = pictures.concat();
     let offset = (ftyp.len() + moov_len + 8) as u32;
-    [ftyp, build(offset), bx(b"mdat", &mdat_body)].concat()
+    [ftyp, build(offset), bx(*b"mdat", &mdat_body)].concat()
 }
 
 #[test]
@@ -202,7 +203,7 @@ fn h263_in_3gp_decodes_through_the_short_header_path() {
 }
 
 /// A RIFF chunk, word-aligned.
-fn chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+fn chunk(fourcc: [u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut out = fourcc.to_vec();
     out.extend((payload.len() as u32).to_le_bytes());
     out.extend(payload);
@@ -212,8 +213,8 @@ fn chunk(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     out
 }
 
-fn list(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
-    chunk(b"LIST", &[kind.to_vec(), body.to_vec()].concat())
+fn list(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
+    chunk(*b"LIST", &[kind.to_vec(), body.to_vec()].concat())
 }
 
 #[test]
@@ -234,7 +235,7 @@ fn vp8_in_avi_is_read_as_vp8() {
         gpu_vendor: None,
         codec: VideoCodec::Vp8,
         constant_qp: false,
-        overrides: Default::default(),
+        overrides: EncodeOverrides::default(),
     };
     let mut enc = codec::encode::vp8_sw::Vp8Encoder::new(cfg).expect("vp8 encoder");
     for n in 0..FRAMES {
@@ -277,21 +278,21 @@ fn vp8_in_avi_is_read_as_vp8() {
     strf.extend(b"VP80");
     strf.extend([0u8; 20]);
     let hdrl = list(
-        b"hdrl",
+        *b"hdrl",
         &[
-            chunk(b"avih", &avih),
+            chunk(*b"avih", &avih),
             list(
-                b"strl",
-                &[chunk(b"strh", &strh), chunk(b"strf", &strf)].concat(),
+                *b"strl",
+                &[chunk(*b"strh", &strh), chunk(*b"strf", &strf)].concat(),
             ),
         ]
         .concat(),
     );
     let movi = list(
-        b"movi",
+        *b"movi",
         &frames
             .iter()
-            .flat_map(|f| chunk(b"00dc", f))
+            .flat_map(|f| chunk(*b"00dc", f))
             .collect::<Vec<u8>>(),
     );
     let body = [b"AVI ".to_vec(), hdrl, movi].concat();

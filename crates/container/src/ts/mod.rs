@@ -68,7 +68,7 @@ pub use streaming::TsStreamingDemuxer;
 pub(crate) use streaming::demux_ts_streaming_init;
 
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 use crate::demux::DemuxResult;
 
@@ -576,7 +576,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
         color_space: ColorSpace::Bt709,
         total_frames: samples.len() as u64,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
 
     let detected_pf = frame::pixel_format::detect(&codec, parameter_samples);
@@ -588,7 +588,7 @@ pub(crate) fn demux_ts(data: &[u8]) -> Result<DemuxResult> {
     // colour is the first SPS's VUI and its HDR10 static metadata the SEIs.
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         head.as_ref().map(|head| head.annexb.as_slice()),

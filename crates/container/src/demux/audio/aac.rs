@@ -23,9 +23,10 @@ const AAC_AUDIO_SAMPLE_ENTRIES: &[&[u8; 4]] = &[b"mp4a", b"enca"];
 /// reproduce iPhone-shaped issues from `CloudWatch` alone, without needing
 /// the user's source file in hand.
 pub(super) fn hex_prefix(bytes: &[u8], n: usize) -> String {
+    use std::fmt::Write as _;
     let mut out = String::with_capacity(n * 2);
     for b in bytes.iter().take(n) {
-        out.push_str(&format!("{b:02x}"));
+        let _ = write!(out, "{b:02x}");
     }
     out
 }
@@ -62,7 +63,7 @@ pub(super) fn hex_prefix(bytes: &[u8], n: usize) -> String {
 /// surfaces the exact reason rather than producing audio-less output
 /// silently.
 pub(super) fn extract_aac_asc(data: &[u8]) -> Option<Vec<u8>> {
-    let Some(moov) = super::super::find_direct_child(data, b"moov") else {
+    let Some(moov) = super::super::find_direct_child(data, *b"moov") else {
         tracing::warn!(
             "audio passthrough skipped: no top-level moov box could be reached. \
              A box ahead of it has a size the walker cannot follow."
@@ -231,7 +232,7 @@ pub(crate) fn find_esds_body_recursive(body: &[u8]) -> Option<&[u8]> {
 /// or 0xAC (DTS Express), and the caller uses this to route those to the
 /// DTS path instead of treating the ES descriptor as an AAC config.
 pub(super) fn mp4_esds_object_type(data: &[u8]) -> Option<u8> {
-    let moov = super::super::find_direct_child(data, b"moov")?;
+    let moov = super::super::find_direct_child(data, *b"moov")?;
     for trak in super::super::direct_children(moov, b"trak") {
         if trak_is_audio(trak)
             && let Some(stsd) =
@@ -275,7 +276,7 @@ pub(super) fn mp4_esds_object_type(data: &[u8]) -> Option<u8> {
 /// audio carries `QuickTime` extensions (esds wrapped in `wave`), and the
 /// silent-Err path used to drop audio on every upload.
 pub(super) fn mp4_has_aac_sample_entry(data: &[u8]) -> bool {
-    let Some(moov) = super::super::find_direct_child(data, b"moov") else {
+    let Some(moov) = super::super::find_direct_child(data, *b"moov") else {
         return false;
     };
     for trak_body in super::super::direct_children(moov, b"trak") {
@@ -310,7 +311,7 @@ pub(super) fn mp4_has_aac_sample_entry(data: &[u8]) -> bool {
 }
 
 /// Parse MPEG-4 descriptor tree rooted at `ES_Descriptor` and pluck the
-/// `DecoderSpecificInfo` payload. Tags: `ES_Descr=0x03`, DecoderConfigDescr=0x04,
+/// `DecoderSpecificInfo` payload. Tags: `ES_Descr`=0x03, DecoderConfigDescr=0x04,
 /// DecoderSpecificInfo=0x05. Each descriptor has a tag byte then a variable
 /// length (7 bits per byte, top bit = continuation).
 fn extract_asc_from_esds(body: &[u8]) -> Option<Vec<u8>> {

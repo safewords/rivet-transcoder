@@ -132,7 +132,7 @@ pub(super) fn collect_audio_chunks<'a>(
     movi_lists: &[(usize, usize)],
     index: u32,
 ) -> Vec<&'a [u8]> {
-    fn walk<'a>(body: &'a [u8], prefix: &[u8; 2], out: &mut Vec<&'a [u8]>) {
+    fn walk<'a>(body: &'a [u8], prefix: [u8; 2], out: &mut Vec<&'a [u8]>) {
         for (fcc, payload) in riff_chunks(body) {
             if &fcc == b"LIST" && payload.len() >= 4 && &payload[..4] == b"rec " {
                 walk(&payload[4..], prefix, out);
@@ -145,7 +145,7 @@ pub(super) fn collect_audio_chunks<'a>(
     let prefix: [u8; 2] = digits.as_bytes()[..2].try_into().unwrap();
     let mut out = Vec::new();
     for &(start, end) in movi_lists {
-        walk(&data[start..end.min(data.len())], &prefix, &mut out);
+        walk(&data[start..end.min(data.len())], prefix, &mut out);
     }
     out
 }
@@ -314,7 +314,7 @@ pub(super) fn read_audio(
             };
             channels = crate::aac_asc::effective_output_channels(&parsed);
             sample_rate = parsed.sbr_sample_rate.unwrap_or(parsed.sample_rate);
-            asc = stream.extra.clone();
+            asc.clone_from(&stream.extra);
         }
         "ac3" => {
             // Passthrough needs whole syncframes, one to a sample.

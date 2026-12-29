@@ -180,6 +180,10 @@ impl AudioCodecKind {
 
 impl Av1Mp4Muxer {
     /// AV1 muxer (the default + back-compatible constructor).
+    ///
+    /// # Errors
+    ///
+    /// When the temporary file for the media data cannot be created.
     pub fn new(width: u32, height: u32, frame_rate: f64) -> Result<Self> {
         Self::new_with_codec(width, height, frame_rate, VideoCodec::Av1)
     }
@@ -188,6 +192,10 @@ impl Av1Mp4Muxer {
     /// (`avc1`/`avcC`), or `H265` (`hvc1`/`hvcC`). H.264/H.265 callers feed the
     /// encoder's **Annex-B** packets; the muxer repackages them to
     /// length-prefixed samples + collects the parameter sets.
+    ///
+    /// # Errors
+    ///
+    /// When the temporary file for the media data cannot be created.
     pub fn new_with_codec(
         width: u32,
         height: u32,
@@ -204,6 +212,10 @@ impl Av1Mp4Muxer {
     /// sets really change ([`crate::nal_mux::parameter_sets_fixed`] is false):
     /// `avc3`/`hev1` is a sample entry some players refuse outright — Safari's
     /// `<video>` element on iOS among them — where `avc1`/`hvc1` plays.
+    ///
+    /// # Errors
+    ///
+    /// When the temporary file for the media data cannot be created.
     pub fn new_with_codec_inline(
         width: u32,
         height: u32,
@@ -324,25 +336,24 @@ impl Av1Mp4Muxer {
     /// the two orders differ and the muxer writes a `ctts` table from the
     /// timestamps' ranks (see `crate::reorder`). Without them nothing is
     /// written that was not written before.
+    ///
+    /// # Errors
+    ///
+    /// When an H.264 / H.265 packet holds more than one access unit, the media
+    /// data cannot be written to its temporary file, or there are too many
+    /// packets.
+    #[allow(clippy::needless_pass_by_value, reason = "the public signature")]
     pub fn add_packet(&mut self, packet: EncodedPacket) -> Result<()> {
         // AV1: store the OBU stream verbatim (the first packet carries the
         // sequence header we embed in av1C). H.264/H.265: repackage the
         // Annex-B frame into a length-prefixed mdat sample, capturing the
         // parameter sets for the avcC/hvcC config box.
-        if self.nal_writer.is_none() {
-            // AV1: one OBU sample per packet. The other stored-verbatim
-            // codecs likewise: one frame / picture / VOP per packet.
-            if self.first_packet_header.is_none() {
-                self.first_packet_header = Some(packet.data.to_vec());
-            }
-            self.write_sample(&packet.data.clone(), packet.is_keyframe, packet.pts)?;
-        } else {
+        if let Some(writer) = &mut self.nal_writer {
             // H.264/H.265: split the Annex-B packet into access units, one
             // length-prefixed sample each (per-AU keyframe from the
             // bitstream). A packet's timestamp names ONE picture, so a
             // packet holding several would leave the others with no
             // timestamp of their own; refuse rather than invent one.
-            let writer = self.nal_writer.as_mut().unwrap();
             let samples = writer.push_packet(&packet.data);
             if samples.len() > 1 {
                 anyhow::bail!(
@@ -355,6 +366,13 @@ impl Av1Mp4Muxer {
             for au in samples {
                 self.write_sample(&au.data, au.is_keyframe, packet.pts)?;
             }
+        } else {
+            // AV1: one OBU sample per packet. The other stored-verbatim
+            // codecs likewise: one frame / picture / VOP per packet.
+            if self.first_packet_header.is_none() {
+                self.first_packet_header = Some(packet.data.to_vec());
+            }
+            self.write_sample(&packet.data.clone(), packet.is_keyframe, packet.pts)?;
         }
         Ok(())
     }
@@ -382,6 +400,44 @@ impl Av1Mp4Muxer {
         Ok(())
     }
 
+    /// Add a **text subtitle track**, written as `tx3g` (3GPP timed text,
+    /// ffmpeg's `mov_text`) — MP4's native subtitle format. Call once per
+    /// track; each call adds another `trak` (IDs 3, 4, ...) so a multi-language
+    /// source keeps every language, each with its own `mdhd` language code
+    /// for the player's track picker.
+    ///
+    /// Takes the whole cue list at once rather than a per-sample push like
+    /// audio: a `tx3g` timeline must be gap-free, so the empty samples that
+    /// fill the silence between cues can only be worked out once every cue is
+    /// known. `timescale` is the ticks-per-second for the cues' `start` /
+    /// `duration`, and `language` is an ISO-639-2 code (anything else becomes
+    /// `und`).
+    ///
+    /// A cue list that's empty after gap-filling is a no-op rather than an
+    /// error — a source whose only subtitle track was a bitmap format has
+    /// nothing to carry, and that shouldn't fail the transcode.
+    ///
+    /// # Errors
+    ///
+    /// When `timescale` is 0.
+    pub fn add_subtitle_track(
+        &mut self,
+        cues: &[crate::demux::subtitle::SubtitleCue],
+        timescale: u32,
+        language: &str,
+    ) -> Result<&mut Self> {
+        if timescale == 0 {
+            anyhow::bail!("subtitle mux: timescale must be non-zero");
+        }
+        if let Some(plan) =
+            subtitle_track::SubtitleBuildPlan::from_cues(cues, timescale, language.to_string())
+        {
+            self.subtitles.push(plan);
+        }
+        Ok(self)
+    }
+
+    /// Add the audio track. Call it at most once,
     /// before `add_audio_sample`. Validates codec ∈ {AAC family, Opus,
     /// AC-3, E-AC-3} with codec-appropriate channel-count gates —
     /// anything outside the supported envelope must fail loudly (no
@@ -420,39 +476,11 @@ impl Av1Mp4Muxer {
     /// Returns `&mut Self` for builder-style chaining. The audio tempfile
     /// is created eagerly so tempdir failures surface here rather than at
     /// `add_audio_sample` time.
-    /// Add a **text subtitle track**, written as `tx3g` (3GPP timed text,
-    /// ffmpeg's `mov_text`) — MP4's native subtitle format. Call once per
-    /// track; each call adds another `trak` (IDs 3, 4, ...) so a multi-language
-    /// source keeps every language, each with its own `mdhd` language code
-    /// for the player's track picker.
     ///
-    /// Takes the whole cue list at once rather than a per-sample push like
-    /// audio: a `tx3g` timeline must be gap-free, so the empty samples that
-    /// fill the silence between cues can only be worked out once every cue is
-    /// known. `timescale` is the ticks-per-second for the cues' `start` /
-    /// `duration`, and `language` is an ISO-639-2 code (anything else becomes
-    /// `und`).
+    /// # Errors
     ///
-    /// A cue list that's empty after gap-filling is a no-op rather than an
-    /// error — a source whose only subtitle track was a bitmap format has
-    /// nothing to carry, and that shouldn't fail the transcode.
-    pub fn add_subtitle_track(
-        &mut self,
-        cues: &[crate::demux::subtitle::SubtitleCue],
-        timescale: u32,
-        language: &str,
-    ) -> Result<&mut Self> {
-        if timescale == 0 {
-            anyhow::bail!("subtitle mux: timescale must be non-zero");
-        }
-        if let Some(plan) =
-            subtitle_track::SubtitleBuildPlan::from_cues(cues, timescale, language.to_string())
-        {
-            self.subtitles.push(plan);
-        }
-        Ok(self)
-    }
-
+    /// When the track is refused by [`Self::check_audio`], there is an audio
+    /// track already, or the temporary file cannot be created.
     pub fn with_audio(&mut self, info: AudioInfo) -> Result<&mut Self> {
         Self::check_audio(&info)?;
         if self.audio.is_some() {
@@ -479,6 +507,11 @@ impl Av1Mp4Muxer {
     /// track, without a muxer: a caller that plans every output from one
     /// track can learn up front that the track would be refused, and say so,
     /// rather than find out rung by rung.
+    ///
+    /// # Errors
+    ///
+    /// When the codec, channel count, sample rate, timescale or codec
+    /// configuration is one the muxer does not write.
     pub fn check_audio(info: &AudioInfo) -> Result<()> {
         // Codec dispatch: AAC, Opus, AC-3, E-AC-3, DTS, MP3, FLAC and ALAC
         // are the supported families. Other codec tags (vorbis, mp2, pcm,
@@ -796,6 +829,11 @@ impl Av1Mp4Muxer {
     /// a running clock starting at 0. We accept it in the API to keep the
     /// signature extensible (edit-lists / ctts for offset signalling can
     /// land here later).
+    ///
+    /// # Errors
+    ///
+    /// When there is no audio track, `sample` is empty, or it cannot be written to
+    /// the temporary file.
     pub fn add_audio_sample(
         &mut self,
         sample: &[u8],
@@ -824,7 +862,8 @@ impl Av1Mp4Muxer {
             // should override). Most common defaults; callers can override
             // with an explicit non-zero `duration_ticks`.
             match AudioCodecKind::from_codec_tag(&audio.info.codec) {
-                Some(AudioCodecKind::Aac) => 1024,
+                // None is unreachable: with_audio gates the codec tag.
+                Some(AudioCodecKind::Aac) | None => 1024,
                 Some(AudioCodecKind::Opus) => 960,
                 Some(AudioCodecKind::Ac3 | AudioCodecKind::Eac3) => 1536,
                 // DTS core: (NBLKS+1) x 32 samples. 512 is the usual Blu-ray
@@ -833,7 +872,6 @@ impl Av1Mp4Muxer {
                 Some(AudioCodecKind::Mp3) => 1152,
                 // The lossless encoders' frame; a passthrough names its own.
                 Some(AudioCodecKind::Flac | AudioCodecKind::Alac) => 4096,
-                None => 1024, // unreachable: with_audio gates the codec tag
             }
         } else {
             duration_ticks
@@ -857,6 +895,16 @@ impl Av1Mp4Muxer {
     /// repeated until both tracks are drained. stco/co64 entries in each
     /// trak's stbl point at the first sample of that trak's chunk inside
     /// the shared mdat.
+    ///
+    /// # Errors
+    ///
+    /// When no packet was added, the stream lacks the headers its sample entry
+    /// needs, two packets share a `pts`, or a file cannot be read or written.
+    ///
+    /// # Panics
+    ///
+    /// When the `moov` box changes size between its two builds, which would be a
+    /// fault in this muxer.
     pub fn finalize_to_file(mut self, output_path: &Path) -> Result<()> {
         if self.packet_count == 0 {
             anyhow::bail!("cannot finalize MP4 with zero packets");
@@ -926,7 +974,7 @@ impl Av1Mp4Muxer {
                 // `avc1`: every parameter set out of band in avcC. `avc3`:
                 // sets travel in band — the inline stitch, or a stream that
                 // changed a set under its id (see `NalSampleWriter`).
-                let fourcc = if w.in_band() { b"avc3" } else { b"avc1" };
+                let fourcc = if w.in_band() { *b"avc3" } else { *b"avc1" };
                 build_avc1(self.width, self.height, &avcc, &self.color_metadata, fourcc)
             }
             VideoCodec::H265 => {
@@ -940,7 +988,7 @@ impl Av1Mp4Muxer {
                 // `hvc1`: every set out of band, complete arrays in hvcC.
                 // `hev1`: sets travel in band, as for `avc3` above.
                 let hvcc = build_hvcc(&w.vps, &w.sps, &w.pps, !w.in_band());
-                let fourcc = if w.in_band() { b"hev1" } else { b"hvc1" };
+                let fourcc = if w.in_band() { *b"hev1" } else { *b"hvc1" };
                 build_hvc1(self.width, self.height, &hvcc, &self.color_metadata, fourcc)
             }
             VideoCodec::Vp8 | VideoCodec::Vp9 => {
@@ -957,7 +1005,7 @@ impl Av1Mp4Muxer {
                     self.frame_rate,
                     &self.color_metadata,
                 );
-                let fourcc = if vp9 { b"vp09" } else { b"vp08" };
+                let fourcc = if vp9 { *b"vp09" } else { *b"vp08" };
                 build_vpx_entry(
                     fourcc,
                     self.width,
@@ -993,7 +1041,7 @@ impl Av1Mp4Muxer {
                     );
                 }
                 let fourcc: [u8; 4] = profile.fourcc().as_bytes().try_into().expect("a fourcc");
-                build_prores_entry(&fourcc, self.width, self.height, &self.color_metadata)
+                build_prores_entry(fourcc, self.width, self.height, &self.color_metadata)
             }
         };
 
@@ -1390,6 +1438,10 @@ impl Av1Mp4Muxer {
     /// Back-compat: finalize into memory. Writes to a second tempfile then
     /// reads it back. Callers hitting the 4 GB ceiling should use
     /// `finalize_to_file` instead.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::finalize_to_file`].
     pub fn finalize(self) -> Result<Bytes> {
         // A private directory rather than an open temporary file: the output
         // is renamed into place, and Windows refuses a rename over a file

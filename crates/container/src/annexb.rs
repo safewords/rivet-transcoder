@@ -130,7 +130,7 @@ pub(crate) fn parse_hvcc(hvcc: &[u8]) -> Option<HevcConfig> {
         if cur + 3 > hvcc.len() {
             return None;
         }
-        let _array_hdr = hvcc[cur];
+        // hvcc[cur]: array_completeness and NAL_unit_type, not needed here.
         let num_nalus = u16::from_be_bytes([hvcc[cur + 1], hvcc[cur + 2]]) as usize;
         cur += 3;
         for _ in 0..num_nalus {
@@ -433,7 +433,7 @@ mod tests {
         avcc.push(0x00); // num_pps = 0
         let cfg = parse_avcc(&avcc).expect("parse avcc ls=2");
         assert_eq!(cfg.length_size, 2);
-        assert!(cfg.parameter_sets.is_empty());
+        assert_eq!(cfg.parameter_sets, [] as [Vec<u8>; 0]);
     }
 
     /// Helper: build a length-prefixed sample (4-byte length) from a list of NALs.
@@ -462,7 +462,7 @@ mod tests {
         vec![0x06, 0x00, 0x80]
     }
 
-    /// MP4 / ExoPlayer regression (#67/#68): sample 0 carries inline SPS
+    /// MP4 / `ExoPlayer` regression (#67/#68): sample 0 carries inline SPS
     /// only with a non-IDR slice (open-GOP recovery), avcC has SPS+PPS.
     /// The first IRAP-bearing sample later must get PPS prepended (SPS
     /// already emitted inline upstream so we only patch the missing one).
@@ -535,7 +535,7 @@ mod tests {
         assert!(pps_idx.unwrap() < idr_idx.unwrap());
     }
 
-    /// Inline SPS+PPS+IDR — typical Jellyfin / FFmpeg output.
+    /// Inline SPS+PPS+IDR — typical Jellyfin / `FFmpeg` output.
     /// Must emit verbatim and **not duplicate** parameter sets.
     #[test]
     fn tracked_avc_inline_sps_pps_idr_no_duplication() {
@@ -598,7 +598,7 @@ mod tests {
         assert!(pps_pos < idr_pos);
     }
 
-    /// HEVC IRAP detection (IDR_W_RADL, type=19) with VPS+SPS+PPS in hvcC
+    /// HEVC IRAP detection (`IDR_W_RADL`, type=19) with VPS+SPS+PPS in hvcC
     /// — first IRAP sample without inline parameter sets must get all
     /// three prepended.
     #[test]
@@ -698,7 +698,7 @@ mod tests {
         assert_eq!(pps_count, 0);
     }
 
-    /// Honors length_size=2 (less common but spec-legal).
+    /// Honors `length_size=2` (less common but spec-legal).
     #[test]
     fn tracked_avc_length_size_two() {
         let sps = avc_sps_nal();

@@ -145,6 +145,10 @@ impl AudioState {
 impl WebmMuxer {
     /// A `WebM` muxer for `codec` (VP8 or VP9) frames at `width` x `height` and
     /// `frame_rate`.
+    ///
+    /// # Errors
+    ///
+    /// When `codec` is not VP8 or VP9, or `frame_rate` is not a positive number.
     pub fn new(width: u32, height: u32, frame_rate: f64, codec: VideoCodec) -> Result<Self> {
         if !matches!(codec, VideoCodec::Vp8 | VideoCodec::Vp9) {
             bail!("WebM carries VP8 or VP9 video, not {}", codec.label());
@@ -183,6 +187,11 @@ impl WebmMuxer {
 
     /// Whether `info` can go into a `WebM` file: Opus or Vorbis, the two audio
     /// codecs `WebM` takes.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is neither, or its headers, timescale or channel count are
+    /// not what the mapping needs.
     pub fn check_audio(info: &AudioInfo) -> Result<()> {
         if info.codec.eq_ignore_ascii_case("vorbis") {
             if info.codec_private.first() != Some(&2) {
@@ -216,6 +225,10 @@ impl WebmMuxer {
     }
 
     /// Add an Opus or Vorbis audio track.
+    ///
+    /// # Errors
+    ///
+    /// When [`Self::check_audio`] refuses the track.
     pub fn with_audio(&mut self, info: AudioInfo) -> Result<&mut Self> {
         Self::check_audio(&info)?;
         self.audio = Some(AudioState {
@@ -241,6 +254,10 @@ impl WebmMuxer {
     }
 
     /// One audio packet, `duration` ticks of the track's timescale long.
+    ///
+    /// # Errors
+    ///
+    /// When there is no audio track.
     pub fn add_audio_sample(&mut self, sample: &[u8], duration: u32) -> Result<()> {
         let a = self
             .audio
@@ -252,6 +269,10 @@ impl WebmMuxer {
 
     /// One video frame, in decode order. VP8 and VP9 frames come in display
     /// order, one per packet.
+    ///
+    /// # Errors
+    ///
+    /// When the first frame is not a key frame.
     pub fn add_packet(&mut self, packet: EncodedPacket) -> Result<()> {
         let key = match self.codec {
             VideoCodec::Vp9 => crate::vpx::vp9_frame_info(&packet.data).map(|i| i.key_frame),
@@ -269,6 +290,15 @@ impl WebmMuxer {
     }
 
     /// The finished file.
+    ///
+    /// # Errors
+    ///
+    /// When there are no video frames, or a block's timestamp does not fit its
+    /// cluster.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "a cluster is always open when a block is added"
+    )]
     pub fn finalize(self) -> Result<Vec<u8>> {
         if self.video.is_empty() {
             bail!("cannot finalize a WebM file with no video frames");

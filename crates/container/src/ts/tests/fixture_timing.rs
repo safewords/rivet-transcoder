@@ -1,4 +1,4 @@
-//! The program clock on real muxes: transport streams from GStreamer's
+//! The program clock on real muxes: transport streams from `GStreamer`'s
 //! mpegtsmux (`tests/fixtures/timing/make_fixtures.sh`), read through both
 //! readers. The expected starts are the first PTSes in the PES headers, as
 //! `ts_times.py` reads them straight from the packets (in the script's output),
@@ -37,6 +37,10 @@ fn starts(name: &str, ts: &[u8]) -> (u64, Option<AudioEdit>) {
     (video, audio)
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "compared with the Option the readers return"
+)]
 fn late(delay: u64) -> Option<AudioEdit> {
     Some(AudioEdit {
         delay,

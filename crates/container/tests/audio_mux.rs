@@ -58,11 +58,11 @@ fn aac_info_stereo_44100() -> AudioInfo {
     }
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-fn find_all_fourcc(data: &[u8], tag: &[u8; 4]) -> Vec<usize> {
+fn find_all_fourcc(data: &[u8], tag: [u8; 4]) -> Vec<usize> {
     let mut hits = Vec::new();
     let mut pos = 0;
     while let Some(rel) = data[pos..].windows(4).position(|w| w == tag) {
@@ -157,11 +157,11 @@ fn audio_mux_accepts_aac_7_1_and_bails_on_other_layouts() {
 
     // AudioSampleEntry channelcount: [mp4a+4 ..] = reserved(6) +
     // data_reference_index(2) + reserved(8), then channelcount u16.
-    let mp4a = find_fourcc(&out, b"mp4a").expect("no mp4a sample entry");
+    let mp4a = find_fourcc(&out, *b"mp4a").expect("no mp4a sample entry");
     let channelcount = u16::from_be_bytes([out[mp4a + 20], out[mp4a + 21]]);
     assert_eq!(channelcount, 8, "mp4a channelcount for 7.1 AAC");
     assert!(
-        find_fourcc(&out[mp4a..], b"chan").is_some(),
+        find_fourcc(&out[mp4a..], *b"chan").is_some(),
         "multichannel AAC must carry an Apple chan box"
     );
     let audio = demux::demux(&out)
@@ -243,14 +243,14 @@ fn audio_mux_takes_aac_lc_at_every_rate() {
             let out = muxer.finalize().expect("finalize");
             // AudioSampleEntry: 8 (header) + 6 reserved + 2 dref + 8 reserved
             // + channelcount, samplesize, pre_defined, reserved, then the rate.
-            let mp4a = find_fourcc(&out, b"mp4a").expect("an mp4a entry") - 4;
+            let mp4a = find_fourcc(&out, *b"mp4a").expect("an mp4a entry") - 4;
             let field = u32::from_be_bytes(out[mp4a + 32..mp4a + 36].try_into().unwrap());
             let mut want = rate;
             while want > 0xFFFF {
                 want /= 2;
             }
             assert_eq!(field, want << 16, "{rate} Hz: samplerate field");
-            let esds = find_fourcc(&out, b"esds").expect("an esds");
+            let esds = find_fourcc(&out, *b"esds").expect("an esds");
             assert!(
                 out[esds..(esds + 80).min(out.len())]
                     .windows(asc.len())
@@ -325,12 +325,12 @@ fn audio_mux_edit_lists_round_trip_through_the_demuxer() {
     };
 
     let plain = mux(None);
-    assert!(find_fourcc(&plain, b"elst").is_none(), "no edit, no elst");
+    assert!(find_fourcc(&plain, *b"elst").is_none(), "no edit, no elst");
     assert_eq!(mux(Some(false)), plain, "the identity edit changes no byte");
 
     let edited = mux(Some(true));
     assert_eq!(
-        find_all_fourcc(&edited, b"elst").len(),
+        find_all_fourcc(&edited, *b"elst").len(),
         2,
         "one elst per track"
     );
@@ -375,9 +375,12 @@ fn audio_mux_writes_mp4a_sample_entry() {
         .expect("with_audio");
     push_aac_samples(&mut muxer, 8, 300);
     let out = muxer.finalize().expect("finalize");
-    assert!(find_fourcc(&out, b"mp4a").is_some(), "no mp4a sample entry");
-    assert!(find_fourcc(&out, b"soun").is_some(), "no soun handler");
-    assert!(find_fourcc(&out, b"smhd").is_some(), "no smhd");
+    assert!(
+        find_fourcc(&out, *b"mp4a").is_some(),
+        "no mp4a sample entry"
+    );
+    assert!(find_fourcc(&out, *b"soun").is_some(), "no soun handler");
+    assert!(find_fourcc(&out, *b"smhd").is_some(), "no smhd");
 }
 
 #[test]
@@ -391,7 +394,7 @@ fn audio_mux_writes_esds_with_asc_verbatim() {
     let out = muxer.finalize().expect("finalize");
     // ASC must appear inside the esds box. Byte-scan is sufficient — no
     // other box body contains a 2-byte 0x12 0x10 pair at the DSI position.
-    let esds_pos = find_fourcc(&out, b"esds").expect("no esds");
+    let esds_pos = find_fourcc(&out, *b"esds").expect("no esds");
     let search_window = &out[esds_pos..(esds_pos + 80).min(out.len())];
     let found = search_window
         .windows(asc.len())
@@ -414,7 +417,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
         .expect("with_audio A");
     push_aac_samples(&mut muxer_a, 3, 80);
     let out_a = muxer_a.finalize().expect("finalize A");
-    let esds_a = find_fourcc(&out_a, b"esds").expect("esds A");
+    let esds_a = find_fourcc(&out_a, *b"esds").expect("esds A");
     // esds FullBox header is 4 size + 4 type + 4 ver/flags = 12; ES_Descr
     // tag byte at +12, then length byte (should be < 128).
     let es_tag = out_a[esds_a + 8]; // box body starts 8 after fourcc position - 4 = size field
@@ -451,7 +454,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
         .expect("with_audio B");
     push_aac_samples(&mut muxer_b, 3, 80);
     let out_b = muxer_b.finalize().expect("finalize B");
-    let esds_b = find_fourcc(&out_b, b"esds").expect("esds B");
+    let esds_b = find_fourcc(&out_b, *b"esds").expect("esds B");
     let es_tag_b = out_b[esds_b + 8];
     assert_eq!(es_tag_b, 0x03);
     // With a 200-byte DSI, the DCD body = 13 + 2 + 200 + 2 = 217 bytes (DSI
@@ -536,8 +539,8 @@ fn audio_mux_interleaved_chunks_offsets_correct() {
 
     // There must be exactly 2 stco boxes (one per trak) or equivalent
     // co64 (depending on upper bound). For small payloads stco is used.
-    let stco_hits: Vec<usize> = find_all_fourcc(&out, b"stco");
-    let co64_hits: Vec<usize> = find_all_fourcc(&out, b"co64");
+    let stco_hits: Vec<usize> = find_all_fourcc(&out, *b"stco");
+    let co64_hits: Vec<usize> = find_all_fourcc(&out, *b"co64");
     let total_chunk_boxes = stco_hits.len() + co64_hits.len();
     assert_eq!(
         total_chunk_boxes, 2,
@@ -564,7 +567,7 @@ fn audio_mux_interleaved_chunks_offsets_correct() {
     );
 
     // Both offsets must point inside mdat. mdat fourcc position in out.
-    let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat");
+    let mdat_pos = find_fourcc(&out, *b"mdat").expect("mdat");
     let mdat_payload_start = (mdat_pos + 4) as u64; // fourcc is at pos; size is before
     // Actually: [pos-4..pos] = size(4), [pos..pos+4] = "mdat", payload starts at pos+4.
     assert!(
@@ -635,11 +638,11 @@ fn audio_mux_drops_empty_audio_track() {
     // NB: no add_audio_sample calls.
     let out = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&out, b"mp4a").is_none(),
+        find_fourcc(&out, *b"mp4a").is_none(),
         "audio trak should be dropped when empty"
     );
     assert!(
-        find_fourcc(&out, b"soun").is_none(),
+        find_fourcc(&out, *b"soun").is_none(),
         "soun handler should be absent"
     );
 }

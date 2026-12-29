@@ -69,10 +69,11 @@ fn angle(field: &str, deg_digits: usize) -> Option<f64> {
 /// `loc` as the decimal-degree form: `+DD.DDDD+DDD.DDDD[+AAA.AAA]/`.
 #[must_use]
 pub fn format(loc: &Location) -> Option<String> {
+    use std::fmt::Write as _;
     let (lat, lon) = (loc.latitude?, loc.longitude?);
     let mut s = format!("{lat:+08.4}{lon:+09.4}");
     if let Some(alt) = loc.altitude {
-        s.push_str(&format!("{alt:+.3}"));
+        let _ = write!(s, "{alt:+.3}");
     }
     s.push('/');
     Some(s)

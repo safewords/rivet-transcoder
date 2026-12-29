@@ -101,7 +101,7 @@ fn push_opus_samples(muxer: &mut Av1Mp4Muxer, count: usize, packet_size: usize) 
     emitted
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
@@ -178,19 +178,19 @@ fn opus_finalize_writes_opus_sample_entry_and_dops() {
     let out = muxer.finalize().expect("finalize");
 
     assert!(
-        find_fourcc(&out, b"Opus").is_some(),
+        find_fourcc(&out, *b"Opus").is_some(),
         "no Opus sample entry — capital O is load-bearing per RFC 7845 §4.4"
     );
-    assert!(find_fourcc(&out, b"dOps").is_some(), "no dOps box");
-    assert!(find_fourcc(&out, b"soun").is_some(), "no soun handler");
-    assert!(find_fourcc(&out, b"smhd").is_some(), "no smhd");
+    assert!(find_fourcc(&out, *b"dOps").is_some(), "no dOps box");
+    assert!(find_fourcc(&out, *b"soun").is_some(), "no soun handler");
+    assert!(find_fourcc(&out, *b"smhd").is_some(), "no smhd");
     // No AAC leftovers.
     assert!(
-        find_fourcc(&out, b"mp4a").is_none(),
+        find_fourcc(&out, *b"mp4a").is_none(),
         "Opus output must NOT include mp4a sample entry"
     );
     assert!(
-        find_fourcc(&out, b"esds").is_none(),
+        find_fourcc(&out, *b"esds").is_none(),
         "Opus output must NOT include esds (esds is AAC-only here)"
     );
 }
@@ -202,7 +202,7 @@ fn opus_dops_lives_inside_opus_sample_entry() {
     muxer.with_audio(opus_info_stereo()).expect("with_audio");
     push_opus_samples(&mut muxer, 5, 120);
     let out = muxer.finalize().expect("finalize");
-    let opus_pos = find_fourcc(&out, b"Opus").expect("Opus sample entry");
+    let opus_pos = find_fourcc(&out, *b"Opus").expect("Opus sample entry");
     // Box layout: [pos-4..pos]=size, [pos..+4]=fourcc.
     let opus_size = u32::from_be_bytes([
         out[opus_pos - 4],
@@ -211,7 +211,7 @@ fn opus_dops_lives_inside_opus_sample_entry() {
         out[opus_pos - 1],
     ]) as usize;
     let opus_end = opus_pos - 4 + opus_size;
-    let dops_pos = find_fourcc(&out, b"dOps").expect("dOps box");
+    let dops_pos = find_fourcc(&out, *b"dOps").expect("dOps box");
     assert!(
         dops_pos > opus_pos && dops_pos < opus_end,
         "dOps must nest inside Opus: opus@{opus_pos}..{opus_end} dops@{dops_pos}"
@@ -284,11 +284,11 @@ fn opus_mux_finalize_emits_av01_video_and_opus_audio_in_one_file() {
         "expected 2 trak boxes (video + audio); got {trak_count}"
     );
     assert!(
-        find_fourcc(&out, b"av01").is_some(),
+        find_fourcc(&out, *b"av01").is_some(),
         "av01 video sample entry missing"
     );
     assert!(
-        find_fourcc(&out, b"Opus").is_some(),
+        find_fourcc(&out, *b"Opus").is_some(),
         "Opus audio sample entry missing"
     );
 

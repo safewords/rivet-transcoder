@@ -128,7 +128,7 @@ pub(crate) fn alac_frame_samples(frame: &[u8], frame_length: u32) -> u32 {
 /// `fLaC` (with `dfLa`) or `alac` (with its `alac` cookie box).
 pub(crate) fn extract_mp4_lossless(data: &[u8]) -> Option<AudioTrack> {
     let (codec, private, rate, channels) =
-        if let Some(dfla) = super::ac3::extract_mp4_audio_config_body(data, b"fLaC", b"dfLa") {
+        if let Some(dfla) = super::ac3::extract_mp4_audio_config_body(data, *b"fLaC", *b"dfLa") {
             let blocks = normalize_flac_blocks(&dfla).or_else(|| {
                 tracing::warn!("MP4 fLaC: dfLa holds no STREAMINFO; dropping audio");
                 None
@@ -136,7 +136,7 @@ pub(crate) fn extract_mp4_lossless(data: &[u8]) -> Option<AudioTrack> {
             let (rate, channels, _, _) = flac_stream_params(&blocks)?;
             ("flac", blocks, rate, channels)
         } else {
-            let raw = super::ac3::extract_mp4_audio_config_body(data, b"alac", b"alac")?;
+            let raw = super::ac3::extract_mp4_audio_config_body(data, *b"alac", *b"alac")?;
             let cookie = normalize_alac_cookie(&raw).or_else(|| {
                 tracing::warn!(
                     len = raw.len(),
@@ -285,9 +285,8 @@ fn split_flac_frames(data: &[u8]) -> Vec<&[u8]> {
         header_len(&data[i..]).is_some_and(|n| crc8(&data[i..i + n - 1]) == data[i + n - 1])
     };
     let mut frames = Vec::new();
-    let mut start = match (0..data.len()).find(|&i| is_header(i)) {
-        Some(s) => s,
-        None => return frames,
+    let Some(mut start) = (0..data.len()).find(|&i| is_header(i)) else {
+        return frames;
     };
     let mut i = start + 2;
     while i < data.len() {
@@ -438,7 +437,7 @@ mod tests {
     }
 
     /// A source's tags, cover art and application data are not the stream's:
-    /// only STREAMINFO survives, flagged last, from a Matroska CodecPrivate
+    /// only STREAMINFO survives, flagged last, from a Matroska `CodecPrivate`
     /// or a `dfLa` body alike.
     #[test]
     fn only_streaminfo_is_kept_of_a_tagged_stream() {

@@ -155,6 +155,10 @@ pub trait StreamingDemuxer: Send {
     /// Pull the next video sample. Returns `Ok(None)` at EOF.
     /// Allocates a fresh `Vec` per sample; nothing is retained
     /// internally beyond the reader's per-format cursor state.
+    ///
+    /// # Errors
+    ///
+    /// When the sample cannot be read from the container.
     fn next_video_sample(&mut self) -> Result<Option<Sample>>;
 
     /// Audio is a single buffered slab populated at construction time
@@ -215,6 +219,11 @@ pub trait StreamingDemuxer: Send {
 /// Magic-byte detect the container and dispatch to a per-format
 /// streaming reader. Mirrors `demux::detect_container` exactly so the
 /// streaming and legacy paths agree on every input.
+///
+/// # Errors
+///
+/// When the container is not one rivet reads video from, or its header cannot
+/// be read.
 pub fn demux_streaming(data: &[u8]) -> Result<Box<dyn StreamingDemuxer>> {
     // Copies once, because a demuxer outlives the borrow. Callers that already
     // hold the input as `Bytes` — the job engine and the decode pump, the two
@@ -230,6 +239,11 @@ pub fn demux_streaming(data: &[u8]) -> Result<Box<dyn StreamingDemuxer>> {
 /// When each one owned a private `Vec<u8>` that meant a full copy apiece — on a
 /// 9 GB Blu-ray remux the process reached 34 GB RSS and the OOM killer took it.
 /// `Bytes` is refcounted, so N demuxers now cost one buffer.
+///
+/// # Errors
+///
+/// When the container is not one rivet reads video from, or its header cannot
+/// be read.
 pub fn demux_streaming_shared(data: bytes::Bytes) -> Result<Box<dyn StreamingDemuxer>> {
     match detect_container(&data) {
         "mp4" => Ok(Box::new(demux_mp4_streaming_init(data)?)),
@@ -271,6 +285,11 @@ pub struct AudioSource {
 /// FLAC stream, an Ogg Opus / Vorbis file (its granule positions as the
 /// edit), an MP4 / M4A (its audio edit list), a Matroska / `WebM`. `None` when the input has
 /// no audio track this crate reads.
+///
+/// # Errors
+///
+/// When the audio cannot be read, or the file has a video track that the video
+/// demuxer refused: that error is returned.
 pub fn demux_audio(data: bytes::Bytes) -> Result<Option<AudioSource>> {
     let kind = crate::sniff::sniff_container(&data);
     let video_error = match kind {

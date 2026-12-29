@@ -71,9 +71,9 @@ pub(crate) struct SoundEntry<'a> {
 impl SoundEntry<'_> {
     /// The body of the child box `fourcc`, at the entry's level or inside its
     /// `wave` atom.
-    pub(crate) fn config(&self, fourcc: &[u8; 4]) -> Option<&[u8]> {
+    pub(crate) fn config(&self, fourcc: [u8; 4]) -> Option<&[u8]> {
         find_direct_child(self.boxes, fourcc).or_else(|| {
-            let wave = find_direct_child(self.boxes, b"wave")?;
+            let wave = find_direct_child(self.boxes, *b"wave")?;
             find_direct_child(wave, fourcc)
         })
     }
@@ -89,7 +89,7 @@ pub(crate) fn trak_is_audio(trak: &[u8]) -> bool {
 
 /// The first audio `trak` of the file, in file order.
 pub(crate) fn first_audio_trak(data: &[u8]) -> Option<&[u8]> {
-    let moov = find_direct_child(data, b"moov")?;
+    let moov = find_direct_child(data, *b"moov")?;
     direct_children(moov, b"trak").find(|t| trak_is_audio(t))
 }
 
@@ -176,12 +176,12 @@ pub(crate) fn sound_entry_of(trak: &[u8]) -> Option<SoundEntry<'_>> {
 
 /// The config box `cfg` of the first audio sample entry named `entry`, in
 /// any audio `trak`: at the entry's level or inside its `wave`.
-pub(crate) fn audio_entry_config(data: &[u8], entry: &[u8; 4], cfg: &[u8; 4]) -> Option<Vec<u8>> {
-    let moov = find_direct_child(data, b"moov")?;
+pub(crate) fn audio_entry_config(data: &[u8], entry: [u8; 4], cfg: [u8; 4]) -> Option<Vec<u8>> {
+    let moov = find_direct_child(data, *b"moov")?;
     direct_children(moov, b"trak").find_map(|trak| {
         let stsd = find_box_body(trak, &[b"mdia", b"minf", b"stbl", b"stsd"])?;
         stsd_entries(stsd)
-            .filter(|(fourcc, _)| fourcc == entry)
+            .filter(|(fourcc, _)| *fourcc == entry)
             .find_map(|(fourcc, body)| {
                 parse_sound_entry(fourcc, body)?
                     .config(cfg)
@@ -239,7 +239,7 @@ pub(crate) fn pcm_layout(entry: &SoundEntry<'_>) -> Option<PcmLayout> {
     // `enda`: a 16-bit flag, 1 = little-endian (QuickTime File Format,
     // "Sound sample description extensions").
     let little = entry
-        .config(b"enda")
+        .config(*b"enda")
         .is_some_and(|b| b.len() >= 2 && u16::from_be_bytes([b[0], b[1]]) & 1 == 1);
     let bits = |b: u16| usize::from(b).div_ceil(8);
     let layout = match &entry.fourcc {
@@ -311,7 +311,7 @@ pub(crate) fn pcm_layout(entry: &SoundEntry<'_>) -> Option<PcmLayout> {
         b"ipcm" | b"fpcm" => {
             // ISO/IEC 23003-5 `pcmC`: FullBox, format_flags (bit 0 set =
             // little-endian), PCM_sample_size in bits.
-            let pcmc = entry.config(b"pcmC")?;
+            let pcmc = entry.config(*b"pcmC")?;
             let (flags, size) = (*pcmc.get(4)?, *pcmc.get(5)?);
             PcmLayout {
                 bytes: bits(u16::from(size)),
@@ -334,9 +334,9 @@ struct SampleTables<'a> {
 
 fn sample_tables(trak: &[u8]) -> Option<SampleTables<'_>> {
     let stbl = find_box_body(trak, &[b"mdia", b"minf", b"stbl"])?;
-    let stsc = find_direct_child(stbl, b"stsc")?;
-    let stts = find_direct_child(stbl, b"stts")?;
-    let offsets = if let Some(stco) = find_direct_child(stbl, b"stco") {
+    let stsc = find_direct_child(stbl, *b"stsc")?;
+    let stts = find_direct_child(stbl, *b"stts")?;
+    let offsets = if let Some(stco) = find_direct_child(stbl, *b"stco") {
         let n = u32::from_be_bytes(stco.get(4..8)?.try_into().ok()?) as usize;
         (0..n)
             .map(|i| {
@@ -345,7 +345,7 @@ fn sample_tables(trak: &[u8]) -> Option<SampleTables<'_>> {
             })
             .collect::<Option<Vec<_>>>()?
     } else {
-        let co64 = find_direct_child(stbl, b"co64")?;
+        let co64 = find_direct_child(stbl, *b"co64")?;
         let n = u32::from_be_bytes(co64.get(4..8)?.try_into().ok()?) as usize;
         (0..n)
             .map(|i| {
@@ -496,12 +496,12 @@ pub(crate) fn extract_mp4_pcm(data: &[u8]) -> Option<AudioTrack> {
 
 /// The name rivet reports for an audio sample entry it has no path for, so
 /// the job can refuse it by name rather than write the video alone.
-pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
-    match fourcc {
+pub(crate) fn unsupported_codec_name(fourcc: [u8; 4]) -> String {
+    match &fourcc {
         // 3GPP TS 26.244 §6.5: AMR narrowband / wideband sample entries.
         b"samr" => "amr_nb".into(),
         b"sawb" => "amr_wb".into(),
-        b"sqcp" => "qcelp".into(),
+        b"sqcp" | b"Qclp" => "qcelp".into(),
         b"sevc" => "evrc".into(),
         b"ulaw" => "pcm_mulaw".into(),
         b"alaw" => "pcm_alaw".into(),
@@ -509,7 +509,6 @@ pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
         b"mac3" => "mace3".into(),
         b"mac6" => "mace6".into(),
         b"QDM2" => "qdm2".into(),
-        b"Qclp" => "qcelp".into(),
         b"agsm" => "gsm".into(),
         b"mha1" | b"mhm1" => "mpegh_3d_audio".into(),
         b"ac-4" => "ac4".into(),
@@ -536,9 +535,9 @@ pub(crate) fn unsupported_codec_name(fourcc: &[u8; 4]) -> String {
 mod tests {
     use super::*;
 
-    fn boxed(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    fn boxed(fourcc: [u8; 4], body: &[u8]) -> Vec<u8> {
         let mut out = ((8 + body.len()) as u32).to_be_bytes().to_vec();
-        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&fourcc);
         out.extend_from_slice(body);
         out
     }
@@ -564,15 +563,15 @@ mod tests {
 
     #[test]
     fn a_version_1_entry_reaches_its_wave_children() {
-        let mut wave = boxed(b"frma", b"in24");
-        wave.extend(boxed(b"enda", &[0, 1]));
-        let body = v1_entry(2, 24, 48_000, &boxed(b"wave", &wave));
+        let mut wave = boxed(*b"frma", b"in24");
+        wave.extend(boxed(*b"enda", &[0, 1]));
+        let body = v1_entry(2, 24, 48_000, &boxed(*b"wave", &wave));
         let e = parse_sound_entry(*b"in24", &body).unwrap();
         assert_eq!(
             (e.channels, e.sample_rate as u32, e.bytes_per_frame),
             (2, 48_000, 6)
         );
-        assert_eq!(e.config(b"enda"), Some(&[0u8, 1][..]));
+        assert_eq!(e.config(*b"enda"), Some(&[0u8, 1][..]));
         let l = pcm_layout(&e).unwrap();
         assert_eq!((l.codec(), l.big_endian), (Some("pcm_s24le"), false));
     }
@@ -602,7 +601,7 @@ mod tests {
 
     #[test]
     fn unknown_entries_are_named() {
-        assert_eq!(unsupported_codec_name(b"samr"), "amr_nb");
-        assert_eq!(unsupported_codec_name(b"xyz "), "mp4_audio_xyz");
+        assert_eq!(unsupported_codec_name(*b"samr"), "amr_nb");
+        assert_eq!(unsupported_codec_name(*b"xyz "), "mp4_audio_xyz");
     }
 }

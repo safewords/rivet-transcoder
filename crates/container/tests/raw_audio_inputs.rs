@@ -62,7 +62,7 @@ fn encode(codec: AudioCodec, rate: u32, channels: u8, pcm: &[f32]) -> (Vec<Vec<u
     )
 }
 
-fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn chunk(id: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = id.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -97,12 +97,18 @@ fn fmt(tag: u16, channels: u16, rate: u32, bits: u16, extensible: bool) -> Vec<u
 }
 
 fn wav(fmt: &[u8], data: &[u8]) -> Vec<u8> {
-    let body = [b"WAVE".to_vec(), chunk(b"fmt ", fmt), chunk(b"data", data)].concat();
-    chunk(b"RIFF", &body)
+    let body = [
+        b"WAVE".to_vec(),
+        chunk(*b"fmt ", fmt),
+        chunk(*b"data", data),
+    ]
+    .concat();
+    chunk(*b"RIFF", &body)
 }
 
 #[test]
 fn wave_files_read_and_decode_exactly() {
+    type Case<'a> = (&'a str, Vec<u8>, &'a str, u16, &'a Vec<f32>);
     let ints: Vec<i32> = (0..9000 * 6)
         .map(|i| ((i * 7919) % 16_000_000) - 8_000_000)
         .collect();
@@ -137,8 +143,8 @@ fn wave_files_read_and_decode_exactly() {
         data.extend_from_slice(&s16);
         let body = [
             b"WAVE".to_vec(),
-            chunk(b"ds64", &ds64),
-            chunk(b"fmt ", &fmt(1, 2, 48_000, 16, false)),
+            chunk(*b"ds64", &ds64),
+            chunk(*b"fmt ", &fmt(1, 2, 48_000, 16, false)),
             data,
         ]
         .concat();
@@ -151,7 +157,6 @@ fn wave_files_read_and_decode_exactly() {
         w[at + 4..at + 8].copy_from_slice(&0u32.to_le_bytes());
         w
     };
-    type Case<'a> = (&'a str, Vec<u8>, &'a str, u16, &'a Vec<f32>);
     let cases: Vec<Case> = vec![
         (
             "pcm 16",
@@ -202,7 +207,7 @@ fn wave_files_read_and_decode_exactly() {
         .expect("demux")
         .expect("named");
     assert_eq!(src.track.codec, "adpcm_ms");
-    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
 }
 
 /// An ADTS header (no CRC) for an AAC-LC access unit of `payload` bytes.

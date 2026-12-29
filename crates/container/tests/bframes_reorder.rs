@@ -58,7 +58,7 @@ fn drain(d: &mut dyn StreamingDemuxer) -> Vec<Sample> {
 }
 
 /// Offset of the first occurrence of a box type, or `None`.
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
@@ -75,7 +75,7 @@ fn mp4_ctts_puts_every_sample_back_where_it_is_shown() {
     let bytes = mux_mp4(&DECODE_ORDER);
 
     // The table is there, and it is the signed (version 1) form.
-    let ctts = find_fourcc(&bytes, b"ctts").expect("a reordered track writes ctts");
+    let ctts = find_fourcc(&bytes, *b"ctts").expect("a reordered track writes ctts");
     assert_eq!(bytes[ctts + 4], 1, "ctts version 1 (signed offsets)");
     // Decode order is preserved on disk: sample 2 (display 3) is the
     // third-shortest packet, not the second.
@@ -115,7 +115,7 @@ fn mp4_ctts_puts_every_sample_back_where_it_is_shown() {
 fn mp4_in_order_packets_write_no_ctts_at_all() {
     let bytes = mux_mp4(&[0, 1, 2, 3, 4, 5, 6]);
     assert!(
-        find_fourcc(&bytes, b"ctts").is_none(),
+        find_fourcc(&bytes, *b"ctts").is_none(),
         "no table without reordering"
     );
     let mut d = demux_streaming(&bytes).unwrap();
@@ -167,7 +167,7 @@ fn mux_cmaf(order: &[u64]) -> (Vec<u8>, Vec<u8>) {
 fn cmaf_trun_v1_puts_every_sample_back_where_it_is_shown() {
     let (init, seg) = mux_cmaf(&DECODE_ORDER);
 
-    let trun = find_fourcc(&seg, b"trun").expect("trun");
+    let trun = find_fourcc(&seg, *b"trun").expect("trun");
     assert_eq!(
         seg[trun + 4],
         1,
@@ -195,7 +195,7 @@ fn cmaf_trun_v1_puts_every_sample_back_where_it_is_shown() {
 #[test]
 fn cmaf_in_order_packets_write_a_version_0_trun_without_offsets() {
     let (init, seg) = mux_cmaf(&[0, 1, 2, 3, 4, 5, 6]);
-    let trun = find_fourcc(&seg, b"trun").expect("trun");
+    let trun = find_fourcc(&seg, *b"trun").expect("trun");
     assert_eq!(seg[trun + 4], 0, "trun version 0 without reordering");
     let flags = u32::from_be_bytes([0, seg[trun + 5], seg[trun + 6], seg[trun + 7]]);
     assert_eq!(flags & 0x800, 0, "no composition-offset column");

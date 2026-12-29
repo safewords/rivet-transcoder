@@ -33,6 +33,10 @@ pub(super) struct RawColourFix {
 /// samples: the codec's built-in delay (`CodecDelay`) and the samples its
 /// first and last blocks discard (`DiscardPadding`), all in nanoseconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the unit belongs in the name of each field"
+)]
 pub(crate) struct MkvAudioTrims {
     pub(crate) codec_delay_ns: u64,
     /// The first block's `DiscardPadding`: negative discards at its start.
@@ -281,9 +285,8 @@ pub(super) fn scan_mkv_colour_raw(data: &[u8]) -> Option<RawColourFix> {
         let mut fix = RawColourFix::default();
         let mut c = 0;
         while c < colour.len() {
-            let (ce, after_ce) = match next_ebml_element(colour, c) {
-                Some(v) => v,
-                None => break,
+            let Some((ce, after_ce)) = next_ebml_element(colour, c) else {
+                break;
             };
             c = after_ce;
             let value_bytes = &colour[ce.body_start..ce.body_start + ce.body_len];
@@ -301,9 +304,8 @@ pub(super) fn scan_mkv_colour_raw(data: &[u8]) -> Option<RawColourFix> {
                     let md = value_bytes;
                     let mut mc = 0;
                     while mc < md.len() {
-                        let (mce, after_mce) = match next_ebml_element(md, mc) {
-                            Some(v) => v,
-                            None => break,
+                        let Some((mce, after_mce)) = next_ebml_element(md, mc) else {
+                            break;
                         };
                         mc = after_mce;
                         let mv = &md[mce.body_start..mce.body_start + mce.body_len];
@@ -476,7 +478,7 @@ fn read_float(buf: &[u8]) -> Option<f64> {
 /// These cover the walk and the arithmetic — which track is picked, the sign,
 /// the angles that are refused. The files built here cannot establish that the
 /// element ids are right (see `PROJECTION_POSE_ROLL`); the last test does, on
-/// a file MKVToolNix wrote (`tests/fixtures/rotation/make_fixtures.sh`). The
+/// a file `MKVToolNix` wrote (`tests/fixtures/rotation/make_fixtures.sh`). The
 /// sign is RFC 9559's: `ProjectionPoseRoll` is a counter-clockwise rotation in
 /// degrees.
 #[cfg(test)]
@@ -497,8 +499,8 @@ mod rotation_tests {
         out
     }
 
-    /// A whole file: EBML header, Segment > Tracks > TrackEntry > Video >
-    /// Projection > ProjectionPoseRoll.
+    /// A whole file: EBML header, Segment > Tracks > `TrackEntry` > Video >
+    /// Projection > `ProjectionPoseRoll`.
     fn file_with_roll(roll: f64, track_type: u8) -> Vec<u8> {
         let pose = el(&[0x76, 0x75], &roll.to_be_bytes());
         let projection = el(&[0x76, 0x70], &pose);

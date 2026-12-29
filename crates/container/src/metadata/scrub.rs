@@ -30,6 +30,7 @@ fn clear_bits(buf: &mut [u8], from: usize, to: usize) {
 /// encoder puts its name. `frame` is a raw data block, or one behind an
 /// ADTS header. Returns whether anything was cleared.
 pub fn aac_frame(frame: &mut [u8]) -> bool {
+    const ID_FIL: u32 = 6;
     // An ADTS header: 7 bytes, 9 with a CRC.
     let start = if frame.len() >= 7 && frame[0] == 0xFF && frame[1] & 0xF6 == 0xF0 {
         if frame[1] & 1 == 0 { 9 } else { 7 }
@@ -37,7 +38,6 @@ pub fn aac_frame(frame: &mut [u8]) -> bool {
         0
     };
     let base = start * 8;
-    const ID_FIL: u32 = 6;
     if bits(frame, base, 3) != Some(ID_FIL) {
         return false;
     }
@@ -80,10 +80,9 @@ fn layer3_main_data(frame: &[u8], h: &FrameHeader) -> Option<(usize, usize, usiz
     let channels = if mono { 1 } else { 2 };
     let mpeg1 = h.version == Version::Mpeg1;
     let side = match (mpeg1, mono) {
-        (true, true) => 17,
+        (true, true) | (false, false) => 17,
         (true, false) => 32,
         (false, true) => 9,
-        (false, false) => 17,
     };
     let side_at = 4 + if h.protected { 2 } else { 0 };
     let s = frame.get(side_at..side_at + side)?;
@@ -224,6 +223,6 @@ mod tests {
             found,
             vec!["Lavc62.28.101".to_string(), "LAME3.100".to_string()]
         );
-        assert!(encoder_idents(b"nothing here").is_empty());
+        assert_eq!(encoder_idents(b"nothing here"), [] as [String; 0]);
     }
 }

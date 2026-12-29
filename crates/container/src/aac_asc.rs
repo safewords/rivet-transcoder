@@ -728,12 +728,11 @@ pub fn upgrade_to_explicit_signaling(asc: &[u8]) -> Option<Vec<u8>> {
     // GASpecificConfig.
     let mut bw = BitWriter::new();
     bw.bits(5, 5); // outer AOT=5 (SBR)
-    match sfi_for_rate(parsed.sample_rate) {
-        Some(idx) => bw.bits(idx, 4), // samplingFrequencyIndex: the core's
-        None => {
-            bw.bits(0xF, 4); // 0xF → 24-bit inline
-            bw.bits(parsed.sample_rate, 24);
-        }
+    if let Some(idx) = sfi_for_rate(parsed.sample_rate) {
+        bw.bits(idx, 4); // samplingFrequencyIndex: the core's
+    } else {
+        bw.bits(0xF, 4); // 0xF → 24-bit inline
+        bw.bits(parsed.sample_rate, 24);
     }
     bw.bits(u32::from(parsed.channels), 4); // channelConfiguration
     // extensionSamplingFrequencyIndex: the SBR output rate.
@@ -992,7 +991,7 @@ mod tests {
     }
 
     /// HE-AAC implicit signaling: a plain AAC-LC ASC at low core rate
-    /// (≤24 kHz) is the canonical implicit-HE shape. parse_aac_asc must
+    /// (≤24 kHz) is the canonical implicit-HE shape. `parse_aac_asc` must
     /// flag `ImplicitMaybe` so the caller can decide to upgrade or reject.
     ///   AOT=2, SFI=6 (24000), chan=1 → 00010 0110 0001 000
     ///   = 0001 0011 0000 1000 = 0x13 0x08.
@@ -1009,7 +1008,7 @@ mod tests {
         );
     }
 
-    /// upgrade_to_explicit_signaling rewrites a 24 kHz mono AAC-LC ASC into
+    /// `upgrade_to_explicit_signaling` rewrites a 24 kHz mono AAC-LC ASC into
     /// the explicit HE-AAC v1 form: leading AOT=5, outer SFI=SBR rate (48 kHz),
     /// then channelConfig + extSFI + inner AOT=2.
     #[test]
@@ -1033,7 +1032,7 @@ mod tests {
         assert_eq!(reparsed.channels, 1);
     }
 
-    /// upgrade_to_explicit_signaling refuses to upgrade ASCs whose core
+    /// `upgrade_to_explicit_signaling` refuses to upgrade ASCs whose core
     /// rate is too high to plausibly be HE-AAC (>24 kHz core would push
     /// SBR output > 48 kHz, off-spec for the canonical HE profile).
     #[test]
@@ -1046,7 +1045,7 @@ mod tests {
         assert!(upgrade_to_explicit_signaling(&asc).is_none());
     }
 
-    /// upgrade_to_explicit_signaling refuses to re-upgrade an already-explicit ASC.
+    /// `upgrade_to_explicit_signaling` refuses to re-upgrade an already-explicit ASC.
     #[test]
     fn upgrade_rejects_already_explicit() {
         let asc = vec![0x29, 0x89, 0x98]; // HE-AAC v1 5.1 explicit
@@ -1195,8 +1194,8 @@ mod tests {
 
     /// A 7.1 PCE with side and back pairs (front C as an SCE, front L/R as a
     /// CPE, side L/R as a CPE, back L/R as a CPE, one LFE): eight channels. Serialised and re-parsed through
-    /// both containers — the raw-data-block form (after a 3-bit id_syn_ele,
-    /// so the byte_alignment pads 5 bits differently) and the ASC form.
+    /// both containers — the raw-data-block form (after a 3-bit `id_syn_ele`,
+    /// so the `byte_alignment` pads 5 bits differently) and the ASC form.
     fn pce_7_1() -> ProgramConfig {
         ProgramConfig {
             element_instance_tag: 0,

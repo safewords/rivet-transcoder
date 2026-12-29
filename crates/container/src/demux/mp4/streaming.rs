@@ -121,6 +121,10 @@ enum Edits {
     Ignore,
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every container's streaming reader takes the shared buffer this way"
+)]
 fn init(data: bytes::Bytes, edits: Edits) -> Result<Mp4StreamingDemuxer> {
     // Same lenient pre-pass as `demux_mp4` — see comment there for
     // the iPhone / QuickTime `wave` atom rationale. This one rewrites box

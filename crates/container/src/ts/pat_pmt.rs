@@ -244,6 +244,7 @@ fn private_audio_kind(descriptors: &[u8]) -> Option<AudioCodecKind> {
     // ETSI EN 300 468 descriptors: AC-3 (0x6A), enhanced AC-3 (0x7A), DTS
     // (0x7B), AAC (0x7C), and the extension descriptor (0x7F) for DTS-HD
     // (0x0E), DTS Neural (0x0F) and AC-4 (0x15).
+    #[allow(clippy::match_same_arms, reason = "one arm per descriptor tag")]
     descriptor_bodies(descriptors).find_map(|(tag, body)| match (tag, body.first()) {
         (0x6A, _) => Some(AudioCodecKind::Ac3),
         (0x7A, _) => Some(AudioCodecKind::Eac3),

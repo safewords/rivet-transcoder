@@ -39,6 +39,10 @@ fn nal_type(nal: &[u8], codec: NalMuxCodec) -> u8 {
 }
 
 /// Classify a NAL unit (payload only, no start code) for the given codec.
+#[allow(
+    clippy::match_same_arms,
+    reason = "one arm per codec and NAL unit type"
+)]
 fn classify(nal: &[u8], codec: NalMuxCodec) -> NalClass {
     match (codec, nal_type(nal, codec)) {
         (NalMuxCodec::H264, 7) => NalClass::Sps,
@@ -165,9 +169,7 @@ pub fn split_annexb_nals(data: &[u8]) -> Vec<&[u8]> {
         // `find_start_code` reports a 4-byte start code at its first `00`, so the
         // NAL ends exactly at the next start code — legitimate trailing zero
         // bytes in the slice RBSP (cabac_zero_words, rbsp trailing) are kept.
-        let (next_pos, next_len) = if let Some(x) = find_start_code(data, cursor) {
-            x
-        } else {
+        let Some((next_pos, next_len)) = find_start_code(data, cursor) else {
             if n > cursor {
                 nals.push(&data[cursor..n]); // last NAL runs to the end
             }
@@ -276,6 +278,10 @@ impl NalSampleWriter {
     /// **length-prefixed** mdat sample *per access unit*. Access units are
     /// delimited by the AUD NAL (a packet with no AUD is treated as one unit).
     /// SPS/PPS/VPS are captured (for the config box) and stripped from samples.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "`units` starts with one unit and only grows"
+    )]
     pub fn push_packet(&mut self, annexb: &[u8]) -> Vec<AuSample> {
         // Group NALs into access units. A new unit begins at an AUD, or — when
         // the encoder emits no AUD (QSV H.265) — at the first VCL slice of a new
@@ -943,7 +949,7 @@ mod tests {
         w.push_packet(&au(&[&H264_SPS, &h264_pps(0, 0), &H264_IDR]));
         assert!(!w.param_sets_changed());
         w.push_packet(&au(&[&h264_pps(0, 4), &H264_P]));
-        assert!(w.conflicts.is_empty());
+        assert_eq!(w.conflicts, [] as [(crate::nal_mux::NalClass, u32); 0]);
         assert!(w.param_sets_changed());
         assert_eq!(w.pps, vec![h264_pps(0, 0)]);
     }
@@ -1042,7 +1048,7 @@ mod tests {
             assert_eq!(w.vps, vec![vps(0), vps(1)]);
             assert_eq!(w.sps, vec![sps0, sps1], "{sub_layers} sub-layers");
             assert_eq!(w.pps, vec![pps(0), pps(1)]);
-            assert!(w.conflicts.is_empty());
+            assert_eq!(w.conflicts, [] as [(crate::nal_mux::NalClass, u32); 0]);
             assert_eq!(
                 s[0].data,
                 length_prefixed(&[&idr]),

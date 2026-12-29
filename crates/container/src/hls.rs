@@ -166,6 +166,10 @@ pub struct HlsManifestPaths {
 /// to the nearest integer; pass the configured CMAF segment duration.
 ///
 /// `audio` is the audio group's renditions, the first of them `DEFAULT=YES`.
+///
+/// # Errors
+///
+/// When a directory cannot be created or a playlist cannot be written.
 pub fn write_hls_package(
     output_dir: &Path,
     video_variants: &[VideoVariantSpec],
@@ -185,6 +189,10 @@ pub fn write_hls_package(
 
 /// [`write_hls_package`], storing the playlists through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When a directory cannot be created or a playlist cannot be written.
 pub fn write_hls_package_with(
     out: &dyn OutputFs,
     output_dir: &Path,
@@ -277,6 +285,10 @@ fn write_media_playlist(
 /// `EXT-X-ENDLIST`, so a player keeps polling it for more. A live job
 /// rewrites it after every segment; when the job ends,
 /// [`write_hls_package`] writes the finished `VOD` form over it.
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_media_playlist(
     path: &Path,
     manifest: &CmafTrackManifest,
@@ -287,6 +299,10 @@ pub fn write_live_media_playlist(
 
 /// [`write_live_media_playlist`], storing the playlist through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_media_playlist_with(
     out: &dyn OutputFs,
     path: &Path,
@@ -299,6 +315,10 @@ pub fn write_live_media_playlist_with(
 /// The master playlist of a package still being written (a live job's,
 /// once every rendition has its first segment); [`write_hls_package`]
 /// writes it again at the end.
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_master_playlist(
     path: &Path,
     video_variants: &[VideoVariantSpec],
@@ -309,6 +329,10 @@ pub fn write_live_master_playlist(
 
 /// [`write_live_master_playlist`], storing the playlist through `out` — see
 /// [`crate::output_fs`].
+///
+/// # Errors
+///
+/// When the playlist cannot be written.
 pub fn write_live_master_playlist_with(
     out: &dyn OutputFs,
     path: &Path,
@@ -903,7 +927,7 @@ mod tests {
         let paths = write_hls_package(dir.path(), &[v], &[], &[], 4).unwrap();
         assert!(paths.master_path.exists());
         assert_eq!(paths.video_playlist_paths.len(), 1);
-        assert!(paths.audio_playlist_paths.is_empty());
+        assert_eq!(paths.audio_playlist_paths, [] as [std::path::PathBuf; 0]);
         assert!(
             !dir.path().join("audio").exists(),
             "no audio dir should be created"

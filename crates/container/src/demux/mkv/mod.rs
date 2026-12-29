@@ -32,6 +32,12 @@ pub(crate) use ebml::{read_id_vint, read_size_vint};
 // Public demux entry point
 // ---------------------------------------------------------------------------
 
+/// Read a whole Matroska / `WebM` file: every video sample, and the audio.
+///
+/// # Errors
+///
+/// When the file does not parse as Matroska, has no video track, has an AVC or
+/// HEVC track with no readable `CodecPrivate`, or a frame cannot be read.
 pub fn demux_mkv(data: &[u8]) -> Result<DemuxResult> {
     let cursor = Cursor::new(data);
     let mut mkv =
@@ -945,7 +951,7 @@ pub(super) fn map_video_codec(
         "V_MS/VFW/FOURCC" => {
             let bih = codec_private.unwrap_or(&[]);
             let fourcc: Option<[u8; 4]> = bih.get(16..20).and_then(|b| b.try_into().ok());
-            match fourcc.and_then(|f| crate::avi::riff::fourcc_to_codec(&f)) {
+            match fourcc.and_then(crate::avi::riff::fourcc_to_codec) {
                 Some(codec) => config(&codec, bih.get(40..)),
                 None => (codec_id.to_lowercase(), FrameFixup::None),
             }

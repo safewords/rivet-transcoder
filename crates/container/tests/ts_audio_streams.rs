@@ -321,11 +321,11 @@ fn a_transport_stream_audio_codec_without_a_reader_is_named() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "truehd");
-    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
+    assert_eq!(src.track.samples, [] as [Vec<u8>; 0]);
 }
 
 /// A RIFF chunk, padded to an even length.
-fn chunk(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn chunk(fourcc: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = fourcc.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -335,8 +335,8 @@ fn chunk(fourcc: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn list(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
-    chunk(b"LIST", &[kind.as_slice(), body].concat())
+fn list(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
+    chunk(*b"LIST", &[kind.as_slice(), body].concat())
 }
 
 #[test]
@@ -364,26 +364,26 @@ fn an_audio_only_avi_is_read() {
     strf.extend_from_slice(&16u16.to_le_bytes());
     strf.extend_from_slice(&0u16.to_le_bytes());
     let hdrl = list(
-        b"hdrl",
+        *b"hdrl",
         &[
-            chunk(b"avih", &avih),
+            chunk(*b"avih", &avih),
             list(
-                b"strl",
-                &[chunk(b"strh", &strh), chunk(b"strf", &strf)].concat(),
+                *b"strl",
+                &[chunk(*b"strh", &strh), chunk(*b"strf", &strf)].concat(),
             ),
         ]
         .concat(),
     );
     let movi = list(
-        b"movi",
+        *b"movi",
         &bytes
             .chunks(4800)
-            .map(|c| chunk(b"00wb", c))
+            .map(|c| chunk(*b"00wb", c))
             .collect::<Vec<_>>()
             .concat(),
     );
     let body = [b"AVI ".to_vec(), hdrl, movi].concat();
-    let avi = chunk(b"RIFF", &body);
+    let avi = chunk(*b"RIFF", &body);
     let src = demux_audio(Bytes::from(avi))
         .expect("demux")
         .expect("the PCM track");

@@ -3,7 +3,7 @@
 //! pictures ([`crate::ts::retime`]), and the time-base breaks found on the PCR
 //! PID ([`crate::ts::discontinuity`]).
 //!
-//! robust_src.ts: 40 frames of H.264 at 25 fps from PTS 324000000 (3600
+//! `robust_src.ts`: 40 frames of H.264 at 25 fps from PTS 324000000 (3600
 //! apart), 76 AAC frames at 48 kHz from PTS 324005400 (1920 apart, 1024 ticks
 //! each), the PCR on the video PID. Each case checks where every audio packet lands on
 //! the track's timeline (the running sum of the durations before it) against
@@ -31,10 +31,10 @@ macro_rules! fixture {
     };
 }
 
-/// The PMT's PID in the robust_*.ts fixtures: GStreamer's mpegtsmux puts it on 0x20.
+/// The PMT's PID in the `robust_*.ts` fixtures: `GStreamer`'s mpegtsmux puts it on 0x20.
 const PMT_PID: u16 = 0x20;
 
-/// robust_src.ts's audio frames: index by payload.
+/// `robust_src.ts`'s audio frames: index by payload.
 fn source_frames() -> HashMap<Vec<u8>, i64> {
     let demuxer = crate::streaming::demux_streaming(fixture!("robust_src.ts")).expect("demux");
     let track = demuxer.audio().expect("audio");
@@ -112,9 +112,9 @@ fn the_pcr_pid_is_the_pmts() {
 
 #[test]
 fn a_whole_stream_is_left_exactly_as_it_was() {
-    assert!(breaks(fixture!("robust_src.ts")).is_empty());
+    assert_eq!(breaks(fixture!("robust_src.ts")), [] as [usize; 0]);
     let (packets, gaps) = placed("robust_src.ts", fixture!("robust_src.ts"));
-    assert!(gaps.is_empty());
+    assert_eq!(gaps, [] as [crate::edit::AudioGap; 0]);
     assert_eq!(packets.len(), 76);
     for (copy, m, at) in packets {
         assert_eq!((copy, at), (0, m * 1024), "frame {m}");
@@ -125,7 +125,7 @@ fn a_whole_stream_is_left_exactly_as_it_was() {
 fn a_hole_in_the_audio_alone_is_kept_as_time() {
     // Frames 26..=39 are gone (PTS 324055320 to 324080280); the video has
     // every picture across them, so frame 40 still plays 40 frames in.
-    assert!(breaks(fixture!("robust_hole.ts")).is_empty());
+    assert_eq!(breaks(fixture!("robust_hole.ts")), [] as [usize; 0]);
     let (packets, gaps) = placed("robust_hole.ts", fixture!("robust_hole.ts"));
     assert_eq!(
         gaps,
@@ -165,14 +165,14 @@ fn an_audio_pes_sent_twice_plays_once() {
     ts.extend_from_slice(&src[14 * TS_PACKET..15 * TS_PACKET]);
     ts.extend_from_slice(&src[15 * TS_PACKET..]);
     let (packets, gaps) = placed("repeated PES", &ts);
-    assert!(gaps.is_empty());
+    assert_eq!(gaps, [] as [crate::edit::AudioGap; 0]);
     assert_eq!(packets.len(), 76);
     for (copy, m, at) in packets {
         assert_eq!((copy, at), (0, m * 1024), "frame {m}");
     }
 }
 
-/// robust_src.ts's second copy, after a join: its pictures play from 40
+/// `robust_src.ts`'s second copy, after a join: its pictures play from 40
 /// frames in (144000 at 90 kHz, 76800 ticks of audio), and its audio frame
 /// `m` 2880 ticks after its first picture plus `m` frames — 76800 + 1024 m
 /// from where the first copy's audio starts, within half a frame (the first
@@ -219,7 +219,7 @@ fn a_marked_discontinuity_is_a_break_where_the_clock_only_steps_on() {
     second_copy_plays_against_its_pictures("robust_splice.ts", ts);
 }
 
-/// robust_splice.ts with its discontinuity_indicator cleared: one timeline
+/// `robust_splice.ts` with its `discontinuity_indicator` cleared: one timeline
 /// with a 2 s step in both streams.
 fn unmarked_splice() -> Vec<u8> {
     let mut ts = fixture!("robust_splice.ts").to_vec();
@@ -265,7 +265,7 @@ fn an_unmarked_step_closes_up_against_the_pictures_all_the_same() {
     // No break: the video's pictures either side of the step play one after
     // the other, and so does the audio.
     let ts = unmarked_splice();
-    assert!(breaks(&ts).is_empty());
+    assert_eq!(breaks(&ts), [] as [usize; 0]);
     second_copy_plays_against_its_pictures("unmarked splice", &ts);
 }
 
@@ -296,7 +296,7 @@ fn audio_leading_the_picture_after_a_step_goes_with_that_picture() {
 }
 
 /// A packet on `pid` whose adaptation field carries `pcr` (90 kHz base), and
-/// the discontinuity_indicator when `flagged`.
+/// the `discontinuity_indicator` when `flagged`.
 fn pcr_packet(pid: u16, pcr: Option<u64>, flagged: bool) -> [u8; TS_PACKET] {
     let mut p = [0xFFu8; TS_PACKET];
     p[0] = TS_SYNC;
@@ -345,7 +345,7 @@ fn a_break_is_a_marked_pcr_packet_or_a_pcr_that_jumps() {
     // The jump to just before the wrap is itself a break (it is more than
     // ten seconds on); the step across the wrap is not.
     assert_eq!(time_base_breaks(&data, layout, Some(0x100)), [4, 6, 7, 8]);
-    assert!(time_base_breaks(&data, layout, None).is_empty());
+    assert_eq!(time_base_breaks(&data, layout, None), [] as [usize; 0]);
 }
 
 #[test]

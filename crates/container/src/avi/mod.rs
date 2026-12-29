@@ -44,7 +44,7 @@ pub(crate) use streaming::demux_avi_streaming_init;
 
 use crate::demux::DemuxResult;
 use anyhow::{Context, Result, bail};
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 use opendml::read_dmlh_total_frames;
 use riff::{
     ascii, collect_movi_samples, find_video_stream, fourcc_to_codec, frames_per_second,
@@ -85,13 +85,13 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     let video = find_video_stream(&data[hdrl_start..hdrl_end])
         .context("AVI: no video stream found in hdrl")?;
 
-    let codec = fourcc_to_codec(&video.handler)
-        .or_else(|| fourcc_to_codec(&video.compression))
+    let codec = fourcc_to_codec(video.handler)
+        .or_else(|| fourcc_to_codec(video.compression))
         .with_context(|| {
             format!(
                 "AVI: unsupported video fourcc {:?}/{:?}",
-                ascii(&video.handler),
-                ascii(&video.compression)
+                ascii(video.handler),
+                ascii(video.compression)
             )
         })?;
 
@@ -163,7 +163,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
         // this once a codec-level parse runs.
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
         total_frames,
         // AVI's dwRate/dwScale in strh gives a bps for audio, not
         // video. Real video bitrate requires codec-level inspection,
@@ -189,7 +189,7 @@ pub(crate) fn demux_avi(data: &[u8]) -> Result<DemuxResult> {
     // beside it are the source's colour.
     crate::demux::hdr::resolve_source_colour(
         &mut info,
-        Default::default(),
+        crate::demux::hdr::ContainerColour::default(),
         &codec,
         &[],
         head.as_ref().map(|head| head.annexb.as_slice()),

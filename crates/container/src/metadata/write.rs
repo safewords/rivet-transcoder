@@ -77,10 +77,10 @@ fn quicktime_date(t: &str) -> String {
 struct Builder(Vec<u8>);
 
 impl Builder {
-    fn new(kind: &[u8; 4]) -> Self {
+    fn new(kind: [u8; 4]) -> Self {
         let mut b = Vec::with_capacity(64);
         b.extend_from_slice(&[0, 0, 0, 0]);
-        b.extend_from_slice(kind);
+        b.extend_from_slice(&kind);
         Builder(b)
     }
     fn u32(&mut self, v: u32) -> &mut Self {
@@ -101,7 +101,7 @@ impl Builder {
 /// `moov/meta`: `QuickTime` metadata (no version and flags), an `mdta`
 /// handler, `keys` and `ilst`.
 fn build_mdta_meta(items: &[(String, String)]) -> Vec<u8> {
-    let mut hdlr = Builder::new(b"hdlr");
+    let mut hdlr = Builder::new(*b"hdlr");
     hdlr.u32(0)
         .u32(0)
         .bytes(b"mdta")
@@ -109,21 +109,21 @@ fn build_mdta_meta(items: &[(String, String)]) -> Vec<u8> {
         .u32(0)
         .u32(0)
         .bytes(&[0]);
-    let mut keys = Builder::new(b"keys");
+    let mut keys = Builder::new(*b"keys");
     keys.u32(0).u32(items.len() as u32);
-    let mut ilst = Builder::new(b"ilst");
+    let mut ilst = Builder::new(*b"ilst");
     for (i, (key, value)) in items.iter().enumerate() {
         keys.u32(8 + key.len() as u32)
             .bytes(b"mdta")
             .bytes(key.as_bytes());
-        let mut data = Builder::new(b"data");
+        let mut data = Builder::new(*b"data");
         data.u32(1).u32(0).bytes(value.as_bytes()); // UTF-8, default locale
         let index = (i as u32 + 1).to_be_bytes();
-        let mut item = Builder::new(&index);
+        let mut item = Builder::new(index);
         item.bytes(&data.finish());
         ilst.bytes(&item.finish());
     }
-    let mut meta = Builder::new(b"meta");
+    let mut meta = Builder::new(*b"meta");
     meta.bytes(&hdlr.finish())
         .bytes(&keys.finish())
         .bytes(&ilst.finish());
@@ -134,11 +134,11 @@ fn build_mdta_meta(items: &[(String, String)]) -> Vec<u8> {
 /// read).
 fn build_udta(m: &Metadata) -> Option<Vec<u8>> {
     let xyz = iso6709::format(m.location.as_ref()?)?;
-    let mut item = Builder::new(&[0xA9, b'x', b'y', b'z']);
+    let mut item = Builder::new([0xA9, b'x', b'y', b'z']);
     item.bytes(&(xyz.len() as u16).to_be_bytes())
         .bytes(&0x15C7u16.to_be_bytes())
         .bytes(xyz.as_bytes());
-    let mut udta = Builder::new(b"udta");
+    let mut udta = Builder::new(*b"udta");
     udta.bytes(&item.finish());
     Some(udta.finish())
 }
@@ -147,6 +147,11 @@ fn build_udta(m: &Metadata) -> Option<Vec<u8>> {
 /// move with the `moov` when it comes before the media. A fragmented file
 /// (a CMAF segment or init) is refused: its metadata would have to be
 /// repeated in every init, and no player reads it there.
+///
+/// # Errors
+///
+/// When the file is fragmented or has no `moov`, its `mvhd` has an unknown
+/// version, or a 32-bit chunk offset would pass 4 GiB.
 pub fn mp4(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
     let items = quicktime_items(m);
     let udta = build_udta(m);
@@ -187,7 +192,7 @@ pub fn mp4(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
     if !items.is_empty() {
         body.extend_from_slice(&build_mdta_meta(&items));
     }
-    let mut new_moov = Builder::new(b"moov");
+    let mut new_moov = Builder::new(*b"moov");
     new_moov.bytes(&body);
     let mut new_moov = new_moov.finish();
 
@@ -286,6 +291,11 @@ fn vorbis_comments(m: &Metadata) -> Vec<String> {
 
 /// A native FLAC file with its `VORBIS_COMMENT` block replaced by one
 /// holding `m` (and no vendor string). Every other block stays.
+///
+/// # Errors
+///
+/// When `file` is not a native FLAC stream, its metadata blocks end early, or
+/// a block is too large.
 pub fn flac(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
     let comments = vorbis_comments(m);
     let Some(blocks) = file.strip_prefix(b"fLaC") else {
@@ -415,6 +425,11 @@ fn syncsafe(n: u32) -> [u8; 4] {
 /// after `IHDR`), WebP (an `EXIF` chunk, with a `VP8X` header made for a
 /// simple file) or AVIF / HEIF (an `Exif` item describing the primary
 /// item). `width` x `height` is the picture's size, for a WebP header.
+///
+/// # Errors
+///
+/// When the format is none of these, its structure cannot be read, or the EXIF
+/// block does not fit.
 pub fn still(file: &[u8], tiff: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
     if file.starts_with(&[0xFF, 0xD8]) {
         jpeg_exif(file, tiff)
@@ -484,7 +499,7 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-fn riff_chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn riff_chunk(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut c = kind.to_vec();
     c.extend_from_slice(&(body.len() as u32).to_le_bytes());
     c.extend_from_slice(body);
@@ -510,12 +525,12 @@ fn webp_exif(file: &[u8], tiff: &[u8], width: u32, height: u32) -> Result<Vec<u8
             let mut vp8x = vec![0x08 | if alpha { 0x10 } else { 0 }, 0, 0, 0];
             vp8x.extend_from_slice(&(width.max(1) - 1).to_le_bytes()[..3]);
             vp8x.extend_from_slice(&(height.max(1) - 1).to_le_bytes()[..3]);
-            body.extend(riff_chunk(b"VP8X", &vp8x));
+            body.extend(riff_chunk(*b"VP8X", &vp8x));
             body.extend_from_slice(chunks);
         }
         _ => bail!("WebP: no image chunk where one was expected"),
     }
-    body.extend(riff_chunk(b"EXIF", tiff));
+    body.extend(riff_chunk(*b"EXIF", tiff));
     let mut out = b"RIFF".to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend(body);
@@ -709,7 +724,7 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
         iinf_body.extend_from_slice(&(be32(iinf.body, 4).unwrap_or(0) + 1).to_be_bytes());
     }
     iinf_body.extend_from_slice(&iinf.body[head..]);
-    let mut infe = Builder::new(b"infe");
+    let mut infe = Builder::new(*b"infe");
     if exif_id > 0xFFFF {
         infe.u32(0x0300_0000)
             .u32(exif_id)
@@ -724,7 +739,7 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
 
     // iref: the Exif item describes (`cdsc`) the primary item.
     let wide = exif_id > 0xFFFF || primary > 0xFFFF;
-    let mut cdsc = Builder::new(b"cdsc");
+    let mut cdsc = Builder::new(*b"cdsc");
     if wide {
         cdsc.u32(exif_id).bytes(&1u16.to_be_bytes()).u32(primary);
     } else {
@@ -740,18 +755,18 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
         for k in &kids {
             match &k.kind {
                 b"iloc" => {
-                    let mut bx = Builder::new(b"iloc");
+                    let mut bx = Builder::new(*b"iloc");
                     bx.bytes(&iloc.body(meta.end as u64, delta));
                     meta_body.extend(bx.finish());
                 }
                 b"iinf" => {
-                    let mut bx = Builder::new(b"iinf");
+                    let mut bx = Builder::new(*b"iinf");
                     bx.bytes(&iinf_body);
                     meta_body.extend(bx.finish());
                 }
                 b"iref" if (k.body.first() == Some(&1)) == wide => {
                     had_iref = true;
-                    let mut bx = Builder::new(b"iref");
+                    let mut bx = Builder::new(*b"iref");
                     bx.bytes(k.body).bytes(&cdsc);
                     meta_body.extend(bx.finish());
                 }
@@ -759,11 +774,11 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
             }
         }
         if !had_iref {
-            let mut bx = Builder::new(b"iref");
+            let mut bx = Builder::new(*b"iref");
             bx.u32(if wide { 0x0100_0000 } else { 0 }).bytes(&cdsc);
             meta_body.extend(bx.finish());
         }
-        let mut bx = Builder::new(b"meta");
+        let mut bx = Builder::new(*b"meta");
         bx.bytes(&meta_body);
         bx.finish()
     };
@@ -781,7 +796,7 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
     out.extend_from_slice(&file[..meta.start]);
     out.extend_from_slice(&new_meta);
     out.extend_from_slice(&file[meta.end..]);
-    let mut mdat = Builder::new(b"mdat");
+    let mut mdat = Builder::new(*b"mdat");
     mdat.bytes(&payload);
     out.extend(mdat.finish());
     Ok(out)

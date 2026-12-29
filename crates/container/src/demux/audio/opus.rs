@@ -15,7 +15,7 @@
 /// lowercase `opus` variant — strict players reject that and we shouldn't
 /// silently accept input that some downstream stage will choke on.
 pub(super) fn extract_mp4_opus_dops_body(data: &[u8]) -> Option<Vec<u8>> {
-    let moov = super::super::find_direct_child(data, b"moov")?;
+    let moov = super::super::find_direct_child(data, *b"moov")?;
     super::super::direct_children(moov, b"trak").find_map(extract_dops_from_trak)
 }
 
@@ -42,7 +42,7 @@ fn extract_dops_from_trak(trak: &[u8]) -> Option<Vec<u8>> {
             if child_start >= end {
                 return None;
             }
-            return super::super::find_direct_child(&stsd[child_start..end], b"dOps")
+            return super::super::find_direct_child(&stsd[child_start..end], *b"dOps")
                 .map(|b| b.to_vec());
         }
         pos += entry_size;

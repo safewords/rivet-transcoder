@@ -37,7 +37,7 @@ use super::{SampleFlags, brand};
 /// ```
 #[must_use]
 pub fn build_mehd(fragment_duration: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mehd");
+    let mut b = BoxBuilder::new(*b"mehd");
     b.u8(1); // version 1
     b.extend(&[0, 0, 0]); // flags
     b.u64(fragment_duration);
@@ -73,7 +73,7 @@ pub fn build_mehd(fragment_duration: u64) -> Vec<u8> {
 /// ```
 #[must_use]
 pub fn build_trex(track_id: u32, default_sample_flags: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"trex");
+    let mut b = BoxBuilder::new(*b"trex");
     b.u8(0); // version
     b.extend(&[0, 0, 0]); // flags
     b.u32(track_id);
@@ -91,7 +91,7 @@ pub fn build_trex(track_id: u32, default_sample_flags: u32) -> Vec<u8> {
 /// fragmented (i.e. there will be `moof`s following).
 #[must_use]
 pub fn build_mvex(mehd: &[u8], trexes: &[Vec<u8>]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mvex");
+    let mut b = BoxBuilder::new(*b"mvex");
     b.extend(mehd);
     for trex in trexes {
         b.extend(trex);
@@ -139,7 +139,7 @@ pub fn build_init_segment_video_with_entry(
 ) -> Vec<u8> {
     let track_id = 1u32;
 
-    let ftyp = build_ftyp_video(codec_brand);
+    let ftyp = build_ftyp_video(*codec_brand);
 
     // moov children
     let mvhd = build_mvhd(timescale, /* duration */ 0, /* next_track_id */ 2);
@@ -154,7 +154,7 @@ pub fn build_init_segment_video_with_entry(
         build_mvex(&mehd, &[trex])
     };
 
-    let mut moov = BoxBuilder::new(b"moov");
+    let mut moov = BoxBuilder::new(*b"moov");
     moov.extend(&mvhd);
     moov.extend(&trak);
     moov.extend(&mvex_blob);
@@ -204,7 +204,7 @@ pub fn build_init_segment_audio_with_edit(audio_info: &AudioInfo, edit: &TrackEd
         build_mvex(&mehd, &[trex])
     };
 
-    let mut moov = BoxBuilder::new(b"moov");
+    let mut moov = BoxBuilder::new(*b"moov");
     moov.extend(&mvhd);
     moov.extend(&trak);
     moov.extend(&mvex_blob);
@@ -224,15 +224,15 @@ pub fn build_init_segment_audio_with_edit(audio_info: &AudioInfo, edit: &TrackEd
 /// constraints), the codec brand (`av01` / `avc1` / `hvc1`), plus `iso6` /
 /// `mp42` / `iso2` for broad parser compatibility. Major brand is `iso6` (CMAF /
 /// 14496-12 edition 6) — Apple's player and ffmpeg both honour it.
-fn build_ftyp_video(codec_brand: &[u8; 4]) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ftyp");
+fn build_ftyp_video(codec_brand: [u8; 4]) -> Vec<u8> {
+    let mut b = BoxBuilder::new(*b"ftyp");
     b.extend(b"iso6"); // major_brand
     b.u32(0); // minor_version
     b.extend(b"iso6");
     b.extend(b"iso2");
     b.extend(b"mp42");
     b.extend(brand::CMFC);
-    b.extend(codec_brand);
+    b.extend(&codec_brand);
     b.finish()
 }
 
@@ -240,7 +240,7 @@ fn build_ftyp_video(codec_brand: &[u8; 4]) -> Vec<u8> {
 /// instead of `cmfc`, and no video codec brand (irrelevant for an
 /// audio-only segment).
 fn build_ftyp_audio() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"ftyp");
+    let mut b = BoxBuilder::new(*b"ftyp");
     b.extend(b"iso6"); // major_brand
     b.u32(0); // minor_version
     b.extend(b"iso6");
@@ -258,7 +258,7 @@ fn build_ftyp_audio() -> Vec<u8> {
 /// non-fragmented muxer; reimplemented here because we need a slightly
 /// different `next_track_id` (single-track init segments).
 fn build_mvhd(timescale: u32, duration: u64, next_track_id: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mvhd");
+    let mut b = BoxBuilder::new(*b"mvhd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(0); // creation_time
@@ -291,14 +291,14 @@ fn build_video_trak(
 ) -> Vec<u8> {
     let tkhd = build_video_tkhd(width, height, track_id);
     let mdia = build_video_mdia(timescale, sample_entry);
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&tkhd);
     b.extend(&mdia);
     b.finish()
 }
 
 fn build_video_tkhd(width: u32, height: u32, track_id: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0);
     // flags = 0x000003 (track_enabled | track_in_movie). We don't set
     // 0x000004 (track_in_preview) — that's a QuickTime-flavored bit and
@@ -323,9 +323,9 @@ fn build_video_tkhd(width: u32, height: u32, track_id: u32) -> Vec<u8> {
 
 fn build_video_mdia(timescale: u32, sample_entry: &[u8]) -> Vec<u8> {
     let mdhd = build_mdhd(timescale, 0);
-    let hdlr = build_hdlr(b"vide", "VideoHandler\0");
+    let hdlr = build_hdlr(*b"vide", "VideoHandler\0");
     let minf = build_video_minf(sample_entry);
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&mdhd);
     b.extend(&hdlr);
     b.extend(&minf);
@@ -336,7 +336,7 @@ fn build_video_minf(sample_entry: &[u8]) -> Vec<u8> {
     let vmhd = build_vmhd();
     let dinf = build_dinf();
     let stbl = build_video_stbl_empty(sample_entry);
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     b.extend(&vmhd);
     b.extend(&dinf);
     b.extend(&stbl);
@@ -348,26 +348,26 @@ fn build_video_minf(sample_entry: &[u8]) -> Vec<u8> {
 /// the tables are empty boxes (`entry_count=0`).
 fn build_video_stbl_empty(sample_entry: &[u8]) -> Vec<u8> {
     let stsd = {
-        let mut b = BoxBuilder::new(b"stsd");
+        let mut b = BoxBuilder::new(*b"stsd");
         b.u8(0);
         b.extend(&[0, 0, 0]);
         b.u32(1); // entry_count
         b.extend(sample_entry);
         b.finish()
     };
-    let stts = build_empty_full_box(b"stts");
-    let stsc = build_empty_full_box(b"stsc");
+    let stts = build_empty_full_box(*b"stts");
+    let stsc = build_empty_full_box(*b"stsc");
     let stsz = {
-        let mut b = BoxBuilder::new(b"stsz");
+        let mut b = BoxBuilder::new(*b"stsz");
         b.u8(0);
         b.extend(&[0, 0, 0]);
         b.u32(0); // sample_size = 0 → variable, per stsz (then sample_count must be 0 too)
         b.u32(0); // sample_count = 0
         b.finish()
     };
-    let stco = build_empty_full_box(b"stco");
+    let stco = build_empty_full_box(*b"stco");
 
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&stsd);
     b.extend(&stts);
     b.extend(&stsc);
@@ -383,7 +383,7 @@ fn build_video_stbl_empty(sample_entry: &[u8]) -> Vec<u8> {
 fn build_audio_trak(info: &AudioInfo, track_id: u32, edts: Option<&[u8]>) -> Vec<u8> {
     let tkhd = build_audio_tkhd(track_id);
     let mdia = build_audio_mdia(info);
-    let mut b = BoxBuilder::new(b"trak");
+    let mut b = BoxBuilder::new(*b"trak");
     b.extend(&tkhd);
     if let Some(edts) = edts {
         b.extend(edts);
@@ -393,7 +393,7 @@ fn build_audio_trak(info: &AudioInfo, track_id: u32, edts: Option<&[u8]>) -> Vec
 }
 
 fn build_audio_tkhd(track_id: u32) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"tkhd");
+    let mut b = BoxBuilder::new(*b"tkhd");
     b.u8(0);
     b.extend(&[0, 0, 0x03]);
     b.u32(0);
@@ -415,9 +415,9 @@ fn build_audio_tkhd(track_id: u32) -> Vec<u8> {
 
 fn build_audio_mdia(info: &AudioInfo) -> Vec<u8> {
     let mdhd = build_mdhd(info.timescale, 0);
-    let hdlr = build_hdlr(b"soun", "SoundHandler\0");
+    let hdlr = build_hdlr(*b"soun", "SoundHandler\0");
     let minf = build_audio_minf(info);
-    let mut b = BoxBuilder::new(b"mdia");
+    let mut b = BoxBuilder::new(*b"mdia");
     b.extend(&mdhd);
     b.extend(&hdlr);
     b.extend(&minf);
@@ -428,7 +428,7 @@ fn build_audio_minf(info: &AudioInfo) -> Vec<u8> {
     let smhd = build_smhd();
     let dinf = build_dinf();
     let stbl = build_audio_stbl_empty(info);
-    let mut b = BoxBuilder::new(b"minf");
+    let mut b = BoxBuilder::new(*b"minf");
     b.extend(&smhd);
     b.extend(&dinf);
     b.extend(&stbl);
@@ -437,19 +437,19 @@ fn build_audio_minf(info: &AudioInfo) -> Vec<u8> {
 
 fn build_audio_stbl_empty(info: &AudioInfo) -> Vec<u8> {
     let stsd = build_audio_stsd(info);
-    let stts = build_empty_full_box(b"stts");
-    let stsc = build_empty_full_box(b"stsc");
+    let stts = build_empty_full_box(*b"stts");
+    let stsc = build_empty_full_box(*b"stsc");
     let stsz = {
-        let mut b = BoxBuilder::new(b"stsz");
+        let mut b = BoxBuilder::new(*b"stsz");
         b.u8(0);
         b.extend(&[0, 0, 0]);
         b.u32(0);
         b.u32(0);
         b.finish()
     };
-    let stco = build_empty_full_box(b"stco");
+    let stco = build_empty_full_box(*b"stco");
 
-    let mut b = BoxBuilder::new(b"stbl");
+    let mut b = BoxBuilder::new(*b"stbl");
     b.extend(&stsd);
     b.extend(&stts);
     b.extend(&stsc);
@@ -463,7 +463,7 @@ fn build_audio_stbl_empty(info: &AudioInfo) -> Vec<u8> {
 // =====================================================================
 
 fn build_mdhd(timescale: u32, duration: u64) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"mdhd");
+    let mut b = BoxBuilder::new(*b"mdhd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(0); // creation_time
@@ -478,12 +478,12 @@ fn build_mdhd(timescale: u32, duration: u64) -> Vec<u8> {
 /// Generic handler box — `'vide'` for video, `'soun'` for audio. The
 /// human-readable name string (with trailing NUL) is purely
 /// informational; ffprobe surfaces it but no playback path consumes it.
-fn build_hdlr(handler_type: &[u8; 4], name: &str) -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"hdlr");
+fn build_hdlr(handler_type: [u8; 4], name: &str) -> Vec<u8> {
+    let mut b = BoxBuilder::new(*b"hdlr");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u32(0); // pre_defined
-    b.extend(handler_type);
+    b.extend(&handler_type);
     b.u32(0);
     b.u32(0);
     b.u32(0); // reserved[3]
@@ -492,7 +492,7 @@ fn build_hdlr(handler_type: &[u8; 4], name: &str) -> Vec<u8> {
 }
 
 fn build_vmhd() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"vmhd");
+    let mut b = BoxBuilder::new(*b"vmhd");
     b.u8(0);
     b.extend(&[0, 0, 0x01]); // flags = 1 per spec
     b.u16(0); // graphicsmode (0 = copy)
@@ -503,7 +503,7 @@ fn build_vmhd() -> Vec<u8> {
 }
 
 fn build_smhd() -> Vec<u8> {
-    let mut b = BoxBuilder::new(b"smhd");
+    let mut b = BoxBuilder::new(*b"smhd");
     b.u8(0);
     b.extend(&[0, 0, 0]);
     b.u16(0); // balance (0 = center)
@@ -515,27 +515,27 @@ fn build_smhd() -> Vec<u8> {
 /// Required by 14496-12 even when sample data is in the same file.
 fn build_dinf() -> Vec<u8> {
     let url = {
-        let mut b = BoxBuilder::new(b"url ");
+        let mut b = BoxBuilder::new(*b"url ");
         b.u8(0); // version
         b.extend(&[0, 0, 0x01]); // flags = 1 (data is in the same file)
         b.finish()
     };
     let dref = {
-        let mut b = BoxBuilder::new(b"dref");
+        let mut b = BoxBuilder::new(*b"dref");
         b.u8(0);
         b.extend(&[0, 0, 0]);
         b.u32(1); // entry_count
         b.extend(&url);
         b.finish()
     };
-    let mut b = BoxBuilder::new(b"dinf");
+    let mut b = BoxBuilder::new(*b"dinf");
     b.extend(&dref);
     b.finish()
 }
 
 /// Empty `FullBox` with version 0 + flags 0 + `entry_count` 0. Layout:
-///   size:u32 = 16 | type | version:u8 = 0 | flags:u24 = 0 | `entry_count:u32` = 0
-fn build_empty_full_box(box_type: &[u8; 4]) -> Vec<u8> {
+///   size:u32 = 16 | type | version:u8 = 0 | flags:u24 = 0 | `entry_count`:u32 = 0
+fn build_empty_full_box(box_type: [u8; 4]) -> Vec<u8> {
     let mut b = BoxBuilder::new(box_type);
     b.u8(0);
     b.extend(&[0, 0, 0]);

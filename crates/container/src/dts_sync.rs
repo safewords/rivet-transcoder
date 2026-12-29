@@ -104,6 +104,11 @@ pub fn amode_channels(amode: u8) -> Option<u16> {
 ///   ASPF         1
 ///   LFF          2    low-frequency effects flag
 /// ```
+///
+/// # Errors
+///
+/// When `bytes` is under 14 bytes, does not open with the core sync word, or
+/// names a reserved sample rate.
 pub fn parse_core_sync(bytes: &[u8]) -> Result<DtsSyncInfo, DtsError> {
     // Sync (4) + the fields above run to bit 78, so 10 bytes is the minimum.
     if bytes.len() < 14 {

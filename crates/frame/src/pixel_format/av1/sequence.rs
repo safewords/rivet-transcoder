@@ -10,6 +10,10 @@ use super::obu::find_av1_obu;
 /// Minimum subset needed to build `StdVideoAV1SequenceHeader` for
 /// Vulkan AV1 decode session parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the bitstream syntax"
+)]
 pub struct Av1SequenceHeader {
     pub seq_profile: u8,
     pub still_picture: bool,
@@ -269,10 +273,6 @@ pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
     } else {
         color_range = br.read_bits(1)? == 1;
         match seq_profile {
-            0 => {
-                subx = true;
-                suby = true;
-            }
             1 => {
                 subx = false;
                 suby = false;
@@ -286,6 +286,7 @@ pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
                     suby = false;
                 }
             }
+            // Profile 0 is 4:2:0; so is the guess for a reserved profile.
             _ => {
                 subx = true;
                 suby = true;

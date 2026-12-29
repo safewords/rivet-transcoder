@@ -202,7 +202,7 @@ pub(super) fn parse_strl(strl: &[u8], stream_index: u32) -> Option<VideoStream> 
 /// labels the decoder factory recognises. Returns None for types we
 /// don't support yet — the caller bails with a specific error listing
 /// both fourccs tried.
-pub(crate) fn fourcc_to_codec(fcc: &[u8; 4]) -> Option<String> {
+pub(crate) fn fourcc_to_codec(fcc: [u8; 4]) -> Option<String> {
     // Case-fold so "xvid"/"XVID"/"XviD" all match.
     let mut norm = [0u8; 4];
     for (i, b) in fcc.iter().enumerate() {
@@ -297,9 +297,9 @@ pub(super) fn collect_movi_samples(
 pub(super) fn video_frame_positions(
     data: &[u8],
     movi_lists: &[(usize, usize)],
-    prefix: &[u8; 2],
+    prefix: [u8; 2],
 ) -> (u64, Vec<u64>) {
-    fn walk(data: &[u8], start: usize, end: usize, prefix: &[u8; 2], counts: &mut (u64, Vec<u64>)) {
+    fn walk(data: &[u8], start: usize, end: usize, prefix: [u8; 2], counts: &mut (u64, Vec<u64>)) {
         let end = end.min(data.len());
         let mut pos = start;
         while pos + 8 <= end {
@@ -399,7 +399,7 @@ pub(super) fn frames_per_second(tick_rate: f64, chunks: u64, frames: u64) -> f64
 // ASCII helper
 // ---------------------------------------------------------------------------
 
-pub(super) fn ascii(b: &[u8; 4]) -> String {
+pub(super) fn ascii(b: [u8; 4]) -> String {
     b.iter()
         .map(|c| {
             if c.is_ascii_graphic() {

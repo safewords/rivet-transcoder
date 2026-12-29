@@ -101,7 +101,7 @@ pub(crate) fn read_png(data: &[u8], m: &mut Metadata) {
             }
             // The last-modified time.
             b"tIME" => m.present.insert(Category::CaptureTime),
-            b"IDAT" | b"IEND" => {}
+            // `IDAT`, `IEND` and the rest carry none.
             _ => {}
         }
         at += 12 + len;

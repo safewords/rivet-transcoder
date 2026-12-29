@@ -353,8 +353,8 @@ fn parse_mpeg2_sequence_header_with_extension_upgrades_to_14bit() {
     bytes.extend_from_slice(&[0x00, 0x00, 0x01, 0xB5]);
     bytes.extend_from_slice(&w.bytes());
     let info = parse_mpeg2_sequence_header(&bytes).expect("parse");
-    assert_eq!(info.width, 1920 | (1 << 12)); // 6016
-    assert_eq!(info.height, 1080 | (2 << 12)); // 9272
+    assert_eq!(info.width, 1920 + (1 << 12)); // 6016
+    assert_eq!(info.height, 1080 + (2 << 12)); // 9272
 }
 
 #[test]

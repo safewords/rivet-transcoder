@@ -149,7 +149,7 @@ fn sync_parser_recognises_canonical_5_1_ac3() {
             assert_eq!(ac3_sample_rate_hz(s.fscod), 48_000);
             assert_eq!(ac3_bit_rate_kbps(s.bit_rate_code), 384);
         }
-        _ => panic!("expected AC-3"),
+        SyncInfo::Eac3(_) => panic!("expected AC-3"),
     }
 }
 
@@ -254,7 +254,7 @@ fn eac3_with_audio_rejects_short_dec3() {
 
 // ---- Mux: sample-entry presence in finalised MP4 -----------------------
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
@@ -274,23 +274,23 @@ fn ac3_finalize_writes_ac_3_sample_entry_and_dac3() {
     }
     let bytes = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&bytes, b"ac-3").is_some(),
+        find_fourcc(&bytes, *b"ac-3").is_some(),
         "output must contain 'ac-3' sample entry"
     );
     assert!(
-        find_fourcc(&bytes, b"dac3").is_some(),
+        find_fourcc(&bytes, *b"dac3").is_some(),
         "output must contain 'dac3' config box"
     );
     assert!(
-        find_fourcc(&bytes, b"mp4a").is_none(),
+        find_fourcc(&bytes, *b"mp4a").is_none(),
         "output must NOT contain mp4a"
     );
     assert!(
-        find_fourcc(&bytes, b"Opus").is_none(),
+        find_fourcc(&bytes, *b"Opus").is_none(),
         "output must NOT contain Opus"
     );
     assert!(
-        find_fourcc(&bytes, b"esds").is_none(),
+        find_fourcc(&bytes, *b"esds").is_none(),
         "output must NOT contain esds"
     );
 }
@@ -312,23 +312,23 @@ fn eac3_finalize_writes_ec_3_sample_entry_and_dec3() {
     }
     let bytes = muxer.finalize().expect("finalize");
     assert!(
-        find_fourcc(&bytes, b"ec-3").is_some(),
+        find_fourcc(&bytes, *b"ec-3").is_some(),
         "output must contain 'ec-3' sample entry"
     );
     assert!(
-        find_fourcc(&bytes, b"dec3").is_some(),
+        find_fourcc(&bytes, *b"dec3").is_some(),
         "output must contain 'dec3' config box"
     );
     assert!(
-        find_fourcc(&bytes, b"mp4a").is_none(),
+        find_fourcc(&bytes, *b"mp4a").is_none(),
         "output must NOT contain mp4a"
     );
     assert!(
-        find_fourcc(&bytes, b"Opus").is_none(),
+        find_fourcc(&bytes, *b"Opus").is_none(),
         "output must NOT contain Opus"
     );
     assert!(
-        find_fourcc(&bytes, b"dac3").is_none(),
+        find_fourcc(&bytes, *b"dac3").is_none(),
         "E-AC-3 stsd MUST NOT contain dac3"
     );
 }

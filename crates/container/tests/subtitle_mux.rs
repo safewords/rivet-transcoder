@@ -60,11 +60,11 @@ fn sample_cues() -> Vec<SubtitleCue> {
     ]
 }
 
-fn find_fourcc(data: &[u8], tag: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], tag: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == tag)
 }
 
-fn count_fourcc(data: &[u8], tag: &[u8; 4]) -> usize {
+fn count_fourcc(data: &[u8], tag: [u8; 4]) -> usize {
     data.windows(4).filter(|w| *w == tag).count()
 }
 
@@ -99,13 +99,19 @@ fn subtitles_add_a_tx3g_trak_to_the_moov() {
         .unwrap();
     let mp4 = muxer.finalize().unwrap();
 
-    assert!(find_fourcc(&mp4, b"tx3g").is_some(), "no tx3g sample entry");
-    assert!(find_fourcc(&mp4, b"sbtl").is_some(), "no sbtl handler");
-    assert!(find_fourcc(&mp4, b"nmhd").is_some(), "no nmhd media header");
-    assert!(find_fourcc(&mp4, b"ftab").is_some(), "no font table");
+    assert!(
+        find_fourcc(&mp4, *b"tx3g").is_some(),
+        "no tx3g sample entry"
+    );
+    assert!(find_fourcc(&mp4, *b"sbtl").is_some(), "no sbtl handler");
+    assert!(
+        find_fourcc(&mp4, *b"nmhd").is_some(),
+        "no nmhd media header"
+    );
+    assert!(find_fourcc(&mp4, *b"ftab").is_some(), "no font table");
     // Video + subtitles = 2 traks.
     assert_eq!(
-        count_fourcc(&mp4, b"trak"),
+        count_fourcc(&mp4, *b"trak"),
         2,
         "expected a video and a subtitle trak"
     );
@@ -167,17 +173,17 @@ fn subtitles_coexist_with_an_audio_track() {
         .unwrap();
     let mp4 = muxer.finalize().unwrap();
 
-    assert_eq!(count_fourcc(&mp4, b"trak"), 3, "video + audio + subtitles");
-    assert!(find_fourcc(&mp4, b"tx3g").is_some());
+    assert_eq!(count_fourcc(&mp4, *b"trak"), 3, "video + audio + subtitles");
+    assert!(find_fourcc(&mp4, *b"tx3g").is_some());
     assert!(
-        find_fourcc(&mp4, b"mp4a").is_some(),
+        find_fourcc(&mp4, *b"mp4a").is_some(),
         "audio track must survive"
     );
 
     // next_track_ID in mvhd is the last u32 of the box; with three tracks it
     // must be 4, or a player appending a track would collide with the
     // subtitle track's ID.
-    let mvhd = find_fourcc(&mp4, b"mvhd").expect("mvhd");
+    let mvhd = find_fourcc(&mp4, *b"mvhd").expect("mvhd");
     let size = u32::from_be_bytes(mp4[mvhd - 4..mvhd].try_into().unwrap()) as usize;
     let end = mvhd - 4 + size;
     assert_eq!(u32::from_be_bytes(mp4[end - 4..end].try_into().unwrap()), 4);
@@ -202,7 +208,7 @@ fn no_subtitles_leaves_the_file_byte_identical() {
     };
     assert_eq!(build(false), build(true));
     assert!(
-        find_fourcc(&build(true), b"tx3g").is_none(),
+        find_fourcc(&build(true), *b"tx3g").is_none(),
         "empty cue list must emit no trak"
     );
 }
@@ -250,11 +256,11 @@ fn two_subtitle_tracks_get_two_traks_with_their_own_ids_languages_and_chunks() {
     let mp4 = muxer.finalize().unwrap();
 
     assert_eq!(
-        count_fourcc(&mp4, b"trak"),
+        count_fourcc(&mp4, *b"trak"),
         4,
         "video + audio + two subtitle traks"
     );
-    assert_eq!(count_fourcc(&mp4, b"tx3g"), 2);
+    assert_eq!(count_fourcc(&mp4, *b"tx3g"), 2);
     assert_eq!(
         all_track_ids(&mp4),
         vec![1, 2, 3, 4],
@@ -262,7 +268,7 @@ fn two_subtitle_tracks_get_two_traks_with_their_own_ids_languages_and_chunks() {
     );
 
     // next_track_ID is one past the last subtitle track.
-    let mvhd = find_fourcc(&mp4, b"mvhd").expect("mvhd");
+    let mvhd = find_fourcc(&mp4, *b"mvhd").expect("mvhd");
     let size = u32::from_be_bytes(mp4[mvhd - 4..mvhd].try_into().unwrap()) as usize;
     let end = mvhd - 4 + size;
     assert_eq!(u32::from_be_bytes(mp4[end - 4..end].try_into().unwrap()), 5);

@@ -239,7 +239,7 @@ pub(super) fn extract_avc_config(data: &[u8]) -> Option<AvcConfig> {
         if child_start >= end {
             return None;
         }
-        let avcc = super::super::find_direct_child(&stsd_body[child_start..end], b"avcC")?;
+        let avcc = super::super::find_direct_child(&stsd_body[child_start..end], *b"avcC")?;
         return parse_avcc(avcc);
     }
     None
@@ -278,7 +278,7 @@ pub(super) fn extract_hevc_config(data: &[u8]) -> Option<HevcConfig> {
         if child_start >= end {
             return None;
         }
-        let hvcc = super::super::find_direct_child(&stsd_body[child_start..end], b"hvcC")?;
+        let hvcc = super::super::find_direct_child(&stsd_body[child_start..end], *b"hvcC")?;
         return parse_hvcc(hvcc);
     }
     None
