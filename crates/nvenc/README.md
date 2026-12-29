@@ -3,7 +3,8 @@
 NVIDIA's video circuits, NVENC and NVDEC, for
 **[rivet](https://github.com/safewords/rivet-transcoder)**. Imported as `nvenc`.
 
-- **`nvenc::NvencEncoder`**: AV1 (Ada and newer), H.264 and H.265, 8 and 10 bits.
+- **`nvenc::NvencEncoder`**: AV1 (Ada and newer) and H.265, 8 and 10 bits, and
+  H.264, 8 bits.
 - **`nvenc::NvdecDecoder`**: H.264, HEVC, AV1, VP8, VP9, MPEG-2 and MPEG-4
   Part 2, 4:2:0, up to 12 bits.
 

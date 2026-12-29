@@ -4,7 +4,7 @@
 //! `encode/mod.rs` compiles unchanged, but construction always errors —
 //! auto-select then skips the Intel tier, and an explicit
 //! `EncoderBackend::Qsv` request surfaces the error. Enable `--features
-//! qsv` to compile the real oneVPL-backed encoder (`qsv.rs`).
+//! qsv` to compile the real oneVPL-backed encoder (`rivet-qsv`).
 
 use anyhow::{Result, bail};
 

@@ -662,7 +662,7 @@ FFmpeg](#no-ffmpeg).
   (`crates/nvenc/src/decode`, dlopen, no external crate). One path for everything NVDEC
   does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4 Part 2, and **10-bit P016**.
   Builds on **both Windows MSVC and Linux**.
-- **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
+- **QSV `qsv`** (`crates/qsv/src/decode.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +
   `FrameInterface::Map` path). Builds on Windows + Linux.

@@ -7,8 +7,8 @@
 
 use std::collections::VecDeque;
 
-use crate::frame::PixelFormat;
-use crate::qsv_ffi::{MfxBitstream, MfxExtBuffer, MfxVideoParam};
+use crate::ffi::{MfxBitstream, MfxExtBuffer, MfxVideoParam};
+use frame::PixelFormat;
 
 use super::ffi::{
     FnEncodeClose, FnEncodeFrameAsync, FnEncodeReset, FnMfxClose, FnMfxUnload, FnSyncOperation,

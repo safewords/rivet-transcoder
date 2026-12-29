@@ -705,7 +705,7 @@ FFmpeg](#no-ffmpeg).
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
   default. Checked on an Arc A310. See
   [codec-decode.md](docs/codec-decode.md#intel-cards).
-- **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
+- **QSV `qsv`** (`crates/qsv/src/decode.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +
   `FrameInterface::Map` path). Builds on Windows + Linux.

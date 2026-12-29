@@ -21,8 +21,6 @@ pub mod hevc_sei;
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
 pub use ::frame::pixel_format;
 pub mod probe;
-#[cfg(feature = "qsv")]
-pub(crate) mod qsv_ffi;
 pub mod quality;
 pub mod simd;
 pub mod threads;

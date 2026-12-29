@@ -124,7 +124,7 @@ below the GPU backends — see §5.)
 **The ABI hazard, and the guard.** Mirroring C structs by hand is fragile: a
 wrong offset silently corrupts a neighbouring field. So the FFI structs carry
 `const_assert!` **size/offset witnesses** verified against the real installed
-headers (e.g. [`qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) — every mfx
+headers (e.g. [`ffi.rs`](../crates/qsv/src/ffi.rs) — every mfx
 struct is offsetof-checked; the per-codec NVDEC pic-params have shape witnesses).
 A future SDK that changes a layout fails the build instead of producing garbage
 at runtime.
@@ -1561,7 +1561,7 @@ conversion (`width / 2` where the pipeline takes `ceil`).
 - `rivet capabilities` lists `qsv` for VP9 encode in a `qsv` build.
 - VP9 HDR stays the container's to say (no HDR claimed for QSV VP9 either).
 
-**Where.** [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs),
+**Where.** [`encode/qsv/`](../crates/qsv/src/encode/mod.rs),
 [`encode/mod.rs`](../crates/codec/src/encode/mod.rs),
 [`decode/vp9_hw_guard.rs`](../crates/codec/src/decode/vp9_hw_guard.rs),
 [`vp9_header.rs`](../crates/backend/src/vp9_header.rs),

@@ -10,7 +10,7 @@ pub use ::nvenc::encode as nvenc;
 pub mod nvenc;
 // H.264 / H.265 / AV1 on a card's CUDA cores, for what its NVENC refuses.
 #[cfg(feature = "qsv")]
-pub mod qsv;
+pub use ::qsv::encode as qsv;
 #[cfg(not(feature = "qsv"))]
 #[path = "qsv_stub.rs"]
 pub mod qsv;

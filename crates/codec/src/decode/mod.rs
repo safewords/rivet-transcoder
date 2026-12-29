@@ -25,7 +25,7 @@ pub use ::amf::decode as amf_dec;
 #[cfg(feature = "nvidia")]
 pub use ::nvenc::decode as nvdec;
 #[cfg(feature = "qsv")]
-pub mod qsv_dec;
+pub use ::qsv::decode as qsv_dec;
 // Native H.264 / HEVC: this workspace's own decoders (`crates/h26x`), pure
 // Rust, always compiled — the only software tier for those two codecs.
 pub mod h26x_sw;
@@ -57,8 +57,6 @@ use crate::gpu;
 use anyhow::{Context, Result, bail};
 
 pub use ::backend::decode::Decoder;
-#[cfg(feature = "qsv")]
-pub(crate) use ::backend::decode::{nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
 
 /// A decoder whose frames arrive already rotated to how they should be seen.
 ///

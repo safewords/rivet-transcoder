@@ -3,15 +3,15 @@
 //!
 //! Shared mfx struct layouts (`MfxVersion` / `MfxFrameInfo` / `MfxInfoMfx` /
 //! `MfxVideoParam` / `MfxExtBuffer` / `MfxFrameData` / `MfxFrameSurface1` /
-//! `MfxBitstream`) live in `crate::qsv_ffi` so encode and decode share one
+//! `MfxBitstream`) live in `crate::ffi` so encode and decode share one
 //! offsetof-verified definition.  Everything below is encode-only.
 
 use std::ffi::c_void;
 
-use crate::qsv_ffi::{MfxBitstream, MfxExtBuffer, MfxFrameSurface1, MfxVideoParam};
+use crate::ffi::{MfxBitstream, MfxExtBuffer, MfxFrameSurface1, MfxVideoParam};
 
 // ─── Local type aliases ───────────────────────────────────────────────────────
-// These shadow the crate::qsv_ffi aliases inside the qsv module so every file
+// These shadow the crate::ffi aliases inside the qsv module so every file
 // here can write `MfxStatus` without a long path.
 pub(super) type MfxStatus = i32;
 /// Opaque oneVPL session handle.
@@ -291,7 +291,7 @@ pub(super) type FnMfxCreateConfig = unsafe extern "C" fn(MfxLoader) -> MfxConfig
 /// rather than an adapter index, so it cannot pin a card; kept for hosts whose
 /// dispatcher enumerates nothing. See `QsvEncoder::new_unpinned`.
 pub(super) type FnMfxInit =
-    unsafe extern "C" fn(u32, *mut crate::qsv_ffi::MfxVersion, *mut MfxSession) -> MfxStatus;
+    unsafe extern "C" fn(u32, *mut crate::ffi::MfxVersion, *mut MfxSession) -> MfxStatus;
 
 /// `MFX_IMPL_HARDWARE_ANY` — any hardware implementation the runtime has.
 pub(super) const MFX_IMPL_HARDWARE_ANY: u32 = 0x0100;

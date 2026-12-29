@@ -2,7 +2,7 @@
 //! code, no external wrapper crate). Decodes H.264 / HEVC / AV1 / VP9 on Intel
 //! Arc / Meteor Lake+ by driving libvpl directly, mirroring the oneVPL decode
 //! API and reusing the exact mfx struct layouts from the in-tree QSV *encoder*
-//! (`encode/qsv.rs`, against `vendor/intel/` oneVPL 2.10 headers).
+//! (`encode`, against `vendor/intel/` oneVPL 2.10 headers).
 //!
 //! Flow: dlopen `libvpl` → `MFXInit(HW)` → feed the first sample(s) to
 //! `MFXVideoDECODE_DecodeHeader` (→ `mfxVideoParam`) → `Init` (internal surface
@@ -13,15 +13,14 @@
 //! **Hardware-verified on a 3× Intel Arc box** (A310 / A380 / A750, oneVPL 2.16
 //! / iHD): H.264, HEVC, VP9, and AV1 all decode end-to-end (transcode each to
 //! AV1, qsv-only build — QSV is the only decoder). The mfx struct layouts in
-//! [`crate::qsv_ffi`] are `offsetof`-verified against the installed headers.
+//! [`crate::ffi`] are `offsetof`-verified against the installed headers.
 //!
 //! [`probe_decode_caps`] is the **decode-capability query** that feeds
-//! `decode::decode_capabilities` (→ `rivet capabilities`): it opens one HW
+//! `decode_capabilities` in `rivet-codec` (→ `rivet capabilities`): it opens one HW
 //! session and `MFXVideoDECODE_Query`s each codec, so the report reflects the
 //! real adapter. iHD's Query is advisory (it returns an error for codecs it
 //! still decodes), so a successful `MFXInit(HW)` is treated as the load-bearing
 //! signal — see the fallback in `probe_inner`.
-#![cfg(feature = "qsv")]
 
 use std::collections::VecDeque;
 use std::ffi::c_void;
@@ -30,12 +29,12 @@ use std::ptr;
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use super::{Decoder, StreamInfo, nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
-use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+use backend::decode::{Decoder, nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
+use frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
-// Shared mfx structs + constants + types live in one place now (`qsv_ffi`),
+// Shared mfx structs + constants + types live in one place now (`crate::ffi`),
 // so the encoder and decoder can't drift apart on layout again.
-use crate::qsv_ffi::{
+use crate::ffi::{
     MFX_CHROMAFORMAT_YUV420, MFX_CODEC_AV1, MFX_CODEC_AVC, MFX_CODEC_HEVC, MFX_CODEC_VP9,
     MFX_ERR_MORE_DATA, MFX_ERR_MORE_SURFACE, MFX_ERR_NONE, MFX_FOURCC_NV12, MFX_FOURCC_P010,
     MFX_PICSTRUCT_PROGRESSIVE, MfxBitstream, MfxFrameSurface1, MfxSession, MfxStatus, MfxSyncPoint,
@@ -60,7 +59,7 @@ fn align_up(value: u16, alignment: u16) -> u16 {
 }
 
 // Shared mfx structs (MfxFrameInfo / MfxInfoMfx / MfxVideoParam / MfxFrameData /
-// MfxFrameSurface1 / MfxBitstream / MfxVersion) are imported from `qsv_ffi`.
+// MfxFrameSurface1 / MfxBitstream / MfxVersion) are imported from `crate::ffi`.
 
 /// `mfxFrameSurfaceInterface` vtable (112 bytes, offsetof-verified): the methods
 /// on an internally-allocated decode surface. Map @40, Unmap @48, Release @24.
@@ -125,7 +124,7 @@ struct Session {
 /// `MFXCreateSession` — and only if that finds nothing, through the legacy
 /// `MFXInit(HARDWARE_ANY)`.
 ///
-/// The dispatcher first, as the encoder does (`encode/qsv`): `MFXInit` is
+/// The dispatcher first, as the encoder does (`encode`): `MFXInit` is
 /// the 1.x entry point, and where the 1.x Media SDK runtime is installed
 /// beside the oneVPL GPU runtime it can be what `MFXInit` reaches — a runtime
 /// with no support for Arc (DG2), which answers `MFXVideoDECODE_Init` with

@@ -1,5 +1,5 @@
 //! Shared Intel oneVPL FFI — the mfx struct layouts used by BOTH the QSV
-//! encoder (`encode/qsv.rs`) and the QSV decoder (`decode/qsv_dec.rs`).
+//! encoder (`encode`) and the QSV decoder (`decode.rs`).
 //!
 //! These were previously duplicated in both files, which is how the same struct
 //! layout bug shipped in two places. They are defined ONCE here, verified by
@@ -8,7 +8,6 @@
 //! Sizes: mfxFrameInfo=68, mfxInfoMFX=136, mfxVideoParam=208 (mfx union is
 //! 168B), mfxFrameData=96 (Y/U/V planes @48/@56/@64), mfxFrameSurface1=184,
 //! mfxBitstream=72.
-#![cfg(feature = "qsv")]
 #![allow(dead_code)]
 
 use std::ffi::c_void;

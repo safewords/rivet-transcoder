@@ -3,9 +3,9 @@
 
 use anyhow::{Result, bail};
 
-use crate::encode::tuning::QsvRateControl;
-use crate::frame::{PixelFormat, TransferFn, VideoCodec};
-use crate::qsv_ffi::{MfxFrameInfo, MfxInfoMfx, MfxVideoParam};
+use crate::ffi::{MfxFrameInfo, MfxInfoMfx, MfxVideoParam};
+use backend::tuning::QsvRateControl;
+use frame::{PixelFormat, TransferFn, VideoCodec};
 
 use super::ffi::{
     MFX_CODEC_AV1, MFX_CODEC_AVC, MFX_CODEC_HEVC, MFX_CODEC_VP9, MFX_FOURCC_NV12, MFX_FOURCC_P010,
@@ -18,16 +18,16 @@ use super::ffi::{
 /// Map our `VideoCodec` + pixel format to the QSV `(codec_id, codec_profile)`
 /// pair. 10-bit H.265 selects Main 10; 10-bit H.264 stays High (QSV rejects
 /// it at Query/Init).
-pub(super) fn qsv_codec_ids(codec: crate::frame::VideoCodec, fmt: PixelFormat) -> (u32, u16) {
+pub(super) fn qsv_codec_ids(codec: frame::VideoCodec, fmt: PixelFormat) -> (u32, u16) {
     let ten_bit = fmt == PixelFormat::Yuv420p10le;
     match codec {
-        crate::frame::VideoCodec::Av1 => (MFX_CODEC_AV1, MFX_PROFILE_AV1_MAIN),
-        crate::frame::VideoCodec::H264 => (MFX_CODEC_AVC, MFX_PROFILE_AVC_HIGH),
-        crate::frame::VideoCodec::H265 if ten_bit => (MFX_CODEC_HEVC, MFX_PROFILE_HEVC_MAIN10),
-        crate::frame::VideoCodec::H265 => (MFX_CODEC_HEVC, MFX_PROFILE_HEVC_MAIN),
+        frame::VideoCodec::Av1 => (MFX_CODEC_AV1, MFX_PROFILE_AV1_MAIN),
+        frame::VideoCodec::H264 => (MFX_CODEC_AVC, MFX_PROFILE_AVC_HIGH),
+        frame::VideoCodec::H265 if ten_bit => (MFX_CODEC_HEVC, MFX_PROFILE_HEVC_MAIN10),
+        frame::VideoCodec::H265 => (MFX_CODEC_HEVC, MFX_PROFILE_HEVC_MAIN),
         // VP9 profile 2 is 10-bit 4:2:0, profile 0 8-bit 4:2:0.
-        crate::frame::VideoCodec::Vp9 if ten_bit => (MFX_CODEC_VP9, MFX_PROFILE_VP9_2),
-        crate::frame::VideoCodec::Vp9 => (MFX_CODEC_VP9, MFX_PROFILE_VP9_0),
+        frame::VideoCodec::Vp9 if ten_bit => (MFX_CODEC_VP9, MFX_PROFILE_VP9_2),
+        frame::VideoCodec::Vp9 => (MFX_CODEC_VP9, MFX_PROFILE_VP9_0),
         codec => unreachable!(
             "{} is refused by the constructor (refuse_unencoded_codec)",
             codec.label()
@@ -108,7 +108,7 @@ pub(super) fn transfer_to_h273(tf: TransferFn) -> u16 {
 /// - 4 = `MFX_TARGETUSAGE_BALANCED`
 /// - 7 = `MFX_TARGETUSAGE_BEST_SPEED`
 ///
-/// The tuning adapter at `encode/tuning.rs::qsv_av1_params` clamps to 1..=6
+/// The tuning adapter at `qsv_av1_params` in `rivet-backend` clamps to 1..=6
 /// (leaves headroom past "best speed" for future driver tuning selections);
 /// this helper simply defends against out-of-range values.
 pub(super) fn clamp_target_usage(tp_target_usage: u16) -> u16 {
@@ -238,7 +238,7 @@ pub(super) struct CbrParams {
     pub(super) brc_param_multiplier: u16,
 }
 
-pub(super) fn cbr_params(rate: crate::encode::tuning::ConstantRate) -> CbrParams {
+pub(super) fn cbr_params(rate: backend::tuning::ConstantRate) -> CbrParams {
     let target_kbps = u64::from(rate.bps).div_ceil(1000).max(1);
     let buffer_kb = rate.buffer_bits().div_ceil(8000).max(1);
     let delay_kb = rate.initial_fullness_bits().div_ceil(8000).max(1);

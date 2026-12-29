@@ -2337,6 +2337,7 @@ dependencies = [
  "rivet-opus",
  "rivet-png",
  "rivet-prores",
+ "rivet-qsv",
  "rivet-vorbis",
  "rivet-vp8",
  "rivet-vp9",
@@ -2487,6 +2488,20 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-qsv"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "rivet-vp9",
+ "tracing",
 ]
 
 [[package]]

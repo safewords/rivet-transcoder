@@ -5,7 +5,7 @@
 //! that slot.
 
 use super::ffi::MfxSyncPoint;
-use crate::qsv_ffi::MfxFrameSurface1;
+use crate::ffi::MfxFrameSurface1;
 
 /// What we advertise to the runtime as `mfxVideoParam.AsyncDepth` — how many
 /// submissions it may have in flight at once.  Upstream oneVPL
@@ -58,7 +58,7 @@ pub(super) struct SurfaceSlot {
     /// The video survived (the access units were still there, concatenated)
     /// but the packet count no longer matched the frame count, which the MP4
     /// sample table is built from. Cost 2 frames in 480 on a long chunk.
-    pub(super) bitstream: crate::qsv_ffi::MfxBitstream,
+    pub(super) bitstream: crate::ffi::MfxBitstream,
     /// Owns the bytes `bitstream.data` points into. Same rule as `_backing`.
     pub(super) bitstream_buf: Box<[u8]>,
     /// Per-frame encode control for this slot's in-flight submission.

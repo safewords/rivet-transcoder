@@ -42,7 +42,7 @@
 //! against `vendor/intel/` oneVPL 2.10 headers. `const_assert!` checks
 //! at the bottom of the file fire at compile time if any struct size
 //! drifts — mirroring the pattern established by Squad 5 in
-//! `encode/nvenc.rs`.
+//! `rivet-nvenc`.
 
 #![allow(
     clippy::wildcard_imports,
@@ -55,12 +55,12 @@ use std::collections::VecDeque;
 use std::os::raw::c_char;
 use std::ptr;
 
-use super::tuning::{self, QsvRateControl};
-use super::{AUTO_FROM_TARGET, EncodedPacket, Encoder, EncoderConfig};
-use crate::frame::{PixelFormat, VideoFrame};
-// Shared mfx struct layouts live in one place (`qsv_ffi`) so encode + decode
+use backend::encode::{AUTO_FROM_TARGET, EncodedPacket, Encoder, EncoderConfig};
+use backend::tuning::{self, QsvRateControl};
+use frame::{PixelFormat, VideoFrame};
+// Shared mfx struct layouts live in one place (`crate::ffi`) so encode + decode
 // can't drift apart on layout again.
-use crate::qsv_ffi::{
+use crate::ffi::{
     MfxBitstream, MfxExtBuffer, MfxFrameData, MfxFrameInfo, MfxFrameSurface1, MfxInfoMfx,
     MfxVideoParam,
 };
@@ -184,13 +184,13 @@ impl QsvEncoder {
     fn build(config: EncoderConfig, gpu_index: Option<u32>) -> Result<Self> {
         // A constant rate (`rate=cbr`) is coded as `MFX_RATECONTROL_CBR`; an
         // average rate is refused by name (software tier only).
-        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Qsv, config.codec)?;
+        backend::encode::refuse_unencoded_codec(backend::EncoderBackend::Qsv, config.codec)?;
         let cbr = backend::encode::constant_rate_request("QSV", &config)?;
         // The input format is refused here, before the driver is touched: a
         // 4:4:4 or 12-bit VP9 rung (rivet's own VP9 encoder takes those)
         // used to be refused only after a session was open.
         qsv_fourcc_for(config.pixel_format)?;
-        let vp9 = config.codec == crate::frame::VideoCodec::Vp9;
+        let vp9 = config.codec == frame::VideoCodec::Vp9;
         let runtime_lib = unsafe { libloading::Library::new("libvpl.so.2") }
             .or_else(|_| unsafe { libloading::Library::new("libvpl.so") })
             .or_else(|_| unsafe { libloading::Library::new("libvpl.dll") })
@@ -272,7 +272,7 @@ impl QsvEncoder {
             let mut session: MfxSession = ptr::null_mut();
 
             let rc = if let Some(gpu_index) = gpu_index {
-                let adapter = crate::gpu::vendor_index_of(gpu_index).unwrap_or(gpu_index);
+                let adapter = gpu::cards::vendor_index_of(gpu_index).unwrap_or(gpu_index);
                 fn_create_session(loader, adapter, &raw mut session)
             } else {
                 // Legacy path. The dispatcher is still loaded — it owns the
@@ -293,9 +293,9 @@ impl QsvEncoder {
                 // of the pool.
                 //
                 // The decoder has always asked for 2.0 through this same
-                // entry point (`decode/qsv_dec.rs`), and it is the reason
+                // entry point (`decode.rs`), and it is the reason
                 // decode works on hosts where encode appeared not to.
-                let mut version = crate::qsv_ffi::MfxVersion { minor: 0, major: 2 };
+                let mut version = crate::ffi::MfxVersion { minor: 0, major: 2 };
                 mfx_init(MFX_IMPL_HARDWARE_ANY, &raw mut version, &raw mut session)
             };
 
@@ -311,7 +311,7 @@ impl QsvEncoder {
             // reads. It also could not help the case that actually happens —
             // adapter 0 itself refusing — because it excluded that index.
             //
-            // Failing here instead lets `encode::select_encoder` try the
+            // Failing here instead lets `select_encoder` try the
             // vendor's other cards explicitly. That path knows which device it
             // moved to, says so, and reports the card it really used.
             if rc < 0 || session.is_null() {
@@ -320,7 +320,7 @@ impl QsvEncoder {
                     Some(idx) => bail!(
                         "MFXCreateSession failed on adapter {}: {rc} \
                          (no Intel HW implementation for this codec on that card?)",
-                        crate::gpu::vendor_index_of(idx).unwrap_or(idx)
+                        gpu::cards::vendor_index_of(idx).unwrap_or(idx)
                     ),
                     None => bail!(
                         "MFXInit(HARDWARE_ANY) failed: {rc} \
@@ -431,7 +431,7 @@ impl QsvEncoder {
                 // The AV1 tile-param ext buffer is codec-specific — H.264 /
                 // H.265 Query/Init reject an unknown ext buffer, so attach it
                 // for AV1 only.
-                if config.codec == crate::frame::VideoCodec::Av1 {
+                if config.codec == frame::VideoCodec::Av1 {
                     ext_param_array.push((&raw mut *tile_ext).cast::<MfxExtBuffer>());
                 }
                 ext_param_array.push((&raw mut *signal_info_ext).cast::<MfxExtBuffer>());
@@ -1570,7 +1570,7 @@ unsafe fn sync_and_drain_bs(
         // consulted for every packet rather than behind a codec test.
         let is_keyframe = (session.bitstream.frame_type & (MFX_FRAMETYPE_I | MFX_FRAMETYPE_IDR))
             != 0
-            || crate::pixel_format::av1_packet_is_keyframe(&data_bytes);
+            || frame::pixel_format::av1_packet_is_keyframe(&data_bytes);
         // The surface clock is `frame.pts * pts_timescale` (see the upload
         // path); undo that here so the packet carries the caller's own
         // timestamp. The muxers place samples by the order of these — with
@@ -1677,7 +1677,7 @@ impl Encoder for QsvEncoder {
                 self.carry_parameter_sets(&mut pkt, hevc);
                 return Ok(Some(pkt));
             }
-            if self.config.codec != crate::frame::VideoCodec::Vp9 {
+            if self.config.codec != frame::VideoCodec::Vp9 {
                 return Ok(Some(pkt));
             }
             if let Some(pkt) = vp9_packet(&mut self.vp9_hidden, pkt) {
@@ -1734,10 +1734,10 @@ impl QsvEncoder {
 }
 
 /// `Some(is_hevc)` for the codecs whose streams carry Annex B parameter sets.
-fn h26x_family(codec: crate::frame::VideoCodec) -> Option<bool> {
+fn h26x_family(codec: frame::VideoCodec) -> Option<bool> {
     match codec {
-        crate::frame::VideoCodec::H264 => Some(false),
-        crate::frame::VideoCodec::H265 => Some(true),
+        frame::VideoCodec::H264 => Some(false),
+        frame::VideoCodec::H265 => Some(true),
         _ => None,
     }
 }
@@ -1790,7 +1790,7 @@ fn annexb_parameter_sets(data: &[u8], hevc: bool) -> Vec<u8> {
 /// hidden frame would be muxed as a sample of its own, and a player would
 /// show one picture fewer than the timestamps promise.
 fn vp9_packet(hidden: &mut Vec<bytes::Bytes>, pkt: EncodedPacket) -> Option<EncodedPacket> {
-    if !crate::vp9_header::packet_shows(&pkt.data) {
+    if !backend::vp9_header::packet_shows(&pkt.data) {
         hidden.push(pkt.data);
         return None;
     }
@@ -1798,9 +1798,9 @@ fn vp9_packet(hidden: &mut Vec<bytes::Bytes>, pkt: EncodedPacket) -> Option<Enco
         pkt.data
     } else {
         let mut frames: Vec<&[u8]> = hidden.iter().map(|b| &b[..]).collect();
-        frames.extend(vp9::superframe::split(&pkt.data));
+        frames.extend(backend::vp9_superframe::split(&pkt.data));
         let joined = if frames.len() <= 8 {
-            bytes::Bytes::from(vp9::superframe::join(&frames))
+            bytes::Bytes::from(backend::vp9_superframe::join(&frames))
         } else {
             tracing::warn!(
                 frames = frames.len(),
@@ -1811,7 +1811,7 @@ fn vp9_packet(hidden: &mut Vec<bytes::Bytes>, pkt: EncodedPacket) -> Option<Enco
         hidden.clear();
         joined
     };
-    let is_keyframe = crate::vp9_header::packet_is_keyframe(&data);
+    let is_keyframe = backend::vp9_header::packet_is_keyframe(&data);
     Some(EncodedPacket {
         data,
         pts: pkt.pts,

@@ -64,7 +64,7 @@ produced the pixels.
 | [`src/decode.rs`](../crates/backend/src/decode.rs) in `rivet-backend` | The `Decoder` trait and the shared NV12/P010 deinterleave helpers. Re-exported from `codec::decode`. |
 | [`src/decode/nvdec/`](../crates/nvenc/src/decode/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
 | [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
-| [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
+| [`decode.rs`](../crates/qsv/src/decode.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`decode.rs`](../crates/amf/src/decode.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
 | [`ffi.rs`](../crates/amf/src/ffi.rs), [`runtime.rs`](../crates/amf/src/runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
 | [`device.rs`](../crates/amf/src/device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
@@ -86,7 +86,7 @@ produced the pixels.
 | [`crates/frame/src/pixel_format/`](../crates/frame/src/pixel_format/mod.rs) | Pure-Rust bitstream parsers: SPS/PPS/sequence-header walkers for H.264 / HEVC / AV1 / MPEG-2 (pixel format + dimensions), VP9 colour, keyframe detection. Lives in `rivet-frame`; reached here as `codec::pixel_format`. |
 | [`src/hevc_sei.rs`](../crates/codec/src/hevc_sei.rs) | Re-export of `frame::hdr_sei`: the H.264 / HEVC SEI 137/144 scanner → HDR10 mastering-display + content-light-level metadata. |
 | [`src/codec_strings.rs`](../crates/codec/src/codec_strings.rs) | HLS/DASH `CODECS="…"` string formatters (AV1, H.264, H.265, AAC-LC) parsed from the bitstream. |
-| [`src/qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) | Shared oneVPL `mfx*` struct mirrors used by both the QSV encoder and decoder, pinned with `offsetof`-verified size asserts. |
+| [`ffi.rs`](../crates/qsv/src/ffi.rs) | Shared oneVPL `mfx*` struct mirrors used by both the QSV encoder and decoder, pinned with `offsetof`-verified size asserts. |
 
 ---
 
@@ -201,7 +201,7 @@ tries, in order:
    HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
    `RIVET_OPENCL_DECODE=1`.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
-   [`qsv_dec::supports`](../crates/codec/src/decode/qsv_dec.rs#L118).
+   [`qsv_dec::supports`](../crates/qsv/src/decode.rs#L118).
 
    General cores that are not a fallback of the card's own decode block, because it
    does not take the codec or did not start, come after every card's: Intel's
@@ -321,7 +321,7 @@ are listed only for the codecs each tier serves. The AMF and QSV rows are not
 static guesses: they come from **runtime hardware probes** —
 [`amf_dec::probe_decode_caps`](../crates/amf/src/decode.rs#L158)
 (one `CreateComponent` per decoder id on each AMD card) and
-[`qsv_dec::probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152) (a
+[`qsv_dec::probe_decode_caps`](../crates/qsv/src/decode.rs#L152) (a
 oneVPL HW session and `MFXVideoDECODE_Query` per codec) — so the report shows
 AMF or QSV decode only on a host where that runtime + adapter actually
 initialise.
@@ -670,14 +670,14 @@ RIVET_COMPUTE=opencl RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --
 
 ### QSV (Intel) — `decode/qsv_dec.rs`
 
-**What.** [`qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) `dlopen`s
+**What.** [`qsv_dec.rs`](../crates/qsv/src/decode.rs) `dlopen`s
 `libvpl` and drives oneVPL: a session from the 2.x dispatcher (`MFXLoad` →
 `Impl = HARDWARE` filter → `MFXCreateSession` on the adapter; `MFXInit(HW)`
 only when the dispatcher finds nothing) →
-[`MFXVideoDECODE_DecodeHeader`](../crates/codec/src/decode/qsv_dec.rs#L269) on the
+[`MFXVideoDECODE_DecodeHeader`](../crates/qsv/src/decode.rs#L269) on the
 first buffered samples → `MFXVideoDECODE_Init` → per sample
-[`DecodeFrameAsync` + `SyncOperation`](../crates/codec/src/decode/qsv_dec.rs#L384),
-then [read the surface](../crates/codec/src/decode/qsv_dec.rs#L444) into a
+[`DecodeFrameAsync` + `SyncOperation`](../crates/qsv/src/decode.rs#L384),
+then [read the surface](../crates/qsv/src/decode.rs#L444) into a
 `VideoFrame`. Decodes H.264/HEVC/AV1/VP9 (8-bit NV12 and 10-bit P010). It reuses
 the exact `mfx*` struct layouts from [`qsv_ffi`](#the-qsv_ffi-abi-layer), shared
 with the QSV encoder.
@@ -695,7 +695,7 @@ fourcc/bit-depth/shift — it lets the iHD driver report NV12 for 8-bit and P010
 that forcing those fields ourselves made HEVC Main10 `Init` fail.
 
 **Notes / gotchas.**
-- [`read_surface`](../crates/codec/src/decode/qsv_dec.rs#L444) emits the **crop
+- [`read_surface`](../crates/qsv/src/decode.rs#L444) emits the **crop
   (display)** dims, not the coded dims — 1080p codes as 1088 (16-aligned), and
   feeding 1088-tall frames into a 1080-configured encoder fails
   `EncodeFrameAsync`. `try_init` fills a zero crop from the coded size and
@@ -719,7 +719,7 @@ that forcing those fields ourselves made HEVC Main10 `Init` fail.
   [VP9 guard](#the-vp9-guard--decodevp9_hw_guardrs). VP8 is not wired: Intel's
   tables give no VP8 decode on DG2.
 
-**Capability probe.** [`probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152)
+**Capability probe.** [`probe_decode_caps`](../crates/qsv/src/decode.rs#L152)
 is the decode side of `rivet capabilities`: it opens one HW `MFXInit` session and
 `MFXVideoDECODE_Query`s each codec. iHD's Query is *advisory* — on the Arc box it
 returns an error for every codec it nonetheless decodes — so a successful
@@ -1659,7 +1659,7 @@ function tells that story in full.
 
 ## The qsv_ffi ABI layer
 
-**What.** [`qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) holds the oneVPL `mfx*`
+**What.** [`ffi.rs`](../crates/qsv/src/ffi.rs) holds the oneVPL `mfx*`
 struct mirrors (`MfxFrameInfo`, `MfxInfoMfx`, `MfxVideoParam`, `MfxFrameData`,
 `MfxFrameSurface1`, `MfxBitstream`, …) and shared codec/status constants used by
 **both** the QSV decoder and the QSV encoder.
@@ -1668,7 +1668,7 @@ struct mirrors (`MfxFrameInfo`, `MfxInfoMfx`, `MfxVideoParam`, `MfxFrameData`,
 previously duplicated in `encode/qsv.rs` and `decode/qsv_dec.rs` — "which is how
 the same struct layout bug shipped in two places" (module header). Defining them
 once removes that drift. And because we mirror the C ABI by hand, each struct ends
-with a [compile-time size assertion](../crates/codec/src/qsv_ffi.rs#L170)
+with a [compile-time size assertion](../crates/qsv/src/ffi.rs#L170)
 (`MfxFrameInfo == 68`, `MfxInfoMfx == 136`, `MfxVideoParam == 208`,
 `MfxFrameSurface1 == 184`, `MfxBitstream == 72`, …). The sizes were verified by
 `offsetof` against the installed **oneVPL 2.16** headers on a real Intel Arc box —

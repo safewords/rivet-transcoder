@@ -48,7 +48,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`tuning/`](../crates/backend/src/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
 | [`encode/nvenc/`](../crates/nvenc/src/encode/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
 | [`encode/amf/`](../crates/amf/src/encode/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context lifecycle [`runtime.rs`](../crates/amf/src/runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
-| [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
+| [`encode/qsv/`](../crates/qsv/src/encode/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crates/qsv/src/ffi.rs`). Stub when `qsv` is off. |
 | [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
@@ -642,7 +642,7 @@ encode block. The FFI layers carry `const` size assertions that fire at compile
 time if a vendored struct layout drifts
 ([nvenc/buffers.rs](../crates/nvenc/src/encode/buffers.rs#L298),
 [nvenc/ffi.rs](../crates/nvenc/src/encode/ffi.rs),
-[qsv/ffi.rs](../crates/codec/src/encode/qsv/ffi.rs#L257),
+[qsv/ffi.rs](../crates/qsv/src/encode/ffi.rs#L257),
 [`ffi.rs`](../crates/amf/src/ffi.rs)).
 
 ### The stub pattern (`*_stub.rs`)
@@ -766,10 +766,10 @@ eventual `AMF_OK` does the encoder take its own ref and we release ours.
 
 Struct-driven (everything lives in `mfxVideoParam` fields, no property bag). The
 flow runs a `Query` pass first so the runtime can adjust params, then `Init`,
-then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/codec/src/encode/qsv/surface.rs#L35);
-session flow in [qsv/mod.rs:9-36](../crates/codec/src/encode/qsv/mod.rs#L9)).
-Shared `mfx` struct layouts live in `crate::qsv_ffi` so encode and decode can't
-drift apart ([qsv/mod.rs:62-64](../crates/codec/src/encode/qsv/mod.rs#L62));
+then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/qsv/src/encode/surface.rs#L35);
+session flow in [qsv/mod.rs:9-36](../crates/qsv/src/encode/mod.rs#L9)).
+Shared `mfx` struct layouts live in `crates/qsv/src/ffi.rs` so encode and decode can't
+drift apart ([qsv/mod.rs:62-64](../crates/qsv/src/encode/mod.rs#L62));
 `qsv/ffi.rs` holds only the encode-side constants and ext buffers.
 
 Three QSV decisions are worth calling out:
@@ -777,7 +777,7 @@ Three QSV decisions are worth calling out:
 - **LowPower / VDENC is ON, not OFF.** AV1 QSV encode is **VDENC (low-power)
   only** — it's the only AV1 encode entry point the iHD driver exposes — so
   `LowPower` must be `MFX_CODINGOPTION_ON` or `Query` rejects with
-  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/codec/src/encode/qsv/mod.rs#L530),
+  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/qsv/src/encode/mod.rs#L530),
   set by the adapters at [tuning/adapters.rs:351, 501](../crates/backend/src/tuning/adapters.rs#L351)
   and asserted in [tuning/tests.rs:265](../crates/backend/src/tuning/tests.rs#L265)).
   *Note:* the `QsvAv1Params.low_power` field doc still reads
@@ -787,25 +787,25 @@ Three QSV decisions are worth calling out:
 - **ICQ is rate-control mode 9, not 8.** `MFX_RATECONTROL_ICQ = 9`; **8 is
   `MFX_RATECONTROL_LA`** (lookahead). The original code used 8 and AV1/Arc
   rejected `Query` with `MFX_ERR_UNSUPPORTED`
-  ([qsv/ffi.rs:66-72](../crates/codec/src/encode/qsv/ffi.rs#L66)). ICQ (Intelligent
+  ([qsv/ffi.rs:66-72](../crates/qsv/src/encode/ffi.rs#L66)). ICQ (Intelligent
   Constant Quality) is the QSV equivalent of CRF and the right match for a
   perceptual target; lookahead-bitrate is not used. The numeric value in
   `tuning/`'s `QsvRateControl` enum is documentary — `qsv/ffi.rs` holds the
   authoritative wire constant and `qsv/mod.rs` only consumes the tuning enum to pick the
-  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/codec/src/encode/qsv/mod.rs#L421)).
+  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/qsv/src/encode/mod.rs#L421)).
   A [constant-rate rung](#constant-rate-cbr-rungs) bypasses both:
   `MFX_RATECONTROL_CBR` (1).
 - **16-multiple coded dims + neutral-black NV12 fill (the "green bars" fix).**
   AV1 requires coded dimensions that are a multiple of 16, so e.g. 572×240
   encodes at 576×240 and 1080 at 1088. The surface is allocated at the aligned
   size (`width` → `align_up(.., 16)`, with `crop_w`/`crop_h` set to the real
-  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/codec/src/encode/qsv/mod.rs#L487),
-  [qsv/mod.rs:750-751](../crates/codec/src/encode/qsv/mod.rs#L750)). The per-frame upload
+  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/qsv/src/encode/mod.rs#L487),
+  [qsv/mod.rs:750-751](../crates/qsv/src/encode/mod.rs#L750)). The per-frame upload
   only touches the real pixels, so the padding rows/cols would otherwise be
   **zero**, which a browser decodes through BT.709 as the distinctive **green
   bars**. The fix: pre-fill each pool surface with *neutral black* — `Y=16,
   Cb/Cr=128` for 8-bit BT.709 limited (and `<<6` for P010 10-bit) — so the
-  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/codec/src/encode/qsv/mod.rs#L759)).
+  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/qsv/src/encode/mod.rs#L759)).
 
 **VP9 (`MFX_CODEC_VP9`).** Intel's VP9 encoder is VDEnc only (the
 media-driver feature tables mark it "E", never "Es", on every platform that

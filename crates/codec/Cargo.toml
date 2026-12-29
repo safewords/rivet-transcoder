@@ -41,7 +41,7 @@ serde = ["dep:serde"]
 # hardware path compiles to a construction-erroring stub and the dispatcher
 # just skips that tier.
 
-# `qsv`: Intel QSV AV1 encode via our own hand-rolled oneVPL FFI (`encode/qsv.rs`,
+# `qsv`: Intel QSV AV1 encode via our own hand-rolled oneVPL FFI (`crates/qsv`,
 # 8-bit NV12 + 10-bit P010). dlopens libvpl.so.2 / libvpl.dll — no build-time
 # link, no bindgen, no header, so it builds on **both Windows MSVC and Linux**.
 # Intel Arc / Meteor Lake+.
@@ -49,7 +49,7 @@ serde = ["dep:serde"]
 # With it come the H.264, HEVC and AV1 decoders and encoders on the card's general
 # cores, through OpenCL (dlopened too). Off unless RIVET_OPENCL_DECODE=1 /
 # RIVET_OPENCL_ENCODE=1.
-qsv = ["h26x/gpu", "av1/gpu"]
+qsv = ["dep:qsv", "h26x/gpu", "av1/gpu"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
 # `nvEncodeAPI` / CUVID FFI (`crates/nvenc`, the rivet-nvenc crate). dlopens the
@@ -139,6 +139,7 @@ backend.workspace = true
 # The vendors' own video circuits, one crate each.
 nvenc = { workspace = true, optional = true }
 amf = { workspace = true, optional = true }
+qsv = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -166,7 +167,7 @@ mp4.workspace = true
 # crates/aac, crates/ac3, crates/dts, crates/opus, crates/mp3, crates/vorbis,
 # crates/lossless, crates/av1).
 
-# Intel QSV is hand-rolled dlopen oneVPL FFI in-tree (encode/qsv.rs) — no
+# Intel QSV is hand-rolled dlopen oneVPL FFI in this workspace (crates/qsv) — no
 # external crate, builds on Windows + Linux. The shiguredo_vpl dep was retired
 # (Windows MSVC); runtime still needs libvpl + the iHD VA-API driver on Linux.
 

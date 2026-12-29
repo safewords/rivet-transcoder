@@ -9,9 +9,9 @@ use super::surface::*;
 use super::*; // pub items from mod.rs // RING_SIZE
 // align_up is a private fn in mod.rs; child modules must import it explicitly.
 use super::align_up;
-use crate::encode::tuning::{self, QsvRateControl, QualityTarget, SpeedTier};
-use crate::frame::{ColorMetadata, PixelFormat, TransferFn};
-use crate::qsv_ffi::{MfxExtBuffer, MfxFrameInfo};
+use crate::ffi::{MfxExtBuffer, MfxFrameInfo};
+use backend::tuning::{self, QsvRateControl, QualityTarget, SpeedTier};
+use frame::{ColorMetadata, PixelFormat, TransferFn};
 
 /// `ICQQuality` must land in `qpp_or_kbps_or_icq` (slot 1 of the
 /// `mfxInfoMFX` rate-control union) per vendor/intel/mfxstructs.h:83.
@@ -247,7 +247,7 @@ fn test_qsv_rc_mode_values_match_spec() {
 /// field (slot 1).
 #[test]
 fn test_qsv_mfx_info_fields_from_slots() {
-    use crate::qsv_ffi::MfxInfoMfx;
+    use crate::ffi::MfxInfoMfx;
 
     let slots = rate_slots_for_rc(QsvRateControl::Icq, 0, 0, 33);
     let mfx = MfxInfoMfx {
@@ -635,7 +635,7 @@ fn test_qsv_8bit_sdr_layout_unchanged() {
 
 #[test]
 fn crf_reads_on_each_codecs_own_native_scale() {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     // H.264 / HEVC: the x264 / x265 0..51 CRF range, passed through to ICQ
     // (which is also 1..51) and to QP (0..51) unchanged.
     for c in [VideoCodec::H265, VideoCodec::H264] {
@@ -676,7 +676,7 @@ fn crf_reads_on_each_codecs_own_native_scale() {
 
 #[test]
 fn crf_is_monotonic_so_a_higher_number_really_is_lower_quality() {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     for c in [VideoCodec::Av1, VideoCodec::H265, VideoCodec::H264] {
         for crf in 1u8..50 {
             assert!(
@@ -693,7 +693,7 @@ fn crf_is_monotonic_so_a_higher_number_really_is_lower_quality() {
 
 #[test]
 fn inter_qp_steps_coarser_within_the_codecs_range() {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     assert_eq!(inter_qp(VideoCodec::H265, 22), 24);
     assert_eq!(inter_qp(VideoCodec::Av1, 128), 136);
     // Never past the top of the scale.
@@ -729,8 +729,8 @@ fn cqp_slots_carry_the_qp_that_cqp_actually_reads() {
 
 #[test]
 fn hevc_tuning_stays_inside_hevcs_qp_range() {
-    use crate::encode::tuning::qsv_params;
-    use crate::frame::VideoCodec;
+    use backend::tuning::qsv_params;
+    use frame::VideoCodec;
     // The AV1 table's `libaom_cq * 4` reaches 152, which is meaningless as an
     // HEVC QP. Every H.26x tier must sit in 0..51 on both knobs.
     for target in [
@@ -772,8 +772,8 @@ fn hevc_tuning_stays_inside_hevcs_qp_range() {
 
 #[test]
 fn better_targets_ask_for_finer_quantization() {
-    use crate::encode::tuning::qsv_params;
-    use crate::frame::VideoCodec;
+    use backend::tuning::qsv_params;
+    use frame::VideoCodec;
     let p = |t| qsv_params(VideoCodec::H265, t, SpeedTier::Standard, 1920, 1080).icq_quality;
     assert!(p(QualityTarget::VisuallyLossless) < p(QualityTarget::High));
     assert!(p(QualityTarget::High) < p(QualityTarget::Standard));
@@ -786,7 +786,7 @@ fn better_targets_ask_for_finer_quantization() {
 /// Rates in kbps, buffers in kilobytes; no multiplier needed at these sizes.
 #[test]
 fn test_qsv_cbr_slots_fill_the_cbr_arm() {
-    use crate::encode::tuning::ConstantRate;
+    use backend::tuning::ConstantRate;
     let p = cbr_params(ConstantRate {
         bps: 3_000_000,
         buffer_ms: 1000,
@@ -821,7 +821,7 @@ fn test_qsv_cbr_slots_fill_the_cbr_arm() {
 /// product is the value asked for.
 #[test]
 fn test_qsv_cbr_uses_the_multiplier_past_u16() {
-    use crate::encode::tuning::ConstantRate;
+    use backend::tuning::ConstantRate;
     // 100 Mb/s with a 2 s buffer: 100 000 kbps and 25 000 kB.
     let p = cbr_params(ConstantRate {
         bps: 100_000_000,
@@ -888,7 +888,7 @@ fn test_qsv_cbr_constant_and_icq_cqp_unchanged() {
 /// is refused by name before the driver is loaded.
 #[test]
 fn test_qsv_rate_request() {
-    use crate::encode::tuning::{ConstantRate, EncodeOverrides, RateMode};
+    use backend::tuning::{ConstantRate, EncodeOverrides, RateMode};
     let cfg = |overrides| EncoderConfig {
         overrides,
         ..EncoderConfig::default()
@@ -933,7 +933,7 @@ fn test_qsv_rate_request() {
 /// (mfxstructures.h: `MFX_PROFILE_VP9_0 = 1`, `_2 = 3`).
 #[test]
 fn vp9_codec_ids_follow_the_bit_depth() {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     assert_eq!(
         qsv_codec_ids(VideoCodec::Vp9, PixelFormat::Yuv420p),
         (0x2039_5056, 1)
@@ -944,7 +944,7 @@ fn vp9_codec_ids_follow_the_bit_depth() {
     );
     assert_eq!(
         MFX_CODEC_VP9,
-        crate::qsv_ffi::MFX_CODEC_VP9,
+        crate::ffi::MFX_CODEC_VP9,
         "encoder and decoder agree on the FourCC"
     );
 }
@@ -975,7 +975,7 @@ fn vp9_param_asks_for_raw_frames() {
 /// a q-index step), never 0 (lossless); no ICQ.
 #[test]
 fn vp9_quantiser_is_constant_and_on_vp9s_scale() {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     for target in [
         QualityTarget::VisuallyLossless,
         QualityTarget::High,
@@ -1094,7 +1094,7 @@ fn vp9_hidden_frames_fold_into_the_next_shown_frame() {
     );
     assert_eq!(out.pts, 1);
     assert_eq!(
-        vp9::superframe::split(&out.data),
+        backend::vp9_superframe::split(&out.data),
         vec![&hidden[..], &inter[..]]
     );
 }

@@ -21,10 +21,10 @@ output codec (4:2:0, Main profile, 8- or 10-bit); H.264 / H.265 are selectable.
 Hardware-verified end-to-end on a **3× Intel Arc** box (A310/A380/A750, Ubuntu
 26.04, iHD 26.1.2), 2026-06-27.
 
-- **Decode** (oneVPL, `decode/qsv_dec.rs`): H.264, HEVC, AV1, VP9; 8-bit **and**
+- **Decode** (oneVPL, `crates/qsv/src/decode.rs`): H.264, HEVC, AV1, VP9; 8-bit **and**
   10-bit P010 (HEVC Main10 → AV1 `yuv420p10le` verified). Uses the oneVPL 2.x
   internal-allocation + `FrameInterface::Map` path.
-- **Encode** (oneVPL AV1, `encode/qsv.rs`): AV1 8-bit + 10-bit P010, verified.
+- **Encode** (oneVPL AV1, `crates/qsv/src/encode`): AV1 8-bit + 10-bit P010, verified.
 - Also verified: **multi-GPU** chunk-and-stitch across all 3 cards, the **HLS ABR
   ladder**, and **non-16-multiple rungs** (572×240, neutral-black padding so no
   green bars).
@@ -713,7 +713,7 @@ cohesive parser / encoder core or a test file).
 
 - [x] **codec**: `filter` (per-filter + `denoise/` per-algorithm), `colorspace`,
       `gpu`, `rivet-backend`'s `tuning`, `pixel_format` (bitreader/h264/hevc/av1/mpeg2),
-      `encode/{nvenc,amf,qsv}`, `decode/nvdec`, `audio/encode/opus`.
+      `crates/{nvenc,amf,qsv}`, `audio/encode/opus`.
 - [x] **container**: `mux`, `demux`, `ts`, `cmaf`, `avi`.
 - [x] **rivet**: `job`, `multigpu`, `server`, `spec` (policy/rung), `encoder_worker`,
       and `main.rs` (kept as the binary entry; subcommands extracted to `commands/`).
@@ -724,7 +724,7 @@ cohesive parser / encoder core or a test file).
 **No file exceeds ~1300 lines.** The only files still over 1000 are deliberately
 left whole — each is a single cohesive function that can't be split by pure code
 movement (splitting would mean restructuring the function, i.e. a behaviour-risky
-refactor): `encode/nvenc/mod.rs` + `encode/qsv/mod.rs` (the FFI encoder `new()`
+refactor): `crates/nvenc/src/encode/mod.rs` + `crates/qsv/src/encode/mod.rs` (the FFI encoder `new()`
 /encode), `pixel_format/av1/frame.rs` (the AV1 uncompressed-header parser),
 `mux/mod.rs` (the muxer `finalize`). The `nvdec_smoke.rs` integration test is
 also left (a test *binary*, awkward to split without changing the binary layout).
