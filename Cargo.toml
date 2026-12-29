@@ -13,6 +13,10 @@ members = [
     "crates/audio",
     "crates/metadata",
     "crates/hooks",
+    "crates/backend",
+    "crates/nvenc",
+    "crates/amf",
+    "crates/qsv",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -46,7 +50,7 @@ members = [
 exclude = ["crates/imagecodecs", "crates/kernels/device"]
 
 # GPU hardware codec FFI (NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL) is hand-rolled
-# in-tree (crates/codec/src/{encode,decode}/) — no external wrapper crates. The
+# in-tree (crates/nvenc, crates/amf, crates/qsv) — no external wrapper crates. The
 # shiguredo_nvcodec / shiguredo_amf / shiguredo_vpl deps were all retired because
 # they don't compile on Windows MSVC; our dlopen FFI builds on Windows + Linux.
 
@@ -114,6 +118,10 @@ filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter
 audio     = { path = "crates/audio", version = "0.1.0", package = "rivet-audio" }
 metadata  = { path = "crates/metadata", version = "0.1.0", package = "rivet-metadata" }
 hooks     = { path = "crates/hooks", version = "0.1.0", package = "rivet-hooks" }
+backend   = { path = "crates/backend", version = "0.1.0", package = "rivet-backend" }
+nvenc     = { path = "crates/nvenc", version = "0.1.0", package = "rivet-nvenc" }
+amf       = { path = "crates/amf", version = "0.1.0", package = "rivet-amf" }
+qsv       = { path = "crates/qsv", version = "0.1.0", package = "rivet-qsv" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
 dts       = { path = "crates/dts", version = "0.1.0", package = "rivet-dts" }

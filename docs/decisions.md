@@ -124,7 +124,7 @@ below the GPU backends — see §5.)
 **The ABI hazard, and the guard.** Mirroring C structs by hand is fragile: a
 wrong offset silently corrupts a neighbouring field. So the FFI structs carry
 `const_assert!` **size/offset witnesses** verified against the real installed
-headers (e.g. [`qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) — every mfx
+headers (e.g. [`ffi.rs`](../crates/qsv/src/ffi.rs) — every mfx
 struct is offsetof-checked; the per-codec NVDEC pic-params have shape witnesses).
 A future SDK that changes a layout fails the build instead of producing garbage
 at runtime.
@@ -1437,7 +1437,7 @@ not two.
 **Where.** [`decode/av1_sw.rs`](../crates/codec/src/decode/av1_sw.rs),
 [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs),
 [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs),
-[`encode/tuning/`](../crates/codec/src/encode/tuning/mod.rs);
+[`encode/tuning/`](../crates/backend/src/tuning/mod.rs);
 [`rivet/src/avif.rs`](../crates/rivet/src/avif.rs),
 [`rivet/src/image/`](../crates/rivet/src/image/mod.rs) (`webp.rs` for
 WebP, `raster.rs` for the resampler); `crates/{av1,png,jpeg,webp,imagecodecs}`;
@@ -1561,12 +1561,12 @@ conversion (`width / 2` where the pipeline takes `ceil`).
 - `rivet capabilities` lists `qsv` for VP9 encode in a `qsv` build.
 - VP9 HDR stays the container's to say (no HDR claimed for QSV VP9 either).
 
-**Where.** [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs),
+**Where.** [`encode/qsv/`](../crates/qsv/src/encode/mod.rs),
 [`encode/mod.rs`](../crates/codec/src/encode/mod.rs),
 [`decode/vp9_hw_guard.rs`](../crates/codec/src/decode/vp9_hw_guard.rs),
-[`vp9_header.rs`](../crates/codec/src/vp9_header.rs),
-[`decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs),
-[`decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs),
+[`vp9_header.rs`](../crates/backend/src/vp9_header.rs),
+[`decode/amf_dec.rs`](../crates/amf/src/decode.rs),
+[`decode/nvdec/`](../crates/nvenc/src/decode/mod.rs),
 [codec-decode.md](codec-decode.md), [codec-encode.md](codec-encode.md).
 
 ### 45. JPEG XL input is jxl-rs, the one codec rivet did not write

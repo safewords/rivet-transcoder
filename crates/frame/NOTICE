@@ -12,7 +12,7 @@ Third-party components
 
 The GPU hardware video paths (NVIDIA NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL)
 are implemented as **hand-rolled FFI in this repository** (under
-crates/codec/src/{encode,decode}/), declared against the respective vendor SDK
+crates/nvenc, crates/amf and crates/qsv), declared against the respective vendor SDK
 headers (NVIDIA Video Codec SDK, AMD AMF SDK, Intel oneVPL) and loading the
 vendor runtime libraries dynamically at runtime via dlopen. The underlying
 vendor SDKs are proprietary and are not redistributed with this software. No

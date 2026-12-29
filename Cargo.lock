@@ -2270,6 +2270,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-amf"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-audio"
 version = "0.1.0"
 dependencies = [
@@ -2298,6 +2311,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-backend"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-frame",
+ "rivet-gpu",
+ "rivet-vp9",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-bmp"
 version = "0.1.0"
 
@@ -2310,8 +2334,10 @@ dependencies = [
  "criterion",
  "libloading 0.8.9",
  "mp4",
+ "rivet-amf",
  "rivet-audio",
  "rivet-av1",
+ "rivet-backend",
  "rivet-color",
  "rivet-container",
  "rivet-cpu",
@@ -2324,9 +2350,10 @@ dependencies = [
  "rivet-kernels",
  "rivet-mpeg2",
  "rivet-mpeg4",
+ "rivet-nvenc",
  "rivet-opencl",
- "rivet-png",
  "rivet-prores",
+ "rivet-qsv",
  "rivet-vp8",
  "rivet-vp9",
  "tracing",
@@ -2529,6 +2556,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-nvenc"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-opencl"
 version = "0.1.0"
 dependencies = [
@@ -2559,6 +2599,20 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-qsv"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "rivet-vp9",
+ "tracing",
 ]
 
 [[package]]

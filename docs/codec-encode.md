@@ -43,11 +43,12 @@ Three load-bearing decisions shape this whole side, and they recur below:
 
 | File | Purpose |
 |------|---------|
-| [`encode/mod.rs`](../crates/codec/src/encode/mod.rs) | The `Encoder` trait, `EncoderConfig`, `select_encoder` dispatch, `OutputCaps` runtime capability query, the rate-request checks (`refuse_rate`, `constant_rate_request`), the `TRANSCODE_ENCODER_BACKEND` override's `create_backend`. |
-| [`encode/tuning/`](../crates/codec/src/encode/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
-| [`encode/nvenc/`](../crates/codec/src/encode/nvenc/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
-| [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
-| [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
+| [`encode/mod.rs`](../crates/codec/src/encode/mod.rs) | `select_encoder` dispatch, `OutputCaps` runtime capability query, the `TRANSCODE_ENCODER_BACKEND` override's `create_backend`. |
+| [`encode.rs`](../crates/backend/src/encode.rs) in `rivet-backend` | The `Encoder` trait, `EncoderConfig`, `EncoderBackend`, the checks every hardware backend begins with (`refuse_rate`, `constant_rate_request`, `refuse_unencoded_codec`). Re-exported from `codec::encode`. |
+| [`tuning/`](../crates/backend/src/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
+| [`encode/nvenc/`](../crates/nvenc/src/encode/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
+| [`encode/amf/`](../crates/amf/src/encode/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context lifecycle [`runtime.rs`](../crates/amf/src/runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
+| [`encode/qsv/`](../crates/qsv/src/encode/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crates/qsv/src/ffi.rs`). Stub when `qsv` is off. |
 | [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
@@ -252,7 +253,7 @@ Validation:
 ## Software AV1 — `encode/av1_sw.rs`
 
 > Source: [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs),
-> [`tuning::av1_sw_params` / `av1_sw_params_with`](../crates/codec/src/encode/tuning/adapters.rs);
+> [`tuning::av1_sw_params` / `av1_sw_params_with`](../crates/backend/src/tuning/adapters.rs);
 > the codec is the submodule `crates/av1` (rivet-av1).
 
 The software AV1 tier is the workspace's own encoder, written clean-room from
@@ -412,7 +413,7 @@ asked by name. `software_backend_for` returns their backend in every build.
 
 **Quality.** A rung's quality target becomes each codec's quantiser through
 the H.26x QP table every software path shares
-([`tuning::native_sw_quantizer`](../crates/codec/src/encode/tuning/adapters.rs)):
+([`tuning::native_sw_quantizer`](../crates/backend/src/tuning/adapters.rs)):
 VP8 `2 × QP`, VP9 `3.8 × QP`, MPEG-2 / MPEG-4 the H.264 step
 `0.625 · 2^(QP/6)` over 2.6 (QP 26 → 5). It is a first mapping, not a VMAF
 calibration. A `crf` is the codec's own scale: VP8 / VP9 the libvpx 0-63
@@ -478,12 +479,13 @@ which file each codec goes in.
 
 ## The encode dispatch & capability query
 
-> Source: [`crates/codec/src/encode/mod.rs`](../crates/codec/src/encode/mod.rs)
+> Source: [`crates/codec/src/encode/mod.rs`](../crates/codec/src/encode/mod.rs),
+> [`crates/backend/src/encode.rs`](../crates/backend/src/encode.rs)
 
 ### What
 
 Every encoder backend implements one trait
-([`Encoder`](../crates/codec/src/encode/mod.rs#L60)):
+([`Encoder`](../crates/backend/src/encode.rs)):
 
 ```rust
 pub trait Encoder: Send {
@@ -506,10 +508,10 @@ The two defaulted methods serve the chunked multi-GPU path:
 after a discarded lead-in), and `reset` restarts a session as a new closed-GOP
 stream while keeping the device context and surface rings, so one session can
 encode many chunks. A backend without them says so (`reset` by the
-[`ResetUnsupported`](../crates/codec/src/encode/mod.rs#L114) type), and the
+[`ResetUnsupported`](../crates/backend/src/encode.rs) type), and the
 caller rebuilds instead.
 
-[`EncoderConfig`](../crates/codec/src/encode/mod.rs#L138) carries everything a
+[`EncoderConfig`](../crates/backend/src/encode.rs) carries everything a
 backend needs: dimensions, frame rate, keyframe interval, the output `codec`,
 the perceptual `target` + `tier` (see [tuning](#quality-tuning-perceptual-target--encoder-knobs))
 and the legacy `quality` / `speed_preset` escape hatches, the per-rung
@@ -525,7 +527,7 @@ detects GPUs at runtime and tries backends **in tier order**:
    before any GPU is looked at
    ([above](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores)).
    Which hardware backend encodes what is one function,
-   [`hardware_encodes`](../crates/codec/src/encode/mod.rs): the web set on
+   [`hardware_encodes`](../crates/backend/src/encode.rs): the web set on
    NVENC / AMF / QSV, and VP9 on QSV. With `qsv` compiled in, VP9 goes down
    the chain below — QSV only, NVENC and AMF are skipped for it — and, when
    no Intel card takes it, ends in its own encoder (always, not behind a
@@ -638,10 +640,10 @@ backend above (H.264 / H.265 on NVENC, QSV and AMF; AV1 on QSV). AV1 on NVENC
 and AMF has not: the dev box's RTX 3090 (Ampere) and Ryzen iGPU have no AV1
 encode block. The FFI layers carry `const` size assertions that fire at compile
 time if a vendored struct layout drifts
-([nvenc/buffers.rs](../crates/codec/src/encode/nvenc/buffers.rs#L298),
-[nvenc/ffi.rs](../crates/codec/src/encode/nvenc/ffi.rs),
-[qsv/ffi.rs](../crates/codec/src/encode/qsv/ffi.rs#L257),
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs)).
+([nvenc/buffers.rs](../crates/nvenc/src/encode/buffers.rs#L298),
+[nvenc/ffi.rs](../crates/nvenc/src/encode/ffi.rs),
+[qsv/ffi.rs](../crates/qsv/src/encode/ffi.rs#L257),
+[`ffi.rs`](../crates/amf/src/ffi.rs)).
 
 ### The stub pattern (`*_stub.rs`)
 
@@ -669,16 +671,16 @@ missing-symbol link failure.
 
 Drives the NVENC API through the `NV_ENCODE_API_FUNCTION_LIST` function-pointer
 table (`NvEncodeAPICreateInstance`) rather than dlsym-ing each symbol — the
-entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/codec/src/encode/nvenc/mod.rs#L6)).
+entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/nvenc/src/encode/mod.rs#L6)).
 Session flow is documented in the module header
-([nvenc/mod.rs:13-28](../crates/codec/src/encode/nvenc/mod.rs#L13)): open session →
+([nvenc/mod.rs:13-28](../crates/nvenc/src/encode/mod.rs#L13)): open session →
 preset config → init → input/bitstream ring buffers → per-frame
 lock/copy/encode/extract → EOS flush → teardown in reverse alloc order.
 
 10-bit uses `NV_ENC_BUFFER_FORMAT_YUV420_10BIT`; the pipeline stores 10-bit in
 the *lower* 10 bits of each `u16`, so `upload_frame_10bit` performs the `<<6`
 shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
-([nvenc/upload.rs:111](../crates/codec/src/encode/nvenc/upload.rs#L111)).
+([nvenc/upload.rs:111](../crates/nvenc/src/encode/upload.rs#L111)).
 
 ### AMF (`amf/`)
 
@@ -691,9 +693,9 @@ shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
 Property-driven: every knob is an `AMFComponent::SetProperty(name, value)` call
 with wide-string names copied — with the header line cited beside each — from
 the AMF SDK v1.4.36 `components/VideoEncoderVCE.h` / `VideoEncoderHEVC.h` /
-`VideoEncoderAV1.h` ([h26x.rs](../crates/codec/src/encode/amf/h26x.rs),
-[av1.rs](../crates/codec/src/encode/amf/av1.rs)). The vtables in
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs) (shared with the AMF decoder) list every slot of every C
+`VideoEncoderAV1.h` ([h26x.rs](../crates/amf/src/encode/h26x.rs),
+[av1.rs](../crates/amf/src/encode/av1.rs)). The vtables in
+[`ffi.rs`](../crates/amf/src/ffi.rs) (shared with the AMF decoder) list every slot of every C
 `…Vtbl` in header order, and a `const` block pins each called slot's byte
 offset and each vtable's size to the header — the AMF C ABI has traps the
 earlier AV1-only binding had fallen into (`AMFInterface` is
@@ -704,9 +706,9 @@ and `AMF_INPUT_FULL` 25). A test against the *installed* runtime
 (`test_amf_runtime_property_storage_abi`) round-trips int / bool / rate
 variants through a real context and `QueryInterface`s it to `AMFContext1`.
 
-Session flow ([mod.rs](../crates/codec/src/encode/amf/mod.rs)): `AMFInit` →
+Session flow ([mod.rs](../crates/amf/src/encode/mod.rs)): `AMFInit` →
 `CreateContext` → on Windows a D3D11 device on the chosen AMD adapter
-(`amf_device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
+(`device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
 `InitDX11(dev, AMF_DX11_1)`, elsewhere `QueryInterface(AMFContext1)` →
 `InitVulkan`, on the first AMD card or, where there are several, on a Vulkan
 device made on the card asked for
@@ -764,10 +766,10 @@ eventual `AMF_OK` does the encoder take its own ref and we release ours.
 
 Struct-driven (everything lives in `mfxVideoParam` fields, no property bag). The
 flow runs a `Query` pass first so the runtime can adjust params, then `Init`,
-then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/codec/src/encode/qsv/surface.rs#L35);
-session flow in [qsv/mod.rs:9-36](../crates/codec/src/encode/qsv/mod.rs#L9)).
-Shared `mfx` struct layouts live in `crate::qsv_ffi` so encode and decode can't
-drift apart ([qsv/mod.rs:62-64](../crates/codec/src/encode/qsv/mod.rs#L62));
+then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/qsv/src/encode/surface.rs#L35);
+session flow in [qsv/mod.rs:9-36](../crates/qsv/src/encode/mod.rs#L9)).
+Shared `mfx` struct layouts live in `crates/qsv/src/ffi.rs` so encode and decode can't
+drift apart ([qsv/mod.rs:62-64](../crates/qsv/src/encode/mod.rs#L62));
 `qsv/ffi.rs` holds only the encode-side constants and ext buffers.
 
 Three QSV decisions are worth calling out:
@@ -775,35 +777,35 @@ Three QSV decisions are worth calling out:
 - **LowPower / VDENC is ON, not OFF.** AV1 QSV encode is **VDENC (low-power)
   only** — it's the only AV1 encode entry point the iHD driver exposes — so
   `LowPower` must be `MFX_CODINGOPTION_ON` or `Query` rejects with
-  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/codec/src/encode/qsv/mod.rs#L530),
-  set by the adapters at [tuning/adapters.rs:351, 501](../crates/codec/src/encode/tuning/adapters.rs#L351)
-  and asserted in [tuning/tests.rs:265](../crates/codec/src/encode/tuning/tests.rs#L265)).
+  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/qsv/src/encode/mod.rs#L530),
+  set by the adapters at [tuning/adapters.rs:351, 501](../crates/backend/src/tuning/adapters.rs#L351)
+  and asserted in [tuning/tests.rs:265](../crates/backend/src/tuning/tests.rs#L265)).
   *Note:* the `QsvAv1Params.low_power` field doc still reads
   "Always `MFX_CODINGOPTION_OFF`"
-  ([tuning/params.rs:257](../crates/codec/src/encode/tuning/params.rs#L257)) — that comment
+  ([tuning/params.rs:257](../crates/backend/src/tuning/params.rs#L257)) — that comment
   is **stale**; the actual emitted value is ON.
 - **ICQ is rate-control mode 9, not 8.** `MFX_RATECONTROL_ICQ = 9`; **8 is
   `MFX_RATECONTROL_LA`** (lookahead). The original code used 8 and AV1/Arc
   rejected `Query` with `MFX_ERR_UNSUPPORTED`
-  ([qsv/ffi.rs:66-72](../crates/codec/src/encode/qsv/ffi.rs#L66)). ICQ (Intelligent
+  ([qsv/ffi.rs:66-72](../crates/qsv/src/encode/ffi.rs#L66)). ICQ (Intelligent
   Constant Quality) is the QSV equivalent of CRF and the right match for a
   perceptual target; lookahead-bitrate is not used. The numeric value in
   `tuning/`'s `QsvRateControl` enum is documentary — `qsv/ffi.rs` holds the
   authoritative wire constant and `qsv/mod.rs` only consumes the tuning enum to pick the
-  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/codec/src/encode/qsv/mod.rs#L421)).
+  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/qsv/src/encode/mod.rs#L421)).
   A [constant-rate rung](#constant-rate-cbr-rungs) bypasses both:
   `MFX_RATECONTROL_CBR` (1).
 - **16-multiple coded dims + neutral-black NV12 fill (the "green bars" fix).**
   AV1 requires coded dimensions that are a multiple of 16, so e.g. 572×240
   encodes at 576×240 and 1080 at 1088. The surface is allocated at the aligned
   size (`width` → `align_up(.., 16)`, with `crop_w`/`crop_h` set to the real
-  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/codec/src/encode/qsv/mod.rs#L487),
-  [qsv/mod.rs:750-751](../crates/codec/src/encode/qsv/mod.rs#L750)). The per-frame upload
+  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/qsv/src/encode/mod.rs#L487),
+  [qsv/mod.rs:750-751](../crates/qsv/src/encode/mod.rs#L750)). The per-frame upload
   only touches the real pixels, so the padding rows/cols would otherwise be
   **zero**, which a browser decodes through BT.709 as the distinctive **green
   bars**. The fix: pre-fill each pool surface with *neutral black* — `Y=16,
   Cb/Cr=128` for 8-bit BT.709 limited (and `<<6` for P010 10-bit) — so the
-  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/codec/src/encode/qsv/mod.rs#L759)).
+  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/qsv/src/encode/mod.rs#L759)).
 
 **VP9 (`MFX_CODEC_VP9`).** Intel's VP9 encoder is VDEnc only (the
 media-driver feature tables mark it "E", never "Es", on every platform that
@@ -935,7 +937,7 @@ RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia --tes
 
 ## Quality tuning: perceptual target → encoder knobs
 
-> Source: [`crates/codec/src/encode/tuning/`](../crates/codec/src/encode/tuning/)
+> Source: [`crates/backend/src/tuning/`](../crates/backend/src/tuning/)
 
 ### What
 
@@ -943,11 +945,11 @@ The user picks two backend-agnostic things; the adapter translates them into
 each encoder's native parameters so identical inputs yield visually consistent
 output across vendors.
 
-- [`QualityTarget`](../crates/codec/src/encode/tuning/mod.rs#L79) — a **perceptual
+- [`QualityTarget`](../crates/backend/src/tuning/mod.rs#L79) — a **perceptual
   goal** expressed in VMAF/SSIMULACRA2 bands, *not* an encoder CRF:
   `VisuallyLossless` (~VMAF 98) · `High` (~95) · `Standard` (~90, default) ·
   `Low` (~85) · `Vmaf(u8)` (explicit escape hatch).
-- [`SpeedTier`](../crates/codec/src/encode/tuning/mod.rs#L96) — how much wall-clock
+- [`SpeedTier`](../crates/backend/src/tuning/mod.rs#L96) — how much wall-clock
   to spend: `Draft` · `Standard` (default) · `Archive`. Maps to native speed
   presets (NVENC P5/P6/P7, etc.; the software AV1 encoder's speed 8 / 6 / 4
   and motion search range ±8 / ±16 / ±32; VP9's speed and partitioning,
@@ -956,9 +958,9 @@ output across vendors.
   an `encode-policy` `speed=` word for one rung wins.
 
 The `*_av1_params(target, tier, width, height)` functions
-([nvenc_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L61),
-[amf_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L127),
-[qsv_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L447)) each return a
+([nvenc_av1_params](../crates/backend/src/tuning/adapters.rs#L61),
+[amf_av1_params](../crates/backend/src/tuning/adapters.rs#L127),
+[qsv_av1_params](../crates/backend/src/tuning/adapters.rs#L447)) each return a
 concrete params struct the matching encoder splats into its SDK structs; the
 H.26x adapters (`qsv_h26x_params`, `amf_h26x_params`, `h26x_sw_params`) share
 one 0..51 QP anchor table so a job keeps its QP whichever backend runs it.
@@ -966,7 +968,7 @@ Resolution is an input because tile grid and lookahead sizing depend on frame
 size.
 
 These connect to `EncoderConfig` via the `AUTO_FROM_TARGET = u8::MAX` sentinel
-([mod.rs:228](../crates/codec/src/encode/mod.rs#L228)): when `quality` /
+([`AUTO_FROM_TARGET`](../crates/backend/src/encode.rs)): when `quality` /
 `speed_preset` are left at the sentinel, the encoder derives the quantizer/preset
 from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
 (e.g. a literal CQP q-index, used by `ParallelConstQp` chunk seams).
@@ -975,11 +977,11 @@ from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
 
 - **libaom is the cross-encoder reference.** Every backend is equalized *to*
   libaom's VMAF at each quality band
-  ([libaom_cq_for_target](../crates/codec/src/encode/tuning/mod.rs#L151)), then a
+  ([libaom_cq_for_target](../crates/backend/src/tuning/mod.rs#L151)), then a
   per-encoder calibration shift compensates for that encoder's
   compression-efficiency gap (NVENC ~3-4 CQ lower, AMF ~8 q-index lower in
   0..255 space). The `Vmaf(u8)` escape hatch interpolates between calibrated
-  anchor tables ([piecewise_cq](../crates/codec/src/encode/tuning/mod.rs#L193)).
+  anchor tables ([piecewise_cq](../crates/backend/src/tuning/mod.rs#L193)).
   The tuning source comments cite `docs/av1-tuning-research.md` for the
   source tables; that file is not in this repository.
 - **The QP scales genuinely differ per vendor**, and the doc comments encode the
@@ -989,11 +991,11 @@ from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
   is silently mis-quantized or rejected.
 - **Fewer tiles = better compression on HW encoders.** Tile boundaries break
   loop-filter continuity and AV1 tiles are entropy-coded independently, so the
-  shared HW tile grid ([tile_grid_hw](../crates/codec/src/encode/tuning/mod.rs#L291))
+  shared HW tile grid ([tile_grid_hw](../crates/backend/src/tuning/mod.rs#L291))
   caps at 2×2 even at 4K — the HW encoders have enough internal parallelism that
   they don't need a software encoder's aggressive 4×4 grid for throughput. A regression test
   pins every grid inside AV1 Level 5.1 tile limits
-  ([tuning/tests.rs:388](../crates/codec/src/encode/tuning/tests.rs#L388)).
+  ([tuning/tests.rs:388](../crates/backend/src/tuning/tests.rs#L388)).
 - **No low-latency presets.** This is a batch transcode service, so NVENC
   P1–P4 and AMF `Speed` are deliberately never selected, and a rung with no
   rate of its own never gets a bitrate mode — `VisuallyLossless`/`Archive` uses
@@ -1032,7 +1034,7 @@ rungs below the top were 65% of the storage for the upload.
 
 The fix is not a special case for "ICQ +2 per rung" inside an adapter. It is
 that the **caller** — which knows what a rung is *for*, and which rung is the
-top one — gets to say so, and [`tuning::overrides`](../crates/codec/src/encode/tuning/overrides.rs)
+top one — gets to say so, and [`tuning::overrides`](../crates/backend/src/tuning/overrides.rs)
 is the vocabulary it says it in.
 
 - [`EncodeOverrides`] is the knob set. Every field is optional; `None` means
@@ -1826,7 +1828,7 @@ and the per-segment budget bound them.
 
 A bitrate rung spends its rate on average unless it asks for a constant one:
 `EncodeOverrides::rate_mode = Some(RateMode::Constant)`
-([`tuning/rate.rs`](../crates/codec/src/encode/tuning/rate.rs)), spelled
+([`tuning/rate.rs`](../crates/backend/src/tuning/rate.rs)), spelled
 `rate=cbr` (or `constant`; `average` / `abr` is the default) in the policy
 grammar and `rate-mode=cbr` in the settings ([output-spec.md](output-spec.md)).
 The rate is then also the maximum, an HRD buffer is always declared (one
@@ -1864,10 +1866,10 @@ table by short side (H.264 at up to 30 fps: 0.2 Mb/s at 144 to 16 Mb/s at
 H.265, 0.5x for AV1. Those anchors are common streaming-ladder rates, not a
 measurement of these encoders.
 
-[`EncodeOverrides`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungPolicy`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungRule`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungSelector`]: ../crates/codec/src/encode/tuning/overrides.rs
+[`EncodeOverrides`]: ../crates/backend/src/tuning/overrides.rs
+[`RungPolicy`]: ../crates/backend/src/tuning/overrides.rs
+[`RungRule`]: ../crates/backend/src/tuning/overrides.rs
+[`RungSelector`]: ../crates/backend/src/tuning/overrides.rs
 
 ---
 

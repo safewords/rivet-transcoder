@@ -41,7 +41,7 @@ serde = ["filter/serde", "audio/serde"]
 # hardware path compiles to a construction-erroring stub and the dispatcher
 # just skips that tier.
 
-# `qsv`: Intel QSV AV1 encode via our own hand-rolled oneVPL FFI (`encode/qsv.rs`,
+# `qsv`: Intel QSV AV1 encode via our own hand-rolled oneVPL FFI (`crates/qsv`,
 # 8-bit NV12 + 10-bit P010). dlopens libvpl.so.2 / libvpl.dll — no build-time
 # link, no bindgen, no header, so it builds on **both Windows MSVC and Linux**.
 # Intel Arc / Meteor Lake+.
@@ -49,10 +49,10 @@ serde = ["filter/serde", "audio/serde"]
 # With it come the H.264, HEVC and AV1 decoders and encoders on the card's general
 # cores, through OpenCL (dlopened too). Off unless RIVET_OPENCL_DECODE=1 /
 # RIVET_OPENCL_ENCODE=1.
-qsv = ["h26x/gpu", "av1/gpu", "dep:opencl"]
+qsv = ["dep:qsv", "h26x/gpu", "av1/gpu", "dep:opencl"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
-# `nvEncodeAPI` / CUVID FFI (`encode/nvenc.rs`, `decode/nvdec.rs`). dlopens the
+# `nvEncodeAPI` / CUVID FFI (`crates/nvenc`, the rivet-nvenc crate). dlopens the
 # NVIDIA runtime at load time — no build-time CUDA link, no bindgen, no header,
 # so unlike the shiguredo crates it builds on **both Windows MSVC and Linux**.
 # NVENC AV1 needs Ada+; NVDEC decodes H.264/HEVC/AV1/VP8/VP9/MPEG-2/MPEG-4 +
@@ -61,15 +61,15 @@ qsv = ["h26x/gpu", "av1/gpu", "dep:opencl"]
 # With it come the CUDA decoders and encoders (`compute`): H.264, HEVC and AV1
 # on the card's CUDA cores for what its fixed function refuses. Off unless
 # RIVET_CUDA_DECODE=1 / RIVET_CUDA_ENCODE=1.
-nvidia = ["h26x/gpu", "av1/gpu", "dep:cuda"]
+nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu", "dep:cuda"]
 
-# `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`encode/amf.rs`).
+# `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`crates/amf`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no
 # header, so it builds on **both Windows MSVC and Linux**. AMD RDNA3+.
 #   cargo build --features amd      (Windows or Linux)
 # With it come the same decoders and encoders on the card's compute units,
 # through HIP (dlopened too). Off unless RIVET_HIP_DECODE=1 / RIVET_HIP_ENCODE=1.
-amd = ["h26x/gpu", "av1/gpu", "dep:hip", "dep:opencl", "opencl/amd"]
+amd = ["dep:amf", "h26x/gpu", "av1/gpu", "dep:hip", "dep:opencl", "opencl/amd"]
 
 # `av1-sw-fallback`: software AV1 ENCODE, always COMPILED, gated for FALLBACK.
 #
@@ -143,18 +143,21 @@ filter.workspace = true
 # `audio`.
 audio.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
-gpu = { workspace = true, features = ["driver"] }
+gpu = { workspace = true, features = ["cards"] }
 # What runs the kernels on a card, by whose it is.
 cuda = { workspace = true, optional = true }
 hip = { workspace = true, optional = true }
 opencl = { workspace = true, optional = true }
+# What an encoder and a decoder are, and how they are configured.
+backend.workspace = true
+# The vendors' own video circuits, one crate each.
+nvenc = { workspace = true, optional = true }
+amf = { workspace = true, optional = true }
+qsv = { workspace = true, optional = true }
 anyhow.workspace = true
 tracing.workspace = true
 bytes.workspace = true
 libloading.workspace = true
-# Unpacks the compiled kernels of `compute`, which are stored deflated: this
-# workspace's own codec (`crates/png`, the rivet-png repository).
-rpng.workspace = true
 
 # mp4 crate is still needed by the container demuxer side.
 mp4.workspace = true
@@ -173,16 +176,16 @@ mp4.workspace = true
 # crates/aac, crates/ac3, crates/dts, crates/opus, crates/mp3, crates/vorbis,
 # crates/lossless, crates/av1).
 
-# Intel QSV is hand-rolled dlopen oneVPL FFI in-tree (encode/qsv.rs) — no
+# Intel QSV is hand-rolled dlopen oneVPL FFI in this workspace (crates/qsv) — no
 # external crate, builds on Windows + Linux. The shiguredo_vpl dep was retired
 # (Windows MSVC); runtime still needs libvpl + the iHD VA-API driver on Linux.
 
-# NVIDIA NVENC/NVDEC are hand-rolled dlopen FFI in-tree (encode/nvenc.rs,
-# decode/nvdec.rs) — no external crate, builds on Windows + Linux. The
+# NVIDIA NVENC/NVDEC are hand-rolled dlopen FFI in this workspace
+# (crates/nvenc) — no external crate, builds on Windows + Linux. The
 # shiguredo_nvcodec dep was retired (it doesn't compile on Windows MSVC).
 
-# AMD AMF is hand-rolled dlopen FFI in-tree (encode/amf.rs) — no external crate,
-# builds on Windows + Linux. The shiguredo_amf dep was retired (Windows MSVC).
+# AMD AMF is hand-rolled dlopen FFI in this workspace (crates/amf) — no external
+# crate, builds on Windows + Linux. The shiguredo_amf dep was retired (Windows MSVC).
 
 # AV1 decode and encode: this workspace's own codec (`crates/av1`, the
 # rivet-av1 repository), written clean-room from the AV1 specification. Pure
@@ -225,6 +228,7 @@ hip = { workspace = true, features = ["stand-in"] }
 opencl = { workspace = true, features = ["stand-in"] }
 # What the kernels were compiled from.
 kernels = { workspace = true, features = ["sources"] }
+amf = { workspace = true, features = ["stand-in"] }
 container = { path = "../container", package = "rivet-container" }
 criterion = { workspace = true }
 tracing-subscriber = { workspace = true }

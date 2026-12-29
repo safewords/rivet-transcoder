@@ -1148,7 +1148,7 @@ fn nvdec_streaming_dispatch_init_smoke() {
 // wrapper) materialised every decoded NV12 / P016 frame in RAM —
 // projected ~315 GiB peak RSS for a 15-min 1080p60 input. Squad-36
 // restructured the dispatch through `NvdecStreamingDecoder` (per
-// `crates/codec/src/decode/nvdec.rs`): each `push_sample` invokes
+// `crates/nvenc/src/decode`): each `push_sample` invokes
 // `cuvidParseVideoData` immediately, the display callback enqueues
 // into a bounded `VecDeque<DecodedFrame>`, and `decode_next` pops one.
 // These tests verify the streaming behaviour on real RTX 3090
