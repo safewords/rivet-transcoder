@@ -174,6 +174,7 @@ fn colour_description(cm: &ColorMetadata) -> h26x::encode::ColourDescription {
 /// encoder checks this before building anything, and rivet's spec
 /// validation calls it for every rung, so a request that cannot be coded is
 /// refused before a frame is decoded, in the same words either way.
+#[must_use]
 pub fn rate_refusal(
     codec: VideoCodec,
     overrides: &super::tuning::EncodeOverrides,
@@ -486,6 +487,7 @@ type MakeDevice = std::convert::Infallible;
 
 impl H26xEncoder {
     /// Whether this tier serves `codec`.
+    #[must_use]
     pub fn supports(codec: VideoCodec) -> bool {
         matches!(codec, VideoCodec::H264 | VideoCodec::H265)
     }
@@ -602,9 +604,7 @@ impl H26xEncoder {
         let threads = if config.threads > 0 {
             config.threads
         } else {
-            std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(1)
+            std::thread::available_parallelism().map_or(1, |n| n.get())
         };
 
         let mut cfg = h26x::encode::Config {

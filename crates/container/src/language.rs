@@ -72,6 +72,7 @@ fn lookup(code: &str) -> Option<&'static (&'static str, &'static str, &'static s
 /// The BCP-47 tag for a container language code: `eng` / `en` → `en`,
 /// `ger` / `deu` → `de`. Unknown codes are lower-cased and passed through;
 /// empty or `und` stays `und`.
+#[must_use]
 pub fn bcp47_tag(code: &str) -> String {
     let trimmed = code.trim();
     if trimmed.is_empty() {
@@ -85,6 +86,7 @@ pub fn bcp47_tag(code: &str) -> String {
 
 /// A human-readable name for an `EXT-X-MEDIA` `NAME` attribute: `English`,
 /// `German`; the code itself when unknown; `Undetermined` for `und`.
+#[must_use]
 pub fn display_name(code: &str) -> String {
     let trimmed = code.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("und") {
@@ -99,6 +101,7 @@ pub fn display_name(code: &str) -> String {
 /// Do two codes name the same language, whichever spelling each uses? A
 /// `--subtitles en` request matches a track tagged `eng`, and `ger` matches
 /// `deu`.
+#[must_use]
 pub fn same_language(a: &str, b: &str) -> bool {
     bcp47_tag(a) == bcp47_tag(b)
 }

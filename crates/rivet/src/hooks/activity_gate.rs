@@ -15,6 +15,7 @@ pub struct ActivityRange {
 }
 
 impl ActivityRange {
+    #[must_use]
     pub fn duration(&self) -> f64 {
         (self.end - self.start).max(0.0)
     }
@@ -89,6 +90,7 @@ impl Default for ActivityGate {
 }
 
 impl ActivityGate {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }

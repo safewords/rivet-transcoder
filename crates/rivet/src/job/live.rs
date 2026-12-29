@@ -89,6 +89,7 @@ pub enum LiveEnd {
 
 impl LiveEnd {
     /// A few words for a summary line.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             LiveEnd::Duration => "duration reached",
@@ -124,6 +125,7 @@ pub struct LiveStats {
 
 impl LiveStats {
     /// Seconds of output.
+    #[must_use]
     pub fn seconds(&self) -> f64 {
         self.frames as f64 * f64::from(self.frame_rate.1) / f64::from(self.frame_rate.0.max(1))
     }
@@ -480,8 +482,8 @@ fn run_engine(
 /// The slot `time` falls on, counted from `t0`, at `rate_num / rate_den` per
 /// second, rounded to the nearest.
 fn slot(time: i64, t0: i64, rate_num: u64, rate_den: u64) -> i64 {
-    let num = (time - t0) as i128 * rate_num as i128;
-    let den = TICKS_PER_SECOND as i128 * rate_den as i128;
+    let num = i128::from(time - t0) * i128::from(rate_num);
+    let den = i128::from(TICKS_PER_SECOND) * i128::from(rate_den);
     ((2 * num + num.signum() * den) / (2 * den)) as i64
 }
 
@@ -1232,18 +1234,17 @@ impl<'a> Engine<'a> {
                     let (container, path) = (resolved.container, path.clone());
                     spawn_worker(&rung.label, move || file_worker(work, rx, container, path))?
                 }
-                LiveTarget::Dir(root) => match &hls {
-                    Some((live, timing)) => {
+                LiveTarget::Dir(root) => {
+                    if let Some((live, timing)) = &hls {
                         let (live, timing) = (Arc::clone(live), *timing);
                         spawn_worker(&rung.label, move || hls_worker(work, rx, timing, live))?
-                    }
-                    None => {
+                    } else {
                         let container = resolved.container;
                         let path =
                             root.join(format!("{}.{}", rung.label, resolved.file_extension()));
                         spawn_worker(&rung.label, move || file_worker(work, rx, container, path))?
                     }
-                },
+                }
                 LiveTarget::Ndi(endpoint) => {
                     let stream = if rungs.len() == 1 {
                         endpoint.name.clone()
@@ -1559,10 +1560,10 @@ impl<'a> Engine<'a> {
         for msg in sends {
             match msg {
                 RungMsg::AudioTrack(info) => {
-                    self.broadcast(|| RungMsg::AudioTrack(info.clone()))?
+                    self.broadcast(|| RungMsg::AudioTrack(info.clone()))?;
                 }
                 RungMsg::AudioPacket(data, dur) => {
-                    self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?
+                    self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?;
                 }
                 _ => {}
             }
@@ -1606,42 +1607,39 @@ impl<'a> Engine<'a> {
                     audio_codec_string(&encoded.info)
                 );
                 audio_codecs.get_or_insert_with(|| audio_codec_string(&encoded.info));
-                match (&hls, r.cmaf.take()) {
-                    (Some(_), Some(mut m)) => {
-                        for (data, dur) in tail {
-                            m.add_packet(data, dur)?;
-                        }
-                        m.flush_segment()?;
-                        let manifest = m.finalize()?;
-                        let spec = AudioVariantSpec {
-                            codec_string: audio_codec_string(&encoded.info),
-                            channels: encoded.info.channels,
-                            sample_rate: encoded.info.sample_rate,
-                            relative_dir: r.relative_dir.to_string(),
-                            language: "und".into(),
-                            name: r.name.to_string(),
-                            manifest,
-                        };
-                        audio_specs.push(spec);
+                if let (Some(_), Some(mut m)) = (&hls, r.cmaf.take()) {
+                    for (data, dur) in tail {
+                        m.add_packet(data, dur)?;
                     }
-                    _ => {
-                        if !r.announced {
-                            sends.push(RungMsg::AudioTrack(encoded.info.clone()));
-                        }
-                        for (data, dur) in tail {
-                            sends.push(RungMsg::AudioPacket(Arc::new(data), dur));
-                        }
-                        sends.push(RungMsg::AudioEdit(edit));
+                    m.flush_segment()?;
+                    let manifest = m.finalize()?;
+                    let spec = AudioVariantSpec {
+                        codec_string: audio_codec_string(&encoded.info),
+                        channels: encoded.info.channels,
+                        sample_rate: encoded.info.sample_rate,
+                        relative_dir: r.relative_dir.to_string(),
+                        language: "und".into(),
+                        name: r.name.to_string(),
+                        manifest,
+                    };
+                    audio_specs.push(spec);
+                } else {
+                    if !r.announced {
+                        sends.push(RungMsg::AudioTrack(encoded.info.clone()));
                     }
+                    for (data, dur) in tail {
+                        sends.push(RungMsg::AudioPacket(Arc::new(data), dur));
+                    }
+                    sends.push(RungMsg::AudioEdit(edit));
                 }
             }
             for msg in sends {
                 match msg {
                     RungMsg::AudioTrack(info) => {
-                        self.broadcast(|| RungMsg::AudioTrack(info.clone()))?
+                        self.broadcast(|| RungMsg::AudioTrack(info.clone()))?;
                     }
                     RungMsg::AudioPacket(data, dur) => {
-                        self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?
+                        self.broadcast(|| RungMsg::AudioPacket(Arc::clone(&data), dur))?;
                     }
                     RungMsg::AudioEdit(edit) => self.broadcast(|| RungMsg::AudioEdit(edit))?,
                     _ => {}

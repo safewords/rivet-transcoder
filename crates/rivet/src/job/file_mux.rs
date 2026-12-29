@@ -1,6 +1,6 @@
 //! The single-file muxer a rung writes into, by container: the MP4 muxer for
-//! an MP4 or (under the `qt  ` brand) a QuickTime movie, the WebM muxer for a
-//! WebM file. One face for the serial and the stitched paths, so neither
+//! an MP4 or (under the `qt  ` brand) a `QuickTime` movie, the `WebM` muxer for a
+//! `WebM` file. One face for the serial and the stitched paths, so neither
 //! knows which file it is writing.
 
 use anyhow::{Context, Result};
@@ -28,21 +28,20 @@ impl FileMuxer {
         codec: VideoCodec,
         inline: bool,
     ) -> Result<Self> {
-        Ok(match container {
-            Container::WebM => FileMuxer::WebM(Box::new(
+        Ok(if container == Container::WebM {
+            FileMuxer::WebM(Box::new(
                 WebmMuxer::new(width, height, frame_rate, codec).context("WebmMuxer::new")?,
-            )),
-            _ => {
-                let mut m = if inline {
-                    Av1Mp4Muxer::new_with_codec_inline(width, height, frame_rate, codec)
-                        .context("Av1Mp4Muxer::new_with_codec_inline")?
-                } else {
-                    Av1Mp4Muxer::new_with_codec(width, height, frame_rate, codec)
-                        .context("Av1Mp4Muxer::new_with_codec")?
-                };
-                m.set_quicktime(container == Container::Mov);
-                FileMuxer::Mp4(Box::new(m))
-            }
+            ))
+        } else {
+            let mut m = if inline {
+                Av1Mp4Muxer::new_with_codec_inline(width, height, frame_rate, codec)
+                    .context("Av1Mp4Muxer::new_with_codec_inline")?
+            } else {
+                Av1Mp4Muxer::new_with_codec(width, height, frame_rate, codec)
+                    .context("Av1Mp4Muxer::new_with_codec")?
+            };
+            m.set_quicktime(container == Container::Mov);
+            FileMuxer::Mp4(Box::new(m))
         })
     }
 
@@ -104,8 +103,8 @@ impl FileMuxer {
     }
 
     /// Attach the selected text subtitle tracks, one `tx3g` track each in an
-    /// MP4 / QuickTime movie. A rejection is logged and the rung continues
-    /// without that track. A WebM file carries none: rivet writes no WebVTT
+    /// MP4 / `QuickTime` movie. A rejection is logged and the rung continues
+    /// without that track. A `WebM` file carries none: rivet writes no `WebVTT`
     /// track into Matroska, and says so.
     pub(super) fn attach_subtitles(&mut self, subtitles: &[SubtitleTrack], label: &str) {
         match self {
@@ -188,7 +187,7 @@ impl FileMuxer {
         }
         std::fs::rename(&spool, path)
             .with_context(|| format!("moving the output into place at {}", path.display()))?;
-        Ok(std::fs::metadata(path).map(|m| m.len()).unwrap_or(0))
+        Ok(std::fs::metadata(path).map_or(0, |m| m.len()))
     }
 
     pub(super) fn finalize(self) -> Result<Vec<u8>> {

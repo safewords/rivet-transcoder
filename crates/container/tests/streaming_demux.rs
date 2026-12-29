@@ -7,7 +7,7 @@
 //!
 //! Synthetic AVI / TS fixtures are built in-test; MP4 / MKV exercise
 //! the real-media corpus when present, gracefully skipping otherwise
-//! (matches the existing decode_integration pattern).
+//! (matches the existing `decode_integration` pattern).
 
 use container::demux::demux;
 use container::streaming::{Sample, StreamingDemuxer, demux_streaming};
@@ -178,7 +178,7 @@ fn avi_streaming_total_frames_comes_from_avih_not_from_drained_samples() {
 
 // ---------------- AVI OpenDML (Squad-38) ----------------
 
-/// Build a small synthetic OpenDML AVI: two `LIST movi` records (one
+/// Build a small synthetic `OpenDML` AVI: two `LIST movi` records (one
 /// per `RIFF AVI ` / `RIFF AVIX` segment), an `indx` superindex inside
 /// the video stream's strl pointing at one ix00 per movi, and a `dmlh`
 /// reporting `dwTotalFrames=6`. Mirrors the in-module fixture exactly,

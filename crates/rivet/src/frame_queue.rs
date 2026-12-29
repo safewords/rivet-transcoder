@@ -49,6 +49,7 @@ pub struct SegmentChunkQueue {
 }
 
 impl SegmentChunkQueue {
+    #[must_use]
     pub fn new(capacity: usize) -> Self {
         assert!(capacity > 0, "SegmentChunkQueue capacity must be > 0");
         Self {
@@ -156,7 +157,7 @@ impl SegmentChunkQueue {
     /// stalls when *any* rung's queue is full, so draining the fullest first is
     /// what stops one slow rung from halting the decode for all of them.
     pub fn depth(&self) -> usize {
-        self.inner.lock().map(|q| q.len()).unwrap_or(0)
+        self.inner.lock().map_or(0, |q| q.len())
     }
 
     /// Put a chunk back at the FRONT of the queue. Bypasses capacity

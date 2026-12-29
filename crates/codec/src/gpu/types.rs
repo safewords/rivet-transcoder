@@ -36,7 +36,7 @@ pub struct GpuDevice {
     /// Vendor-reported serial number of the physical card. NVIDIA via
     /// NVML `Device::serial()` (returns the manufacturer's serial sticker
     /// for cards that have one — datacenter Tesla / A10G / consumer Pro
-    /// cards expose it; consumer GeForce typically doesn't). Intel /
+    /// cards expose it; consumer `GeForce` typically doesn't). Intel /
     /// AMD: try `/sys/class/drm/cardN/device/serial[_number]` paths;
     /// usually `None`. Stable identifier for warranty tracking + the
     /// `transcoder_gpus` asset table — when present, the same card

@@ -109,6 +109,7 @@ impl ImageFormat {
     }
 
     /// The name [`ImageFormat::parse`] reads.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             ImageFormat::Avif => "avif",
@@ -119,6 +120,7 @@ impl ImageFormat {
     }
 
     /// The file extension.
+    #[must_use]
     pub fn extension(self) -> &'static str {
         match self {
             ImageFormat::Avif => "avif",
@@ -129,6 +131,7 @@ impl ImageFormat {
     }
 
     /// The media type.
+    #[must_use]
     pub fn content_type(self) -> &'static str {
         match self {
             ImageFormat::Avif => "image/avif",
@@ -140,12 +143,14 @@ impl ImageFormat {
 
     /// Whether `quality` means anything to it. WebP is lossy unless asked
     /// otherwise; PNG never is.
+    #[must_use]
     pub fn is_lossy(self) -> bool {
         self != ImageFormat::Png
     }
 
     /// Whether it can carry transparency. A transparent source made into a
     /// JPEG is flattened onto white.
+    #[must_use]
     pub fn has_alpha(self) -> bool {
         self != ImageFormat::Jpeg
     }
@@ -154,6 +159,7 @@ impl ImageFormat {
     /// lossy format here reads: chosen so each lands near the same visual
     /// quality on photographic content (AVIF's scale runs lower for the same
     /// picture).
+    #[must_use]
     pub fn default_quality(self) -> u8 {
         match self {
             ImageFormat::Avif => 60,
@@ -164,6 +170,7 @@ impl ImageFormat {
     }
 
     /// The largest side the format can hold.
+    #[must_use]
     pub fn max_side(self) -> u32 {
         match self {
             // VP8 / VP8L carry 14-bit dimensions.
@@ -218,6 +225,7 @@ impl SourceFormat {
 
     /// The container label [`crate::probe`] reports: `jpeg`, `png`, `webp`,
     /// `avif`, `gif`, `tiff`, `bmp`, `heic`, `jxl`.
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             SourceFormat::Jpeg => "jpeg",
@@ -236,6 +244,7 @@ impl SourceFormat {
     /// `video_codec`: the format's own name, except that AVIF is `av1` and
     /// HEIC is `hevc` — the codecs their decoders, and their patent position,
     /// are those of.
+    #[must_use]
     pub fn coded_label(self) -> &'static str {
         match self {
             SourceFormat::Avif => "av1",
@@ -263,6 +272,7 @@ impl SourceFormat {
     }
 
     /// Whether a container label from [`crate::probe`] names a still image.
+    #[must_use]
     pub fn is_image_container(label: &str) -> bool {
         SourceFormat::ALL.iter().any(|f| f.label() == label)
     }
@@ -297,6 +307,7 @@ impl ImageDecodeDeny {
         Ok(Self(formats))
     }
 
+    #[must_use]
     pub fn denies(&self, format: SourceFormat) -> bool {
         self.0.contains(&format)
     }
@@ -388,6 +399,7 @@ pub struct ImageRendition {
 }
 
 impl ImageRendition {
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             width,
@@ -560,6 +572,7 @@ impl ImageSpec {
     /// [`format_quality`](Self::format_quality), else
     /// [`quality`](Self::quality), else its
     /// [`default_quality`](ImageFormat::default_quality).
+    #[must_use]
     pub fn quality_for(&self, format: ImageFormat) -> u8 {
         self.format_quality
             .iter()
@@ -591,6 +604,7 @@ pub struct ImageArtifact {
 impl ImageArtifact {
     /// `<label>.<ext>`, or `<label>-<nnn>.<ext>` (1-based) when the job took
     /// several frames.
+    #[must_use]
     pub fn file_name(&self, several_frames: bool) -> String {
         match self.frame {
             Some((i, _)) if several_frames => {
@@ -633,6 +647,7 @@ pub struct ImageJobOutput {
 
 /// Sniff a still image from its first bytes. `None` is not an image this
 /// module reads — possibly a video.
+#[must_use]
 pub fn sniff(data: &[u8]) -> Option<SourceFormat> {
     decode::sniff(data)
 }
@@ -740,41 +755,38 @@ fn run_image_job_inner(
             hooks.emit_probe(0, crate::hooks::MediaSummary::of_media_info(&info, still))?;
         }
     }
-    let (pictures, source_container, decoded, from_video) = match sniff(input) {
-        Some(format) => {
-            if spec.frames.is_some() {
-                bail!(
-                    "invalid output spec: frames pick stills from a video, and the input is a {} image",
-                    format.label()
-                );
-            }
-            if spec.decode_deny.denies(format) {
-                return Err(ImageDecodeDeny::refusal(format));
-            }
-            let picture = decode::decode(input, format)
-                .with_context(|| format!("decoding the {format} image"))?;
-            (
-                vec![(None, picture)],
-                format.label().to_string(),
-                format.coded_label().to_string(),
-                false,
-            )
+    let (pictures, source_container, decoded, from_video) = if let Some(format) = sniff(input) {
+        if spec.frames.is_some() {
+            bail!(
+                "invalid output spec: frames pick stills from a video, and the input is a {} image",
+                format.label()
+            );
         }
-        None => {
-            let container = container::sniff_container(input);
-            if !container.is_known() {
-                bail!(
-                    "unrecognised container: the input is neither an image this service reads nor a video"
-                );
-            }
-            let selection = spec.frames.clone().unwrap_or(FrameSelection::Poster);
-            let (codec, stills) = decode::video_stills(input, &selection)?;
-            let pictures = stills
-                .into_iter()
-                .map(|(i, t, p)| (Some((i, t)), p))
-                .collect();
-            (pictures, container.label().to_string(), codec, true)
+        if spec.decode_deny.denies(format) {
+            return Err(ImageDecodeDeny::refusal(format));
         }
+        let picture = decode::decode(input, format)
+            .with_context(|| format!("decoding the {format} image"))?;
+        (
+            vec![(None, picture)],
+            format.label().to_string(),
+            format.coded_label().to_string(),
+            false,
+        )
+    } else {
+        let container = container::sniff_container(input);
+        if !container.is_known() {
+            bail!(
+                "unrecognised container: the input is neither an image this service reads nor a video"
+            );
+        }
+        let selection = spec.frames.clone().unwrap_or(FrameSelection::Poster);
+        let (codec, stills) = decode::video_stills(input, &selection)?;
+        let pictures = stills
+            .into_iter()
+            .map(|(i, t, p)| (Some((i, t)), p))
+            .collect();
+        (pictures, container.label().to_string(), codec, true)
     };
     let several_frames = pictures.len() > 1;
     if hooks.wants(crate::hooks::Stage::Still) {

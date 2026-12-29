@@ -1,13 +1,13 @@
 //! Integration tests for the Opus audio mux + demux paths (Squad-23).
 //!
 //! Covers:
-//!   1. `with_audio` accepts AudioInfo with codec="opus" (RFC 7845 §4.4).
-//!   2. `with_audio` rejects: empty/short codec_private, wrong timescale,
-//!      ChannelMappingFamily != 0.
+//!   1. `with_audio` accepts `AudioInfo` with codec="opus" (RFC 7845 §4.4).
+//!   2. `with_audio` rejects: empty/short `codec_private`, wrong timescale,
+//!      `ChannelMappingFamily` != 0.
 //!   3. `Opus` sample entry + `dOps` box appear in the muxed MP4 in the
 //!      right nesting order, with no `mp4a` / `esds` leakage.
 //!   4. Synthesised Opus packet stream → mux → demux roundtrip preserves
-//!      OpusHead body (codec_private), sample byte equality, and channel /
+//!      `OpusHead` body (`codec_private`), sample byte equality, and channel /
 //!      sample-rate metadata.
 //!   5. Synthesised WebM-with-Opus → demux → mux roundtrip (passthrough
 //!      end-to-end).
@@ -21,7 +21,7 @@ use container::demux;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU_SEQUENCE_HEADER with obu_has_size_field=1. Required to
+/// Minimal AV1 `OBU_SEQUENCE_HEADER` with `obu_has_size_field=1`. Required to
 /// pass `extract_sequence_header` during finalize. (Mirrors the helper in
 /// `audio_mux.rs` — kept private to each test file to avoid a shared
 /// helper crate.)
@@ -58,9 +58,9 @@ fn push_minimal_video(muxer: &mut Av1Mp4Muxer, frames: usize) {
     }
 }
 
-/// OpusHead body for stereo @ 48 kHz, PreSkip=312, OutputGain=0,
+/// `OpusHead` body for stereo @ 48 kHz, PreSkip=312, OutputGain=0,
 /// ChannelMappingFamily=0. 11 bytes minimum per RFC 7845 §5.1.
-/// LE numeric convention (the Ogg / WebM CodecPrivate form).
+/// LE numeric convention (the Ogg / `WebM` `CodecPrivate` form).
 fn opus_head_stereo_48k() -> Vec<u8> {
     let mut head = Vec::with_capacity(11);
     head.push(1u8); // Version=1
@@ -214,10 +214,7 @@ fn opus_dops_lives_inside_opus_sample_entry() {
     let dops_pos = find_fourcc(&out, b"dOps").expect("dOps box");
     assert!(
         dops_pos > opus_pos && dops_pos < opus_end,
-        "dOps must nest inside Opus: opus@{}..{} dops@{}",
-        opus_pos,
-        opus_end,
-        dops_pos
+        "dOps must nest inside Opus: opus@{opus_pos}..{opus_end} dops@{dops_pos}"
     );
 }
 
@@ -259,7 +256,7 @@ fn opus_mux_then_demux_preserves_codec_private_and_samples() {
         audio.samples.len()
     );
     for (i, (got, expected)) in audio.samples.iter().zip(pushed.iter()).enumerate() {
-        assert_eq!(got, expected, "sample {} byte mismatch", i);
+        assert_eq!(got, expected, "sample {i} byte mismatch");
     }
 
     // Opus path must NOT carry an ASC.
@@ -284,8 +281,7 @@ fn opus_mux_finalize_emits_av01_video_and_opus_audio_in_one_file() {
     let trak_count = out.windows(4).filter(|w| *w == b"trak").count();
     assert_eq!(
         trak_count, 2,
-        "expected 2 trak boxes (video + audio); got {}",
-        trak_count
+        "expected 2 trak boxes (video + audio); got {trak_count}"
     );
     assert!(
         find_fourcc(&out, b"av01").is_some(),
@@ -303,9 +299,9 @@ fn opus_mux_finalize_emits_av01_video_and_opus_audio_in_one_file() {
 
 // ---- WebM (synthesised) — demux + mux roundtrip ----------------------
 
-/// Minimal WebM: EBML header +
-/// Segment[Tracks(VideoTrack + AudioTrack) + Cluster + SimpleBlock +
-/// SimpleBlock + ...]. Hand-written EBML to avoid pulling a webm encoder
+/// Minimal `WebM`: EBML header +
+/// Segment[Tracks(VideoTrack + `AudioTrack`) + Cluster + `SimpleBlock` +
+/// `SimpleBlock` + ...]. Hand-written EBML to avoid pulling a webm encoder
 /// crate.
 ///
 /// Uses fixed-known sizes and 1-byte VINT length fields (top bit set to
@@ -477,7 +473,7 @@ fn webm_opus_demux_extracts_codec_private_and_samples() {
     // Each sample must equal its synthesised packet.
     for (i, sample) in audio.samples.iter().enumerate() {
         let expected = opus_packet(i as u8, 64);
-        assert_eq!(sample, &expected, "WebM sample {} mismatch", i);
+        assert_eq!(sample, &expected, "WebM sample {i} mismatch");
     }
 }
 

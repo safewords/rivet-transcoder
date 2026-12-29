@@ -20,6 +20,7 @@ pub use link::{PcieLink, PcieReport, pcie_report};
 pub use types::{GpuDevice, GpuUtilization, GpuVendor};
 pub use utilization::GpuUtilizationReader;
 
+#[must_use]
 pub fn detect_gpus() -> Vec<GpuDevice> {
     #[cfg(test)]
     if let Some(cards) = STAND_IN_CARDS.get() {
@@ -112,6 +113,7 @@ pub fn detect_gpus_cached() -> &'static [GpuDevice] {
 /// on the wrong card, or on card 0.
 ///
 /// Returns `None` if no detected device carries that global index.
+#[must_use]
 pub fn vendor_index_of(global_index: u32) -> Option<u32> {
     detect_gpus_cached()
         .iter()
@@ -124,6 +126,7 @@ pub fn vendor_index_of(global_index: u32) -> Option<u32> {
 /// "by manufacturer" rollup. Stays in lockstep with `vendor_label` in
 /// `transcoder/src/capabilities.rs` so the registration POST + the
 /// hello frame agree on the spelling.
+#[must_use]
 pub fn manufacturer_label(v: GpuVendor) -> &'static str {
     match v {
         GpuVendor::Nvidia => "NVIDIA",
@@ -132,10 +135,12 @@ pub fn manufacturer_label(v: GpuVendor) -> &'static str {
     }
 }
 
+#[must_use]
 pub fn has_nvidia() -> bool {
     !nvidia::detect_nvidia().is_empty()
 }
 
+#[must_use]
 pub fn supports_av1_encode(device: &GpuDevice) -> bool {
     match device.vendor {
         // NVIDIA: defer to the **real driver capability query**, not a
@@ -200,7 +205,7 @@ fn windows_video_controllers() -> &'static [(String, u16, u16)] {
 }
 
 /// Extract the 4 hex digits following `marker` (e.g. `VEN_1002`) from a Windows
-/// PNPDeviceID, as a `u16`.
+/// `PNPDeviceID`, as a `u16`.
 #[cfg(windows)]
 fn win_hex_after(s: &str, marker: &str) -> Option<u16> {
     let start = s.find(marker)? + marker.len();

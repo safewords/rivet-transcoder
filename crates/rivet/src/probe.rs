@@ -87,6 +87,7 @@ impl MediaInfo {
     /// (as a rung's is) that holds the whole picture, which fitting then
     /// sizes to the source: 351x241 for a codec that codes odd sizes,
     /// 350x240 (the odd column and row cropped) for one that does not.
+    #[must_use]
     pub fn display_dims(&self) -> (u32, u32) {
         let shape = crate::fit::SourceShape {
             width: self.width,

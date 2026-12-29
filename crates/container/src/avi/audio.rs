@@ -23,7 +23,7 @@
 //! they take no time, and a stream starts where `dwStart` says.
 //!
 //! What rivet's audio path takes: AAC (raw frames, with the
-//! AudioSpecificConfig in the WAVEFORMATEX extra bytes), AC-3 / E-AC-3 and
+//! `AudioSpecificConfig` in the WAVEFORMATEX extra bytes), AC-3 / E-AC-3 and
 //! DTS one frame to a chunk (passthrough, or decoded to Opus), MP3 / MP2
 //! and linear PCM (decoded to Opus). Anything else is surfaced by name
 //! with no packets, and the audio stage drops it saying which codec it was.
@@ -42,7 +42,7 @@ pub(super) struct AudioStream {
     pub(super) block_align: u16,
     pub(super) bits_per_sample: u16,
     /// The bytes after the 18-byte WAVEFORMATEX (`cbSize` of them): the
-    /// AudioSpecificConfig for AAC.
+    /// `AudioSpecificConfig` for AAC.
     pub(super) extra: Vec<u8>,
     pub(super) scale: u32,
     pub(super) rate: u32,

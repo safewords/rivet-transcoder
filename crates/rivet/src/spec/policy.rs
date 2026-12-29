@@ -12,12 +12,12 @@ pub use codec::frame::ProresProfile;
 /// - `Av1` *(default)* — royalty-clean (AV1 + Opus in MP4 = zero royalty exposure).
 /// - `H264` / `H265` — for legacy-player compatibility; they carry the
 ///   patent-licensing obligations AV1 was chosen to avoid.
-/// - `Vp9` / `Vp8` — WebM's codecs (VP9 also in MP4 and HLS), profile 0 /
+/// - `Vp9` / `Vp8` — `WebM`'s codecs (VP9 also in MP4 and HLS), profile 0 /
 ///   8-bit 4:2:0.
 /// - `Mpeg2` / `Mpeg4` — MPEG-2 Video and MPEG-4 Part 2 for players and
 ///   pipelines that want them (DVD-era hardware, broadcast ingest), 8-bit
-///   4:2:0, in MP4 or a QuickTime movie.
-/// - `ProRes(profile)` — Apple ProRes in a QuickTime movie, for editing:
+///   4:2:0, in MP4 or a `QuickTime` movie.
+/// - `ProRes(profile)` — Apple `ProRes` in a `QuickTime` movie, for editing:
 ///   intra-only, 4:2:2 or 4:4:4, 8- or 10-bit.
 ///
 /// AV1, H.264 and H.265 work for single-file MP4 **and** CMAF/HLS, and so
@@ -40,6 +40,7 @@ pub enum VideoCodecPolicy {
 
 impl VideoCodecPolicy {
     /// Resolve to the low-level [`VideoCodec`] the encoder + muxer consume.
+    #[must_use]
     pub fn codec(self) -> VideoCodec {
         match self {
             VideoCodecPolicy::Av1 => VideoCodec::Av1,
@@ -54,7 +55,8 @@ impl VideoCodecPolicy {
     }
 
     /// The file a single-file output of this codec is when none is named:
-    /// a QuickTime movie for ProRes, WebM for VP8 and VP9, MP4 otherwise.
+    /// a `QuickTime` movie for `ProRes`, `WebM` for VP8 and VP9, MP4 otherwise.
+    #[must_use]
     pub fn default_container(self) -> Container {
         match self {
             VideoCodecPolicy::ProRes(_) => Container::Mov,
@@ -64,9 +66,10 @@ impl VideoCodecPolicy {
     }
 
     /// Whether `container` carries this codec in a single-file output: MP4
-    /// takes everything but ProRes (`av01`, `avc1`, `hvc1`, `vp08`, `vp09`,
-    /// `mp4v`); a QuickTime movie ProRes, H.264, H.265, MPEG-2 and MPEG-4;
-    /// WebM VP8 and VP9.
+    /// takes everything but `ProRes` (`av01`, `avc1`, `hvc1`, `vp08`, `vp09`,
+    /// `mp4v`); a `QuickTime` movie `ProRes`, H.264, H.265, MPEG-2 and MPEG-4;
+    /// `WebM` VP8 and VP9.
+    #[must_use]
     pub fn fits(self, container: Container) -> bool {
         match container {
             Container::Mp4 => !matches!(self, VideoCodecPolicy::ProRes(_)),
@@ -85,7 +88,8 @@ impl VideoCodecPolicy {
     }
 
     /// Whether a CMAF / HLS package carries this codec: AV1, H.264, H.265
-    /// and VP9. VP8, MPEG-2, MPEG-4 Part 2 and ProRes have no CMAF binding.
+    /// and VP9. VP8, MPEG-2, MPEG-4 Part 2 and `ProRes` have no CMAF binding.
+    #[must_use]
     pub fn hls_ready(self) -> bool {
         matches!(
             self,
@@ -100,6 +104,7 @@ impl VideoCodecPolicy {
     /// chunks and stitch them. Only the web set: the encoders of the other
     /// five are software (the chunks would buy nothing on the GPUs the engine
     /// spreads over), and MPEG-2's open GOPs would not stand alone.
+    #[must_use]
     pub fn chunkable(self) -> bool {
         matches!(
             self,
@@ -108,7 +113,8 @@ impl VideoCodecPolicy {
     }
 
     /// The settings spelling: `av1`, `h264`, `h265`, `vp8`, `vp9`, `mpeg2`,
-    /// `mpeg4`, `prores` (ProRes 422) or `prores-<profile>`.
+    /// `mpeg4`, `prores` (`ProRes` 422) or `prores-<profile>`.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         super::caps::output_codec_label(self.codec())
     }
@@ -124,15 +130,15 @@ impl VideoCodecPolicy {
 pub enum AudioCodecPolicy {
     /// Passthrough AAC / Opus / AC-3 / E-AC-3 / DTS verbatim, and MP3 into a
     /// single-file MP4; transcode the rest (Vorbis, MP2, PCM, MP3 for HLS)
-    /// to Opus; drop anything else. Into WebM: Opus and Vorbis pass through,
+    /// to Opus; drop anything else. Into `WebM`: Opus and Vorbis pass through,
     /// the rest becomes Opus. For an [`OutputMode::AudioOnly`] `.mp3` file it
     /// means MP3: an MP3 source passes through, the rest is encoded; an
     /// audio-only `.m4a` takes what a single-file MP4 does, an `.ogg` what a
-    /// WebM does.
+    /// `WebM` does.
     #[default]
     Auto,
     /// Keep/produce Opus: passthrough Opus, transcode everything else to Opus.
-    /// Single-file MP4 / MOV / WebM, HLS, and audio-only `.ogg` (the default
+    /// Single-file MP4 / MOV / `WebM`, HLS, and audio-only `.ogg` (the default
     /// file for it) or `.m4a`.
     ForceOpus,
     /// Keep/produce MP3: passthrough MP3, encode everything else to MP3 (CBR,
@@ -154,7 +160,7 @@ pub enum AudioCodecPolicy {
     /// 16–64 kb/s. Where AAC goes.
     ForceHeAacV2,
     /// Keep/produce Vorbis: passthrough Vorbis, encode everything else
-    /// (variable rate by `audio-quality`). WebM and audio-only `.ogg` only:
+    /// (variable rate by `audio-quality`). `WebM` and audio-only `.ogg` only:
     /// MP4 and CMAF have no Vorbis mapping.
     ForceVorbis,
     /// Keep/produce AC-3 (Dolby Digital): mono to 5.1, 32–640 kb/s.
@@ -199,12 +205,14 @@ impl AudioCodecPolicy {
     ];
 
     /// FLAC or ALAC.
+    #[must_use]
     pub fn is_lossless(self) -> bool {
         matches!(self, Self::Flac | Self::Alac)
     }
 
     /// The settings word: `auto`, `opus`, `mp3`, `aac`, `he-aac`,
     /// `he-aacv2`, `vorbis`, `ac3`, `eac3`, `dts`, `flac`, `alac`, `drop`.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -226,6 +234,7 @@ impl AudioCodecPolicy {
     /// The codec a forced lossy policy encodes to; `None` for `Auto`, `Drop`
     /// and the lossless policies (whose depth comes from the spec; see
     /// `OutputSpec::audio_encode_codec`).
+    #[must_use]
     pub fn forced_lossy(self) -> Option<codec::audio::AudioCodec> {
         use codec::audio::AudioCodec;
         Some(match self {
@@ -244,6 +253,7 @@ impl AudioCodecPolicy {
 
     /// The source codec (as a demuxer names the track) a forced policy keeps
     /// as it is: `aac` for all three AAC policies.
+    #[must_use]
     pub fn kept_codec(self) -> Option<&'static str> {
         Some(match self {
             Self::Flac => "flac",
@@ -254,8 +264,9 @@ impl AudioCodecPolicy {
 
     /// Whether `container` (an HLS package when `hls`) carries this policy's
     /// codec; always for `Auto` and `Drop`.
+    #[must_use]
     pub fn carried_by(self, container: Container, hls: bool) -> bool {
-        use Container::*;
+        use Container::{Flac, M4a, Mov, Mp3, Mp4, Ogg, WebM};
         let mp4 = matches!(container, Mp4 | Mov | M4a);
         match self {
             Self::Auto | Self::Drop => true,
@@ -287,6 +298,7 @@ pub enum AudioBitDepth {
 
 impl AudioBitDepth {
     /// The explicit depth, `None` for [`Self::Source`].
+    #[must_use]
     pub fn bits(self) -> Option<u8> {
         match self {
             Self::Source => None,
@@ -319,6 +331,7 @@ pub enum HeAacPolicy {
 
 impl HeAacPolicy {
     /// The settings word: `auto`, `passthrough`, `core`.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -356,11 +369,13 @@ impl AudioDecodeDeny {
 
     /// `self` with the codec `name` (one of [`Self::CODECS`]) denied too;
     /// `None` for a name that is not one.
+    #[must_use]
     pub fn with(self, name: &str) -> Option<Self> {
         let i = Self::CODECS.iter().position(|c| *c == name)?;
         Some(Self(self.0 | 1 << i))
     }
 
+    #[must_use]
     pub fn is_empty(self) -> bool {
         self.0 == 0
     }
@@ -375,12 +390,14 @@ impl AudioDecodeDeny {
     }
 
     /// The settings value: the denied names, comma-separated (`""` for none).
+    #[must_use]
     pub fn as_string(self) -> String {
         self.names().collect::<Vec<_>>().join(",")
     }
 
     /// The name a source track's codec (as a demuxer states it) decodes
     /// under, or `None` for one no audio decoder takes.
+    #[must_use]
     pub fn name_of(codec: &str) -> Option<&'static str> {
         Some(match codec.to_ascii_lowercase().as_str() {
             "aac" | "mp4a" => "aac",
@@ -399,6 +416,7 @@ impl AudioDecodeDeny {
     }
 
     /// Whether a source track in `codec` may not be decoded.
+    #[must_use]
     pub fn denies(self, codec: &str) -> bool {
         Self::name_of(codec).is_some_and(|name| self.names().any(|d| d == name))
     }
@@ -436,6 +454,7 @@ pub enum AudioChannels {
 
 impl AudioChannels {
     /// The layout asked for; `None` for `Source`.
+    #[must_use]
     pub fn layout(self) -> Option<codec::audio::filter::ChannelLayout> {
         use codec::audio::filter::ChannelLayout;
         match self {
@@ -448,6 +467,7 @@ impl AudioChannels {
     }
 
     /// The settings word: `source`, `mono`, `stereo`, `5.1`, `7.1`.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             AudioChannels::Source => "source",
@@ -462,10 +482,10 @@ impl AudioChannels {
 /// Output **subtitle** policy — which of the source's text subtitle tracks
 /// are carried.
 ///
-/// **Text** subtitles (SRT / ASS / WebVTT out of Matroska, `tx3g` / `wvtt`
+/// **Text** subtitles (SRT / ASS / `WebVTT` out of Matroska, `tx3g` / `wvtt`
 /// out of MP4) become one `tx3g` track per language in a single-file MP4 and
 /// one segmented-WebVTT rendition per language in an HLS package. **Bitmap**
-/// subtitles (PGS, VobSub, DVB) have no text representation and are dropped
+/// subtitles (PGS, `VobSub`, DVB) have no text representation and are dropped
 /// with a warning under every policy.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SubtitlePolicy {
@@ -537,10 +557,10 @@ pub enum Container {
     Flac,
     /// An audio-only MP4 (`.m4a`), for any codec the MP4 muxer takes.
     M4a,
-    /// A QuickTime movie (`.mov`): the MP4 muxer's box tree under the `qt  `
-    /// brand. ProRes is written only into one.
+    /// A `QuickTime` movie (`.mov`): the MP4 muxer's box tree under the `qt  `
+    /// brand. `ProRes` is written only into one.
     Mov,
-    /// A WebM file (`.webm`, Matroska): VP8 or VP9 video, Opus or Vorbis
+    /// A `WebM` file (`.webm`, Matroska): VP8 or VP9 video, Opus or Vorbis
     /// audio.
     WebM,
     /// An Ogg file (`.ogg`, `.opus`): Opus or Vorbis audio alone.
@@ -550,6 +570,7 @@ pub enum Container {
 impl Container {
     /// The settings word: `mp4`, `cmaf`, `mp3`, `flac`, `m4a`, `mov`, `webm`,
     /// `ogg`.
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Container::Mp4 => "mp4",
@@ -564,6 +585,7 @@ impl Container {
     }
 
     /// The file as a refusal names it: `an MP4`, `a QuickTime movie`, ….
+    #[must_use]
     pub fn file_label(self) -> &'static str {
         match self {
             Container::Mp4 => "an MP4",
@@ -578,6 +600,7 @@ impl Container {
     }
 
     /// The muxer that writes a single-file output in this container.
+    #[must_use]
     pub fn single_file_muxer(self) -> Option<Muxer> {
         match self {
             Container::Mp4 | Container::Mov => Some(Muxer::Mp4File),
@@ -601,7 +624,7 @@ pub enum Muxer {
     FlacFile,
     /// `container::mux::write_audio_mp4`.
     M4aFile,
-    /// `container::webm::WebmMuxer` — a single WebM file.
+    /// `container::webm::WebmMuxer` — a single `WebM` file.
     WebmFile,
     /// `container::ogg::write_audio`.
     OggFile,
@@ -651,7 +674,7 @@ pub enum DecodePolicy {
     Auto,
     /// One decoder for the whole source, on the decode-capable card of the
     /// encode policy's set expected to be fastest (measured earlier in the
-    /// process, else judged from its memory and PCIe link — not simply the
+    /// process, else judged from its memory and `PCIe` link — not simply the
     /// first one detected). What every job did before ranges existed; the
     /// control arm of any comparison, and the choice for a host whose decode
     /// engines are already saturated.
@@ -673,6 +696,7 @@ pub enum DecodePolicy {
 impl DecodePolicy {
     /// The concrete pinned GPU index, if any. Everything but `SpecificGpu`
     /// returns `None`, so the engine picks from the decode-capable cards.
+    #[must_use]
     pub fn gpu_index(self) -> Option<u32> {
         match self {
             DecodePolicy::SpecificGpu(i) => Some(i),
@@ -681,12 +705,14 @@ impl DecodePolicy {
     }
 
     /// Whether the engine should benchmark decoders and resolve a fastest GPU.
+    #[must_use]
     pub fn is_fastest(self) -> bool {
         matches!(self, DecodePolicy::FastestGpu)
     }
 
     /// How many decode ranges to ask for against a pool of `capacity` cards.
     /// One for anything that pins or benchmarks a single card.
+    #[must_use]
     pub fn ranges_for(self, capacity: usize) -> usize {
         match self {
             DecodePolicy::Auto => capacity.max(1),
@@ -783,12 +809,14 @@ pub enum EncodePolicy {
 impl EncodePolicy {
     /// Whether this policy spreads work across more than one card (and so
     /// runs the ladder engine rather than the serial path).
+    #[must_use]
     pub fn spreads(self) -> bool {
         !matches!(self, EncodePolicy::SingleGpu(_))
     }
 
     /// Whether workers are pinned to their own rungs rather than serving the
     /// whole ladder.
+    #[must_use]
     pub fn pins_rungs(self) -> bool {
         matches!(self, EncodePolicy::PerRung)
     }
@@ -909,11 +937,13 @@ pub enum ColorPolicy {
 
 impl ColorPolicy {
     /// Whether the decode pump tonemaps HDR→SDR under this policy.
+    #[must_use]
     pub fn tonemaps(self) -> bool {
         matches!(self, ColorPolicy::TonemapToSdr)
     }
 
     /// Whether this policy signals HDR (PQ/HLG) in the output bitstream.
+    #[must_use]
     pub fn is_hdr(self) -> bool {
         matches!(self, ColorPolicy::Hdr10 | ColorPolicy::Hlg)
     }
@@ -972,6 +1002,7 @@ impl LiveSettings {
     pub const DEFAULT_IDLE_TIMEOUT: f64 = 10.0;
 
     /// Whether anything differs from the defaults.
+    #[must_use]
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }

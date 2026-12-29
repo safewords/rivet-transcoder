@@ -134,9 +134,9 @@ pub use ::frame::EncodedPacket;
 ///
 /// Prefer `target` + `tier` — `quality` and `speed_preset` are the
 /// legacy per-encoder escape hatches and are kept so existing callers
-/// compile. When `quality` is set to its sentinel (u8::MAX) the
+/// compile. When `quality` is set to its sentinel (`u8::MAX`) the
 /// adapter derives the quantizer from `target` instead. Same for
-/// `speed_preset` (u8::MAX sentinel → derive from `tier`).
+/// `speed_preset` (`u8::MAX` sentinel → derive from `tier`).
 ///
 /// `PartialEq` is what lets a pooled session be matched to the next chunk:
 /// two configs that compare equal describe the same stream, so a session
@@ -169,7 +169,7 @@ pub struct EncoderConfig {
     /// Thread budget for this encoder instance. `0` means "use all cores".
     /// When the pipeline runs N variants in parallel it should set this to
     /// `num_cpus / N` to avoid oversubscribing the software encoders' worker
-    /// pools (the h26x, AV1, VP8, VP9, MPEG-2, MPEG-4 Part 2 and ProRes
+    /// pools (the h26x, AV1, VP8, VP9, MPEG-2, MPEG-4 Part 2 and `ProRes`
     /// software encoders all code on this many threads).
     pub threads: usize,
     /// Input pixel format. Drives the encoder's bit-depth dispatch
@@ -197,7 +197,7 @@ pub struct EncoderConfig {
     pub color_metadata: ColorMetadata,
     /// Explicit GPU device index for HW encoders on multi-GPU hosts.
     /// When `Some(idx)`, `select_encoder` binds NVENC / AMF / QSV /
-    /// Vulkan AV1 / FFmpeg hwaccel encoders to the device with
+    /// Vulkan AV1 / `FFmpeg` hwaccel encoders to the device with
     /// `GpuDevice.index == idx`. When `None` (default), the first
     /// GPU of each vendor is used — matches the original pre-multi-GPU
     /// behaviour.
@@ -211,7 +211,7 @@ pub struct EncoderConfig {
     /// `select_encoder` skips the NVIDIA → AMD → Intel preference
     /// chain and goes DIRECTLY to the encoder backend matching `v`
     /// (NVENC for Nvidia, AMF for Amd, QSV for Intel). Used by the
-    /// CMAF orchestrator to honor the GpuPool's lease — when the
+    /// CMAF orchestrator to honor the `GpuPool`'s lease — when the
     /// pool hands out an Intel slot (because the NVIDIA card is
     /// already encoding), this field tells the factory to dispatch
     /// to QSV instead of falling back to NVENC and pinning every
@@ -296,15 +296,16 @@ pub(crate) fn constant_rate_request(
 }
 
 /// Whether hardware backend `backend` encodes `codec` at all — the web set
-/// (AV1, H.264, H.265) on all three, and VP9 on QSV: Intel's VDEnc VP9
+/// (AV1, H.264, H.265) on all three, and VP9 on QSV: Intel's `VDEnc` VP9
 /// encoder (profile 0 8-bit, profile 2 10-bit; Arc A-series / DG2 and Meteor
 /// Lake — not Battlemage or Lunar Lake, whose media blocks decode VP9 only,
 /// per Intel's media-driver feature tables; a card without it refuses at
 /// `MFXVideoENCODE_Init` and the chain moves on). NVENC encodes no VP8 or
 /// VP9 (NVIDIA's NVENC application note: H.264, HEVC, AV1), and AMF has no
 /// VP8 / VP9 encoder component (AMF SDK: AVC, HEVC, AV1). No hardware
-/// backend here encodes VP8, MPEG-2, MPEG-4 Part 2 or ProRes. The software
+/// backend here encodes VP8, MPEG-2, MPEG-4 Part 2 or `ProRes`. The software
 /// backends answer `false`: see [`native_backend_for`] for those.
+#[must_use]
 pub fn hardware_encodes(backend: EncoderBackend, codec: VideoCodec) -> bool {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Amf => codec.is_web_set(),
@@ -317,7 +318,7 @@ pub fn hardware_encodes(backend: EncoderBackend, codec: VideoCodec) -> bool {
 /// a 351x241 picture as 351x241 — rather than evened to 350x240 (by
 /// cropping the last column and row: see `rivet::fit`).
 ///
-/// The bitstreams of AV1, VP8, VP9, MPEG-2, MPEG-4 Part 2 and ProRes carry
+/// The bitstreams of AV1, VP8, VP9, MPEG-2, MPEG-4 Part 2 and `ProRes` carry
 /// any size, and rivet's own encoders for them code one from a 4:2:0 frame
 /// with the rounded-up `ceil(w / 2) x ceil(h / 2)` chroma planes. H.264 and
 /// H.265 cannot at 4:2:0: their cropping (`frame_cropping`, the conformance
@@ -325,6 +326,7 @@ pub fn hardware_encodes(backend: EncoderBackend, codec: VideoCodec) -> bool {
 /// hardware backend compiled into this build may encode answers `false`
 /// too — a GPU's surfaces are even-sized — so the size does not depend on
 /// which encoder the chain ends up with.
+#[must_use]
 pub fn codes_odd_sizes(codec: VideoCodec) -> bool {
     let carries = matches!(
         codec,
@@ -387,6 +389,7 @@ pub(crate) fn refuse_unencoded_codec(backend: EncoderBackend, codec: VideoCodec)
 /// hardware backend does, for every codec it encodes, and so does the
 /// native software H.264 / H.265 tier (`h26x_sw::CODES_CONSTANT_RATE`);
 /// the software AV1 encoder targets an average bitrate but not a constant one.
+#[must_use]
 pub fn backend_codes_constant_rate(backend: EncoderBackend) -> bool {
     match backend {
         EncoderBackend::Qsv | EncoderBackend::Nvenc | EncoderBackend::Amf => true,
@@ -462,7 +465,7 @@ pub enum EncoderBackend {
     /// The same on an AMD card's compute units, in `amd` builds. By name, or
     /// behind AMF with `RIVET_HIP_ENCODE=1`.
     Hip,
-    /// The same through OpenCL: on an Intel card's general cores in `qsv` builds,
+    /// The same through `OpenCL`: on an Intel card's general cores in `qsv` builds,
     /// and an AMD card's in `amd` builds. By name, or behind QSV, and behind AMF
     /// and HIP, with `RIVET_OPENCL_ENCODE=1`.
     OpenCl,
@@ -473,8 +476,8 @@ pub enum EncoderBackend {
     /// rivet's own software AV1 encoder (`av1_sw`), by name; likewise
     /// independent of `av1-sw-fallback`.
     Av1,
-    /// This workspace's own ProRes encoder (`prores_sw`): the only ProRes
-    /// encoder, always reachable for ProRes.
+    /// This workspace's own `ProRes` encoder (`prores_sw`): the only `ProRes`
+    /// encoder, always reachable for `ProRes`.
     ProRes,
     /// This workspace's own VP8 encoder (`vp8_sw`).
     Vp8,
@@ -487,8 +490,9 @@ pub enum EncoderBackend {
 }
 
 /// The workspace's own encoder for a codec no hardware backend here
-/// encodes — ProRes, VP8, VP9, MPEG-2, MPEG-4 Part 2 — or `None` for the web
+/// encodes — `ProRes`, VP8, VP9, MPEG-2, MPEG-4 Part 2 — or `None` for the web
 /// set (AV1, H.264, H.265), which the dispatch chain serves.
+#[must_use]
 pub fn native_backend_for(codec: VideoCodec) -> Option<EncoderBackend> {
     match codec {
         VideoCodec::ProRes(_) => Some(EncoderBackend::ProRes),
@@ -517,6 +521,7 @@ pub struct OutputCaps {
 /// so they can produce HDR natively: NVENC via
 /// `Yuv420_10bit`, AMF via `P010`, and QSV via the in-repo oneVPL P010 path
 /// ([`qsv`]).
+#[must_use]
 pub fn backend_output_caps(backend: EncoderBackend) -> OutputCaps {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv => OutputCaps {
@@ -596,6 +601,7 @@ const EIGHT_BIT_SDR: OutputCaps = OutputCaps {
 /// codec the backend does not serve at all (AV1 on `h26x`, H.264 / H.265 on
 /// the software AV1 encoder) reports the 8-bit floor, which leaves a union
 /// unchanged.
+#[must_use]
 pub fn backend_output_caps_for(backend: EncoderBackend, codec: VideoCodec) -> OutputCaps {
     // A codec only its own encoder serves: that encoder's answer, and the
     // floor from every other backend — the hardware three included, which
@@ -640,6 +646,7 @@ fn is_native_backend(backend: EncoderBackend) -> bool {
 /// Output capabilities of **this build** for one output `codec`: the union
 /// of [`backend_output_caps_for`] over the compiled paths. H.264 at 10 bits
 /// is here only when `h26x-fallback` is.
+#[must_use]
 pub fn build_output_caps_for(codec: VideoCodec) -> OutputCaps {
     union_caps(
         compiled_backends()
@@ -661,6 +668,7 @@ fn union_caps(caps: impl Iterator<Item = OutputCaps>) -> OutputCaps {
 /// enum ([`encode_backends`] is the same list by name). For a caller that
 /// wants the per-backend answers behind the union, e.g. to say which backend
 /// limits a refused output.
+#[must_use]
 pub fn compiled_encode_backends() -> Vec<EncoderBackend> {
     compiled_backends()
 }
@@ -700,6 +708,7 @@ fn compiled_backends() -> Vec<EncoderBackend> {
 /// The hardware three serve every output codec; `av1` is software AV1 and
 /// `h26x` is software H.264 / H.265, each listed only when its `-fallback`
 /// feature lets the chain reach it unasked.
+#[must_use]
 pub fn encode_backends() -> Vec<&'static str> {
     let mut v = Vec::new();
     if cfg!(feature = "nvidia") {
@@ -733,6 +742,7 @@ pub fn encode_backends() -> Vec<&'static str> {
 /// H.264 / H.265 — so `Some` means the chain would reach software unasked, and
 /// a caller may ask for it by name via `select_encoder(cfg, Some(backend))`
 /// and skip the hardware probes it already knows will decline.
+#[must_use]
 pub fn software_backend_for(codec: VideoCodec) -> Option<EncoderBackend> {
     match codec {
         VideoCodec::Av1 if cfg!(feature = "av1-sw-fallback") => Some(EncoderBackend::Av1),
@@ -751,12 +761,14 @@ pub fn software_backend_for(codec: VideoCodec) -> Option<EncoderBackend> {
 
 /// Whether this build can encode `codec` with no encode silicon at all — see
 /// [`software_backend_for`].
+#[must_use]
 pub fn software_encode_available(codec: VideoCodec) -> bool {
     software_backend_for(codec).is_some()
 }
 
 /// The `--features` flag that would make [`software_encode_available`] true
 /// for `codec`. For error messages that tell the operator what to rebuild.
+#[must_use]
 pub fn software_feature_for(codec: VideoCodec) -> &'static str {
     match codec {
         VideoCodec::Av1 => "av1-sw-fallback",
@@ -1017,6 +1029,7 @@ fn compute_served() -> &'static std::sync::Mutex<std::collections::HashSet<(u32,
 /// `gpu_index` encodes this on its general cores, because its fixed function
 /// does not. Such a card is not held to one encoder at a time: there is no
 /// session to run out of, and a good part of the work is the CPU's.
+#[must_use]
 pub fn encodes_on_compute(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> bool {
     compute_served()
         .lock()
@@ -1034,6 +1047,7 @@ pub struct ComputeOpen {
 /// Holds the compute context of the card with global index `gpu_index` open,
 /// for a job that will make one encoder after another on it. `None` when it
 /// has none or cannot be opened; the encoders say why.
+#[must_use]
 pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     {
@@ -1453,6 +1467,7 @@ pub fn select_encoder(
 /// but not AV1 (e.g. NVIDIA Ampere consumer: H.264/H.265 yes, AV1 no). A GPU
 /// that fails is dropped from the *encode* pool for that codec but stays usable
 /// for decode.
+#[must_use]
 pub fn encode_capable(dev: &gpu::GpuDevice, codec: VideoCodec) -> bool {
     encode_capable_at(dev, codec, false)
 }
@@ -1528,6 +1543,7 @@ pub fn encode_capable_at(dev: &gpu::GpuDevice, codec: VideoCodec, ten_bit: bool)
 }
 
 /// Back-compat shim: AV1 encode capability (the inventory's "AV1" column).
+#[must_use]
 pub fn av1_encode_capable(dev: &gpu::GpuDevice) -> bool {
     encode_capable(dev, VideoCodec::Av1)
 }

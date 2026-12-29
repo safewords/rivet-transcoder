@@ -7,6 +7,11 @@
 //!
 //! Needs `libamdhip64` at run time and nothing at build time.
 
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the table of driver calls and its types"
+)]
+
 use std::ffi::{CStr, c_char, c_void};
 use std::os::raw::{c_int, c_uchar, c_uint};
 use std::sync::OnceLock;
@@ -146,7 +151,7 @@ pub(super) fn ordinal(pci: &str) -> Result<u32> {
     // SAFETY: plain calls, their results written to locals.
     unsafe {
         anyhow::ensure!(
-            (h.init)(0) == 0 && (h.device_count)(&mut count) == 0,
+            (h.init)(0) == 0 && (h.device_count)(&raw mut count) == 0,
             "HIP finds no AMD GPU it can use"
         );
     }

@@ -56,6 +56,7 @@ pub const SOURCE_SNAP_TOLERANCE: f64 = 0.15;
 ///
 /// Pass `max_short_side = None` for the default cap (1080). Lifting the cap
 /// unlocks the corresponding higher rungs (1440 → QHD, 2160 → 4K).
+#[must_use]
 pub fn standard_ladder(src_width: u32, src_height: u32, max_short_side: Option<u32>) -> Vec<Rung> {
     dims_for(src_width, src_height, max_short_side)
         .into_iter()
@@ -64,6 +65,7 @@ pub fn standard_ladder(src_width: u32, src_height: u32, max_short_side: Option<u
 }
 
 /// Same as [`standard_ladder`] but stamps every rung with `quality`.
+#[must_use]
 pub fn standard_ladder_with_quality(
     src_width: u32,
     src_height: u32,
@@ -86,13 +88,13 @@ fn dims_for(src_width: u32, src_height: u32, max_short_side: Option<u32>) -> Vec
     let is_landscape = src_width >= src_height;
     let src_short = src_width.min(src_height);
     let src_long = src_width.max(src_height);
-    let src_aspect = src_long as f64 / src_short as f64;
+    let src_aspect = f64::from(src_long) / f64::from(src_short);
 
     // Source rung — clamp the short side to `cap`, scale the long side
     // proportionally, even-align both axes.
     let (top_short, top_long) = if src_short > cap {
         let s = cap;
-        let l = ((s as f64 * src_aspect).round() as u32) & !1;
+        let l = ((f64::from(s) * src_aspect).round() as u32) & !1;
         (s & !1, l)
     } else {
         (src_short & !1, src_long & !1)
@@ -125,7 +127,7 @@ fn dims_for(src_width: u32, src_height: u32, max_short_side: Option<u32>) -> Vec
         if short >= top_short || short > cap {
             continue;
         }
-        let long = ((short as f64 * src_aspect).round() as u32) & !1;
+        let long = ((f64::from(short) * src_aspect).round() as u32) & !1;
         let short_even = short & !1;
         if short_even < MIN_DIMENSION || long < MIN_DIMENSION {
             continue;

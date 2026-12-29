@@ -26,9 +26,7 @@ fn split_ipc_settings(input: &[u8]) -> (Result<TranscodeSettings>, &[u8]) {
             .position(|&b| b == b'\n')
             .unwrap_or(input.len());
         let media_start = (nl + 1).min(input.len());
-        let line = std::str::from_utf8(&input[MAGIC.len()..nl])
-            .map(str::trim)
-            .unwrap_or("");
+        let line = std::str::from_utf8(&input[MAGIC.len()..nl]).map_or("", str::trim);
         (
             TranscodeSettings::parse_kv_line(line),
             &input[media_start..],

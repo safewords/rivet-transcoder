@@ -4,8 +4,8 @@
 //! A discrete card exposes its VRAM to the CPU through one memory BAR. Without
 //! Resizable BAR that window is the PCI default, 256 MiB, whatever the card
 //! holds; with it, the window is the whole of VRAM. Most work doesn't care,
-//! but some does: Intel's compute runtime (OpenCL / Level Zero, and so
-//! OpenVINO's GPU plugin) won't expose an Arc card behind a small BAR on the
+//! but some does: Intel's compute runtime (`OpenCL` / Level Zero, and so
+//! `OpenVINO`'s GPU plugin) won't expose an Arc card behind a small BAR on the
 //! upstream `i915` driver, and prints only `WARNING: Small BAR detected`. QSV
 //! encode and decode carry on regardless, which makes the cause hard to see.
 //!
@@ -49,6 +49,7 @@ pub enum BarVerdict {
 }
 
 impl BarReport {
+    #[must_use]
     pub fn verdict(&self) -> BarVerdict {
         if self.vram_mib == 0 {
             return BarVerdict::Unknown;
@@ -65,6 +66,7 @@ impl BarReport {
 
     /// One line for `rivet devices`: `full (6144 MiB of 6144 MiB)`, or
     /// `small (256 MiB of 6144 MiB): ...` with what's in the way.
+    #[must_use]
     pub fn describe(&self) -> String {
         let window = format!("{} MiB", self.bytes / (1024 * 1024));
         match self.verdict() {
@@ -97,6 +99,7 @@ impl BarReport {
     }
 
     /// What a small window costs on this vendor's card, for display.
+    #[must_use]
     pub fn consequence(&self, device: &GpuDevice) -> Option<&'static str> {
         (self.verdict() == BarVerdict::Small && device.vendor == super::GpuVendor::Intel).then_some(
             "Intel's compute runtime won't expose this card: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)",
@@ -106,6 +109,7 @@ impl BarReport {
 
 /// The VRAM window of `device`, a discrete card on Linux. `None` elsewhere,
 /// for an integrated GPU (no VRAM of its own), or when sysfs doesn't say.
+#[must_use]
 pub fn bar_report(device: &GpuDevice) -> Option<BarReport> {
     #[cfg(target_os = "linux")]
     {
@@ -146,7 +150,7 @@ pub(crate) fn largest_memory_bar(resource: &str) -> Option<(usize, u64)> {
 #[cfg(any(target_os = "linux", test))]
 pub(crate) fn largest_supported(mask: &str) -> Option<u64> {
     let mask = u64::from_str_radix(mask.trim().trim_start_matches("0x"), 16).ok()?;
-    (mask != 0).then(|| (1u64 << (63 - mask.leading_zeros())) * 1024 * 1024)
+    (mask != 0).then(|| (1u64 << mask.ilog2()) * 1024 * 1024)
 }
 
 /// Whether kernel `release` (`6.8.0-45-generic`) creates `resourceN_resize`.
@@ -164,7 +168,9 @@ pub(crate) fn kernel_has_resize_files(release: &str) -> bool {
 mod linux {
     use std::path::Path;
 
-    use super::*;
+    use super::{
+        BarReport, GpuDevice, kernel_has_resize_files, largest_memory_bar, largest_supported,
+    };
 
     pub(super) fn bar_report(device: &GpuDevice) -> Option<BarReport> {
         if device.host_pci_address.is_empty() || device.vram_mib == 0 {

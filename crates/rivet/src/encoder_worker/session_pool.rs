@@ -115,6 +115,7 @@ impl EncoderSessionPool {
 
     /// A pool that builds through `builder`. For tests, and for callers
     /// that pin a backend by name.
+    #[must_use]
     pub fn with_builder(builder: Box<EncoderBuilder>) -> Self {
         Self {
             slot: None,
@@ -126,6 +127,7 @@ impl EncoderSessionPool {
 
     /// The same pool with reuse switched off: the control path, for a
     /// measurement or a test.
+    #[must_use]
     pub fn without_reuse(mut self) -> Self {
         self.reuse = false;
         self
@@ -216,11 +218,13 @@ impl EncoderSessionPool {
     }
 
     /// Whether a session is being held.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.slot.is_none()
     }
 
     /// The counters so far.
+    #[must_use]
     pub fn stats(&self) -> PoolStats {
         self.stats
     }

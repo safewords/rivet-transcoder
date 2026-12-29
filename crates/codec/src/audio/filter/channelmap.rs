@@ -110,7 +110,7 @@ pub struct ChannelLayout(Vec<ChannelLabel>);
 /// across demux → filter → encode is what makes a `channelmap` mean the
 /// same thing at every stage.
 const NAMED_LAYOUTS: &[(&str, &[ChannelLabel])] = {
-    use ChannelLabel::*;
+    use ChannelLabel::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
     &[
         ("mono", &[FC]),
         ("stereo", &[FL, FR]),
@@ -168,11 +168,13 @@ impl ChannelLayout {
     }
 
     /// The channels, in slot order.
+    #[must_use]
     pub fn labels(&self) -> &[ChannelLabel] {
         &self.0
     }
 
     /// Channel count.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
@@ -180,22 +182,26 @@ impl ChannelLayout {
     /// Whether the layout has no channels. Never true for a constructed layout —
     /// [`new`](Self::new) rejects the empty case — but the linter wants it next
     /// to `len`.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Slot index of a speaker position, if the layout has one.
+    #[must_use]
     pub fn index_of(&self, label: ChannelLabel) -> Option<usize> {
         self.0.iter().position(|&l| l == label)
     }
 
     /// Whether the layout has a speaker at `label`.
+    #[must_use]
     pub fn has(&self, label: ChannelLabel) -> bool {
         self.0.contains(&label)
     }
 
     /// A named layout (`"5.1"`, `"stereo"`, …), as [`FromStr`] reads it.
     /// Panics on a name the table does not have: for constants in code.
+    #[must_use]
     pub fn named(name: &str) -> Self {
         let (_, labels) = NAMED_LAYOUTS
             .iter()

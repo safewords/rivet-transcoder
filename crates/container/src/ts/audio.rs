@@ -5,11 +5,11 @@
 //! The MPEG-TS audio path stores AAC as a stream of ADTS frames inside PES
 //! packets — same PES framing as the video path, but the elementary stream
 //! payload is ADTS, not Annex-B. The downstream mux (Squad-18) wants raw
-//! AAC access units (no ADTS header) plus a synthesized AudioSpecificConfig
+//! AAC access units (no ADTS header) plus a synthesized `AudioSpecificConfig`
 //! (ASC) — both come from the first ADTS header.
 //!
 //! References:
-//! - ADTS frame layout: ISO/IEC 13818-7 §6.2 (the "_adts_frame()" syntax
+//! - ADTS frame layout: ISO/IEC 13818-7 §6.2 (the "_`adts_frame()`" syntax
 //!   table — 7-byte fixed header without CRC, 9-byte with CRC).
 //! - ASC layout: ISO/IEC 14496-3 §1.6.2 (`AudioSpecificConfig` →
 //!   `GetAudioObjectType` + `samplingFrequencyIndex` + `channelConfiguration`
@@ -20,7 +20,7 @@
 //! PES payload for an AC-3 / E-AC-3 audio PID is a stream of raw
 //! syncframes — 0x0B77 sync word at the start of each frame, followed by
 //! the BSI fields whose layout `crate::ac3_sync` already parses for
-//! MP4 / MKV passthrough. Squad-26 settled the codec_private wire
+//! MP4 / MKV passthrough. Squad-26 settled the `codec_private` wire
 //! format: a 3-byte `dac3` body for AC-3, a 5-byte `dec3` body for
 //! vanilla single-substream E-AC-3.
 //!
@@ -75,10 +75,10 @@ const AAC_SAMPLE_RATES: [u32; 13] = [
 
 /// Parsed view of a single ADTS frame header (ISO/IEC 13818-7 §6.2).
 /// Only the fields we need for ASC synthesis + frame slicing — buffer
-/// fullness / number_of_raw_data_blocks are not exposed.
+/// fullness / `number_of_raw_data_blocks` are not exposed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct AdtsHeader {
-    /// ADTS profile (2 bits): AAC ObjectType - 1.
+    /// ADTS profile (2 bits): AAC `ObjectType` - 1.
     /// `0`=Main, `1`=LC, `2`=SSR, `3`=LTP. Maps to ASC AOT via `+1`.
     pub(super) profile: u8,
     /// Sampling frequency index (4 bits, 0..=12 valid; 15 = explicit).
@@ -137,7 +137,7 @@ pub(super) fn parse_adts_header(buf: &[u8]) -> Option<AdtsHeader> {
     })
 }
 
-/// Resolve an ADTS sampling_frequency_index to Hz. Only indices 0..=12 are
+/// Resolve an ADTS `sampling_frequency_index` to Hz. Only indices 0..=12 are
 /// recognised; 13/14 are reserved and 15 ("escape") would carry an
 /// explicit 24-bit rate after the header, which we don't accept (no
 /// real-world AAC ADTS file uses index 15 — the escape form is for
@@ -146,7 +146,7 @@ pub(super) fn decode_sample_rate_index(idx: u8) -> Option<u32> {
     AAC_SAMPLE_RATES.get(idx as usize).copied()
 }
 
-/// Synthesize a 2-byte AudioSpecificConfig from an ADTS header per
+/// Synthesize a 2-byte `AudioSpecificConfig` from an ADTS header per
 /// ISO/IEC 14496-3 §1.6.2:
 /// - 5 bits: audioObjectType = ADTS profile + 1
 ///   (so ADTS profile=1 LC → ASC AOT=2 LC; ADTS profile=4 HE-AAC parent
@@ -155,12 +155,12 @@ pub(super) fn decode_sample_rate_index(idx: u8) -> Option<u32> {
 ///   mux validation rejects HE-AAC anyway).
 /// - 4 bits: samplingFrequencyIndex (copy from ADTS verbatim)
 /// - 4 bits: channelConfiguration (copy from ADTS verbatim)
-/// - 3 bits: GASpecificConfig padding (frameLengthFlag=0,
+/// - 3 bits: `GASpecificConfig` padding (frameLengthFlag=0,
 ///   dependsOnCoreCoder=0, extensionFlag=0)
 ///
 /// Total: 16 bits = 2 bytes.
 ///
-/// Example: ADTS profile=1 (LC), sr_idx=3 (48k), ch_cfg=2 (stereo) →
+/// Example: ADTS profile=1 (LC), `sr_idx=3` (48k), `ch_cfg=2` (stereo) →
 /// ASC bytes `0x11 0x90`.
 pub(super) fn synthesize_asc(adts: &AdtsHeader) -> [u8; 2] {
     let aot = adts.profile + 1; // ADTS profile (AOT-1) → ASC AOT
@@ -170,9 +170,9 @@ pub(super) fn synthesize_asc(adts: &AdtsHeader) -> [u8; 2] {
     //   AOT(5) | sr_idx(4) | ch_cfg(4) | GA padding(3)
     // Pack into a u16 then split to BE bytes.
     let mut bits: u16 = 0;
-    bits |= ((aot as u16) & 0x1F) << 11;
-    bits |= ((sr_idx as u16) & 0x0F) << 7;
-    bits |= ((ch_cfg as u16) & 0x0F) << 3;
+    bits |= (u16::from(aot) & 0x1F) << 11;
+    bits |= (u16::from(sr_idx) & 0x0F) << 7;
+    bits |= (u16::from(ch_cfg) & 0x0F) << 3;
     // GA padding bits already 0.
     bits.to_be_bytes()
 }
@@ -180,11 +180,11 @@ pub(super) fn synthesize_asc(adts: &AdtsHeader) -> [u8; 2] {
 /// Channel count for an ADTS `channel_configuration` 1..=7 (Table 1.19:
 /// 7 is 7.1, eight channels; the rest equal their index).
 fn channels_for_config(cfg: u8) -> u16 {
-    if cfg == 7 { 8 } else { cfg as u16 }
+    if cfg == 7 { 8 } else { u16::from(cfg) }
 }
 
 /// The PCE at the head of a raw data block: `id_syn_ele` (3 bits) must be
-/// ID_PCE (5), then `program_config_element()`.
+/// `ID_PCE` (5), then `program_config_element()`.
 fn pce_from_raw_block(block: &[u8]) -> Option<ProgramConfig> {
     let mut br = BitReader::new(block);
     if br.bits(3)? != 5 {
@@ -212,7 +212,7 @@ fn find_adts_sync(es: &[u8], from: usize) -> Option<usize> {
 /// in `sample_rate` ticks (always 1024 per AAC-LC frame).
 ///
 /// The first valid ADTS header drives ASC synthesis; subsequent frames
-/// must carry the same sampling_frequency_index and channel_configuration
+/// must carry the same `sampling_frequency_index` and `channel_configuration`
 /// — a switch mid-stream would invalidate the ASC and the mux can't
 /// tolerate that. We currently bail out of audio extraction if the
 /// stream switches; downstream falls back to video-only.
@@ -239,7 +239,7 @@ fn extract_ts_aac_audio(
 }
 
 /// An AAC track from an ADTS elementary stream: one raw access unit per
-/// frame (the ADTS header stripped), the AudioSpecificConfig synthesised
+/// frame (the ADTS header stripped), the `AudioSpecificConfig` synthesised
 /// from the first header (or its in-band PCE); beside it, where each frame
 /// starts. `None` for a stream with no ADTS frame. Shared by the
 /// transport-stream reader and raw `.aac` files.
@@ -361,16 +361,16 @@ fn find_ac3_sync(es: &[u8], from: usize) -> Option<usize> {
 
 /// Compute the byte length of one AC-3 syncframe given its bit-rate
 /// code and fscod. ETSI TS 102 366 §F Table F.7 gives the wire-byte
-/// count per (bit_rate_code, fscod) pair; the closed form is:
-///   for fscod=0 (48k):  frame_size_bytes = 2 * frame_size_words[brc]
-///                       where frame_size_words = bit_rate_kbps * 32 / 48 / 2
-///                       reduces to: bytes = bit_rate_kbps * 4 / 3
+/// count per (`bit_rate_code`, fscod) pair; the closed form is:
+///   for fscod=0 (48k):  `frame_size_bytes` = 2 * `frame_size_words`[brc]
+///                       where `frame_size_words` = `bit_rate_kbps` * 32 / 48 / 2
+///                       reduces to: bytes = `bit_rate_kbps` * 4 / 3
 /// For 44.1k and 32k there's a per-(brc,fscod) padding offset table; we
-/// derive it from the algebraic identity bytes = bit_rate_kbps * 1000 /
-/// (sample_rate / samples_per_frame * 8). AC-3 has a fixed 1536 samples
+/// derive it from the algebraic identity bytes = `bit_rate_kbps` * 1000 /
+/// (`sample_rate` / `samples_per_frame` * 8). AC-3 has a fixed 1536 samples
 /// per frame, so:
-///   bytes = bit_rate_kbps * 1000 * 1536 / sample_rate / 8
-///         = bit_rate_kbps * 192000 / sample_rate
+///   bytes = `bit_rate_kbps` * 1000 * 1536 / `sample_rate` / 8
+///         = `bit_rate_kbps` * 192000 / `sample_rate`
 /// 44.1k frames are not byte-exact this way (frame size oscillates
 /// between two adjacent values to track the average rate); the bsi
 /// `frmsizecod` low bit indicates which of the two values applies, so
@@ -411,7 +411,7 @@ pub(crate) fn ac3_syncframe_len(b: &[u8]) -> Option<usize> {
 }
 
 /// Compute the byte length of one E-AC-3 syncframe — the BSI directly
-/// carries `frmsiz` (frame_size_words - 1), so frame_size_bytes is
+/// carries `frmsiz` (`frame_size_words` - 1), so `frame_size_bytes` is
 /// (frmsiz + 1) * 2.
 fn eac3_frame_size(frmsiz: u16) -> usize {
     ((frmsiz as usize) + 1) * 2
@@ -421,7 +421,7 @@ fn eac3_frame_size(frmsiz: u16) -> usize {
 /// `AudioTrack` with `codec = "ac3"`, `codec_private = dac3 body`, and
 /// one sample per AC-3 syncframe (raw frame bytes verbatim).
 ///
-/// The first valid syncframe drives `dac3` / sample_rate / channel
+/// The first valid syncframe drives `dac3` / `sample_rate` / channel
 /// derivation; subsequent frames are emitted as samples without
 /// re-validating their BSI (a corrupt mid-stream sync would surface as
 /// a downstream decoder error, the same way our AAC path handles it).
@@ -524,8 +524,8 @@ pub(crate) fn ac3_from_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usize>)>>
 /// `AudioTrack` with `codec = "eac3"`, `codec_private = dec3 body`, and
 /// one sample per E-AC-3 syncframe (raw frame bytes verbatim).
 ///
-/// `dec3.data_rate` is computed from the first frame: frame_size_bytes /
-/// samples_per_frame * sample_rate * 8 / 1000 (kbps, ETSI TS 102 366 F.6.2.2).
+/// `dec3.data_rate` is computed from the first frame: `frame_size_bytes` /
+/// `samples_per_frame` * `sample_rate` * 8 / 1000 (kbps, ETSI TS 102 366 F.6.2.2).
 fn extract_ts_eac3_audio(
     data: &[u8],
     packets: usize,
@@ -571,7 +571,7 @@ pub(crate) fn eac3_from_es(es: &[u8]) -> Result<Option<(AudioTrack, Vec<usize>)>
             first.fscod2
         );
     }
-    let spf = eac3_samples_per_frame(first.numblkscod) as u64;
+    let spf = u64::from(eac3_samples_per_frame(first.numblkscod));
 
     let mut samples: Vec<Vec<u8>> = Vec::new();
     let mut durations: Vec<u32> = Vec::new();
@@ -656,7 +656,7 @@ fn reassemble_audio_pes(
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pid != audio_pid {
             continue;
         }
@@ -734,8 +734,8 @@ fn first_frame_pts(
     None
 }
 
-/// Parse a PES header for audio (stream_id 0xC0..=0xDF). Same shape as
-/// `parse_pes_header` for video but accepts the audio stream_id range.
+/// Parse a PES header for audio (`stream_id` 0xC0..=0xDF). Same shape as
+/// `parse_pes_header` for video but accepts the audio `stream_id` range.
 /// Returns `(es_start, pts)`.
 fn parse_pes_header_audio(payload: &[u8]) -> Option<(usize, Option<u64>)> {
     if payload.len() < 9 {
@@ -764,9 +764,9 @@ fn parse_pes_header_audio(payload: &[u8]) -> Option<(usize, Option<u64>)> {
         if payload.len() < 14 {
             return None;
         }
-        let p0 = ((payload[9] >> 1) & 0x07) as u64;
-        let p1 = (((payload[10] as u64) << 7) | ((payload[11] as u64) >> 1)) & 0x7FFF;
-        let p2 = (((payload[12] as u64) << 7) | ((payload[13] as u64) >> 1)) & 0x7FFF;
+        let p0 = u64::from((payload[9] >> 1) & 0x07);
+        let p1 = ((u64::from(payload[10]) << 7) | (u64::from(payload[11]) >> 1)) & 0x7FFF;
+        let p2 = ((u64::from(payload[12]) << 7) | (u64::from(payload[13]) >> 1)) & 0x7FFF;
         Some((p0 << 30) | (p1 << 15) | p2)
     } else {
         None
@@ -895,7 +895,7 @@ pub(super) fn read_program_audio(
 // Opus
 // ---------------------------------------------------------------------------
 
-/// The OpusHead body (RFC 7845 §5.1, after the magic) for an Opus-in-TS
+/// The `OpusHead` body (RFC 7845 §5.1, after the magic) for an Opus-in-TS
 /// `channel_config_code` (the TS mapping's Table 4-3): 0x00 dual mono;
 /// 0x01..=0x08 one to eight channels in the Vorbis order (mapping family 0
 /// for one or two channels, 1 beyond, with the RFC 7845 §5.1.1.2 stream
@@ -984,7 +984,7 @@ fn parse_opus_control(au: &[u8]) -> Option<OpusControl> {
 /// Extract Opus access units from PES packets on `audio_pid`: each AU's
 /// control header stripped (its payload is the Opus packet, or for several
 /// streams the self-delimited packets and the last one — the same form an
-/// MP4 or Ogg sample takes), one sample per AU; the OpusHead built from the
+/// MP4 or Ogg sample takes), one sample per AU; the `OpusHead` built from the
 /// descriptor's channel configuration and the first AU's start trim as its
 /// pre-skip. Each AU lasts what its packet's TOC says.
 fn extract_ts_opus_audio(

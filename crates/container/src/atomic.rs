@@ -1,7 +1,7 @@
 //! Output files that appear whole or not at all.
 //!
 //! Every file the muxers write into an output (an HLS package's segments,
-//! init segments and playlists, a WebVTT rendition's documents) is written to
+//! init segments and playlists, a `WebVTT` rendition's documents) is written to
 //! a temporary file beside its target and renamed over the target once it is
 //! complete. A job that fails or is killed part way never leaves a truncated
 //! file under a name a player or a later step would trust: what is at the
@@ -32,10 +32,10 @@ impl AtomicFile {
             Some(p) if !p.as_os_str().is_empty() => p,
             _ => Path::new("."),
         };
-        let prefix = target
-            .file_name()
-            .map(|n| format!(".{}.", n.to_string_lossy()))
-            .unwrap_or_else(|| ".rivet-out.".into());
+        let prefix = target.file_name().map_or_else(
+            || ".rivet-out.".into(),
+            |n| format!(".{}.", n.to_string_lossy()),
+        );
         let tmp = tempfile::Builder::new()
             .prefix(&prefix)
             .suffix(".part")
@@ -47,6 +47,7 @@ impl AtomicFile {
     }
 
     /// The path this file becomes on [`Self::commit`].
+    #[must_use]
     pub fn target(&self) -> &Path {
         &self.target
     }
@@ -83,6 +84,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// The temporary files [`AtomicFile`] leaves while a write is in flight are
 /// named `.<target>.<random>.part`: whether `name` is one.
+#[must_use]
 pub fn is_temporary_name(name: &str) -> bool {
     name.starts_with('.') && name.ends_with(".part")
 }

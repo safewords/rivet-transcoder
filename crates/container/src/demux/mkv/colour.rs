@@ -48,10 +48,12 @@ pub(super) fn colour_to_pipeline(colour: &MkvColour) -> (ColorSpace, ColorMetada
 
     let color_space = match colour.matrix_coefficients() {
         Some(MatrixCoefficients::Bt709) => ColorSpace::Bt709,
-        Some(MatrixCoefficients::Bt470bg) | Some(MatrixCoefficients::Smpte170) => ColorSpace::Bt601,
-        Some(MatrixCoefficients::Bt2020Ncl)
-        | Some(MatrixCoefficients::Bt2020Cl)
-        | Some(MatrixCoefficients::Bt2100) => ColorSpace::Bt2020,
+        Some(MatrixCoefficients::Bt470bg | MatrixCoefficients::Smpte170) => ColorSpace::Bt601,
+        Some(
+            MatrixCoefficients::Bt2020Ncl
+            | MatrixCoefficients::Bt2020Cl
+            | MatrixCoefficients::Bt2100,
+        ) => ColorSpace::Bt2020,
         _ => ColorSpace::Bt709,
     };
 
@@ -72,13 +74,13 @@ pub(super) fn colour_to_pipeline(colour: &MkvColour) -> (ColorSpace, ColorMetada
     let unified_cll = match (mkv_max_cll, mkv_max_fall) {
         (None, None) => None,
         (cll, fall) => Some(ContentLightLevel {
-            max_cll: cll.unwrap_or(0).min(u16::MAX as u32) as u16,
-            max_fall: fall.unwrap_or(0).min(u16::MAX as u32) as u16,
+            max_cll: cll.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
+            max_fall: fall.unwrap_or(0).min(u32::from(u16::MAX)) as u16,
         }),
     };
 
     let color_metadata = ColorMetadata {
-        transfer: transfer_u8.map(TransferFn::from_h273).unwrap_or_default(),
+        transfer: transfer_u8.map_or_default(TransferFn::from_h273),
         matrix_coefficients: matrix_u8.unwrap_or(1),
         colour_primaries: primaries_u8.unwrap_or(1),
         // H.273 full_range_flag: Matroska Range=2 (Full) sets it; any
@@ -115,7 +117,7 @@ pub(super) fn colour_to_pipeline(colour: &MkvColour) -> (ColorSpace, ColorMetada
 /// Convert the Matroska f64 chromaticities (range 0..=1) and luminance
 /// (cd/m²) into the integer encoding the unified `MasteringDisplay`
 /// uses (HEVC SEI D.2.28 wire format). Returns `None` when no
-/// sub-element of the MasteringMetadata was populated.
+/// sub-element of the `MasteringMetadata` was populated.
 fn mkv_mastering_to_unified(m: &MkvMasteringMetadata) -> Option<MasteringDisplay> {
     if m.primary_r_chromaticity_x.is_none()
         && m.primary_g_chromaticity_x.is_none()
@@ -130,7 +132,7 @@ fn mkv_mastering_to_unified(m: &MkvMasteringMetadata) -> Option<MasteringDisplay
         // 0.00002 increments per HEVC SEI D.2.28 — map [0.0, ~1.31)
         // into a u16 with saturation.
         let scaled = (v.unwrap_or(0.0) * 50_000.0).round();
-        scaled.clamp(0.0, u16::MAX as f64) as u16
+        scaled.clamp(0.0, f64::from(u16::MAX)) as u16
     };
     let max_lum = (m.luminance_max.unwrap_or(0.0) * 10_000.0).round();
     let min_lum = (m.luminance_min.unwrap_or(0.0) * 10_000.0).round();
@@ -143,8 +145,8 @@ fn mkv_mastering_to_unified(m: &MkvMasteringMetadata) -> Option<MasteringDisplay
         primaries_b_y: chrom(m.primary_b_chromaticity_y),
         white_point_x: chrom(m.white_point_chromaticity_x),
         white_point_y: chrom(m.white_point_chromaticity_y),
-        max_luminance: max_lum.clamp(0.0, u32::MAX as f64) as u32,
-        min_luminance: min_lum.clamp(0.0, u32::MAX as f64) as u32,
+        max_luminance: max_lum.clamp(0.0, f64::from(u32::MAX)) as u32,
+        min_luminance: min_lum.clamp(0.0, f64::from(u32::MAX)) as u32,
     })
 }
 
@@ -167,7 +169,7 @@ fn mkv_mastering_to_local(m: &MkvMastering) -> MkvMasteringMetadata {
 // H.273 numeric mappings
 // ---------------------------------------------------------------------------
 
-/// MatroskaElement MatrixCoefficients (0x55B1) uses the H.273 numbering
+/// `MatroskaElement` `MatrixCoefficients` (0x55B1) uses the H.273 numbering
 /// 1:1, but the `matroska-demuxer` enum hides the raw u8. Reverse the
 /// mapping so downstream (mux `colr nclx`, nvenc encode params) can
 /// write the original numeric value back out without re-deriving it.
@@ -256,8 +258,8 @@ fn chroma_siting_vert_to_u8(s: matroska_demuxer::ChromaSitingVert) -> u8 {
 /// UID match, fall back to a segment-wide tag when no per-track value
 /// exists.
 ///
-/// `BIT_RATE` is the canonical Matroska target tag name (FFmpeg writes
-/// it; the MKVToolNix matrix documents it). Some encoders emit
+/// `BIT_RATE` is the canonical Matroska target tag name (`FFmpeg` writes
+/// it; the `MKVToolNix` matrix documents it). Some encoders emit
 /// `BPS` / `BPS-eng` instead — we accept both for robustness. Values
 /// are strings of base-10 digits in bits per second.
 pub(super) fn bitrate_from_tags(tags: &[matroska_demuxer::Tag], track_uid: u64) -> Option<u64> {
@@ -293,8 +295,7 @@ pub(super) fn bitrate_from_tags(tags: &[matroska_demuxer::Tag], track_uid: u64) 
             let is_track_scoped = tag
                 .targets()
                 .and_then(|t| t.tag_track_uid())
-                .map(|uid| uid == track_uid)
-                .unwrap_or(false);
+                .is_some_and(|uid| uid == track_uid);
             if is_track_scoped {
                 track_scoped = Some(parsed);
             } else if segment_wide.is_none() {

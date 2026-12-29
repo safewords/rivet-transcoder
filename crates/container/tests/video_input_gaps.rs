@@ -23,7 +23,7 @@ fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
     b
 }
 
-/// A FullBox: version 0, no flags.
+/// A `FullBox`: version 0, no flags.
 fn full(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut b = vec![0, 0, 0, 0];
     b.extend(body);

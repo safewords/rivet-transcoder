@@ -1,4 +1,4 @@
-//! AudioSpecificConfig (ASC) parser for AAC family streams
+//! `AudioSpecificConfig` (ASC) parser for AAC family streams
 //! (Squad-25, HE-AAC + multichannel AAC passthrough).
 //!
 //! Reference: ISO/IEC 14496-3 §1.6.2 — `AudioSpecificConfig()` syntax,
@@ -17,7 +17,7 @@
 //! and the **implicit** vs **explicit** signaling forms (ISO 14496-3 §1.6.5):
 //! - Implicit: the ASC contains only `audioObjectType=2` (LC). The actual
 //!   stream may still carry SBR/PS payloads in the AAC bitstream, but the
-//!   ASC does not advertise them. **Apple Core Audio (and AVFoundation)
+//!   ASC does not advertise them. **Apple Core Audio (and `AVFoundation`)
 //!   silently downgrade implicit-signaled HE-AAC to mono 22.05 kHz core**
 //!   — playback is technically correct against the LC layer but loses the
 //!   stereo upmix and the high-frequency band, so listeners hear quiet,
@@ -54,7 +54,7 @@
 //! side + back pairs, for one — signals `channelConfiguration = 0` and
 //! describes itself with a PCE (ISO/IEC 14496-3 §4.4.1.1 / Table 4.2),
 //! carried in-band as the first element of an ADTS raw data block and, in
-//! MP4, inside the ASC's GASpecificConfig. [`parse_pce`] reads one,
+//! MP4, inside the ASC's `GASpecificConfig`. [`parse_pce`] reads one,
 //! [`ProgramConfig::channel_count`] adds it up, [`write_pce`] re-serialises
 //! it (the `byte_alignment()` inside a PCE is relative to the enclosing
 //! container's start — the raw data block or the ASC — so a PCE cannot be
@@ -64,10 +64,10 @@
 //!
 //! ## What this module does NOT do
 //!
-//! - It does not parse the GASpecificConfig body beyond the
+//! - It does not parse the `GASpecificConfig` body beyond the
 //!   `frameLengthFlag`/`dependsOnCoreCoder`/`extensionFlag` field
 //!   prefix needed to find the SBR-extension trailer. Most fields
-//!   downstream of GASpecificConfig don't affect the SBR/PS detection.
+//!   downstream of `GASpecificConfig` don't affect the SBR/PS detection.
 
 /// Sampling frequency table per ISO/IEC 14496-3 Table 1.16.
 /// Index 0xF means "24-bit explicit rate follows inline".
@@ -95,7 +95,7 @@ pub enum AscSignaling {
     ExplicitPs,
 }
 
-/// Parsed AudioSpecificConfig fields.
+/// Parsed `AudioSpecificConfig` fields.
 #[derive(Debug, Clone)]
 pub struct ParsedAsc {
     /// Core `audioObjectType` (the LC profile in HE-AAC bitstreams).
@@ -117,7 +117,7 @@ pub struct ParsedAsc {
     /// preset, or 0 for a PCE. [`speaker_order`] reads the layout from it.
     pub channel_configuration: u8,
     /// The Programme Config Element, when `channelConfiguration = 0` and
-    /// the GASpecificConfig carried one.
+    /// the `GASpecificConfig` carried one.
     pub pce: Option<ProgramConfig>,
     /// True when the ASC explicitly signals an SBR layer (AOT=5 leading
     /// byte) or has the implicit form's heuristic backbone (always false
@@ -136,7 +136,7 @@ pub struct ParsedAsc {
     pub signaling: AscSignaling,
 }
 
-/// Parse an AudioSpecificConfig per ISO/IEC 14496-3 §1.6.2.1.
+/// Parse an `AudioSpecificConfig` per ISO/IEC 14496-3 §1.6.2.1.
 ///
 /// On success returns a [`ParsedAsc`] describing the AAC family layer
 /// stack. Returns `None` for malformed / truncated input or for ASCs
@@ -172,6 +172,7 @@ pub struct ParsedAsc {
 /// - `extensionSamplingFrequencyIndex` = the **SBR rate** = the same
 ///   value as the outer SFI per spec recommendation.
 /// - The inner core AAC operates at **half** the SBR rate.
+#[must_use]
 pub fn parse_aac_asc(asc: &[u8]) -> Option<ParsedAsc> {
     // ASC needs at least 2 bytes to carry AOT (5b) + SFI (4b) + channelConfig (4b).
     if asc.len() < 2 {
@@ -260,7 +261,7 @@ pub fn parse_aac_asc(asc: &[u8]) -> Option<ParsedAsc> {
     })
 }
 
-/// Read past a GASpecificConfig with no PCE (ISO/IEC 14496-3 4.4.1): the
+/// Read past a `GASpecificConfig` with no PCE (ISO/IEC 14496-3 4.4.1): the
 /// frame length and core coder flags and the extension flag.
 fn skip_ga_config(br: &mut BitReader<'_>, aot: u8) -> Option<()> {
     if !matches!(aot, 1..=7 | 17 | 19..=23) {
@@ -314,7 +315,7 @@ enum SyncExtension {
 /// heights (eight); 1..=6 equal their index.
 fn channels_for(chan_cfg: u16, pce: Option<&ProgramConfig>) -> u16 {
     match chan_cfg {
-        0 => pce.map(|p| p.channel_count()).unwrap_or(0),
+        0 => pce.map_or(0, |p| p.channel_count()),
         7 | 12 | 14 => 8,
         11 => 7,
         13 => 24,
@@ -365,7 +366,7 @@ pub enum Speaker {
 /// (8..=10, 15), a `channelConfiguration = 0` without a PCE, and a PCE
 /// whose elements do not sit in one of the arrangements below.
 pub fn speaker_order(parsed: &ParsedAsc) -> Option<Vec<Speaker>> {
-    use Speaker::*;
+    use Speaker::{C, Cs, L, Lc, Lfe, Ls, R, Rc, Rls, Rrs, Rs, Vhl, Vhr};
     if parsed.ps_present && parsed.channel_configuration == 1 {
         return Some(vec![L, R]);
     }
@@ -401,7 +402,7 @@ pub fn speaker_order(parsed: &ParsedAsc) -> Option<Vec<Speaker>> {
 /// Anything else (a single channel in a pair's place, a third front pair,
 /// a second LFE) is `None` rather than a guess.
 fn pce_speaker_order(pce: &ProgramConfig) -> Option<Vec<Speaker>> {
-    use Speaker::*;
+    use Speaker::{C, Cs, L, Lc, Lfe, Ls, R, Rc, Rls, Rrs, Rs};
     let mut order = Vec::new();
     let mut front = pce.front.as_slice();
     if let [first, rest @ ..] = front
@@ -447,7 +448,7 @@ fn pce_speaker_order(pce: &ProgramConfig) -> Option<Vec<Speaker>> {
     Some(order)
 }
 
-/// Read the GASpecificConfig prefix for a GA object type and, when
+/// Read the `GASpecificConfig` prefix for a GA object type and, when
 /// `channelConfiguration = 0`, the PCE that follows it. The reader is
 /// positioned right after `channelConfiguration` (or after the inner AOT
 /// for explicit SBR/PS signalling).
@@ -505,6 +506,7 @@ impl ProgramConfig {
     /// Channels the PCE describes: front + side + back (a CPE counts two)
     /// plus the LFEs. Coupling and associated-data elements carry no
     /// output channels.
+    #[must_use]
     pub fn channel_count(&self) -> u16 {
         let pairs = |v: &[PceElement]| v.iter().map(|e| if e.is_cpe { 2 } else { 1 }).sum::<u16>();
         pairs(&self.front) + pairs(&self.side) + pairs(&self.back) + self.lfe.len() as u16
@@ -573,9 +575,9 @@ pub fn parse_pce(br: &mut BitReader<'_>) -> Option<ProgramConfig> {
 /// writer's byte boundary, so the writer must have started on the
 /// boundary of the container the PCE lands in.
 pub fn write_pce(bw: &mut BitWriter, pce: &ProgramConfig) {
-    bw.bits(pce.element_instance_tag as u32, 4);
-    bw.bits(pce.object_type as u32, 2);
-    bw.bits(pce.sampling_frequency_index as u32, 4);
+    bw.bits(u32::from(pce.element_instance_tag), 4);
+    bw.bits(u32::from(pce.object_type), 2);
+    bw.bits(u32::from(pce.sampling_frequency_index), 4);
     bw.bits(pce.front.len() as u32, 4);
     bw.bits(pce.side.len() as u32, 4);
     bw.bits(pce.back.len() as u32, 4);
@@ -585,60 +587,61 @@ pub fn write_pce(bw: &mut BitWriter, pce: &ProgramConfig) {
     match pce.mono_mixdown {
         Some(t) => {
             bw.bits(1, 1);
-            bw.bits(t as u32, 4);
+            bw.bits(u32::from(t), 4);
         }
         None => bw.bits(0, 1),
     }
     match pce.stereo_mixdown {
         Some(t) => {
             bw.bits(1, 1);
-            bw.bits(t as u32, 4);
+            bw.bits(u32::from(t), 4);
         }
         None => bw.bits(0, 1),
     }
     match pce.matrix_mixdown {
         Some((idx, pseudo)) => {
             bw.bits(1, 1);
-            bw.bits(idx as u32, 2);
-            bw.bits(pseudo as u32, 1);
+            bw.bits(u32::from(idx), 2);
+            bw.bits(u32::from(pseudo), 1);
         }
         None => bw.bits(0, 1),
     }
     for e in pce.front.iter().chain(&pce.side).chain(&pce.back) {
-        bw.bits(e.is_cpe as u32, 1);
-        bw.bits(e.tag as u32, 4);
+        bw.bits(u32::from(e.is_cpe), 1);
+        bw.bits(u32::from(e.tag), 4);
     }
     for t in &pce.lfe {
-        bw.bits(*t as u32, 4);
+        bw.bits(u32::from(*t), 4);
     }
     for t in &pce.assoc_data {
-        bw.bits(*t as u32, 4);
+        bw.bits(u32::from(*t), 4);
     }
     for (ind, t) in &pce.valid_cc {
-        bw.bits(*ind as u32, 1);
-        bw.bits(*t as u32, 4);
+        bw.bits(u32::from(*ind), 1);
+        bw.bits(u32::from(*t), 4);
     }
     bw.byte_align();
     bw.bits(pce.comment.len() as u32, 8);
     for b in &pce.comment {
-        bw.bits(*b as u32, 8);
+        bw.bits(u32::from(*b), 8);
     }
 }
 
-/// Build the AudioSpecificConfig for a `channelConfiguration = 0` stream:
+/// Build the `AudioSpecificConfig` for a `channelConfiguration = 0` stream:
 /// `AOT (5) | samplingFrequencyIndex (4) | 0 (4) | GASpecificConfig
 /// (frameLengthFlag 0, dependsOnCoreCoder 0, extensionFlag 0) |
 /// program_config_element()`. The PCE starts at bit 16 — a byte boundary —
 /// so its `byte_alignment()` is well defined whichever start the reader
 /// measures from.
+#[must_use]
 pub fn synthesize_asc_with_pce(
     aot: u8,
     sampling_frequency_index: u8,
     pce: &ProgramConfig,
 ) -> Vec<u8> {
     let mut bw = BitWriter::new();
-    bw.bits(aot as u32, 5);
-    bw.bits(sampling_frequency_index as u32, 4);
+    bw.bits(u32::from(aot), 5);
+    bw.bits(u32::from(sampling_frequency_index), 4);
     bw.bits(0, 4); // channelConfiguration = 0: consult the PCE
     bw.bits(0, 1); // frameLengthFlag: 1024
     bw.bits(0, 1); // dependsOnCoreCoder
@@ -655,6 +658,7 @@ pub fn synthesize_asc_with_pce(
 /// This is the value the demuxer surfaces in `AudioInfo.channels`, NOT
 /// the raw `channelConfiguration` from the ASC. Players honour the
 /// effective count for buffer allocation and downstream renderers.
+#[must_use]
 pub fn effective_output_channels(parsed: &ParsedAsc) -> u16 {
     let raw = parsed.channels;
     // PS upmix: mono LC + PS → stereo output.
@@ -687,6 +691,7 @@ pub fn effective_output_channels(parsed: &ParsedAsc) -> u16 {
 /// The original ASC's `channelConfiguration` and post-channelConfiguration
 /// `GASpecificConfig` tail bits are copied verbatim (after re-shifting to
 /// the new positions in the bit stream).
+#[must_use]
 pub fn upgrade_to_explicit_signaling(asc: &[u8]) -> Option<Vec<u8>> {
     let parsed = parse_aac_asc(asc)?;
     if parsed.signaling != AscSignaling::ImplicitMaybe {
@@ -730,18 +735,17 @@ pub fn upgrade_to_explicit_signaling(asc: &[u8]) -> Option<Vec<u8>> {
             bw.bits(parsed.sample_rate, 24);
         }
     }
-    bw.bits(parsed.channels as u32, 4); // channelConfiguration
+    bw.bits(u32::from(parsed.channels), 4); // channelConfiguration
     // extensionSamplingFrequencyIndex: the SBR output rate.
-    match sbr_sfi {
-        Some(idx) => bw.bits(idx, 4),
-        None => {
-            bw.bits(0xF, 4);
-            bw.bits(sbr_rate, 24);
-        }
+    if let Some(idx) = sbr_sfi {
+        bw.bits(idx, 4);
+    } else {
+        bw.bits(0xF, 4);
+        bw.bits(sbr_rate, 24);
     }
     bw.bits(2, 5); // inner AOT=2 (LC core)
     for bit in &tail_bits {
-        bw.bits(*bit as u32, 1);
+        bw.bits(u32::from(*bit), 1);
     }
     Some(bw.into_bytes())
 }
@@ -785,7 +789,7 @@ fn drain_remaining_bits(br: &mut BitReader<'_>) -> Vec<u8> {
     out
 }
 
-/// MSB-first bit reader over a byte slice. Mirrors the AscBitReader in
+/// MSB-first bit reader over a byte slice. Mirrors the `AscBitReader` in
 /// `demux.rs` but stays in this module so we don't tangle the parser
 /// with the rest of the demux state.
 pub struct BitReader<'a> {
@@ -795,6 +799,7 @@ pub struct BitReader<'a> {
 
 impl<'a> BitReader<'a> {
     /// Start reading at bit 0 of `data`.
+    #[must_use]
     pub fn new(data: &'a [u8]) -> Self {
         Self { data, pos: 0 }
     }
@@ -810,7 +815,7 @@ impl<'a> BitReader<'a> {
         for _ in 0..n {
             let byte = *self.data.get(self.pos / 8)?;
             let bit = (byte >> (7 - (self.pos % 8))) & 1;
-            v = (v << 1) | bit as u64;
+            v = (v << 1) | u64::from(bit);
             self.pos += 1;
         }
         Some(v)
@@ -831,6 +836,7 @@ impl Default for BitWriter {
 
 impl BitWriter {
     /// An empty writer.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             buf: Vec::new(),
@@ -858,6 +864,7 @@ impl BitWriter {
     }
 
     /// The bytes written so far, zero-padded to a whole byte.
+    #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.buf
     }

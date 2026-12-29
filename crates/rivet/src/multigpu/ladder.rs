@@ -49,7 +49,7 @@
 //! unit after the others had finished *everything* left steps aside, so the
 //! tail of the job runs on the fast cards. Speeds are measured as the job runs
 //! (and kept for the process); before the first measurement a card's memory
-//! and PCIe link stand in ([`speed`](super::speed)).
+//! and `PCIe` link stand in ([`speed`](super::speed)).
 //!
 //! One encoder per GPU is still exactly true: `capacity` workers, each holding
 //! its lease for its lifetime, each running one encode at a time. That
@@ -348,7 +348,7 @@ pub(super) fn preflight_encoder(
         anyhow!(
             "no {:?} encoder could be started on the encode pool's first card ({}) at {width}x{height}: {e}",
             params.codec,
-            first.map(|slot| format!("gpu {} {:?}, {}", slot.index, slot.vendor, slot.name)).unwrap_or_default(),
+            first.map_or_default(|slot| format!("gpu {} {:?}, {}", slot.index, slot.vendor, slot.name)),
         )
     })?;
     Ok(())
@@ -369,7 +369,7 @@ pub(super) const RANGES_PER_CARD: usize = 4;
 /// fraction as fast as the fastest decode-capable card.
 ///
 /// Decoding is not free for the card that does it: every decoded frame comes
-/// back over its PCIe link, the link its encode traffic also crosses. On
+/// back over its `PCIe` link, the link its encode traffic also crosses. On
 /// devbox the A380 (3.0 x2) decoding its share of the ranges slowed its own
 /// encoding by more than its decode saved — the ladder took 5.8 s split
 /// against 4.8 s with the A750 decoding everything. A card well behind the
@@ -823,7 +823,7 @@ fn run_range(
     }
     let mut clips = clips.to_vec();
     if job.multi_range {
-        for clip in clips.iter_mut() {
+        for clip in &mut clips {
             clip.cfg.sample_range = job.range.sample_range();
             clip.cfg.software_share = job.concurrent;
         }
@@ -1152,7 +1152,7 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
     let largest = rungs
         .iter()
         .map(|r| (r.width, r.height))
-        .max_by_key(|&(w, h)| w as u64 * h as u64);
+        .max_by_key(|&(w, h)| u64::from(w) * u64::from(h));
     let (leases, serves_by_slot): (Vec<Arc<GpuLease>>, Vec<Vec<usize>>) = leases
         .into_iter()
         .zip(serves_by_card)

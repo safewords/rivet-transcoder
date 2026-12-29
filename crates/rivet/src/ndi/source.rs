@@ -195,7 +195,7 @@ fn crop_even(picture: ndi::Picture) -> Result<ndi::Picture> {
     }
     anyhow::ensure!(ew > 0 && eh > 0, "a {w}x{h} picture is too small to code");
     // (bytes per sample, chroma width divisor, chroma height divisor, planes)
-    use ndi::Layout::*;
+    use ndi::Layout::{Nv12, Rgba, Yuv420p, Yuv420p10le, Yuv422p, Yuv422p10le};
     let (bps, cw_div, ch_div) = match picture.layout {
         Yuv420p => (1, 2, 2),
         Yuv420p10le => (2, 2, 2),

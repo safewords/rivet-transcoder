@@ -93,10 +93,10 @@ fn make_indexed_frame(width: u32, height: u32, index: u32) -> VideoFrame {
     // bit-identical to the encoder (which would prefer a single keyframe
     // and skip thereafter).
     let chroma_jitter = (index as u8).wrapping_mul(3);
-    for c in u.iter_mut() {
+    for c in &mut u {
         *c = 128u8.wrapping_add(chroma_jitter / 4);
     }
-    for c in v.iter_mut() {
+    for c in &mut v {
         *c = 128u8.wrapping_sub(chroma_jitter / 4);
     }
 
@@ -111,7 +111,7 @@ fn make_indexed_frame(width: u32, height: u32, index: u32) -> VideoFrame {
         height,
         PixelFormat::Yuv420p,
         ColorSpace::Bt709,
-        index as u64,
+        u64::from(index),
     )
 }
 
@@ -144,13 +144,13 @@ fn recover_index(frame: &VideoFrame) -> (u32, u32) {
                 let row = y0 + dy;
                 let col = x0 + dx;
                 if row < h && col < w {
-                    sum += y_plane[row * w + col] as u32;
+                    sum += u32::from(y_plane[row * w + col]);
                     count += 1;
                 }
             }
         }
         let mean = (sum / count.max(1)) as i32;
-        let bit_val = if mean > 128 { 1 } else { 0 };
+        let bit_val = i32::from(mean > 128);
         index |= (bit_val as u32) << (NUM_BITS - 1 - bit);
         if (mean - 128).abs() >= 32 {
             confident += 1;
@@ -215,10 +215,10 @@ fn structured_pattern_round_trip_recovers_frame_indices() {
         width: W,
         height: H,
         frame_rate: FPS,
-        duration: FRAMES as f64 / FPS,
+        duration: f64::from(FRAMES) / FPS,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        total_frames: FRAMES as u64,
+        total_frames: u64::from(FRAMES),
         bitrate: 0,
         color_metadata: Default::default(),
     };
@@ -313,8 +313,7 @@ fn structured_pattern_round_trip_recovers_frame_indices() {
     for w in recovered.windows(2) {
         assert!(
             w[1] > w[0],
-            "recovered indices not strictly monotonic: {:?}",
-            recovered
+            "recovered indices not strictly monotonic: {recovered:?}"
         );
     }
     // First recovered index should be 0 — rav1e + AV1 emit frames in
@@ -336,7 +335,7 @@ fn recover_index_round_trip_on_synthetic_input() {
     for i in 0..8u32 {
         let f = make_indexed_frame(W, H, i);
         let (idx, conf) = recover_index(&f);
-        assert_eq!(idx, i, "synthetic recovery mismatch for frame {}", i);
+        assert_eq!(idx, i, "synthetic recovery mismatch for frame {i}");
         assert_eq!(conf, NUM_BITS, "synthetic input must be 8/8 confident");
     }
 }

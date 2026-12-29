@@ -4,7 +4,7 @@
 //! out through rivet-container's demuxer and muxers.
 //!
 //! - FLAC: `flac` (Xiph.Org's reference command-line tool). Its streams,
-//!   native and muxed into Matroska by `mkvmerge` (MKVToolNix), must decode
+//!   native and muxed into Matroska by `mkvmerge` (`MKVToolNix`), must decode
 //!   here to the PCM that went in; this crate's streams, native and in
 //!   rivet's MP4 (taken apart again by `mkvmerge` / `mkvextract`), must
 //!   decode in `flac -t` / `flac -d` to the PCM that went in.
@@ -15,8 +15,8 @@
 //!   back to CAF by `mkvmerge` / `mkvextract`, must decode in Apple's
 //!   decoder. Both bit-exact.
 //!
-//! - Both, above 65535 Hz: rivet's MP4s as `mkvmerge` and MediaInfo
-//!   (MediaArea's `mediainfo`) read them — the rate and channel count each
+//! - Both, above 65535 Hz: rivet's MP4s as `mkvmerge` and `MediaInfo`
+//!   (`MediaArea`'s `mediainfo`) read them — the rate and channel count each
 //!   reports, where the sample entry's 16.16 rate field cannot hold the
 //!   rate.
 //!
@@ -52,11 +52,10 @@ fn tool(name: &str) -> Option<PathBuf> {
             .output()
             .is_ok_and(|o| o.status.success()),
     };
-    if !found && std::env::var_os("RIVET_REQUIRE_LOSSLESS_ORACLES").is_some() {
-        panic!(
-            "RIVET_REQUIRE_LOSSLESS_ORACLES is set, and `{name}` does not run (set {var} or put it on PATH)"
-        );
-    }
+    assert!(
+        !(!found && std::env::var_os("RIVET_REQUIRE_LOSSLESS_ORACLES").is_some()),
+        "RIVET_REQUIRE_LOSSLESS_ORACLES is set, and `{name}` does not run (set {var} or put it on PATH)"
+    );
     found.then_some(path)
 }
 
@@ -519,7 +518,7 @@ fn rivet_flac_decodes_bit_exact_in_flac() {
 /// `apple_alac_decodes_bit_exact` checks against `mkvmerge`'s output) into a
 /// CAF file, and decoded by Apple's decoder. (`mkvextract` writes CAF too,
 /// but not one `alacconvert` takes — no depth in its `desc`, the cookie in
-/// QuickTime atoms — and not at all when the cookie carries its channel
+/// `QuickTime` atoms — and not at all when the cookie carries its channel
 /// layout, as rivet's MP4 does above two channels.)
 #[test]
 fn rivet_alac_decodes_bit_exact_in_apple_alac() {
@@ -564,7 +563,7 @@ fn rivet_alac_decodes_bit_exact_in_apple_alac() {
             );
         }
         let packets: Vec<(Vec<u8>, u32)> =
-            track.samples.into_iter().map(|p| (p.to_vec(), 0)).collect();
+            track.samples.into_iter().map(|p| (p.clone(), 0)).collect();
         std::fs::write(
             &caf,
             caf_alac(&cookie, rate, channels, bits, valid, &packets),
@@ -586,7 +585,7 @@ fn rivet_alac_decodes_bit_exact_in_apple_alac() {
 }
 
 /// rivet's FLAC and ALAC MP4s at rates the sample entry's 16.16 field
-/// cannot hold, as two independent readers see them: MediaInfo, and
+/// cannot hold, as two independent readers see them: `MediaInfo`, and
 /// `mkvmerge` and the Matroska it writes, must each report the true rate
 /// and channel count, and `mkvmerge` must take the file without a warning. (Once the field held 0
 /// there, and `mkvmerge` refused the track as broken header atoms.)

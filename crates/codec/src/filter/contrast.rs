@@ -10,8 +10,8 @@ use crate::frame::VideoFrame;
 /// · factor + 128`, clamped. Chroma untouched. Requires 8-bit SDR output.
 pub(super) fn apply(frame: &VideoFrame, factor: f32) -> Result<VideoFrame> {
     let (mut y, u, v) = planes_8bit(frame, "contrast")?;
-    for p in y.iter_mut() {
-        *p = (((*p as f32 - 128.0) * factor) + 128.0)
+    for p in &mut y {
+        *p = (((f32::from(*p) - 128.0) * factor) + 128.0)
             .round()
             .clamp(0.0, 255.0) as u8;
     }

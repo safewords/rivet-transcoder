@@ -72,6 +72,7 @@ pub struct Strengths {
 
 impl Strengths {
     /// Resolve `ls:cs:lt:ct`, deriving any value that is not positive.
+    #[must_use]
     pub fn resolve(ls: f32, cs: f32, lt: f32, ct: f32) -> Strengths {
         let given = |v: f32| v > 0.0 && v.is_finite();
         let luma_spatial = if given(ls) { ls } else { LUMA_SPATIAL_DEFAULT };
@@ -224,13 +225,13 @@ impl Prepared {
 
 /// The spatial stage: both directions along rows, then both down columns.
 fn spatial(src: &[u8], w: usize, h: usize, curve: &Curve) -> Vec<f32> {
-    let mut buf: Vec<f32> = src[..w * h].iter().map(|&v| v as f32).collect();
+    let mut buf: Vec<f32> = src[..w * h].iter().map(|&v| f32::from(v)).collect();
     if w == 0 || h == 0 {
         return buf;
     }
     let tier = Tier::detect();
     for_row_bands(&mut buf, w, MIN_BAND_ROWS, |_, rows| {
-        sweep_rows(tier, rows, w, &curve.k)
+        sweep_rows(tier, rows, w, &curve.k);
     });
     columns(tier, &mut buf, w, h, &curve.k);
     buf

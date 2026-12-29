@@ -106,7 +106,7 @@ pub(super) async fn run(
             frames_total: None,
             bytes_out: bytes,
             ..RungProgress::pending(0, AUDIO_ONLY_LABEL, 0, 0)
-        })
+        });
     };
     report(RungStatus::Running, 0, 0);
     if let Some(e) = src.edit

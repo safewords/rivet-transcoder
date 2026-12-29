@@ -53,6 +53,7 @@ impl TileGrid {
         rows: 1,
     };
 
+    #[must_use]
     pub fn tiles(self) -> u32 {
         u32::from(self.columns) * u32::from(self.rows)
     }
@@ -250,6 +251,7 @@ pub struct EncodeOverrides {
 
 impl EncodeOverrides {
     /// Whether this override would change anything.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
@@ -258,6 +260,7 @@ impl EncodeOverrides {
     /// leaves `None` keeps this value. `quality_delta` accumulates, because two
     /// rules each asking for "a bit softer" should compound rather than the
     /// second silently discarding the first.
+    #[must_use]
     pub fn merge(self, other: Self) -> Self {
         Self {
             quality_delta: self.quality_delta.saturating_add(other.quality_delta),
@@ -297,6 +300,7 @@ pub struct RungContext {
 
 impl RungContext {
     /// A single encode that is not part of a ladder.
+    #[must_use]
     pub fn standalone(width: u32, height: u32) -> Self {
         Self {
             width,
@@ -308,11 +312,13 @@ impl RungContext {
 
     /// The short side, which is what "1080p" has always meant here regardless
     /// of orientation.
+    #[must_use]
     pub fn short_side(&self) -> u32 {
         self.width.min(self.height)
     }
 
     /// Steps below the largest rung. 0 for the top rung.
+    #[must_use]
     pub fn steps_below_top(&self) -> usize {
         self.index
     }
@@ -336,6 +342,7 @@ pub enum RungSelector {
 }
 
 impl RungSelector {
+    #[must_use]
     pub fn matches(&self, rung: &RungContext) -> bool {
         match *self {
             Self::Any => true,
@@ -356,6 +363,7 @@ pub struct RungRule {
 }
 
 impl RungRule {
+    #[must_use]
     pub fn new(selector: RungSelector, overrides: EncodeOverrides) -> Self {
         Self {
             selector,
@@ -377,16 +385,19 @@ pub struct RungPolicy {
 }
 
 impl RungPolicy {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Apply to every rung.
+    #[must_use]
     pub fn with_global(mut self, overrides: EncodeOverrides) -> Self {
         self.global = self.global.merge(overrides);
         self
     }
 
+    #[must_use]
     pub fn with_rule(mut self, selector: RungSelector, overrides: EncodeOverrides) -> Self {
         self.rules.push(RungRule::new(selector, overrides));
         self
@@ -399,6 +410,7 @@ impl RungPolicy {
     /// thing a single quality target cannot express — expressed here as an
     /// ordinary rule set rather than as a special case inside an adapter, so
     /// that a caller wanting a different curve can write one.
+    #[must_use]
     pub fn with_quality_step_per_rung(mut self, step: i16) -> Self {
         if step == 0 {
             return self;
@@ -418,6 +430,7 @@ impl RungPolicy {
     }
 
     /// The knob set for one rung.
+    #[must_use]
     pub fn resolve(&self, rung: &RungContext) -> EncodeOverrides {
         self.rules
             .iter()

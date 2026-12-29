@@ -275,7 +275,7 @@ fn aac_7_1_emits_aac_7_1_chan_tag() {
 }
 
 /// channelConfiguration 12 — 7.1 with rear surrounds, C L R Ls Rs Rls Rrs
-/// LFE — demuxes as eight channels and is tagged AAC_7_1_B through a
+/// LFE — demuxes as eight channels and is tagged `AAC_7_1_B` through a
 /// mux → demux → re-mux round trip. It used to demux as twelve channels,
 /// which the mux gate refused.
 #[test]

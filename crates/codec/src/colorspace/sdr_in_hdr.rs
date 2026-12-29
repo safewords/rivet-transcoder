@@ -5,7 +5,7 @@
 //!
 //! Display-referred, per pixel:
 //!
-//! 1. Y'CbCr (the source's matrix and range) → R'G'B', clipped to [0, 1].
+//! 1. Y'`CbCr` (the source's matrix and range) → R'G'B', clipped to [0, 1].
 //! 2. BT.1886 EOTF with a zero black level, `L = V^2.4`: linear display
 //!    light, SDR reference white at 1.
 //! 3. Linear source primaries → linear BT.2020 (for BT.709 this is the
@@ -15,7 +15,7 @@
 //!    - PQ: the ST 2084 inverse EOTF of `L · 203 / 10000`;
 //!    - HLG: the BT.2100 inverse EOTF of the 1000 cd/m² reference display —
 //!      the inverse OOTF (system γ 1.2, on BT.2020 luminance), then the OETF.
-//! 5. R'G'B' → BT.2020 non-constant-luminance Y'CbCr, 10-bit limited range.
+//! 5. R'G'B' → BT.2020 non-constant-luminance Y'`CbCr`, 10-bit limited range.
 //!
 //! SDR white lands at PQ 58 % and HLG 75 % (10-bit codes 573 and 721),
 //! BT.2408's figures. The patch values the tests hold come from an
@@ -265,21 +265,20 @@ impl SdrToHdr {
         let l: [f32; 3] = std::array::from_fn(|i| {
             (m[i][0] * lin[0] + m[i][1] * lin[1] + m[i][2] * lin[2]).clamp(0.0, 1.0)
         });
-        let out = match self.target {
-            TransferFn::St2084 => l.map(|v| lerp_table(&self.pq, v.sqrt())),
-            _ => {
-                // Display light on the 1000 cd/m² reference, then the inverse
-                // OOTF: scene light = display light · Yd^((1 − γ) / γ).
-                let scale = (HDR_REFERENCE_WHITE_NITS / HLG_DISPLAY_PEAK_NITS) as f32;
-                let fd = l.map(|v| v * scale);
-                let yd = KR_2020 * fd[0] + (1.0 - KR_2020 - KB_2020) * fd[1] + KB_2020 * fd[2];
-                let k = if yd > 0.0 {
-                    yd.powf((1.0 - HLG_SYSTEM_GAMMA) / HLG_SYSTEM_GAMMA)
-                } else {
-                    0.0
-                };
-                fd.map(|v| hlg_oetf(v * k))
-            }
+        let out = if self.target == TransferFn::St2084 {
+            l.map(|v| lerp_table(&self.pq, v.sqrt()))
+        } else {
+            // Display light on the 1000 cd/m² reference, then the inverse
+            // OOTF: scene light = display light · Yd^((1 − γ) / γ).
+            let scale = (HDR_REFERENCE_WHITE_NITS / HLG_DISPLAY_PEAK_NITS) as f32;
+            let fd = l.map(|v| v * scale);
+            let yd = KR_2020 * fd[0] + (1.0 - KR_2020 - KB_2020) * fd[1] + KB_2020 * fd[2];
+            let k = if yd > 0.0 {
+                yd.powf((1.0 - HLG_SYSTEM_GAMMA) / HLG_SYSTEM_GAMMA)
+            } else {
+                0.0
+            };
+            fd.map(|v| hlg_oetf(v * k))
         };
         let yp = KR_2020 * out[0] + (1.0 - KR_2020 - KB_2020) * out[1] + KB_2020 * out[2];
         (
@@ -336,9 +335,9 @@ impl SdrToHdr {
         }
         let sample = |at: usize| -> f32 {
             if bytes == 1 {
-                data[at] as f32
+                f32::from(data[at])
             } else {
-                u16::from_le_bytes([data[2 * at], data[2 * at + 1]]) as f32
+                f32::from(u16::from_le_bytes([data[2 * at], data[2 * at + 1]]))
             }
         };
         let max = ((1u32 << depth) - 1) as f32;
@@ -464,7 +463,17 @@ impl SdrToHdr {
         cb_sum: &mut [f32],
         cr_sum: &mut [f32],
     ) -> usize {
-        use std::arch::x86_64::*;
+        use std::arch::x86_64::{
+            __m128i, __m256, _CMP_GE_OQ, _MM_FROUND_NO_EXC, _MM_FROUND_TO_ZERO, _mm_add_ps,
+            _mm_cvtepi32_ps, _mm_cvtepu8_epi32, _mm_cvtepu16_epi32, _mm_cvtsi32_si128,
+            _mm_loadl_epi64, _mm_loadu_ps, _mm_loadu_si128, _mm_packus_epi32, _mm_storeu_ps,
+            _mm_storeu_si128, _mm256_add_ps, _mm256_and_ps, _mm256_andnot_ps,
+            _mm256_castps128_ps256, _mm256_castps256_ps128, _mm256_castsi256_si128, _mm256_cmp_ps,
+            _mm256_cvtepi32_ps, _mm256_cvtepu8_epi32, _mm256_cvtepu16_epi32, _mm256_cvttps_epi32,
+            _mm256_div_ps, _mm256_extracti128_si256, _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps,
+            _mm256_or_ps, _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_ps,
+            _mm256_setr_epi32, _mm256_setzero_ps, _mm256_sqrt_ps, _mm256_sub_ps,
+        };
         unsafe {
             let w = rows.w;
             let wide = w & !7;
@@ -473,11 +482,11 @@ impl SdrToHdr {
             let load8 = |at: usize| -> __m256 {
                 let v = if rows.bytes == 1 {
                     _mm256_cvtepu8_epi32(_mm_loadl_epi64(
-                        rows.data.as_ptr().add(at) as *const __m128i
+                        rows.data.as_ptr().add(at).cast::<__m128i>(),
                     ))
                 } else {
                     _mm256_cvtepu16_epi32(_mm_loadu_si128(
-                        rows.data.as_ptr().add(2 * at) as *const __m128i
+                        rows.data.as_ptr().add(2 * at).cast::<__m128i>(),
                     ))
                 };
                 _mm256_cvtepi32_ps(v)
@@ -486,11 +495,11 @@ impl SdrToHdr {
             let load4x2 = |at: usize| -> __m256 {
                 let v = if rows.bytes == 1 {
                     _mm_cvtepu8_epi32(_mm_cvtsi32_si128(
-                        (rows.data.as_ptr().add(at) as *const i32).read_unaligned(),
+                        rows.data.as_ptr().add(at).cast::<i32>().read_unaligned(),
                     ))
                 } else {
                     _mm_cvtepu16_epi32(_mm_loadl_epi64(
-                        rows.data.as_ptr().add(2 * at) as *const __m128i
+                        rows.data.as_ptr().add(2 * at).cast::<__m128i>(),
                     ))
                 };
                 let f = _mm256_castps128_ps256(_mm_cvtepi32_ps(v));
@@ -565,7 +574,7 @@ impl SdrToHdr {
                 let q = _mm256_cvttps_epi32(q);
                 let q =
                     _mm_packus_epi32(_mm256_castsi256_si128(q), _mm256_extracti128_si256::<1>(q));
-                _mm_storeu_si128(y_code.as_mut_ptr().add(x) as *mut __m128i, q);
+                _mm_storeu_si128(y_code.as_mut_ptr().add(x).cast::<__m128i>(), q);
                 // Chroma: the even pixel's value first, then the odd one's.
                 let (even, odd) = (
                     _mm256_setr_epi32(0, 2, 4, 6, 0, 0, 0, 0),
@@ -593,7 +602,11 @@ impl SdrToHdr {
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn lerp_avx2(table: &[f32], x: std::arch::x86_64::__m256) -> std::arch::x86_64::__m256 {
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        _mm256_add_ps, _mm256_cvtepi32_ps, _mm256_cvttps_epi32, _mm256_i32gather_ps, _mm256_max_ps,
+        _mm256_min_epi32, _mm256_min_ps, _mm256_mul_ps, _mm256_set1_epi32, _mm256_set1_ps,
+        _mm256_setzero_ps, _mm256_sub_ps,
+    };
     unsafe {
         let p = _mm256_mul_ps(
             _mm256_min_ps(_mm256_max_ps(x, _mm256_setzero_ps()), _mm256_set1_ps(1.0)),

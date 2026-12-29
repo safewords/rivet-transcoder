@@ -1,9 +1,9 @@
 //! Integration tests for the AAC audio trak path in `Av1Mp4Muxer` (#63).
 //!
 //! Covers:
-//!   1. Accepting / rejecting AudioInfo based on codec / channel count.
+//!   1. Accepting / rejecting `AudioInfo` based on codec / channel count.
 //!   2. `mp4a` sample entry and `esds` descriptor presence.
-//!   3. ASC verbatim byte preservation inside esds's DecoderSpecificInfo.
+//!   3. ASC verbatim byte preservation inside esds's `DecoderSpecificInfo`.
 //!   4. `write_descriptor_length` encoding for both < 128 and >= 128 cases.
 //!   5. Chunk-offset planning keeps video + audio offsets consistent with
 //!      the mdat interleave layout the muxer emits.
@@ -16,7 +16,7 @@ use container::demux;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU_SEQUENCE_HEADER with obu_has_size_field=1. Required to
+/// Minimal AV1 `OBU_SEQUENCE_HEADER` with `obu_has_size_field=1`. Required to
 /// pass `extract_sequence_header` during finalize.
 fn minimal_av1_first_packet() -> Bytes {
     let header: u8 = (1 << 3) | (1 << 1);
@@ -194,10 +194,10 @@ fn audio_mux_accepts_aac_7_1_and_bails_on_other_layouts() {
     }
 }
 
-/// AAC-LC at every rate an AudioSpecificConfig can name from 8 to 96 kHz —
+/// AAC-LC at every rate an `AudioSpecificConfig` can name from 8 to 96 kHz —
 /// the reduced rates (24 kHz and under) included, whether or not the ASC
 /// says SBR is absent — muxes and reads back: the ASC verbatim in the
-/// `esds`, the AudioSampleEntry's 16.16 `samplerate` the rate (halved to fit
+/// `esds`, the `AudioSampleEntry`'s 16.16 `samplerate` the rate (halved to fit
 /// 16 bits at 88.2 and 96 kHz), and the demuxer reports the rate and times
 /// the track at it.
 #[test]
@@ -338,7 +338,7 @@ fn audio_mux_edit_lists_round_trip_through_the_demuxer() {
     let video = demuxer.video_presentation().expect("the video starts late");
     // 0.5 s in the 90 kHz movie clock; every frame presented.
     assert_eq!((video.delay_ticks, video.delay_timescale), (45_000, 90_000));
-    assert!(video.hidden.is_empty());
+    assert_eq!(video.hidden, [] as [u64; 0]);
     assert_eq!(video.presented, 10);
     // 0.5 s at 44.1 kHz, the first 1024 samples hidden, through the end (10240).
     assert_eq!(
@@ -396,7 +396,7 @@ fn audio_mux_writes_esds_with_asc_verbatim() {
     let found = search_window
         .windows(asc.len())
         .any(|w| w == asc.as_slice());
-    assert!(found, "ASC bytes {:02x?} not found after esds", asc);
+    assert!(found, "ASC bytes {asc:02x?} not found after esds");
 }
 
 #[test]
@@ -423,14 +423,12 @@ fn audio_mux_esds_descriptor_length_encoding() {
     // tag byte is at esds_a + 8.
     assert_eq!(
         es_tag, 0x03,
-        "ES_Descriptor tag mismatch (got 0x{:02x})",
-        es_tag
+        "ES_Descriptor tag mismatch (got 0x{es_tag:02x})"
     );
     let es_len_byte = out_a[esds_a + 9];
     assert!(
         es_len_byte < 128,
-        "expected single-byte length in case A, got 0x{:02x}",
-        es_len_byte
+        "expected single-byte length in case A, got 0x{es_len_byte:02x}"
     );
 
     // Case B: large ASC > 127 bytes. This isn't a realistic AAC-LC ASC
@@ -470,7 +468,7 @@ fn audio_mux_esds_descriptor_length_encoding() {
     );
 }
 
-/// Helper: extract a (stco or co64) chunk-offset entry_count + entries for
+/// Helper: extract a (stco or co64) chunk-offset `entry_count` + entries for
 /// the stbl at the given box position. `co64` stores u64, `stco` stores u32.
 fn read_offsets(data: &[u8], box_pos: usize) -> Vec<u64> {
     // layout: [pos-4..pos] size, [pos..pos+4] fourcc, then ver/flags/count/entries
@@ -509,7 +507,12 @@ fn read_offsets(data: &[u8], box_pos: usize) -> Vec<u64> {
         } else {
             let p = entry_start + i * 4;
             assert!(p + 4 <= body_end, "stco entry out of bounds");
-            out.push(u32::from_be_bytes([data[p], data[p + 1], data[p + 2], data[p + 3]]) as u64);
+            out.push(u64::from(u32::from_be_bytes([
+                data[p],
+                data[p + 1],
+                data[p + 2],
+                data[p + 3],
+            ])));
         }
     }
     out
@@ -538,8 +541,7 @@ fn audio_mux_interleaved_chunks_offsets_correct() {
     let total_chunk_boxes = stco_hits.len() + co64_hits.len();
     assert_eq!(
         total_chunk_boxes, 2,
-        "expected 2 chunk-offset tables, got {}",
-        total_chunk_boxes
+        "expected 2 chunk-offset tables, got {total_chunk_boxes}"
     );
 
     let all: Vec<usize> = stco_hits.into_iter().chain(co64_hits).collect();

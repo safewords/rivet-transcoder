@@ -33,6 +33,7 @@ impl GpuUtilizationReader {
     /// Read the per-tick snapshot for one device. Cheap when NVML is
     /// available (handful of FFI calls); free when it's not (returns
     /// the zero-initialised default).
+    #[must_use]
     pub fn read(&self, device: &GpuDevice) -> GpuUtilization {
         match device.vendor {
             GpuVendor::Nvidia => self.read_nvidia(device).unwrap_or_default(),
@@ -56,23 +57,13 @@ impl GpuUtilizationReader {
             .ok()
             .and_then(|t| u8::try_from(t).ok());
         Some(GpuUtilization {
-            util_percent: util.as_ref().map(|u| u.gpu.min(100) as u8).unwrap_or(0),
-            encoder_percent: enc
-                .as_ref()
-                .map(|e| e.utilization.min(100) as u8)
-                .unwrap_or(0),
-            decoder_percent: dec
-                .as_ref()
-                .map(|d| d.utilization.min(100) as u8)
-                .unwrap_or(0),
-            mem_used_mib: mem
-                .as_ref()
-                .map(|m| (m.used / 1024 / 1024) as u32)
-                .unwrap_or(0),
+            util_percent: util.as_ref().map_or(0, |u| u.gpu.min(100) as u8),
+            encoder_percent: enc.as_ref().map_or(0, |e| e.utilization.min(100) as u8),
+            decoder_percent: dec.as_ref().map_or(0, |d| d.utilization.min(100) as u8),
+            mem_used_mib: mem.as_ref().map_or(0, |m| (m.used / 1024 / 1024) as u32),
             mem_total_mib: mem
                 .as_ref()
-                .map(|m| (m.total / 1024 / 1024) as u32)
-                .unwrap_or(device.vram_mib as u32),
+                .map_or(device.vram_mib as u32, |m| (m.total / 1024 / 1024) as u32),
             temperature_c: temp,
         })
     }
@@ -117,7 +108,7 @@ impl GpuUtilizationReader {
                 if let (Some(cur), Some(max)) = (cur, max)
                     && max > 0
                 {
-                    out.util_percent = ((cur as u64 * 100 / max as u64).min(100)) as u8;
+                    out.util_percent = ((u64::from(cur) * 100 / u64::from(max)).min(100)) as u8;
                 }
                 let used =
                     std::fs::read_to_string(entry.path().join("device").join("mem_info_vram_used"))

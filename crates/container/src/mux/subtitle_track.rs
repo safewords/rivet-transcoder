@@ -59,11 +59,11 @@ impl SubtitleBuildPlan {
         for cue in cues {
             if cue.start > cursor {
                 samples.push(encode_sample(""));
-                durations.push((cue.start - cursor).min(u32::MAX as u64) as u32);
+                durations.push((cue.start - cursor).min(u64::from(u32::MAX)) as u32);
             }
             samples.push(encode_sample(&cue.text));
             durations.push(cue.duration.max(1));
-            cursor = cue.start + cue.duration.max(1) as u64;
+            cursor = cue.start + u64::from(cue.duration.max(1));
         }
         Some(Self {
             samples,
@@ -83,7 +83,7 @@ impl SubtitleBuildPlan {
 
     /// Total duration in the track's own timescale.
     pub(super) fn total_duration(&self) -> u64 {
-        self.durations.iter().map(|&d| d as u64).sum()
+        self.durations.iter().map(|&d| u64::from(d)).sum()
     }
 }
 
@@ -209,7 +209,9 @@ fn pack_language(lang: &str) -> u16 {
     let b = lang.as_bytes();
     let valid = b.len() == 3 && b.iter().all(|c| c.is_ascii_lowercase());
     let src: &[u8] = if valid { b } else { b"und" };
-    ((src[0] as u16 - 0x60) << 10) | ((src[1] as u16 - 0x60) << 5) | (src[2] as u16 - 0x60)
+    ((u16::from(src[0]) - 0x60) << 10)
+        | ((u16::from(src[1]) - 0x60) << 5)
+        | (u16::from(src[2]) - 0x60)
 }
 
 fn build_subtitle_hdlr() -> Vec<u8> {
@@ -322,8 +324,8 @@ fn build_tx3g(width: u32, height: u32) -> Vec<u8> {
     // the frame lets the player place the text itself.
     b.u16(0);
     b.u16(0);
-    b.u16(height.min(u16::MAX as u32) as u16);
-    b.u16(width.min(u16::MAX as u32) as u16);
+    b.u16(height.min(u32::from(u16::MAX)) as u16);
+    b.u16(width.min(u32::from(u16::MAX)) as u16);
 
     // StyleRecord default-style: whole-string, font 1, plain, 18pt, opaque white.
     b.u16(0); // startChar

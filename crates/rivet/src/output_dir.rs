@@ -54,6 +54,7 @@ impl CreatedDir {
     }
 
     /// The directories this call made, outermost first.
+    #[must_use]
     pub fn created(&self) -> &[PathBuf] {
         &self.created
     }

@@ -58,7 +58,7 @@ impl BitWriter {
         }
         self.write_bit(1);
         if z > 0 {
-            let suffix = ((v + 1) - (1u32 << z)) as u64;
+            let suffix = u64::from((v + 1) - (1u32 << z));
             self.write_bits(suffix, z);
         }
     }
@@ -291,7 +291,7 @@ fn streaming_ts_mpeg2_populates_header_dims_before_first_sample() {
 
 /// Variant of `build_ts_with_video` that emits N PES packets with
 /// consecutive PTSes spaced `pts_delta` apart. Lets the demuxer's
-/// frame_rate estimator see a stable inter-PTS window.
+/// `frame_rate` estimator see a stable inter-PTS window.
 fn build_ts_with_n_video_pes(
     stream_type: u8,
     first_es: Vec<u8>,
@@ -356,7 +356,7 @@ fn streaming_ts_h264_frame_rate_24fps_from_pts_window() {
     let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, sps, 3750, 8);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let fr = demuxer.header().info.frame_rate;
-    assert!((fr - 24.0).abs() < 1e-6, "expected 24.0 fps, got {}", fr);
+    assert!((fr - 24.0).abs() < 1e-6, "expected 24.0 fps, got {fr}");
 }
 
 #[test]
@@ -366,7 +366,7 @@ fn streaming_ts_h264_frame_rate_30fps_from_pts_window() {
     let buf = build_ts_with_n_video_pes(STREAM_TYPE_H264, sps, 3000, 8);
     let demuxer = streaming::demux_streaming(&buf).expect("streaming init");
     let fr = demuxer.header().info.frame_rate;
-    assert!((fr - 30.0).abs() < 1e-6, "expected 30.0 fps, got {}", fr);
+    assert!((fr - 30.0).abs() < 1e-6, "expected 30.0 fps, got {fr}");
 }
 
 #[test]
@@ -380,8 +380,7 @@ fn streaming_ts_h264_frame_rate_falls_back_to_30_when_only_one_pts() {
     let fr = demuxer.header().info.frame_rate;
     assert!(
         (fr - 24.0).abs() < 1e-6,
-        "two PTSes still derive a rate, got {}",
-        fr
+        "two PTSes still derive a rate, got {fr}"
     );
 }
 

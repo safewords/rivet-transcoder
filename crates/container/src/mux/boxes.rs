@@ -66,7 +66,7 @@ impl BoxBuilder {
 /// Build `ftyp` for AV1-in-MP4 with Apple-device compatibility.
 ///
 /// Per AV1-ISOBMFF v1.3.0 §2.1, an AV1-bearing ISOBMFF file SHALL list
-/// `av01` in its `compatible_brands`. Apple's QuickTime / iOS Safari
+/// `av01` in its `compatible_brands`. Apple's `QuickTime` / iOS Safari
 /// stack additionally requires a structural ISOBMFF brand: `iso6`
 /// (ISO/IEC 14496-12 sixth edition — covers `co64`, `mehd` v1, etc.)
 /// is the right choice here because the muxer's co64 / large-mdat
@@ -190,8 +190,8 @@ pub(super) fn build_moov_any(
     let video_duration_movie: u64 = if video_timescale == movie_timescale {
         video_duration_in_video_ts
     } else {
-        ((video_duration_in_video_ts as u128) * movie_timescale as u128
-            / video_timescale.max(1) as u128) as u64
+        (u128::from(video_duration_in_video_ts) * u128::from(movie_timescale)
+            / u128::from(video_timescale.max(1))) as u64
     };
     let video_trak = build_video_trak(
         width,
@@ -225,15 +225,15 @@ pub(super) fn build_moov_any(
         b.extend(&audio_trak);
     }
     for (i, plan) in subtitle_plans.iter().enumerate() {
-        let duration_movie = (plan.total_duration() as u128 * movie_timescale as u128
-            / plan.timescale.max(1) as u128) as u64;
+        let duration_movie = (u128::from(plan.total_duration()) * u128::from(movie_timescale)
+            / u128::from(plan.timescale.max(1))) as u64;
         b.extend(&build_subtitle_trak(
             plan,
             SUBTITLE_TRACK_ID + i as u32,
             width,
             height,
             duration_movie,
-            &subtitle_chunk_offsets[i..i + 1],
+            &subtitle_chunk_offsets[i..=i],
             use_co64,
         ));
     }
@@ -242,7 +242,7 @@ pub(super) fn build_moov_any(
 
 /// mvhd v2: takes `next_track_ID`. When audio is present we increment past
 /// the audio track ID, otherwise past the video track ID (existing
-/// behaviour: next_track_ID=2). Original `build_mvhd` fed 2 hard-coded.
+/// behaviour: `next_track_ID=2`). Original `build_mvhd` fed 2 hard-coded.
 /// `edts` holding one `elst` (ISO/IEC 14496-12 §8.6.6) for a track that
 /// presents from `media_time` (track ticks) for `segment_duration` (movie
 /// ticks; 0 = to the end of the media, the form for a fragmented track whose
@@ -304,12 +304,12 @@ fn build_mvhd_v2(timescale: u32, duration: u64, next_track_id: u32) -> Vec<u8> {
 
 // ---- AV1 OBU parsing ----------------------------------------------------------
 
-/// Scan OBU stream for OBU_SEQUENCE_HEADER and return a re-emitted copy with
-/// obu_has_size_field=1 (required for av1C configOBUs per AV1-ISOBMFF §2.3.3).
+/// Scan OBU stream for `OBU_SEQUENCE_HEADER` and return a re-emitted copy with
+/// `obu_has_size_field=1` (required for av1C configOBUs per AV1-ISOBMFF §2.3.3).
 ///
 /// Requires the encoder to emit Low-Overhead-Bitstream (LOB) format with
-/// obu_has_size_field set on every OBU — this is the case for rav1e and NVENC.
-/// If has_size==0, bail rather than stuff frame data into configOBUs: without
+/// `obu_has_size_field` set on every OBU — this is the case for rav1e and NVENC.
+/// If `has_size==0`, bail rather than stuff frame data into configOBUs: without
 /// a size field the parser can't know where one OBU ends and the next begins.
 pub(crate) fn extract_sequence_header(data: &[u8]) -> Result<Vec<u8>> {
     let mut pos = 0;
@@ -359,7 +359,7 @@ pub(super) fn read_leb128(data: &[u8]) -> Result<(u64, usize)> {
             anyhow::bail!("truncated leb128");
         }
         let byte = data[i];
-        value |= ((byte & 0x7F) as u64) << (i * 7);
+        value |= u64::from(byte & 0x7F) << (i * 7);
         len += 1;
         if (byte & 0x80) == 0 {
             return Ok((value, len));
@@ -602,7 +602,7 @@ impl<'a> BitReader<'a> {
             }
             let byte = self.data[self.pos / 8];
             let bit = (byte >> (7 - (self.pos % 8))) & 1;
-            v = (v << 1) | bit as u32;
+            v = (v << 1) | u32::from(bit);
             self.pos += 1;
         }
         Some(v)

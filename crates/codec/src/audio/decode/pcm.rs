@@ -31,6 +31,7 @@ pub enum PcmFormat {
 impl PcmFormat {
     /// The format a codec name stands for (`pcm_s16le`, …); `None` for
     /// anything else.
+    #[must_use]
     pub fn from_codec(codec: &str) -> Option<Self> {
         Some(match codec {
             "pcm_u8" => Self::U8,
@@ -44,6 +45,7 @@ impl PcmFormat {
     }
 
     /// Bytes one sample of one channel takes.
+    #[must_use]
     pub fn bytes_per_sample(self) -> usize {
         match self {
             Self::U8 => 1,

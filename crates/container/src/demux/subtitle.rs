@@ -2,8 +2,8 @@
 //!
 //! Only **text** subtitles are carried. MP4's native subtitle format is `tx3g`
 //! (3GPP timed text, what ffmpeg calls `mov_text`), which holds UTF-8 strings
-//! with optional styling — so SRT, ASS/SSA, and WebVTT all convert into it, but
-//! *bitmap* formats (PGS, VobSub, DVB) have no representation and are dropped
+//! with optional styling — so SRT, ASS/SSA, and `WebVTT` all convert into it, but
+//! *bitmap* formats (PGS, `VobSub`, DVB) have no representation and are dropped
 //! with a warning rather than silently mangled.
 //!
 //! Cue timing is carried as `(start, duration)` in the track's timescale. Gaps
@@ -36,8 +36,9 @@ pub struct SubtitleCue {
 
 impl SubtitleCue {
     /// Exclusive end time in the track's `timescale` ticks.
+    #[must_use]
     pub fn end(&self) -> u64 {
-        self.start + self.duration as u64
+        self.start + u64::from(self.duration)
     }
 }
 
@@ -65,8 +66,9 @@ impl SubtitleTrack {
     }
 
     /// Ticks for `seconds` on this track's timescale, rounded to nearest.
+    #[must_use]
     pub fn ticks(&self, seconds: f64) -> u64 {
-        (seconds.max(0.0) * self.timescale.max(1) as f64).round() as u64
+        (seconds.max(0.0) * f64::from(self.timescale.max(1))).round() as u64
     }
 
     /// The cues that overlap `[start, end)` (ticks), clipped to the window and
@@ -74,6 +76,7 @@ impl SubtitleTrack {
     /// for `end` keeps everything after `start`. A cue that straddles a bound
     /// is cut at the bound rather than dropped: the viewer still sees the
     /// words that were on screen when the kept range began.
+    #[must_use]
     pub fn window(&self, start: u64, end: Option<u64>) -> SubtitleTrack {
         let cues = self
             .cues
@@ -86,7 +89,7 @@ impl SubtitleTrack {
                 };
                 (e > s).then(|| SubtitleCue {
                     start: s - start,
-                    duration: (e - s).min(u32::MAX as u64) as u32,
+                    duration: (e - s).min(u64::from(u32::MAX)) as u32,
                     text: c.text.clone(),
                 })
             })
@@ -99,6 +102,7 @@ impl SubtitleTrack {
 
     /// Every cue moved later by `offset` ticks — placing a clip's cues on the
     /// joined timeline of a splice, where this clip starts at `offset`.
+    #[must_use]
     pub fn shifted(&self, offset: u64) -> SubtitleTrack {
         let cues = self
             .cues
@@ -116,14 +120,15 @@ impl SubtitleTrack {
 
     /// The same cues expressed on another timescale, rounded to the nearest
     /// tick. A no-op when the timescales already agree.
+    #[must_use]
     pub fn rescaled(&self, timescale: u32) -> SubtitleTrack {
         let timescale = timescale.max(1);
         if timescale == self.timescale {
             return self.clone();
         }
-        let from = self.timescale.max(1) as u128;
-        let to = timescale as u128;
-        let conv = |t: u64| ((t as u128 * to + from / 2) / from) as u64;
+        let from = u128::from(self.timescale.max(1));
+        let to = u128::from(timescale);
+        let conv = |t: u64| ((u128::from(t) * to + from / 2) / from) as u64;
         let cues = self
             .cues
             .iter()
@@ -132,7 +137,7 @@ impl SubtitleTrack {
                 let end = conv(c.end());
                 SubtitleCue {
                     start,
-                    duration: end.saturating_sub(start).clamp(1, u32::MAX as u64) as u32,
+                    duration: end.saturating_sub(start).clamp(1, u64::from(u32::MAX)) as u32,
                     text: c.text.clone(),
                 }
             })
@@ -192,17 +197,18 @@ pub fn extract_mkv_subtitle_tracks(data: &[u8]) -> Vec<SubtitleTrack> {
         .iter()
         .filter(|t| t.track_type() == MkvTrackType::Subtitle)
     {
-        match mkv_text_codec(t.codec_id().trim_end_matches('\0')) {
-            Some(c) => tracks.push((
+        if let Some(c) = mkv_text_codec(t.codec_id().trim_end_matches('\0')) {
+            tracks.push((
                 t.track_number().get(),
                 c,
                 t.language().unwrap_or("und").to_string(),
                 Vec::new(),
-            )),
-            None => tracing::warn!(
+            ));
+        } else {
+            tracing::warn!(
                 codec = t.codec_id(),
                 "subtitle track skipped: bitmap subtitles have no tx3g representation"
-            ),
+            );
         }
     }
     if tracks.is_empty() {
@@ -226,11 +232,12 @@ pub fn extract_mkv_subtitle_tracks(data: &[u8]) -> Vec<SubtitleTrack> {
                 }
                 // Block timestamps and durations are in TimestampScale units;
                 // convert both to milliseconds.
-                let to_ms = |v: u64| (v as u128 * timestamp_scale as u128 / 1_000_000) as u64;
+                let to_ms =
+                    |v: u64| (u128::from(v) * u128::from(timestamp_scale) / 1_000_000) as u64;
                 let start = to_ms(frame.timestamp);
                 // A cue with no duration is a bug in the source; give it a
                 // readable two seconds rather than a zero-length flash.
-                let duration = frame.duration.map(to_ms).unwrap_or(2_000).max(1) as u32;
+                let duration = frame.duration.map_or(2_000, to_ms).max(1) as u32;
                 slot.3.push(SubtitleCue {
                     start,
                     duration,
@@ -265,7 +272,7 @@ pub(crate) fn finish(
     // one — losing an overlap is better than desynchronising everything after
     // it, which is what a negative gap would do to the muxer's sample table.
     for i in 0..cues.len().saturating_sub(1) {
-        let end = cues[i].start + cues[i].duration as u64;
+        let end = cues[i].start + u64::from(cues[i].duration);
         let next = cues[i + 1].start;
         if end > next {
             cues[i].duration = (next.saturating_sub(cues[i].start)).max(1) as u32;
@@ -288,6 +295,7 @@ pub(crate) fn finish(
 /// `tx3g` styling lives in separate boxes keyed by byte range, not inline, so
 /// the markup has to come out of the string either way. Dropping it is lossy
 /// and deliberate: the alternative is showing the viewer raw `{\an8}` tags.
+#[must_use]
 pub fn strip_markup(raw: &str, codec: &str) -> String {
     let text = match codec {
         // Matroska carries an ASS/SSA event *without* the `Dialogue:` keyword
@@ -319,7 +327,7 @@ pub fn strip_markup(raw: &str, codec: &str) -> String {
                 }
             }
             // ASS hard line break (`\N`) and soft break (`\n`).
-            '\\' if codec == "ass" && matches!(chars.peek(), Some('N') | Some('n')) => {
+            '\\' if codec == "ass" && matches!(chars.peek(), Some('N' | 'n')) => {
                 chars.next();
                 out.push('\n');
             }
@@ -342,7 +350,7 @@ pub fn strip_markup(raw: &str, codec: &str) -> String {
     out.trim().to_string()
 }
 
-/// The character references WebVTT allows in cue text (WebVTT §3.4 "cue text
+/// The character references `WebVTT` allows in cue text (`WebVTT` §3.4 "cue text
 /// span" — `&amp;`, `&lt;`, `&gt;`, `&lrm;`, `&rlm;`, `&nbsp;`). Anything else
 /// is left as written.
 fn decode_vtt_entities(s: &str) -> String {

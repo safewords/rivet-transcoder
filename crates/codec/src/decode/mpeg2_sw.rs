@@ -16,6 +16,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the MPEG-2 tier serves (MPEG-1 video included).
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,

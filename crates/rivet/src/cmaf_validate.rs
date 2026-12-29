@@ -150,15 +150,11 @@ pub fn verify_audio_video_duration_match_with_pathological_ceiling(
     }
     if drift > pathological_seconds {
         bail!(
-            "audio total {:.6}s differs from video total {:.6}s by {:.6}s; \
-             pathological-drift ceiling is {:.6}s. Likely cause: probe \
+            "audio total {audio_total:.6}s differs from video total {video_total:.6}s by {drift:.6}s; \
+             pathological-drift ceiling is {pathological_seconds:.6}s. Likely cause: probe \
              reported the wrong fps for a VFR source, or the audio decoder \
              bailed mid-track. No player-side handling produces reasonable \
-             output for drifts this large.",
-            audio_total,
-            video_total,
-            drift,
-            pathological_seconds
+             output for drifts this large."
         );
     }
     if audio_total > video_total {
@@ -192,7 +188,7 @@ fn cumulative_seconds(manifest: &CmafTrackManifest, through_idx: usize) -> f64 {
         .iter()
         .map(|s| s.duration_ticks)
         .sum();
-    total_ticks as f64 / manifest.timescale as f64
+    total_ticks as f64 / f64::from(manifest.timescale)
 }
 
 #[cfg(test)]

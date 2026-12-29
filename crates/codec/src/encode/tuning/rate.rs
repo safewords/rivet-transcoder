@@ -44,6 +44,7 @@ pub enum RateMode {
 
 impl RateMode {
     /// The spelling the settings key and the policy grammar write for it.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Average => "average",
@@ -54,6 +55,7 @@ impl RateMode {
 
 /// The `rate-mode` / `rate=` word: `cbr` or `constant`, `average` or `abr`,
 /// case-insensitively.
+#[must_use]
 pub fn parse_rate_mode(value: &str) -> Option<RateMode> {
     match value.trim().to_ascii_lowercase().as_str() {
         "cbr" | "constant" => Some(RateMode::Constant),
@@ -101,6 +103,7 @@ impl ConstantRate {
     /// The constant rate `overrides` asks for: `Some` for a
     /// [`RateMode::Constant`] rung with a positive bitrate, its buffer the
     /// one it names or [`CBR_DEFAULT_BUFFER_MS`]. `None` for anything else.
+    #[must_use]
     pub fn from_overrides(overrides: &EncodeOverrides) -> Option<Self> {
         if overrides.rate_mode != Some(RateMode::Constant) {
             return None;
@@ -113,12 +116,14 @@ impl ConstantRate {
     }
 
     /// The buffer's size in bits.
+    #[must_use]
     pub fn buffer_bits(self) -> u64 {
         u64::from(self.bps) * u64::from(self.buffer_ms) / 1000
     }
 
     /// The buffer's fullness at the first removal, in bits
     /// ([`CBR_INITIAL_FULLNESS_64THS`] of [`Self::buffer_bits`]).
+    #[must_use]
     pub fn initial_fullness_bits(self) -> u64 {
         self.buffer_bits() * u64::from(CBR_INITIAL_FULLNESS_64THS) / 64
     }
@@ -130,6 +135,7 @@ impl ConstantRate {
 ///
 /// `crf` is the rung's CRF when it names one, and `constant_qp` whether its
 /// encode must be constant-QP (the chunked path's `--seam-mode constqp`).
+#[must_use]
 pub fn constant_rate_refusal(
     overrides: &EncodeOverrides,
     crf: Option<u8>,
@@ -190,6 +196,7 @@ pub fn constant_rate_refusal(
 /// Rounded to a whole kilobit. The anchors are common streaming-ladder
 /// rates, not a measurement of this encoder; a rung that needs something
 /// else names it.
+#[must_use]
 pub fn default_cbr_bitrate(codec: VideoCodec, short_side: u32, fps: f64) -> u32 {
     const H264_30FPS: &[(u32, f64)] = &[
         (144, 200_000.0),
@@ -212,11 +219,10 @@ pub fn default_cbr_bitrate(codec: VideoCodec, short_side: u32, fps: f64) -> u32 
         H264_30FPS
             .windows(2)
             .find(|w| side <= w[1].0)
-            .map(|w| {
+            .map_or(last.1, |w| {
                 let ((s0, r0), (s1, r1)) = (w[0], w[1]);
                 r0 + (r1 - r0) * f64::from(side - s0) / f64::from(s1 - s0)
             })
-            .unwrap_or(last.1)
     };
     let fps = if fps.is_finite() && fps > 30.0 {
         fps.min(120.0)

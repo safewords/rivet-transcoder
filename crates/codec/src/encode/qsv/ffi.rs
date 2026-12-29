@@ -1,9 +1,9 @@
 //! oneVPL ABI constants, function-pointer types, and encoder-only ext-buffer
 //! struct definitions for the QSV encode path.
 //!
-//! Shared mfx struct layouts (MfxVersion / MfxFrameInfo / MfxInfoMfx /
-//! MfxVideoParam / MfxExtBuffer / MfxFrameData / MfxFrameSurface1 /
-//! MfxBitstream) live in `crate::qsv_ffi` so encode and decode share one
+//! Shared mfx struct layouts (`MfxVersion` / `MfxFrameInfo` / `MfxInfoMfx` /
+//! `MfxVideoParam` / `MfxExtBuffer` / `MfxFrameData` / `MfxFrameSurface1` /
+//! `MfxBitstream`) live in `crate::qsv_ffi` so encode and decode share one
 //! offsetof-verified definition.  Everything below is encode-only.
 
 use std::ffi::c_void;
@@ -49,7 +49,7 @@ pub(super) const MFX_CODEC_HEVC: u32 = 0x43564548; // 'H','E','V','C' (H.265)
 /// `MFX_CODEC_VP9 = MFX_MAKEFOURCC('V','P','9',' ')` (mfxstructures.h).
 pub(super) const MFX_CODEC_VP9: u32 = 0x20395056;
 pub(super) const MFX_FOURCC_NV12: u32 = 0x3231564e; // 'N','V','1','2'
-/// Microsoft P010 surface FourCC — 16-bit per sample, valid 10 bits in the
+/// Microsoft P010 surface `FourCC` — 16-bit per sample, valid 10 bits in the
 /// upper 10 bits (`sample_10bit << 6`). Same plane geometry as NV12.
 /// vendor/intel/mfxdefs.h:71.
 pub(super) const MFX_FOURCC_P010: u32 = 0x30313050; // 'P','0','1','0'
@@ -119,7 +119,7 @@ pub(super) struct MfxExtAv1TileParam {
 /// oneVPL `mfxExtCodingOption3` — **512 bytes**, offsetof-verified on oneVPL 2.16.
 /// The only fields we set for 10-bit AV1 are `TargetChromaFormatPlus1` @158,
 /// `TargetBitDepthLuma` @160, `TargetBitDepthChroma` @162.  The earlier layout
-/// put them at @58/60/62 (after 3 NumRef arrays) — wrong by 100 bytes.
+/// put them at @58/60/62 (after 3 `NumRef` arrays) — wrong by 100 bytes.
 #[repr(C)]
 pub(super) struct MfxExtCodingOption3 {
     pub(super) header: MfxExtBuffer,            // @0 (8 bytes)
@@ -157,7 +157,7 @@ pub(super) struct MfxExtVideoSignalInfo {
 ///
 /// Attached to every VP9 encode, for one field: `WriteIVFHeaders = OFF`.
 /// "Set this option to ON to make the encoder insert IVF container headers
-/// to the output stream" — rivet muxes the frames itself (WebM, MP4, CMAF),
+/// to the output stream" — rivet muxes the frames itself (`WebM`, MP4, CMAF),
 /// so an IVF header in the first packet would be a corrupt first frame.
 /// Saying OFF rather than relying on the default is the point.
 #[repr(C)]

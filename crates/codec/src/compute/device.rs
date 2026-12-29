@@ -10,6 +10,11 @@
 //! from ordinary memory would make the driver wait for the stream, and the
 //! caller could not have its memory back until then.
 
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the table of driver calls and its types"
+)]
+
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CString, c_void};
 use std::ptr::null_mut;
@@ -51,7 +56,7 @@ pub enum Image {
     /// Machine code for each family of AMD chips: a clang offload bundle,
     /// compressed with zlib. HIP picks the card's from it.
     Bundle(&'static [u8]),
-    /// For OpenCL: SPIR-V, which the driver compiles, and for an AMD driver
+    /// For `OpenCL`: SPIR-V, which the driver compiles, and for an AMD driver
     /// that takes none the bundle (empty in a build without AMD's cards). Both
     /// are compressed with zlib.
     OpenCl {
@@ -95,7 +100,7 @@ impl Drop for Current<'_> {
     fn drop(&mut self) {
         let mut popped = null_mut();
         // SAFETY: pops what `Context::current` pushed.
-        unsafe { (self.0.api.ctx_pop)(&mut popped) };
+        unsafe { (self.0.api.ctx_pop)(&raw mut popped) };
     }
 }
 
@@ -135,14 +140,17 @@ impl Context {
         unsafe {
             api.check("cuInit", (api.init)(0))?;
             let mut dev = 0;
-            api.check("cuDeviceGet", (api.device_get)(&mut dev, ordinal as i32))
-                .with_context(|| format!("GPU {ordinal}"))?;
+            api.check(
+                "cuDeviceGet",
+                (api.device_get)(&raw mut dev, ordinal as i32),
+            )
+            .with_context(|| format!("GPU {ordinal}"))?;
             let flags = CTX_SCHED_BLOCKING_SYNC | CTX_LMEM_RESIZE_TO_MAX;
-            api.check("cuCtxCreate", (api.ctx_create)(&mut raw, flags, dev))?;
+            api.check("cuCtxCreate", (api.ctx_create)(&raw mut raw, flags, dev))?;
             // Creating it made it current on this thread; `Current` does that
             // from here on.
             let mut popped = null_mut();
-            (api.ctx_pop)(&mut popped);
+            (api.ctx_pop)(&raw mut popped);
         }
         Ok(Arc::new(Context {
             api,
@@ -214,13 +222,13 @@ impl Context {
         };
         let mut log = vec![0u8; 8192];
         let mut options = [JIT_ERROR_LOG_BUFFER, JIT_ERROR_LOG_BUFFER_SIZE];
-        let mut values = [log.as_mut_ptr() as *mut c_void, log.len() as *mut c_void];
+        let mut values = [log.as_mut_ptr().cast::<c_void>(), log.len() as *mut c_void];
         let mut module = null_mut();
         let start = std::time::Instant::now();
         // SAFETY: the option arrays have the count given, the log its size.
         let rc = unsafe {
             (self.api.module_load)(
-                &mut module,
+                &raw mut module,
                 image.as_ptr().cast(),
                 options.len() as u32,
                 options.as_mut_ptr(),
@@ -356,7 +364,7 @@ impl ComputeDevice {
         {
             let _current = ctx.current()?;
             // SAFETY: the context is current.
-            let rc = unsafe { (ctx.api.stream_create)(&mut stream, 0) };
+            let rc = unsafe { (ctx.api.stream_create)(&raw mut stream, 0) };
             ctx.api.check("cuStreamCreate", rc)?;
         }
         Ok(ComputeDevice {
@@ -380,6 +388,7 @@ impl ComputeDevice {
     }
 
     /// What has been asked of the card so far.
+    #[must_use]
     pub fn counts(&self) -> Counts {
         self.counts
     }
@@ -395,8 +404,11 @@ impl ComputeDevice {
         }
         let (mut ptr, mut done) = (null_mut(), null_mut());
         unsafe {
-            api.check("cuEventCreate", (api.event_create)(&mut done, EVENT_FLAGS))?;
-            let rc = (api.host_alloc)(&mut ptr, len, 0);
+            api.check(
+                "cuEventCreate",
+                (api.event_create)(&raw mut done, EVENT_FLAGS),
+            )?;
+            let rc = (api.host_alloc)(&raw mut ptr, len, 0);
             if let Err(e) = api.check("cuMemHostAlloc", rc) {
                 (api.event_destroy)(done);
                 return Err(e);
@@ -478,11 +490,11 @@ impl ComputeDevice {
         let _current = ctx.current()?;
         let mut ptr = 0;
         // SAFETY: the context is current.
-        let mut rc = unsafe { (ctx.api.mem_alloc)(&mut ptr, size) };
+        let mut rc = unsafe { (ctx.api.mem_alloc)(&raw mut ptr, size) };
         if rc == OUT_OF_MEMORY && self.pooled > 0 {
             self.release_pool()?;
             // SAFETY: as above.
-            rc = unsafe { (ctx.api.mem_alloc)(&mut ptr, size) };
+            rc = unsafe { (ctx.api.mem_alloc)(&raw mut ptr, size) };
         }
         ctx.api
             .check("cuMemAlloc", rc)
@@ -686,10 +698,10 @@ impl ComputeDevice {
         let mut max = 0;
         // SAFETY: a loaded module, and results written to locals.
         unsafe {
-            let rc = (api.module_function)(&mut raw, self.module, symbol.as_ptr());
+            let rc = (api.module_function)(&raw mut raw, self.module, symbol.as_ptr());
             api.check("cuModuleGetFunction", rc)
                 .with_context(|| format!("kernel {name}"))?;
-            let rc = (api.func_attribute)(&mut max, FUNC_MAX_THREADS_PER_BLOCK, raw);
+            let rc = (api.func_attribute)(&raw mut max, FUNC_MAX_THREADS_PER_BLOCK, raw);
             api.check("cuFuncGetAttribute", rc)?;
         }
         if self.ctx.api.runtime == Runtime::Hip && max < BLOCK as i32 {
@@ -761,13 +773,12 @@ impl ComputeDevice {
         // SAFETY: the caller has the context current; the events are this
         // decoder's.
         unsafe {
-            let mark = match self.idle.pop() {
-                Some(e) => e,
-                None => {
-                    let mut e = null_mut();
-                    api.check("cuEventCreate", (api.event_create)(&mut e, EVENT_FLAGS))?;
-                    e
-                }
+            let mark = if let Some(e) = self.idle.pop() {
+                e
+            } else {
+                let mut e = null_mut();
+                api.check("cuEventCreate", (api.event_create)(&raw mut e, EVENT_FLAGS))?;
+                e
             };
             self.marks.push_back(mark);
             api.check("cuEventRecord", (api.event_record)(mark, self.stream))?;

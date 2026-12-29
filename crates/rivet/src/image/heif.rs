@@ -113,8 +113,7 @@ pub(crate) fn read_header(data: &[u8]) -> Result<Header> {
         .unwrap_or(heif.primary);
     let pixel_format = heif
         .config(first_coded)
-        .map(|c| format!("{:?}", c.pixel_format))
-        .unwrap_or_default();
+        .map_or_default(|c| format!("{:?}", c.pixel_format));
     Ok(Header {
         width: if turned { h } else { w },
         height: if turned { w } else { h },
@@ -157,7 +156,7 @@ pub(crate) fn decode(data: &[u8], format: SourceFormat) -> Result<Picture> {
                 "the alpha plane is not the picture's size; the picture is used opaque"
             ),
             Err(e) => {
-                tracing::warn!(error = %e, "the alpha plane could not be decoded; the picture is used opaque")
+                tracing::warn!(error = %e, "the alpha plane could not be decoded; the picture is used opaque");
             }
         }
     }
@@ -751,9 +750,9 @@ fn to_rgba(frame: &VideoFrame, w: u32, h: u32, plane: Plane) -> Result<RgbaImage
     }
     let sample = |plane: &[u8], idx: usize| -> f32 {
         if bps == 2 {
-            (u16::from_le_bytes([plane[idx * 2], plane[idx * 2 + 1]]) >> (depth - 8)) as f32
+            f32::from(u16::from_le_bytes([plane[idx * 2], plane[idx * 2 + 1]]) >> (depth - 8))
         } else {
-            plane[idx] as f32
+            f32::from(plane[idx])
         }
     };
     let (yp, up, vp) = (
@@ -877,7 +876,7 @@ fn boxes(data: &[u8]) -> impl Iterator<Item = Result<BmffBox<'_>>> {
         if failed || at + 8 > data.len() {
             return None;
         }
-        let size = u32::from_be_bytes(data[at..at + 4].try_into().unwrap()) as u64;
+        let size = u64::from(u32::from_be_bytes(data[at..at + 4].try_into().unwrap()));
         let kind: [u8; 4] = data[at + 4..at + 8].try_into().unwrap();
         let (header, size) = match size {
             0 => (8, (data.len() - at) as u64),

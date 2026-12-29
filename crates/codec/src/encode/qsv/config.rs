@@ -52,10 +52,10 @@ pub(super) fn qsv_fourcc_for(fmt: PixelFormat) -> Result<u32> {
     }
 }
 
-/// Returns `(BitDepthLuma, BitDepthChroma, Shift)` for the FrameInfo struct
+/// Returns `(BitDepthLuma, BitDepthChroma, Shift)` for the `FrameInfo` struct
 /// given the input pixel format.  Shift=1 is the P010 "valid bits in upper 10"
 /// signal — required for 10-bit, must be 0 for 8-bit or oneVPL rejects the
-/// param set with INVALID_VIDEO_PARAM.
+/// param set with `INVALID_VIDEO_PARAM`.
 pub(super) const fn qsv_bit_depth_triple(fmt: PixelFormat) -> (u16, u16, u16) {
     match fmt {
         PixelFormat::Yuv420p10le => (10, 10, 1),
@@ -105,9 +105,9 @@ pub(super) fn transfer_to_h273(tf: TransferFn) -> u16 {
 /// tuning-adapter bug.
 ///
 /// Per vendor/intel/mfxdefs.h:91-93:
-/// - 1 = MFX_TARGETUSAGE_BEST_QUALITY
-/// - 4 = MFX_TARGETUSAGE_BALANCED
-/// - 7 = MFX_TARGETUSAGE_BEST_SPEED
+/// - 1 = `MFX_TARGETUSAGE_BEST_QUALITY`
+/// - 4 = `MFX_TARGETUSAGE_BALANCED`
+/// - 7 = `MFX_TARGETUSAGE_BEST_SPEED`
 ///
 /// The tuning adapter at `encode/tuning.rs::qsv_av1_params` clamps to 1..=6
 /// (leaves headroom past "best speed" for future driver tuning selections);
@@ -138,7 +138,7 @@ fn crf_scale_max(codec: VideoCodec) -> u16 {
 /// codecs (a oneVPL API convention), so an AV1 cq-level is rescaled by 51/63
 /// while an H.26x CRF is already on that scale and passes through.
 pub(super) fn crf_to_icq(codec: VideoCodec, crf: u8) -> u16 {
-    let crf = crf as u16;
+    let crf = u16::from(crf);
     let icq = match codec {
         VideoCodec::Av1 => (crf * 51).div_ceil(63),
         _ => crf,
@@ -150,7 +150,7 @@ pub(super) fn crf_to_icq(codec: VideoCodec, crf: u8) -> u16 {
 /// native 0..255 q-index (the usual 4x cq-level rule), H.264/HEVC take an
 /// ordinary 0..51 QP.
 pub(super) fn crf_to_qp(codec: VideoCodec, crf: u8) -> u16 {
-    let crf = (crf as u16).min(crf_scale_max(codec));
+    let crf = u16::from(crf).min(crf_scale_max(codec));
     match codec {
         VideoCodec::Av1 => (crf * 4).min(255),
         // libvpx's cq-level 0..63 is a quarter of VP9's base_q_idx, and
@@ -182,7 +182,7 @@ pub(super) fn inter_qp(codec: VideoCodec, qp_i: u16) -> u16 {
 ///
 /// Per vendor/intel/mfxstructs.h:74-89:
 /// - CQP: slot0=QPI, slot1=QPP, slot2=QPB
-/// - ICQ: slot0=0 (unused), slot1=**ICQQuality**, slot2=0
+/// - ICQ: slot0=0 (unused), slot1=**`ICQQuality`**, slot2=0
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct RateSlots {
     pub(super) slot0_qpi_or_delay: u16,

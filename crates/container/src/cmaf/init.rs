@@ -25,7 +25,7 @@ use super::{SampleFlags, brand};
 /// derive actual duration from the sum of per-fragment `trun` rows.
 /// We emit it for spec completeness.
 ///
-/// Version 1 (u64 fragment_duration) — same rationale as `tfdt`.
+/// Version 1 (u64 `fragment_duration`) — same rationale as `tfdt`.
 ///
 /// Wire layout (20 bytes total):
 /// ```text
@@ -35,6 +35,7 @@ use super::{SampleFlags, brand};
 ///   flags:u24         = 0
 ///   fragment_duration:u64
 /// ```
+#[must_use]
 pub fn build_mehd(fragment_duration: u64) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"mehd");
     b.u8(1); // version 1
@@ -70,6 +71,7 @@ pub fn build_mehd(fragment_duration: u64) -> Vec<u8> {
 ///   default_sample_size:u32              = 0
 ///   default_sample_flags:u32             = 0 (or non-sync default)
 /// ```
+#[must_use]
 pub fn build_trex(track_id: u32, default_sample_flags: u32) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"trex");
     b.u8(0); // version
@@ -87,6 +89,7 @@ pub fn build_trex(track_id: u32, default_sample_flags: u32) -> Vec<u8> {
 /// Goes inside `moov`. Wraps a single `mehd` plus one `trex` per
 /// track. Presence of `mvex` is what tells a parser this MP4 is
 /// fragmented (i.e. there will be `moof`s following).
+#[must_use]
 pub fn build_mvex(mehd: &[u8], trexes: &[Vec<u8>]) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"mvex");
     b.extend(mehd);
@@ -110,6 +113,7 @@ pub fn build_mvex(mehd: &[u8], trexes: &[Vec<u8>]) -> Vec<u8> {
 /// 24000 for 24fps) so per-frame durations divide evenly. The fragment
 /// duration in `mehd` is left at 0 (informational; players derive
 /// actual duration from `trun`).
+#[must_use]
 pub fn build_init_segment_video(
     width: u32,
     height: u32,
@@ -125,6 +129,7 @@ pub fn build_init_segment_video(
 /// (`av01` / `avc1` / `avc3` / `hvc1` / `hev1`, with its config box + colr
 /// already inside) and the `ftyp` codec brand. Codec-agnostic — the caller
 /// constructs the sample entry for AV1 / H.264 / H.265.
+#[must_use]
 pub fn build_init_segment_video_with_entry(
     width: u32,
     height: u32,
@@ -163,9 +168,10 @@ pub fn build_init_segment_video_with_entry(
 
 /// Build a CMAF audio init segment.
 ///
-/// `audio_info` carries codec / sample_rate / channels / asc_bytes (or
-/// codec_private for Opus / AC-3 / E-AC-3). Same struct the existing
-/// non-fragmented muxer's `with_audio` accepts — see crate::AudioInfo.
+/// `audio_info` carries codec / `sample_rate` / channels / `asc_bytes` (or
+/// `codec_private` for Opus / AC-3 / E-AC-3). Same struct the existing
+/// non-fragmented muxer's `with_audio` accepts — see `crate::AudioInfo`.
+#[must_use]
 pub fn build_init_segment_audio(audio_info: &AudioInfo) -> Vec<u8> {
     build_init_segment_audio_with_edit(audio_info, &TrackEdit::default())
 }
@@ -177,6 +183,7 @@ pub fn build_init_segment_audio(audio_info: &AudioInfo) -> Vec<u8> {
 /// here — a fragmented track starts late by its first `tfdt`, which is where
 /// players of segmented media look ([`CmafAudioMuxer::set_edit`](super::CmafAudioMuxer::set_edit)). The
 /// identity edit writes exactly the plain init segment.
+#[must_use]
 pub fn build_init_segment_audio_with_edit(audio_info: &AudioInfo, edit: &TrackEdit) -> Vec<u8> {
     let track_id = 1u32;
 
@@ -338,7 +345,7 @@ fn build_video_minf(sample_entry: &[u8]) -> Vec<u8> {
 
 /// Empty sample tables for a CMAF video init: `stsd` has the av01
 /// sample entry (with av1C, colr, optional mdcv/clli) and the rest of
-/// the tables are empty boxes (entry_count=0).
+/// the tables are empty boxes (`entry_count=0`).
 fn build_video_stbl_empty(sample_entry: &[u8]) -> Vec<u8> {
     let stsd = {
         let mut b = BoxBuilder::new(b"stsd");
@@ -526,8 +533,8 @@ fn build_dinf() -> Vec<u8> {
     b.finish()
 }
 
-/// Empty FullBox with version 0 + flags 0 + entry_count 0. Layout:
-///   size:u32 = 16 | type | version:u8 = 0 | flags:u24 = 0 | entry_count:u32 = 0
+/// Empty `FullBox` with version 0 + flags 0 + `entry_count` 0. Layout:
+///   size:u32 = 16 | type | version:u8 = 0 | flags:u24 = 0 | `entry_count:u32` = 0
 fn build_empty_full_box(box_type: &[u8; 4]) -> Vec<u8> {
     let mut b = BoxBuilder::new(box_type);
     b.u8(0);

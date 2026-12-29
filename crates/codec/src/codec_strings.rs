@@ -27,7 +27,7 @@ use crate::pixel_format::{Av1SequenceHeader, H264SpsInfo, HevcSpsInfo};
 ///   - `LL` = `seq_level_idx_0` formatted as 2-digit decimal (00..31).
 ///   - `T` = `seq_tier_0` mapped to 'M' (Main, 0) or 'H' (High, 1).
 ///     Tier is only signaled in the bitstream for levels >= 4.0
-///     (level_idx > 7); the parser implicitly sets it to 0 below
+///     (`level_idx` > 7); the parser implicitly sets it to 0 below
 ///     that.
 ///   - `DD` = bit depth as 2-digit decimal (08, 10, or 12).
 ///   - `M` = `monochrome` flag (0 or 1).
@@ -57,6 +57,7 @@ use crate::pixel_format::{Av1SequenceHeader, H264SpsInfo, HevcSpsInfo};
 /// The HDR / wide-gamut / monochrome / non-default-range case still
 /// emits the full 9-component form — those values are NOT defaults
 /// and short form would mean "BT.709 limited 8-bit" which is wrong.
+#[must_use]
 pub fn av1_codec_string(h: &Av1SequenceHeader) -> String {
     let tier_char = if h.seq_tier_0 == 0 { 'M' } else { 'H' };
     let at_defaults = !h.monochrome
@@ -89,6 +90,7 @@ pub fn av1_codec_string(h: &Av1SequenceHeader) -> String {
 /// SPS: `PP` = `profile_idc`, `CC` = the packed `constraint_set` flags byte,
 /// `LL` = `level_idc`. `fourcc` is the sample-entry type: `avc1` (parameter sets
 /// out-of-band in `avcC`) or `avc3` (in-band). Example: High@L4.0 → `avc1.640028`.
+#[must_use]
 pub fn avc_codec_string(fourcc: &str, sps: &H264SpsInfo) -> String {
     format!(
         "{}.{:02X}{:02X}{:02X}",
@@ -97,7 +99,7 @@ pub fn avc_codec_string(fourcc: &str, sps: &H264SpsInfo) -> String {
 }
 
 /// H.265 codec string `<fourcc>.{space}{profile}.{compat}.{tier}{level}{.cons}*`
-/// per ISO/IEC 14496-15 §E.3, parsed from the SPS profile_tier_level:
+/// per ISO/IEC 14496-15 §E.3, parsed from the SPS `profile_tier_level`:
 ///   - `{space}` = `general_profile_space` as a letter (0 → omitted, 1→'A', …),
 ///     then `general_profile_idc` in decimal.
 ///   - `{compat}` = `general_profile_compatibility_flags` with its 32-bit order
@@ -109,6 +111,7 @@ pub fn avc_codec_string(fourcc: &str, sps: &H264SpsInfo) -> String {
 ///
 /// `fourcc` is `hvc1` (out-of-band) or `hev1` (in-band). Example: Main@L3.1
 /// progressive → `hvc1.1.6.L93.B0`.
+#[must_use]
 pub fn hevc_codec_string(fourcc: &str, sps: &HevcSpsInfo) -> String {
     let space = match sps.general_profile_space {
         0 => String::new(),
@@ -138,7 +141,7 @@ pub fn hevc_codec_string(fourcc: &str, sps: &HevcSpsInfo) -> String {
 
 /// AAC-LC in MP4 codec string. Always `mp4a.40.2`:
 ///   - `mp4a` = ISO/IEC 14496 sample entry fourcc
-///   - `40`   = ObjectTypeIndication for MPEG-4 Audio (decimal 64,
+///   - `40`   = `ObjectTypeIndication` for MPEG-4 Audio (decimal 64,
 ///     hex 0x40)
 ///   - `2`    = Audio Object Type 2 (AAC-LC) per ISO/IEC 14496-3
 ///     Table 1.16
@@ -147,13 +150,14 @@ pub fn hevc_codec_string(fourcc: &str, sps: &HevcSpsInfo) -> String {
 /// those today — the audio rendition is always AAC-LC stereo at 48
 /// kHz per the CMAF ladder defaults — but if the worker ever
 /// passes-through HE-AAC source, this needs to inspect the AOT
-/// signaled in the AudioSpecificConfig and switch. Until then,
+/// signaled in the `AudioSpecificConfig` and switch. Until then,
 /// callers using the constant string are correct.
 pub const AAC_LC_CODEC_STRING: &str = "mp4a.40.2";
 
 /// Convenience: pack an HLS `CODECS=` attribute value for a variant
 /// that carries one video and one audio track. Order is
 /// `<video>,<audio>` per RFC 8216 §4.3.4.2 and HLS-Authoring spec.
+#[must_use]
 pub fn hls_codecs_attribute(video: &str, audio: &str) -> String {
     format!("{video},{audio}")
 }

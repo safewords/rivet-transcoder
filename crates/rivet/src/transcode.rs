@@ -77,6 +77,7 @@ pub enum AudioHandling {
 
 impl AudioHandling {
     /// Human-readable one-line summary.
+    #[must_use]
     pub fn label(&self) -> String {
         match self {
             Self::None => "no audio track".into(),
@@ -200,47 +201,44 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
     let mut frames_decoded: u64 = 0;
 
     loop {
-        match demuxer.next_video_sample().context("next_video_sample")? {
-            Some(sample) => {
-                decoder.push_sample(&sample.data).context("push_sample")?;
-                while let Some(frame) = decoder.decode_next().context("decode_next")? {
-                    if shown(presentation.as_ref(), &mut frames_decoded) {
-                        let frame = normalizer.normalize(frame).context("normalising a frame")?;
-                        pump_held(
-                            &mut encoder,
-                            &mut muxer,
-                            frame,
-                            repeats.as_deref(),
-                            frames_decoded - 1,
-                            &mut frames_processed,
-                            &mut packets_emitted,
-                        )?;
-                    }
+        if let Some(sample) = demuxer.next_video_sample().context("next_video_sample")? {
+            decoder.push_sample(&sample.data).context("push_sample")?;
+            while let Some(frame) = decoder.decode_next().context("decode_next")? {
+                if shown(presentation.as_ref(), &mut frames_decoded) {
+                    let frame = normalizer.normalize(frame).context("normalising a frame")?;
+                    pump_held(
+                        &mut encoder,
+                        &mut muxer,
+                        frame,
+                        repeats.as_deref(),
+                        frames_decoded - 1,
+                        &mut frames_processed,
+                        &mut packets_emitted,
+                    )?;
                 }
             }
-            None => {
-                decoder.finish().context("decoder.finish")?;
-                while let Some(frame) = decoder.decode_next().context("decode_next drain")? {
-                    if shown(presentation.as_ref(), &mut frames_decoded) {
-                        let frame = normalizer.normalize(frame).context("normalising a frame")?;
-                        pump_held(
-                            &mut encoder,
-                            &mut muxer,
-                            frame,
-                            repeats.as_deref(),
-                            frames_decoded - 1,
-                            &mut frames_processed,
-                            &mut packets_emitted,
-                        )?;
-                    }
+        } else {
+            decoder.finish().context("decoder.finish")?;
+            while let Some(frame) = decoder.decode_next().context("decode_next drain")? {
+                if shown(presentation.as_ref(), &mut frames_decoded) {
+                    let frame = normalizer.normalize(frame).context("normalising a frame")?;
+                    pump_held(
+                        &mut encoder,
+                        &mut muxer,
+                        frame,
+                        repeats.as_deref(),
+                        frames_decoded - 1,
+                        &mut frames_processed,
+                        &mut packets_emitted,
+                    )?;
                 }
-                encoder.flush().context("encoder.flush")?;
-                while let Some(pkt) = encoder.receive_packet().context("receive_packet drain")? {
-                    muxer.add_packet(pkt).context("muxer.add_packet drain")?;
-                    packets_emitted += 1;
-                }
-                break;
             }
+            encoder.flush().context("encoder.flush")?;
+            while let Some(pkt) = encoder.receive_packet().context("receive_packet drain")? {
+                muxer.add_packet(pkt).context("muxer.add_packet drain")?;
+                packets_emitted += 1;
+            }
+            break;
         }
     }
 
@@ -453,7 +451,7 @@ fn wire_audio(
                         continue;
                     }
                     pts = pts.saturating_add(
-                        (frame.samples.len() as i64) / frame.channels.max(1) as i64,
+                        (frame.samples.len() as i64) / i64::from(frame.channels.max(1)),
                     );
                     for pkt in enc.encode(&frame).context("opus encode")? {
                         out.push((pkt.data, pkt.duration as u32));
@@ -468,8 +466,9 @@ fn wire_audio(
                 if frame.samples.is_empty() {
                     continue;
                 }
-                pts =
-                    pts.saturating_add((frame.samples.len() as i64) / frame.channels.max(1) as i64);
+                pts = pts.saturating_add(
+                    (frame.samples.len() as i64) / i64::from(frame.channels.max(1)),
+                );
                 for pkt in enc.encode(&frame).context("opus encode (flush)")? {
                     out.push((pkt.data, pkt.duration as u32));
                 }

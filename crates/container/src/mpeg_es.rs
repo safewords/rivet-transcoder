@@ -7,8 +7,8 @@
 //! first picture: MPEG-2's sequence header and its extensions (ISO/IEC
 //! 14496-14 puts them in the `esds` of an `mp4v` entry with object type 0x61),
 //! MPEG-4's visual object sequence, visual object and video object layer
-//! (the `esds` DecoderSpecificInfo of object type 0x20, and a Matroska
-//! `V_MPEG4/ISO/*` CodecPrivate).
+//! (the `esds` `DecoderSpecificInfo` of object type 0x20, and a Matroska
+//! `V_MPEG4/ISO/*` `CodecPrivate`).
 
 /// MPEG-1 / MPEG-2 `picture_start_code` value.
 pub const MPEG2_PICTURE: u8 = 0x00;
@@ -25,6 +25,7 @@ pub const MPEG4_VOS: u8 = 0xb0;
 
 /// Byte offsets of every start code prefix (`00 00 01`) in `data`, each with
 /// the code value that follows it.
+#[must_use]
 pub fn start_codes(data: &[u8]) -> Vec<(usize, u8)> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -41,6 +42,7 @@ pub fn start_codes(data: &[u8]) -> Vec<(usize, u8)> {
 
 /// Whether an MPEG-4 start code value begins a video object layer
 /// (`0x20..=0x2f`).
+#[must_use]
 pub fn is_mpeg4_vol(code: u8) -> bool {
     (0x20..=0x2f).contains(&code)
 }
@@ -48,6 +50,7 @@ pub fn is_mpeg4_vol(code: u8) -> bool {
 /// The units before the first picture of an MPEG-1 / MPEG-2 stream — the
 /// sequence header and its extensions, without the GOP header — or `None`
 /// when `data` does not open with a sequence header.
+#[must_use]
 pub fn mpeg2_config(data: &[u8]) -> Option<&[u8]> {
     let codes = start_codes(data);
     let (start, first) = *codes.first()?;
@@ -64,6 +67,7 @@ pub fn mpeg2_config(data: &[u8]) -> Option<&[u8]> {
 /// The units before the first VOP (or GOV) of an MPEG-4 Part 2 stream — the
 /// visual object sequence, visual object and video object layer — or `None`
 /// when they contain no video object layer.
+#[must_use]
 pub fn mpeg4_config(data: &[u8]) -> Option<&[u8]> {
     let codes = start_codes(data);
     let (start, _) = *codes.first()?;
@@ -78,11 +82,13 @@ pub fn mpeg4_config(data: &[u8]) -> Option<&[u8]> {
 }
 
 /// Whether `data` carries an MPEG-4 video object layer header in band.
+#[must_use]
 pub fn has_mpeg4_vol(data: &[u8]) -> bool {
     start_codes(data).iter().any(|(_, c)| is_mpeg4_vol(*c))
 }
 
 /// Whether `data` carries an MPEG-1 / MPEG-2 sequence header.
+#[must_use]
 pub fn has_mpeg2_sequence_header(data: &[u8]) -> bool {
     start_codes(data)
         .iter()
@@ -91,6 +97,7 @@ pub fn has_mpeg2_sequence_header(data: &[u8]) -> bool {
 
 /// MPEG-1 / MPEG-2 `picture_coding_type` of each picture in `data`, in
 /// order: 1 I, 2 P, 3 B, 4 D (MPEG-1).
+#[must_use]
 pub fn mpeg2_picture_types(data: &[u8]) -> Vec<u8> {
     start_codes(data)
         .into_iter()
@@ -103,6 +110,7 @@ pub fn mpeg2_picture_types(data: &[u8]) -> Vec<u8> {
 
 /// MPEG-4 `vop_coding_type` of each VOP in `data`, in order: 0 I, 1 P, 2 B,
 /// 3 S.
+#[must_use]
 pub fn mpeg4_vop_types(data: &[u8]) -> Vec<u8> {
     start_codes(data)
         .into_iter()
@@ -114,6 +122,7 @@ pub fn mpeg4_vop_types(data: &[u8]) -> Vec<u8> {
 /// Split `data` into pieces, each opening at one of `starts` (byte offsets of
 /// start codes, ascending): bytes before the first start belong to the first
 /// piece.
+#[must_use]
 pub fn split_at_starts(data: &[u8], starts: &[usize]) -> Vec<Vec<u8>> {
     let mut out = Vec::with_capacity(starts.len());
     for (i, &s) in starts.iter().enumerate() {
@@ -126,6 +135,7 @@ pub fn split_at_starts(data: &[u8], starts: &[usize]) -> Vec<Vec<u8>> {
 
 /// One MPEG-1 / MPEG-2 access unit per picture: each piece holds the headers
 /// before its picture (sequence header, GOP) and the picture's slices.
+#[must_use]
 pub fn split_mpeg2_pictures(data: &[u8]) -> Vec<Vec<u8>> {
     let codes = start_codes(data);
     let mut starts = Vec::new();
@@ -150,6 +160,7 @@ pub fn split_mpeg2_pictures(data: &[u8]) -> Vec<Vec<u8>> {
 
 /// One MPEG-4 access unit per VOP: each piece holds the headers before its
 /// VOP (configuration, GOV) and the VOP.
+#[must_use]
 pub fn split_mpeg4_vops(data: &[u8]) -> Vec<Vec<u8>> {
     let codes = start_codes(data);
     let mut starts = Vec::new();

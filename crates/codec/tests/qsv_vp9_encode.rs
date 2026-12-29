@@ -4,12 +4,12 @@
 //! For profile 0 (8-bit, NV12) and profile 2 (10-bit, P010):
 //!
 //! - every frame in comes out as one packet, every packet decodes through
-//!   rivet's own decoder (`crates/vp9`, bit-exact on the WebM project's
+//!   rivet's own decoder (`crates/vp9`, bit-exact on the `WebM` project's
 //!   vectors) to one picture of the source's size and depth;
 //! - the first packet is a key frame, and every packet's sync flag is what
 //!   its own header says (a key frame where the GOP puts one);
 //! - each picture's luma PSNR against its source frame clears a floor;
-//! - the packets go through rivet's WebM and MP4 muxers and come back out
+//! - the packets go through rivet's `WebM` and MP4 muxers and come back out
 //!   of its demuxer unchanged;
 //! - QSV's own decoder decodes the stream byte for byte as rivet's does.
 //!

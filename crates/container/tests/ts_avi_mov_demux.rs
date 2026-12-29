@@ -1,12 +1,12 @@
 //! Integration tests for the three new container routes added under
-//! task #71: MPEG-TS, AVI, and the MOV → ProRes fourcc plumbing.
+//! task #71: MPEG-TS, AVI, and the MOV → `ProRes` fourcc plumbing.
 //!
 //! All three tests build synthetic byte streams in-process — no
 //! `test_media/` dependency. The shape of the synthetic input is just
 //! enough to exercise the public `demux::demux()` dispatcher, the
 //! magic-byte detector, and the per-format demuxer's happy path.
 //! Heavier real-media coverage lives in
-//! `crates/codec/tests/decode_integration.rs` (gated on test_media/).
+//! `crates/codec/tests/decode_integration.rs` (gated on `test_media`/).
 
 use container::demux;
 
@@ -217,13 +217,11 @@ fn dispatcher_surfaces_aac_audio_track_from_ts() {
         assert_eq!(
             audio.samples[i].len(),
             16,
-            "frame {} payload after 7-byte ADTS strip",
-            i
+            "frame {i} payload after 7-byte ADTS strip"
         );
         assert!(
             audio.samples[i].iter().all(|b| b == fill),
-            "frame {} payload not preserved",
-            i
+            "frame {i} payload not preserved"
         );
     }
     assert_eq!(
@@ -234,7 +232,7 @@ fn dispatcher_surfaces_aac_audio_track_from_ts() {
 }
 
 /// Real-media end-to-end TS+AAC demux test. Gracefully skips when the
-/// asset isn't on the host (test_media/ is gitignored). When the file
+/// asset isn't on the host (`test_media`/ is gitignored). When the file
 /// IS present, asserts the AAC audio track is surfaced with a non-empty
 /// ASC and a sensible sample count — proving the synthetic-bitstream
 /// path matches a conformant encoder's wire format.
@@ -556,7 +554,7 @@ fn dispatcher_routes_avi_h264_to_h264_codec() {
     let avi = build_minimal_avi(b"H264", b"H264");
     let result = demux::demux(&avi).expect("demux H264-AVI");
     assert_eq!(result.codec, "h264", "H264 handler → h264 codec label");
-    assert!(!result.samples.is_empty());
+    assert_ne!(result.samples, [] as [std::vec::Vec<u8>; 0]);
 }
 
 #[test]

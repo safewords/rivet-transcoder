@@ -1,15 +1,15 @@
 //! AVCC / HVCC → Annex-B conversion, shared by MP4 and MKV demuxers.
 //!
 //! MP4 and MKV both store H.264 / HEVC as length-prefixed NAL units with
-//! the parameter sets sitting out-of-band in an AVCDecoderConfigurationRecord
-//! (avcC) or HEVCDecoderConfigurationRecord (hvcC) box. Downstream decoders
+//! the parameter sets sitting out-of-band in an `AVCDecoderConfigurationRecord`
+//! (avcC) or `HEVCDecoderConfigurationRecord` (hvcC) box. Downstream decoders
 //! (rivet-h26x, NVDEC, AMF, QSV) expect Annex-B streams: `00 00 00 01` start
 //! codes between NAL units, with VPS/SPS/PPS prepended to the first sample.
 //!
 //! Key subtlety: the length-prefix size is NOT always 4 bytes. The
 //! configuration record's `lengthSizeMinusOne` field (low 2 bits of a
 //! config byte) specifies 0, 1, or 3 → 1, 2, or 4 bytes. Real files
-//! using length_size=2 exist (MP4 streaming profiles), so we honor
+//! using `length_size=2` exist (MP4 streaming profiles), so we honor
 //! the recorded value.
 
 /// Parsed AVC configuration: SPS + PPS NAL units plus the sample
@@ -29,12 +29,12 @@ pub(crate) struct HevcConfig {
     pub parameter_sets: Vec<Vec<u8>>,
 }
 
-/// Parse H.264 AVCDecoderConfigurationRecord (ISO/IEC 14496-15 §5.3.3.1).
+/// Parse H.264 `AVCDecoderConfigurationRecord` (ISO/IEC 14496-15 §5.3.3.1).
 /// Layout:
 ///   u8  configurationVersion = 1
-///   u8  AVCProfileIndication
-///   u8  profile_compatibility
-///   u8  AVCLevelIndication
+///   u8  `AVCProfileIndication`
+///   u8  `profile_compatibility`
+///   u8  `AVCLevelIndication`
 ///   u8  reserved(6)|lengthSizeMinusOne(2)
 ///   u8  reserved(3)|numOfSequenceParameterSets(5)
 ///   // per SPS: u16 nalUnitLength, u8[nalUnitLength]
@@ -93,14 +93,14 @@ pub(crate) fn parse_avcc(avcc: &[u8]) -> Option<AvcConfig> {
     })
 }
 
-/// Parse HEVC HEVCDecoderConfigurationRecord (ISO/IEC 14496-15 §8.3.3.1.2).
+/// Parse HEVC `HEVCDecoderConfigurationRecord` (ISO/IEC 14496-15 §8.3.3.1.2).
 /// Layout (23 bytes fixed header + arrays):
 ///   u8  configurationVersion = 1
-///   u8  general_profile_space(2)|tier(1)|profile_idc(5)
-///   u32 general_profile_compatibility_flags
-///   u48 general_constraint_indicator_flags
-///   u8  general_level_idc
-///   u16 reserved(4)|min_spatial_segmentation_idc(12)
+///   u8  `general_profile_space(2)|tier(1)|profile_idc(5)`
+///   u32 `general_profile_compatibility_flags`
+///   u48 `general_constraint_indicator_flags`
+///   u8  `general_level_idc`
+///   u16 `reserved(4)|min_spatial_segmentation_idc(12)`
 ///   u8  reserved(6)|parallelismType(2)
 ///   u8  reserved(6)|chromaFormat(2)
 ///   u8  reserved(5)|bitDepthLumaMinus8(3)
@@ -109,7 +109,7 @@ pub(crate) fn parse_avcc(avcc: &[u8]) -> Option<AvcConfig> {
 ///   u8  constantFrameRate(2)|numTemporalLayers(3)|temporalIdNested(1)|lengthSizeMinusOne(2)
 ///   u8  numOfArrays
 ///   // per array:
-///   //   u8  array_completeness(1)|reserved(1)|NAL_unit_type(6)
+///   //   u8  `array_completeness(1)|reserved(1)|NAL_unit_type(6)`
 ///   //   u16 numNalus
 ///   //   // per nalu:  u16 nalUnitLength, u8[nalUnitLength]
 ///
@@ -167,7 +167,7 @@ pub(crate) enum NaluCodec {
 /// the bitstream needs them. Two failure modes the older
 /// `prepend on sample_idx==1` heuristic missed:
 ///
-/// 1. **ExoPlayer open-GOP MP4** (#67/#68): sample 0 is SPS-only with
+/// 1. **`ExoPlayer` open-GOP MP4** (#67/#68): sample 0 is SPS-only with
 ///    a non-IDR slice. The decoder cannot start mid-GOP without
 ///    parameter sets at the *next* IRAP — but that IRAP carries only
 ///    a slice NAL, so the stream stalls. We now prepend on the first
@@ -272,7 +272,7 @@ enum NalKind {
 /// avcC / hvcC config record) on the **first IRAP we see that does
 /// not already carry the parameter sets it needs**.
 ///
-/// This is the correct fix for #67/#68 (MP4 ExoPlayer Main 720p):
+/// This is the correct fix for #67/#68 (MP4 `ExoPlayer` Main 720p):
 /// sample 0 is `SPS + non-IDR-slice`. Old code prepended avcC SPS+PPS
 /// on sample 0, which decoder-side looked like
 /// `SPS PPS SPS slice` — the slice still references PPS, but the

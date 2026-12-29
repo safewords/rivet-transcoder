@@ -207,8 +207,8 @@ pub struct TranscodeSettings {
     /// Output video codec: `av1` (default), `h264`, `h265`, `vp9`, `vp8`,
     /// `mpeg2`, `mpeg4`, or `prores` (`prores-<profile>`). `None` = av1.
     pub video_codec: Option<crate::spec::VideoCodecPolicy>,
-    /// The ProRes profile (`proxy`, `lt`, `422`, `hq`, `4444`, `4444xq`) when
-    /// the codec is ProRes; refused with any other codec.
+    /// The `ProRes` profile (`proxy`, `lt`, `422`, `hq`, `4444`, `4444xq`) when
+    /// the codec is `ProRes`; refused with any other codec.
     pub prores_profile: Option<crate::spec::ProresProfile>,
     /// The file a single-file output is: `mp4`, `mov` or `webm`. `None`
     /// follows the codec ([`VideoCodecPolicy::default_container`](crate::spec::VideoCodecPolicy::default_container)).
@@ -632,7 +632,7 @@ impl TranscodeSettings {
             "ladder" => self.ladder = parse_bool(val),
             "max-short-side" => self.max_short_side = parse_max_short_side(val)?,
             "segment-seconds" => {
-                self.segment_seconds = Some(val.parse().context("segment-seconds")?)
+                self.segment_seconds = Some(val.parse().context("segment-seconds")?);
             }
             "crf" => self.crf = Some(val.parse().context("crf")?),
             "target" | "quality" => self.target = Some(parse_quality_target(val)?),
@@ -649,7 +649,7 @@ impl TranscodeSettings {
             "audio" => self.audio = Some(parse_audio(val)?),
             "subtitles" | "subs" => self.subtitles = Some(parse_subtitles(val)?),
             "audio-bitrate" | "ab" => {
-                self.audio_bitrate = parse_bitrate_or_standard(val).context("audio-bitrate")?
+                self.audio_bitrate = parse_bitrate_or_standard(val).context("audio-bitrate")?;
             }
             "audio-quality" | "aq" => self.audio_quality = Some(parse_audio_quality(val)?),
             "audio-channels" | "ac" => self.audio_channels = Some(parse_audio_channels(val)?),
@@ -661,7 +661,7 @@ impl TranscodeSettings {
             "flac-compression" => self.flac_level = Some(parse_flac_level(val)?),
             "audio-container" => self.audio_container = parse_audio_container(val)?,
             "video-bitrate" | "vb" => {
-                self.video_bitrate = parse_bitrate_or_standard(val).context("video-bitrate")?
+                self.video_bitrate = parse_bitrate_or_standard(val).context("video-bitrate")?;
             }
             "video-buffer" => self.video_buffer_ms = Some(parse_buffer(val)?),
             "rate-mode" => self.rate_mode = Some(parse_rate_mode(val)?),
@@ -669,7 +669,7 @@ impl TranscodeSettings {
             "audio-filter" | "af" => self.audio_filters = codec::audio::filter::parse_chain(val)?,
             "color" => self.color = Some(parse_color(val)?),
             "chroma-downsample" | "chroma-filter" => {
-                self.chroma_downsample = Some(parse_chroma_downsample(val)?)
+                self.chroma_downsample = Some(parse_chroma_downsample(val)?);
             }
             "bit-depth" | "pixel-format" => self.bit_depth = Some(parse_bit_depth(val)?),
             "seam" | "seam-mode" => self.apply_seam(val)?,
@@ -679,7 +679,7 @@ impl TranscodeSettings {
             "gpu-family" => self.gpu_family = Some(parse_gpu_family(val)?),
             "single-gpu" => self.single_gpu = parse_bool(val),
             "decode" | "decode-gpu" | "decode-split" | "decode-ranges" => {
-                self.decode_policy = parse_decode_plan(val)?
+                self.decode_policy = parse_decode_plan(val)?;
             }
             "encode" | "schedule" => self.encode = Some(parse_encode_plan(val)?),
             "encode-policy" => self.encode_policy = Some(parse_encode_policy(val)?),
@@ -689,10 +689,10 @@ impl TranscodeSettings {
             "codec" => self.video_codec = Some(parse_video_codec(val)?),
             "duration" => self.live.duration = Some(parse_duration_seconds(val)?),
             "start-timeout" | "live-wait" => {
-                self.live.start_timeout = parse_duration_seconds(val).context("start-timeout")?
+                self.live.start_timeout = parse_duration_seconds(val).context("start-timeout")?;
             }
             "idle-timeout" => {
-                self.live.idle_timeout = parse_duration_seconds(val).context("idle-timeout")?
+                self.live.idle_timeout = parse_duration_seconds(val).context("idle-timeout")?;
             }
             "loop" => self.live.repeat = parse_bool(val),
             "prores-profile" => self.prores_profile = Some(parse_prores_profile(val)?),
@@ -735,7 +735,7 @@ impl TranscodeSettings {
             "frames-count" => {
                 let count = val.parse().context("frames-count")?;
                 self.refuse_frames_beside_poster("frames-count")?;
-                self.frames = Some(crate::image::FrameSelection::Count(count))
+                self.frames = Some(crate::image::FrameSelection::Count(count));
             }
             #[cfg(feature = "image")]
             "frames" => match val.trim().to_ascii_lowercase().as_str() {
@@ -752,7 +752,7 @@ impl TranscodeSettings {
             },
             #[cfg(feature = "image")]
             "image-decode-deny" => {
-                self.image_decode_deny = Some(crate::image::ImageDecodeDeny::parse(val)?)
+                self.image_decode_deny = Some(crate::image::ImageDecodeDeny::parse(val)?);
             }
             o => bail!(
                 "unknown setting '{o}' (mode/rung/fit/orientation/upscale/ladder/max-short-side/segment-seconds/crf/\
@@ -815,6 +815,7 @@ impl TranscodeSettings {
         Ok(())
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.mode.is_none()
             && self.rungs.is_empty()
@@ -899,6 +900,7 @@ pub struct SettingValue(pub String);
 #[cfg(any(feature = "server", feature = "batch"))]
 impl SettingValue {
     /// The value as text.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -1298,8 +1300,8 @@ pub fn parse_encode_plan(s: &str) -> Result<EncodePolicy> {
 }
 
 /// Parse `codec`: `av1`, `h264`, `h265`, `vp9`, `vp8`, `mpeg2`, `mpeg4`,
-/// `prores` (ProRes 422) or `prores-<profile>` (`prores-hq`, …), with the
-/// usual aliases (`hevc`, `vp09`, `mpeg2video`, `mp4v`, `xvid`, a ProRes
+/// `prores` (`ProRes` 422) or `prores-<profile>` (`prores-hq`, …), with the
+/// usual aliases (`hevc`, `vp09`, `mpeg2video`, `mp4v`, `xvid`, a `ProRes`
 /// sample entry code such as `apch`).
 pub fn parse_video_codec(s: &str) -> Result<crate::spec::VideoCodecPolicy> {
     use crate::spec::{ProresProfile, VideoCodecPolicy};
@@ -1339,7 +1341,7 @@ pub fn parse_prores_profile(s: &str) -> Result<crate::spec::ProresProfile> {
         .with_context(|| format!("prores-profile must be proxy|lt|422|hq|4444|4444xq, got '{s}'"))
 }
 
-/// Parse `container`: `mp4`, `mov` (a QuickTime movie) or `webm`.
+/// Parse `container`: `mp4`, `mov` (a `QuickTime` movie) or `webm`.
 pub fn parse_container(s: &str) -> Result<Container> {
     match s.trim().to_ascii_lowercase().as_str() {
         "mp4" | "m4v" => Ok(Container::Mp4),
@@ -1444,7 +1446,7 @@ pub fn parse_rung(s: &str) -> Result<RungArg> {
                     format!(
                         "rung '{s}': `{other}` is not a rung setting (a fit — contain, cover, pad, stretch —                          an orientation — auto, fixed — or upscale / no-upscale)"
                     )
-                })?)
+                })?);
             }
         }
     }

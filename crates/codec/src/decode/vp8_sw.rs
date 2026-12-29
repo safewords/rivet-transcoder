@@ -4,7 +4,7 @@
 //!
 //! The software tier for VP8: NVDEC takes it first where there is one, and
 //! this is what decodes it everywhere else. Each sample is one compressed
-//! frame (an IVF frame, a WebM block, an MP4 sample); a hidden frame (an
+//! frame (an IVF frame, a `WebM` block, an MP4 sample); a hidden frame (an
 //! altref) produces nothing. Output is 8-bit 4:2:0, BT.601 (VP8 has no other
 //! colour space).
 //!
@@ -22,6 +22,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the VP8 tier serves.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(codec_lower, "vp8" | "vp08")
 }

@@ -166,6 +166,7 @@ const ENCODER_PREFIXES: [&[u8]; 10] = [
 /// Encoder names in `data`: each known prefix with the version that follows
 /// it (`Lavc62.28.101`, `LAME3.100`; `LAME` alone counts too). What an
 /// encoder pads after its version (LAME's `UUUU…`) is not part of the name.
+#[must_use]
 pub fn encoder_idents(data: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     for prefix in ENCODER_PREFIXES {

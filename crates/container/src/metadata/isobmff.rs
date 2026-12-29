@@ -1,6 +1,6 @@
 //! ISO base media files (MP4, MOV, M4A, 3GP, HEIF, AVIF): `moov` and track
-//! times, `udta` (QuickTime `©xxx`, 3GPP strings and `loci`, maker boxes),
-//! `meta` with `mdta` keys (QuickTime) or an iTunes `ilst`, HEIF `Exif` / XMP
+//! times, `udta` (`QuickTime` `©xxx`, 3GPP strings and `loci`, maker boxes),
+//! `meta` with `mdta` keys (`QuickTime`) or an iTunes `ilst`, HEIF `Exif` / XMP
 //! items, XMP `uuid` boxes, and the timed metadata tracks a camera records
 //! beside the picture.
 
@@ -168,7 +168,7 @@ fn read_trak(trak: &[u8], file: &[u8], m: &mut Metadata) {
     }
     // An audio track's first and last packets: where an encoder names itself.
     if &handler == b"soun" {
-        for (at, len) in stbl.map(first_last_samples).unwrap_or_default() {
+        for (at, len) in stbl.map_or_default(first_last_samples) {
             if let Some(packet) = file.get(at..at.saturating_add(len)) {
                 for ident in super::scrub::encoder_idents(packet) {
                     if !m.embedded_software.contains(&ident) {
@@ -309,12 +309,12 @@ fn timecode() -> TimedTrack {
     }
 }
 
-/// A QuickTime `mebx` sample entry: its `keys` name what the track carries.
+/// A `QuickTime` `mebx` sample entry: its `keys` name what the track carries.
 fn mebx_track(entry: &[u8]) -> TimedTrack {
     let keys: Vec<String> = entry
         .get(8..)
         .and_then(|b| child(b, b"keys"))
-        .map(|keys| {
+        .map_or_default(|keys| {
             boxes(keys)
                 .filter_map(|k| {
                     child(k.body, b"keyd")
@@ -322,8 +322,7 @@ fn mebx_track(entry: &[u8]) -> TimedTrack {
                         .map(super::text)
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     if keys.iter().any(|k| k.contains("location")) {
         TimedTrack {
             kind: TimedTrackKind::Location,
@@ -384,10 +383,10 @@ fn read_udta(udta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
             b"FIRM" => m.set_device(DeviceField::Software, &super::text(b.body)),
             b"LENS" => m.set_device(DeviceField::Lens, &super::text(b.body)),
             b"CAME" | b"MUID" | b"GUMI" | b"BCID" => {
-                m.set_device(DeviceField::Serial, &hex(b.body))
+                m.set_device(DeviceField::Serial, &hex(b.body));
             }
             b"GPMF" | b"SETT" | b"MINF" | b"HMMT" | b"AMBA" | b"MTRX" => {
-                m.present.insert(Category::Device)
+                m.present.insert(Category::Device);
             }
             // Hint information: not metadata.
             b"hnti" | b"hinf" | b"free" | b"skip" | b"wide" => {}
@@ -400,7 +399,7 @@ fn read_udta(udta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
     }
 }
 
-/// A QuickTime user-data text item: one or more `(u16 length, u16 language,
+/// A `QuickTime` user-data text item: one or more `(u16 length, u16 language,
 /// text)` records, or an iTunes-style `data` child.
 fn quicktime_text(body: &[u8]) -> String {
     if let Some(d) = child(body, b"data") {
@@ -453,7 +452,7 @@ fn copyright_atom(m: &mut Metadata, k: &[u8; 4], value: &str, path: &str) {
     }
 }
 
-/// 3GPP `loci`: FullBox, language, name, role, longitude, latitude and
+/// 3GPP `loci`: `FullBox`, language, name, role, longitude, latitude and
 /// altitude as 16.16 fixed point, astronomical body, notes.
 fn read_loci(body: &[u8], m: &mut Metadata) {
     let Some(rest) = body.get(6..) else { return };
@@ -492,7 +491,7 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
         .and_then(|h| h.get(8..12))
         .and_then(|h| h.try_into().ok())
         .unwrap_or_default();
-    let keys: Vec<String> = child(body, b"keys").map(read_keys).unwrap_or_default();
+    let keys: Vec<String> = child(body, b"keys").map_or_default(read_keys);
     for b in boxes(body) {
         match &b.kind {
             b"hdlr" | b"keys" | b"iloc" | b"idat" | b"pitm" | b"iprp" | b"iref" | b"dinf"
@@ -516,7 +515,7 @@ fn read_meta(meta: &[u8], file: &[u8], m: &mut Metadata, path: &str) {
     }
 }
 
-/// `keys`: FullBox, count, then (size, namespace, name) records.
+/// `keys`: `FullBox`, count, then (size, namespace, name) records.
 fn read_keys(keys: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let mut at = 8;
@@ -535,9 +534,7 @@ fn read_keys(keys: &[u8]) -> Vec<String> {
 
 fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, path: &str) {
     for item in boxes(ilst) {
-        let value = child(item.body, b"data")
-            .map(data_value)
-            .unwrap_or_default();
+        let value = child(item.body, b"data").map_or_default(data_value);
         let is_picture = child(item.body, b"data")
             .and_then(|d| be32(d, 0))
             .is_some_and(|t| matches!(t & 0xFF_FFFF, 13 | 14 | 27));
@@ -572,8 +569,7 @@ fn read_ilst(ilst: &[u8], keys: &[String], handler: &[u8; 4], m: &mut Metadata, 
 fn freeform(body: &[u8], value: &str, m: &mut Metadata, path: &str) {
     let name = child(body, b"name")
         .and_then(|n| n.get(4..))
-        .map(super::text)
-        .unwrap_or_default();
+        .map_or_default(super::text);
     match name.as_str() {
         // Gapless playback and loudness: how to play it, not who made it.
         "iTunSMPB" | "iTunNORM" | "iTunes_CDDB_IDs" => {}
@@ -585,7 +581,7 @@ fn freeform(body: &[u8], value: &str, m: &mut Metadata, path: &str) {
     }
 }
 
-/// A QuickTime metadata key (`com.apple.quicktime.make`, …) and its value.
+/// A `QuickTime` metadata key (`com.apple.quicktime.make`, …) and its value.
 pub(crate) fn mdta_key(m: &mut Metadata, key: &str, value: &str, path: &str) {
     let suffix = key
         .strip_prefix("com.apple.quicktime.")
@@ -645,12 +641,8 @@ fn data_value(d: &[u8]) -> String {
             8 => be64(payload, 0).unwrap_or(0).to_string(),
             _ => hex(payload),
         },
-        23 => be32(payload, 0)
-            .map(|v| f32::from_bits(v).to_string())
-            .unwrap_or_default(),
-        24 => be64(payload, 0)
-            .map(|v| f64::from_bits(v).to_string())
-            .unwrap_or_default(),
+        23 => be32(payload, 0).map_or_default(|v| f32::from_bits(v).to_string()),
+        24 => be64(payload, 0).map_or_default(|v| f64::from_bits(v).to_string()),
         13 | 14 | 27 => format!("{} bytes", payload.len()),
         _ => {
             let t = super::text(payload);

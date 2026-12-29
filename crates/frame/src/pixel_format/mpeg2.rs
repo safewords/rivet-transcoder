@@ -26,6 +26,7 @@ pub struct Mpeg2SeqInfo {
 /// extension prepends 2-bit `_extension` fields that, when combined,
 /// bring the total to 14 bits (sizes ≤ 16383). Pure MPEG-1 (start code
 /// 0xB3 only, no 0xB5) never has the extension and stays 12-bit.
+#[must_use]
 pub fn parse_mpeg2_sequence_header(sample: &[u8]) -> Option<Mpeg2SeqInfo> {
     // Walk bytes looking for 00 00 01 B3 (sequence_header_code). The
     // following 3 bytes carry horizontal(12) + vertical(12).
@@ -35,8 +36,8 @@ pub fn parse_mpeg2_sequence_header(sample: &[u8]) -> Option<Mpeg2SeqInfo> {
         return None;
     }
     let b = &sample[hdr_body_off..hdr_body_off + 3];
-    let mut width = (((b[0] as u32) << 4) | ((b[1] as u32) >> 4)) & 0x0FFF;
-    let mut height = (((b[1] as u32 & 0x0F) << 8) | (b[2] as u32)) & 0x0FFF;
+    let mut width = ((u32::from(b[0]) << 4) | (u32::from(b[1]) >> 4)) & 0x0FFF;
+    let mut height = (((u32::from(b[1]) & 0x0F) << 8) | u32::from(b[2])) & 0x0FFF;
 
     // Look for a subsequent sequence_extension that upgrades the 12-bit
     // values to 14-bit. Only scan forward from seq_hdr_start; a
@@ -84,6 +85,7 @@ pub fn parse_mpeg2_sequence_header(sample: &[u8]) -> Option<Mpeg2SeqInfo> {
 ///
 /// The ratio is of the displayed picture, not of a sample, so a 720x576
 /// stream coded 3 is shown 16:9 whatever its stored width.
+#[must_use]
 pub fn parse_mpeg2_display_aspect(sample: &[u8], width: u32, height: u32) -> Option<(u32, u32)> {
     let at = find_mpeg2_start_code(sample, 0xB3)? + 4;
     let code = sample.get(at + 3)? >> 4;
@@ -105,6 +107,7 @@ pub fn parse_mpeg2_display_aspect(sample: &[u8], width: u32, height: u32) -> Opt
 /// `None` when `sample` has no sequence header, no display extension follows
 /// it before the first picture, or the extension carries no colour
 /// description — the stream says nothing about its colour.
+#[must_use]
 pub fn parse_mpeg2_colour_description(sample: &[u8]) -> Option<(u8, u8, u8)> {
     let mut at = find_mpeg2_start_code(sample, 0xB3)? + 4;
     // The extensions sit between the sequence header and the first GOP

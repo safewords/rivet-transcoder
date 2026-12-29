@@ -9,6 +9,7 @@ impl OutputSpec {
     /// The audio alone, in the file `container` names: [`Container::Mp3`]
     /// (what [`Self::audio_only`] builds), [`Container::Flac`],
     /// [`Container::M4a`] or [`Container::Ogg`].
+    #[must_use]
     pub fn audio_only_in(container: Container) -> Self {
         let muxer = match container {
             Container::Flac => Muxer::FlacFile,
@@ -26,8 +27,12 @@ impl OutputSpec {
     /// The file an audio-only output of `policy` is, unless one is named:
     /// a native `.flac` for FLAC, an `.ogg` for Opus and Vorbis, an `.m4a`
     /// for ALAC, the AAC profiles, AC-3, E-AC-3 and DTS, else an `.mp3`.
+    #[must_use]
     pub fn audio_only_container(policy: AudioCodecPolicy) -> Container {
-        use AudioCodecPolicy::*;
+        use AudioCodecPolicy::{
+            Alac, Auto, Drop, Flac, ForceAac, ForceAc3, ForceDts, ForceEac3, ForceHeAac,
+            ForceHeAacV2, ForceMp3, ForceOpus, ForceVorbis,
+        };
         match policy {
             Flac => Container::Flac,
             ForceOpus | ForceVorbis => Container::Ogg,
@@ -39,12 +44,14 @@ impl OutputSpec {
     }
 
     /// Set the bit depth of FLAC / ALAC output.
+    #[must_use]
     pub fn with_audio_bit_depth(mut self, depth: AudioBitDepth) -> Self {
         self.audio_bit_depth = depth;
         self
     }
 
     /// Set the FLAC compression effort.
+    #[must_use]
     pub fn with_flac_level(mut self, level: FlacLevel) -> Self {
         self.flac_level = level;
         self
@@ -52,6 +59,7 @@ impl OutputSpec {
 
     /// The extension a single-file output is written with: `mp4`, or for
     /// audio-only output `mp3`, `flac`, `m4a`, `ogg` (or `opus` for Opus).
+    #[must_use]
     pub fn file_extension(&self) -> &'static str {
         match (&self.mode, self.container) {
             (OutputMode::AudioOnly, Container::Flac) => "flac",

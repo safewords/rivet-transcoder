@@ -21,7 +21,7 @@ use frame::{ColorMetadata, EncodedPacket, VideoCodec};
 /// Decode order of one IDR + two mini-GOPs with two B pictures each.
 const DECODE_ORDER: [u64; 7] = [0, 3, 1, 2, 6, 4, 5];
 
-/// A synthetic OBU_SEQUENCE_HEADER with `obu_has_size_field=1`, which is all
+/// A synthetic `OBU_SEQUENCE_HEADER` with `obu_has_size_field=1`, which is all
 /// the AV1 muxers read of a first packet.
 fn av1_first_packet() -> Vec<u8> {
     let header: u8 = (1 << 3) | (1 << 1);

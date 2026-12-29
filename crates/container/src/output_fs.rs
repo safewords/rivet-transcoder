@@ -56,6 +56,7 @@ impl OutputFs for StdFs {
 pub type SharedOutputFs = Arc<dyn OutputFs>;
 
 /// The plain filesystem, shared.
+#[must_use]
 pub fn std_fs() -> SharedOutputFs {
     Arc::new(StdFs)
 }

@@ -158,3 +158,6 @@ ndi = ["dep:ndi"]
 # `rivet batch`: a YAML/JSON manifest DSL for converting many files in one run.
 # Pulls serde + a YAML/JSON parser + glob. See docs/batch.md.
 batch = ["dep:serde", "dep:serde_yaml_ng", "dep:glob", "codec/serde"]
+
+[lints]
+workspace = true

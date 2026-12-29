@@ -16,15 +16,14 @@ pub(super) fn apply(
     x: Option<u32>,
     y: Option<u32>,
 ) -> Result<VideoFrame> {
-    match (x, y) {
-        (Some(x), Some(y)) => crop(frame, x, y, cw, ch),
-        _ => {
-            let cw = even(cw.min(frame.width));
-            let ch = even(ch.min(frame.height));
-            let cx = even(frame.width.saturating_sub(cw) / 2);
-            let cy = even(frame.height.saturating_sub(ch) / 2);
-            crop(frame, cx, cy, cw, ch)
-        }
+    if let (Some(x), Some(y)) = (x, y) {
+        crop(frame, x, y, cw, ch)
+    } else {
+        let cw = even(cw.min(frame.width));
+        let ch = even(ch.min(frame.height));
+        let cx = even(frame.width.saturating_sub(cw) / 2);
+        let cy = even(frame.height.saturating_sub(ch) / 2);
+        crop(frame, cx, cy, cw, ch)
     }
 }
 

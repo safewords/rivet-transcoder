@@ -36,7 +36,7 @@ fn hsum_span(src: &[u8], tmp: &mut [u16], range: std::ops::Range<usize>) {
     for x in range {
         let l = clamp_idx(x as isize - 1, w);
         let r = clamp_idx(x as isize + 1, w);
-        tmp[x] = src[l] as u16 + src[x] as u16 + src[r] as u16;
+        tmp[x] = u16::from(src[l]) + u16::from(src[x]) + u16::from(src[r]);
     }
 }
 

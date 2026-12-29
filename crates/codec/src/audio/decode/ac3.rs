@@ -46,6 +46,7 @@ fn label(s: ac3::Speaker) -> ChannelLabel {
 }
 
 /// The layout a syncframe header decodes to (its own substream).
+#[must_use]
 pub fn layout(h: &Header) -> ChannelLayout {
     speakers_layout(&h.speakers())
 }
@@ -92,6 +93,7 @@ impl Ac3Decoder {
     }
 
     /// The header of the most recent syncframe decoded, if any.
+    #[must_use]
     pub fn last_header(&self) -> Option<Header> {
         self.inner.last_header()
     }

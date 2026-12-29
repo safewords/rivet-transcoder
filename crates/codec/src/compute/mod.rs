@@ -88,7 +88,8 @@ fn env_is_on(name: &str) -> bool {
 impl Runtime {
     /// The runtimes of a vendor's cards that this build has, in the order they
     /// are tried. AMD's cards have two: HIP is AMD's own, but runs few of the
-    /// cards that people have; OpenCL runs more, through ROCm or Mesa.
+    /// cards that people have; `OpenCL` runs more, through ROCm or Mesa.
+    #[must_use]
     pub fn of(vendor: GpuVendor) -> &'static [Self] {
         match vendor {
             GpuVendor::Nvidia if cfg!(feature = "nvidia") => &[Runtime::Cuda],
@@ -99,6 +100,7 @@ impl Runtime {
     }
 
     /// Its name as a backend.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Runtime::Cuda => "cuda",
@@ -108,6 +110,7 @@ impl Runtime {
     }
 
     /// Whether the decoders are to try it, behind the vendor's own.
+    #[must_use]
     pub fn decodes(self) -> bool {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_DECODE",
@@ -120,6 +123,7 @@ impl Runtime {
     /// asked for by name, since a card whose fixed function refuses the codec
     /// must then count as one that encodes it, or the job is turned away
     /// before the name is read.
+    #[must_use]
     pub fn encodes(self) -> bool {
         env_is_on(match self {
             Runtime::Cuda => "RIVET_CUDA_ENCODE",
@@ -134,7 +138,7 @@ impl Runtime {
         self.ordinals(card).map(|all| all[0])
     }
 
-    /// Its numbers, best first and never none: OpenCL has one for each driver
+    /// Its numbers, best first and never none: `OpenCL` has one for each driver
     /// that runs the card.
     fn ordinals(self, card: &GpuDevice) -> Result<Vec<u32>> {
         match self {
@@ -168,6 +172,7 @@ impl Runtime {
 }
 
 /// The kernels that decode a codec, by its label.
+#[must_use]
 pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<Kernels> {
     Some(match codec_lower {
         "h264" | "avc1" | "avc" => kernels!(runtime, "h264"),
@@ -178,6 +183,7 @@ pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<Kernels> {
 }
 
 /// The kernels that encode a codec.
+#[must_use]
 pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<Kernels> {
     Some(match codec {
         VideoCodec::H264 => kernels!(runtime, "h264_enc"),

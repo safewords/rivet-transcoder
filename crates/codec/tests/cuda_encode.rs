@@ -176,7 +176,7 @@ fn check(codec: VideoCodec) {
         assert_eq!(want.len(), frames.len(), "{name}: a packet for each frame");
         assert!(want[0].is_keyframe, "{name}");
         let mut pts: Vec<_> = want.iter().map(|p| p.pts).collect();
-        pts.sort();
+        pts.sort_unstable();
         assert_eq!(pts, (0..frames.len() as u64).collect::<Vec<_>>(), "{name}");
         let shown = decode(codec, format, &want);
         assert_eq!(shown.len(), frames.len(), "{name}");

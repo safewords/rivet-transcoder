@@ -1,8 +1,8 @@
 //! HDR → SDR tonemap.
 //!
-//! Pipeline: 10-bit BT.2020 PQ/HLG Y'CbCr → linear scene-referred RGB →
+//! Pipeline: 10-bit BT.2020 PQ/HLG Y'`CbCr` → linear scene-referred RGB →
 //! BT.709 gamut → Hable filmic curve → BT.709 gamma → 8-bit BT.709
-//! limited-range Y'CbCr.
+//! limited-range Y'`CbCr`.
 //!
 //! Single-output policy: every HDR upload gets tonemapped to SDR at
 //! transcode time and the encoded ABR ladder is 8-bit BT.709. Every
@@ -93,7 +93,7 @@ const HLG_OOTF_GAMMA: f32 = 1.2;
 /// Apple's documented gamma for SDR target: γ=1.2 (per "HDR Editing
 /// Best Practices in iOS / macOS", WWDC 2020 + ARIB STD-B67 §3.3).
 /// We apply per-channel for simplicity (the "constant luminance"
-/// version uses Y_s = max(R,G,B) as the base; per-channel is what
+/// version uses `Y_s` = max(R,G,B) as the base; per-channel is what
 /// most consumer HLG decoders ship and is accurate enough for
 /// social-media playback).
 ///
@@ -161,7 +161,7 @@ fn hable_partial(x: f32) -> f32 {
 /// Hable filmic tonemap. Input is scene-linear (1.0 = SDR diffuse
 /// white reference). `max_white` is the scene-linear value that should
 /// map to display white (1.0 SDR-linear out) — typically the source's
-/// MaxCLL or the master display max luminance, divided by 100.
+/// `MaxCLL` or the master display max luminance, divided by 100.
 #[inline(always)]
 fn hable_tonemap(x: f32, max_white: f32) -> f32 {
     // Gamut clip first. The BT.2020 → BT.709 matrix sends an out-of-gamut
@@ -193,7 +193,7 @@ fn bt709_oetf(l: f32) -> f32 {
 
 // ── matrix coefficients ───────────────────────────────────────────────
 
-/// BT.2020 NCL Y'CbCr → R'G'B' (still in encoded transfer function
+/// BT.2020 NCL Y'`CbCr` → R'G'B' (still in encoded transfer function
 /// domain). Cb / Cr inputs are normalised to [-0.5, 0.5].
 #[inline(always)]
 fn yuv2020ncl_to_rgb(y: f32, cb: f32, cr: f32) -> (f32, f32, f32) {
@@ -216,7 +216,7 @@ fn rgb2020_to_rgb709_linear(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
     (r_out, g_out, b_out)
 }
 
-/// R'G'B' BT.709 (gamma) → Y'CbCr 8-bit limited range.
+/// R'G'B' BT.709 (gamma) → Y'`CbCr` 8-bit limited range.
 /// Output triplet is (y, cb, cr) ∈ [16..235], [16..240], [16..240].
 #[inline(always)]
 fn rgb709_to_yuv709_limited(r: f32, g: f32, b: f32) -> (u8, u8, u8) {
@@ -239,16 +239,16 @@ const C_HALFRANGE_10: f32 = 448.0; // 224/2 << 2
 
 #[inline(always)]
 fn y10_to_normalised(y: u16) -> f32 {
-    (y as f32 - Y_BLACK_10) / Y_RANGE_10
+    (f32::from(y) - Y_BLACK_10) / Y_RANGE_10
 }
 
 #[inline(always)]
 fn c10_to_normalised(c: u16) -> f32 {
-    (c as f32 - C_NEUTRAL_10) / (C_HALFRANGE_10 * 2.0)
+    (f32::from(c) - C_NEUTRAL_10) / (C_HALFRANGE_10 * 2.0)
 }
 
-/// The whole per-pixel chain, scalar: normalised Y'CbCr in, 8-bit BT.709
-/// limited Y'CbCr out. Steps 1–6 of the module doc.
+/// The whole per-pixel chain, scalar: normalised Y'`CbCr` in, 8-bit BT.709
+/// limited Y'`CbCr` out. Steps 1–6 of the module doc.
 #[inline(always)]
 fn tonemap_pixel_scalar(
     y_n: f32,
@@ -364,7 +364,7 @@ fn planes_10(src: &VideoFrame) -> Result<Planes10<'_>> {
     let w = src.width as usize;
     let h = src.height as usize;
     if w == 0 || h == 0 || (w & 1) != 0 || (h & 1) != 0 {
-        bail!("tonemap requires non-zero even dimensions; got {}x{}", w, h);
+        bail!("tonemap requires non-zero even dimensions; got {w}x{h}");
     }
     let y_plane_bytes = w * h * 2;
     let c_plane_bytes = (w / 2) * (h / 2) * 2;
@@ -410,7 +410,7 @@ fn bytemuck_u16(b: &[u8]) -> Option<&[u16]> {
     if cfg!(target_endian = "little") && (b.as_ptr() as usize).is_multiple_of(2) {
         // SAFETY: the pointer is 2-aligned and the slice is `2 * len` bytes
         // of initialised memory, which every bit pattern of `u16` reads.
-        Some(unsafe { std::slice::from_raw_parts(b.as_ptr() as *const u16, b.len() / 2) })
+        Some(unsafe { std::slice::from_raw_parts(b.as_ptr().cast::<u16>(), b.len() / 2) })
     } else {
         None
     }
@@ -440,8 +440,7 @@ fn scalar_forced() -> bool {
     static FORCED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FORCED.get_or_init(|| {
         std::env::var("RIVET_TONEMAP_SCALAR")
-            .map(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
-            .unwrap_or(false)
+            .is_ok_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
     })
 }
 
@@ -583,8 +582,8 @@ fn tonemap_planes_scalar(
                     let y_n = y10_to_normalised(p.y[yi * w + xi]);
                     let (y8, cb8, cr8) = tonemap_pixel_scalar(y_n, cb_n, cr_n, transfer, max_white);
                     out_y[yi * w + xi] = y8;
-                    acc_cb += cb8 as f32;
-                    acc_cr += cr8 as f32;
+                    acc_cb += f32::from(cb8);
+                    acc_cr += f32::from(cr8);
                 }
             }
 
@@ -638,7 +637,18 @@ mod simd {
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        __m128i, __m256, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC,
+        _MM_FROUND_TO_NEAREST_INT, _mm_cvtsi128_si32, _mm_loadu_si128, _mm256_add_epi32,
+        _mm256_add_ps, _mm256_and_ps, _mm256_blendv_ps, _mm256_castps_si256, _mm256_castsi256_ps,
+        _mm256_castsi256_si128, _mm256_cmp_ps, _mm256_cvtepi32_ps, _mm256_cvtepu16_epi32,
+        _mm256_cvtps_epi32, _mm256_cvttps_epi32, _mm256_div_ps, _mm256_extracti128_si256,
+        _mm256_floor_ps, _mm256_fmadd_ps, _mm256_fmsub_ps, _mm256_fnmadd_ps, _mm256_hadd_ps,
+        _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_packus_epi16,
+        _mm256_packus_epi32, _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_epi32,
+        _mm256_set1_ps, _mm256_setr_epi32, _mm256_setzero_ps, _mm256_slli_epi32, _mm256_srli_epi32,
+        _mm256_sub_epi32, _mm256_sub_ps,
+    };
 
     use super::{
         C_HALFRANGE_10, C_NEUTRAL_10, HABLE_A, HABLE_B, HABLE_C, HABLE_D, HABLE_E, HABLE_EXPOSURE,
@@ -942,8 +952,8 @@ mod simd {
             let hi = _mm256_extracti128_si256(b, 1);
             let lo32 = _mm_cvtsi128_si32(lo) as u32;
             let hi32 = _mm_cvtsi128_si32(hi) as u32;
-            std::ptr::write_unaligned(dst as *mut u32, lo32);
-            std::ptr::write_unaligned(dst.add(4) as *mut u32, hi32);
+            std::ptr::write_unaligned(dst.cast::<u32>(), lo32);
+            std::ptr::write_unaligned(dst.add(4).cast::<u32>(), hi32);
         }
     }
 
@@ -952,7 +962,7 @@ mod simd {
     #[target_feature(enable = "avx2,fma")]
     unsafe fn load_8_u16_ps(src: *const u16) -> __m256 {
         unsafe {
-            let v = _mm_loadu_si128(src as *const __m128i);
+            let v = _mm_loadu_si128(src.cast::<__m128i>());
             _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(v))
         }
     }
@@ -1089,8 +1099,8 @@ mod simd {
                         let (y8, cb8, cr8) =
                             tonemap_pixel_scalar(y_n, cb_n, cr_n, transfer, max_white);
                         out_y[idx] = y8;
-                        acc_cb += cb8 as f32;
-                        acc_cr += cr8 as f32;
+                        acc_cb += f32::from(cb8);
+                        acc_cr += f32::from(cr8);
                     }
                 }
                 out_cb[c_row + bx] = (acc_cb * 0.25).round() as u8;
@@ -1113,7 +1123,18 @@ mod simd512 {
     //! output does not depend on which of them a machine took. The sites
     //! the AVX2 kernel leaves to its scalar tail are left to the same tail.
 
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        __m128i, __m256i, __m512, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC,
+        _MM_FROUND_TO_NEAREST_INT, _MM_FROUND_TO_NEG_INF, _mm_storeu_si128, _mm256_loadu_si256,
+        _mm512_add_epi32, _mm512_add_ps, _mm512_and_si512, _mm512_castps_si512,
+        _mm512_castsi512_ps, _mm512_cmp_ps_mask, _mm512_cvtepi32_epi8, _mm512_cvtepi32_ps,
+        _mm512_cvtepu16_epi32, _mm512_cvtps_epi32, _mm512_cvttps_epi32, _mm512_div_ps,
+        _mm512_fmadd_ps, _mm512_fmsub_ps, _mm512_fnmadd_ps, _mm512_mask_blend_ps,
+        _mm512_mask_mov_ps, _mm512_maskz_mov_ps, _mm512_max_ps, _mm512_min_ps, _mm512_mul_ps,
+        _mm512_or_si512, _mm512_permutex2var_ps, _mm512_permutexvar_ps, _mm512_roundscale_ps,
+        _mm512_set1_epi32, _mm512_set1_ps, _mm512_setr_epi32, _mm512_setzero_ps, _mm512_slli_epi32,
+        _mm512_srli_epi32, _mm512_sub_epi32, _mm512_sub_ps,
+    };
 
     use super::{
         C_HALFRANGE_10, C_NEUTRAL_10, HABLE_A, HABLE_B, HABLE_C, HABLE_D, HABLE_E, HABLE_EXPOSURE,
@@ -1332,9 +1353,9 @@ mod simd512 {
     unsafe fn store_16_bytes(dst: *mut u8, v: __m512) {
         unsafe {
             _mm_storeu_si128(
-                dst as *mut __m128i,
+                dst.cast::<__m128i>(),
                 _mm512_cvtepi32_epi8(_mm512_cvtps_epi32(v)),
-            )
+            );
         }
     }
 
@@ -1347,7 +1368,7 @@ mod simd512 {
     unsafe fn load_16_u16_ps(src: *const u16) -> __m512 {
         unsafe {
             _mm512_cvtepi32_ps(_mm512_cvtepu16_epi32(_mm256_loadu_si256(
-                src as *const __m256i,
+                src.cast::<__m256i>(),
             )))
         }
     }

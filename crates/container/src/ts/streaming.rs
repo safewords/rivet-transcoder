@@ -48,7 +48,7 @@ pub struct TsStreamingDemuxer {
     /// Every program the PAT advertised, in PAT order. Each entry's
     /// PMT was walked at init to populate its video/audio stream lists.
     /// Programs whose PMT we couldn't parse are still listed (with
-    /// empty video_streams/audio_streams) so callers see them.
+    /// empty `video_streams/audio_streams`) so callers see them.
     programs: Vec<ProgramInfo>,
     /// Index into `programs` of the currently active program. Default:
     /// the first program with a recognised video stream.
@@ -113,7 +113,7 @@ pub(super) fn scan_programs(
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pid == 0
             && let Some(payload) = super::ts_psi_payload(pkt)
         {
@@ -153,7 +153,7 @@ pub(super) fn scan_programs(
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if !need.contains(&pid) {
             continue;
         }
@@ -194,7 +194,7 @@ pub(crate) fn demux_ts_streaming_init(data: bytes::Bytes) -> Result<TsStreamingD
         STREAM_TYPE_MPEG1_VIDEO => "mpeg1",
         STREAM_TYPE_H264 => "h264",
         STREAM_TYPE_HEVC => "h265",
-        other => bail!("TS: unsupported stream_type 0x{:02X}", other),
+        other => bail!("TS: unsupported stream_type 0x{other:02X}"),
     }
     .to_string();
 
@@ -226,24 +226,22 @@ pub(crate) fn demux_ts_streaming_init(data: bytes::Bytes) -> Result<TsStreamingD
         FRAME_RATE_WINDOW,
         &codec,
     );
-    let (width, height) = match scan.parameter_au() {
-        Some(au) => frame::pixel_format::detect_dims(&codec, std::slice::from_ref(au))
-            .unwrap_or_else(|| {
-                tracing::warn!(
-                    codec = codec.as_str(),
-                    video_pid = video.pid,
-                    "TS streaming demux: first AU SPS parse failed; width/height=0×0"
-                );
-                (0, 0)
-            }),
-        None => {
+    let (width, height) = if let Some(au) = scan.parameter_au() {
+        frame::pixel_format::detect_dims(&codec, std::slice::from_ref(au)).unwrap_or_else(|| {
             tracing::warn!(
                 codec = codec.as_str(),
                 video_pid = video.pid,
-                "TS streaming demux: could not locate first video AU during init; width/height=0×0"
+                "TS streaming demux: first AU SPS parse failed; width/height=0×0"
             );
             (0, 0)
-        }
+        })
+    } else {
+        tracing::warn!(
+            codec = codec.as_str(),
+            video_pid = video.pid,
+            "TS streaming demux: could not locate first video AU during init; width/height=0×0"
+        );
+        (0, 0)
     };
     let frame_rate = estimate_frame_rate_from_ptses(&scan.ptses).unwrap_or_else(|| {
         tracing::warn!(
@@ -399,12 +397,9 @@ impl TsStreamingDemuxer {
             .programs
             .iter()
             .position(|p| p.program_number == program_number)
-            .with_context(|| format!("TS: program_number {} not found in PAT", program_number))?;
+            .with_context(|| format!("TS: program_number {program_number} not found in PAT"))?;
         if self.programs[new_idx].video_streams.is_empty() {
-            bail!(
-                "TS: program {} has no recognised video stream",
-                program_number
-            );
+            bail!("TS: program {program_number} has no recognised video stream");
         }
         let video = self.programs[new_idx].video_streams[0];
         let codec = match video.stream_type {
@@ -412,11 +407,9 @@ impl TsStreamingDemuxer {
             STREAM_TYPE_MPEG1_VIDEO => "mpeg1",
             STREAM_TYPE_H264 => "h264",
             STREAM_TYPE_HEVC => "h265",
-            other => bail!(
-                "TS: program {} video stream_type 0x{:02X} unsupported",
-                program_number,
-                other
-            ),
+            other => {
+                bail!("TS: program {program_number} video stream_type 0x{other:02X} unsupported")
+            }
         }
         .to_string();
         self.active_program_idx = new_idx;
@@ -525,7 +518,7 @@ impl TsStreamingDemuxer {
     }
 
     /// Build a Sample from raw AU bytes, applying the one-shot
-    /// pixel_format detection on the first emission. Centralises the
+    /// `pixel_format` detection on the first emission. Centralises the
     /// three yield sites in `next_video_sample`.
     fn yield_sample(&mut self, data: Vec<u8>, pts: Option<u64>) -> Sample {
         if !self.pixel_format_detected {
@@ -536,7 +529,7 @@ impl TsStreamingDemuxer {
         }
         Sample {
             data,
-            pts_ticks: pts.map(|p| self.pts_unwrapper.unwrap(p)).unwrap_or(0),
+            pts_ticks: pts.map_or(0, |p| self.pts_unwrapper.unwrap(p)),
             duration_ticks: 0,
         }
     }
@@ -601,7 +594,7 @@ impl TsStreamingDemuxer {
             if pkt[0] != TS_SYNC {
                 continue;
             }
-            let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+            let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
             if pid != self.video_pid {
                 continue;
             }

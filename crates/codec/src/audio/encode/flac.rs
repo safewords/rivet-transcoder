@@ -43,6 +43,7 @@ impl FlacAudioEncoder {
     }
 
     /// The thread count handed to the encoder (`config.threads`).
+    #[must_use]
     pub fn threads(&self) -> usize {
         self.threads
     }

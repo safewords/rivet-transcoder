@@ -1,5 +1,5 @@
 //! Text subtitle tracks out of MP4 / MOV: `tx3g` (3GPP timed text, ffmpeg's
-//! `mov_text`) and `wvtt` (WebVTT in ISOBMFF, ISO/IEC 14496-30).
+//! `mov_text`) and `wvtt` (`WebVTT` in ISOBMFF, ISO/IEC 14496-30).
 //!
 //! The mp4 crate parses `tx3g` sample entries but has no `wvtt`, and either
 //! way its sample iterator is built around the video/audio tracks the rest of
@@ -67,7 +67,7 @@ fn extract_track(file: &[u8], trak: &[u8]) -> Option<SubtitleTrack> {
 
     let mut cues = Vec::with_capacity(samples.len());
     for s in samples {
-        let end = s.offset.checked_add(s.size as u64)?;
+        let end = s.offset.checked_add(u64::from(s.size))?;
         let Some(bytes) = file.get(s.offset as usize..end as usize) else {
             tracing::warn!(
                 offset = s.offset,
@@ -119,7 +119,7 @@ fn parse_mdhd(mdhd: &[u8]) -> Option<(u32, String)> {
 
 /// The inverse of the muxer's `pack_language`: three 5-bit letters offset
 /// from 0x60. Values below the smallest packed code (`aaa` = 0x421) are
-/// QuickTime's Macintosh language numbers, which this doesn't table — those
+/// `QuickTime`'s Macintosh language numbers, which this doesn't table — those
 /// read as `und` rather than as three control characters.
 fn unpack_language(packed: u16) -> String {
     let packed = packed & 0x7FFF;
@@ -210,8 +210,7 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
         let per_chunk = stsc_runs
             .iter()
             .rfind(|(first, _)| *first <= chunk_no)
-            .map(|(_, spc)| *spc)
-            .unwrap_or(0) as usize;
+            .map_or(0, |(_, spc)| *spc) as usize;
         let mut offset = chunk_offset;
         for _ in 0..per_chunk {
             if sample >= count {
@@ -225,8 +224,8 @@ fn static_samples(stbl: &[u8]) -> Option<Vec<SampleRef>> {
                 start,
                 duration,
             });
-            offset = offset.checked_add(size as u64)?;
-            start = start.checked_add(duration as u64)?;
+            offset = offset.checked_add(u64::from(size))?;
+            start = start.checked_add(u64::from(duration))?;
             sample += 1;
         }
         if sample >= count {

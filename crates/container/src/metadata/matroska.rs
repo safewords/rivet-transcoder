@@ -1,6 +1,6 @@
-//! Matroska / WebM: `Info` (title, date, muxing and writing application) and
+//! Matroska / `WebM`: `Info` (title, date, muxing and writing application) and
 //! `Tags` (`SimpleTag` name / value pairs, whose names follow the Matroska
-//! tag list, or QuickTime's keys when a remux carried them over).
+//! tag list, or `QuickTime`'s keys when a remux carried them over).
 
 use super::{Category, Metadata};
 
@@ -117,7 +117,7 @@ fn read_info(info: &[u8], m: &mut Metadata) {
         match e.id {
             TITLE => m.set_descriptive("title", &super::text(body)),
             MUXING_APP | WRITING_APP => {
-                m.set_device(super::DeviceField::Software, &super::text(body))
+                m.set_device(super::DeviceField::Software, &super::text(body));
             }
             DATE_UTC if body.len() == 8 => {
                 let ns = i64::from_be_bytes(body.try_into().unwrap_or_default());

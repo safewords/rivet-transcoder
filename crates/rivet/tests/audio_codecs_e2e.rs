@@ -1,6 +1,6 @@
 //! Every audio output rivet writes, end to end through the job engine: a
 //! source is transcoded by `run_job_blocking` to each codec in each file it
-//! goes in — a single-file MP4, a QuickTime movie, a WebM, an HLS package, an
+//! goes in — a single-file MP4, a `QuickTime` movie, a `WebM`, an HLS package, an
 //! audio-only `.m4a`, `.ogg` and `.mp3` — and the output is read back with
 //! rivet's own demuxers and decoded with rivet's own decoders. No other
 //! implementation is run, and every codec is the workspace's own.
@@ -265,7 +265,7 @@ fn audio_only_outputs_of_a_stereo_source() {
     }
 }
 
-/// Mono HE-AAC stays mono: its AudioSpecificConfig says there is no
+/// Mono HE-AAC stays mono: its `AudioSpecificConfig` says there is no
 /// parametric stereo (backward-compatible signalling, `psPresentFlag` 0), so
 /// rivet's demuxer and decoder — and any decoder that goes by the
 /// configuration — present one channel; it is still `mp4a.40.5`.
@@ -331,7 +331,7 @@ fn goertzel_at(x: &[f32], freq: f64, rate: u32) -> f64 {
 /// 24 kHz), within 5 % of the bit rate asked for; the file
 /// states the rate (`samplingFrequencyIndex`, the sample entry, `mdhd`) and
 /// that no SBR follows, reads back at it, presents the source's length at
-/// it, and keeps each tone on its side. MediaInfo, where it runs, reads the
+/// it, and keeps each tone on its side. `MediaInfo`, where it runs, reads the
 /// rate and AAC-LC (not HE-AAC) from the file.
 #[test]
 fn aac_at_the_reduced_rates() {
@@ -548,7 +548,7 @@ fn assert_each_speaker_in_place(name: &str, got: &Presented, tones_hz: &[f64]) {
 /// add to them, one access unit to an MP4 sample, the `dec3` naming both
 /// (`num_dep_sub` 1, `chan_loc` Lrs/Rrs). Read back, each of the eight
 /// speakers carries its own tone at its level and the others' far below;
-/// passed through again it is copied. MediaInfo, where it runs, reads eight
+/// passed through again it is copied. `MediaInfo`, where it runs, reads eight
 /// channels from the file.
 #[test]
 fn seven_one_e_ac3_keeps_every_speaker() {
@@ -603,8 +603,8 @@ fn seven_one_e_ac3_keeps_every_speaker() {
     }
 }
 
-/// 7.1 E-AC-3 in an MPEG transport stream (stream_type 0x87, PES
-/// private_stream_1, one access unit per PES, beside an H.264 picture
+/// 7.1 E-AC-3 in an MPEG transport stream (`stream_type` 0x87, PES
+/// `private_stream_1`, one access unit per PES, beside an H.264 picture
 /// track): the TS demuxer joins each dependent syncframe to its independent
 /// one, so the track reads as eight channels with the same `dec3` as the
 /// MP4 and the same access units byte for byte; decoded, each speaker is in
@@ -658,7 +658,7 @@ fn seven_one_e_ac3_through_a_transport_stream() {
 }
 
 /// The outputs with video: the clip's AAC re-encoded into an MP4, a
-/// QuickTime movie, a WebM and an HLS package, against the clip's own audio
+/// `QuickTime` movie, a `WebM` and an HLS package, against the clip's own audio
 /// as rivet decodes it.
 #[test]
 fn outputs_with_video_carry_each_codec() {
@@ -684,10 +684,10 @@ fn outputs_with_video_carry_each_codec() {
     }
 }
 
-/// A WebM's audio trim (`CodecDelay`, the last block's `DiscardPadding`)
-/// survives a WebM-to-WebM passthrough, and MKVToolNix — a black box here —
+/// A `WebM`'s audio trim (`CodecDelay`, the last block's `DiscardPadding`)
+/// survives a WebM-to-WebM passthrough, and `MKVToolNix` — a black box here —
 /// reads the file, keeps the trim when it remuxes it, and its remux presents
-/// the same samples to rivet. The MKVToolNix half SKIPs without `mkvmerge`
+/// the same samples to rivet. The `MKVToolNix` half SKIPs without `mkvmerge`
 /// and `mkvinfo` (`MKVMERGE` / `MKVINFO` name them) unless
 /// `RIVET_REQUIRE_MKVTOOLNIX` is set, as CI sets it.
 #[test]

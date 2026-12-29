@@ -30,7 +30,7 @@
 //! A bitrate rung is coded to its rate by the encoder's own rate control
 //! (Test Model 5's picture-level allocation, no VBV model); a constant rate
 //! or a coded picture buffer is refused by name. The frame rate must be one
-//! H.262 can signal (Table 6-4 and the rates its frame_rate_extension
+//! H.262 can signal (Table 6-4 and the rates its `frame_rate_extension`
 //! reaches); another is refused when the encoder is built.
 
 use std::collections::VecDeque;

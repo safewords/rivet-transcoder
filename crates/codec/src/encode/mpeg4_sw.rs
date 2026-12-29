@@ -34,7 +34,7 @@
 //!
 //! The visual object header's `video_signal_type()` carries the range and
 //! the H.273 colour description (primaries, transfer, matrix) from
-//! `color_metadata`, so a decoder that reads it — and the MP4 / QuickTime
+//! `color_metadata`, so a decoder that reads it — and the MP4 / `QuickTime`
 //! muxers' `colr`, which say the same — agree on what the samples mean.
 //! [`force_keyframe_next`](Encoder::force_keyframe_next) makes the next frame
 //! an I-VOP (the chunked path's seam): B-VOPs still waiting are coded after

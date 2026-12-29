@@ -38,6 +38,7 @@ pub fn budget() -> usize {
 }
 
 /// `threads`, held to this thread's budget, at least one.
+#[must_use]
 pub fn cap(threads: usize) -> usize {
     narrow(budget(), threads).max(1)
 }

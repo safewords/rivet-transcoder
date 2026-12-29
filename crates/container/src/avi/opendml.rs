@@ -1,11 +1,11 @@
-//! OpenDML 1.0 super-index support: `indx`/`ix##` chain, `dmlh` total-frames
+//! `OpenDML` 1.0 super-index support: `indx`/`ix##` chain, `dmlh` total-frames
 //! override, and the `avih` fallback for single-RIFF files.
 
 // ---------------------------------------------------------------------------
 // Total-frames readers
 // ---------------------------------------------------------------------------
 
-/// Read `dwTotalFrames` from the MainAVIHeader (`avih`) chunk that lives
+/// Read `dwTotalFrames` from the `MainAVIHeader` (`avih`) chunk that lives
 /// as the first chunk inside `LIST hdrl`. AVIMAINHEADER body layout
 /// (Microsoft AVI RIFF reference):
 ///   u32 dwMicroSecPerFrame      // 0..4
@@ -34,14 +34,18 @@ pub(super) fn read_avih_total_frames(hdrl: &[u8]) -> Option<u64> {
             }
             let body = &hdrl[body_start..body_end];
             let total = u32::from_le_bytes([body[16], body[17], body[18], body[19]]);
-            return if total > 0 { Some(total as u64) } else { None };
+            return if total > 0 {
+                Some(u64::from(total))
+            } else {
+                None
+            };
         }
         pos = body_end + (body_end & 1);
     }
     None
 }
 
-/// Read `dwTotalFrames` from the OpenDML extension header chunk
+/// Read `dwTotalFrames` from the `OpenDML` extension header chunk
 /// (`dmlh`) which lives inside `LIST hdrl > LIST odml > dmlh`. For
 /// files over 1 GiB / very long files the spec recommends using this in
 /// preference to `avih.dwTotalFrames` because that field is u32 and
@@ -74,7 +78,11 @@ pub(super) fn read_dmlh_total_frames(hdrl: &[u8]) -> Option<u64> {
                 if f == b"dmlh" && s >= 4 {
                     let total =
                         u32::from_le_bytes([hdrl[bs], hdrl[bs + 1], hdrl[bs + 2], hdrl[bs + 3]]);
-                    return if total > 0 { Some(total as u64) } else { None };
+                    return if total > 0 {
+                        Some(u64::from(total))
+                    } else {
+                        None
+                    };
                 }
                 p = be + (be & 1);
             }
@@ -92,17 +100,17 @@ pub(super) fn read_dmlh_total_frames(hdrl: &[u8]) -> Option<u64> {
 /// Locate the `indx` superindex chunk inside the `LIST strl` for the
 /// given video stream, and return a list of `(absolute file offset of
 /// each ix## chunk header, ix## chunk body size)` references parsed
-/// from its AVI_INDEX_OF_INDEXES entries. Returns None when:
+/// from its `AVI_INDEX_OF_INDEXES` entries. Returns None when:
 /// - the strl LIST doesn't carry an indx (legacy single-`movi` file),
-/// - the indx is the rare AVI_INDEX_OF_CHUNKS form (treated like a
+/// - the indx is the rare `AVI_INDEX_OF_CHUNKS` form (treated like a
 ///   fancy idx1; the cursor walk handles those files correctly), or
 /// - the indx is malformed.
 ///
 /// `indx` chunk body layout (24-byte header + N×16-byte entries for
-/// AVI_INDEX_OF_INDEXES, per OpenDML 1.02 §3.7):
+/// `AVI_INDEX_OF_INDEXES`, per `OpenDML` 1.02 §3.7):
 ///   wLongsPerEntry     u16   // 4 for index-of-indexes
 ///   bIndexSubType      u8    // 0 for index-of-indexes
-///   bIndexType         u8    // 0x00 = AVI_INDEX_OF_INDEXES
+///   bIndexType         u8    // 0x00 = `AVI_INDEX_OF_INDEXES`
 ///   nEntriesInUse      u32
 ///   dwChunkId          u32   // fcc the entries refer to (e.g. "00dc")
 ///   dwReserved[3]      u32×3 // zero
@@ -204,10 +212,10 @@ pub(super) fn parse_indx_body(body: &[u8]) -> Option<Vec<(usize, usize)>> {
 /// one file area).
 ///
 /// `ix##` chunk body layout (24-byte header + N×8-byte entries for
-/// AVI_INDEX_OF_CHUNKS, per OpenDML 1.02 §3.7):
+/// `AVI_INDEX_OF_CHUNKS`, per `OpenDML` 1.02 §3.7):
 ///   wLongsPerEntry     u16   // 2 for index-of-chunks
 ///   bIndexSubType      u8    // 0 (frame index)
-///   bIndexType         u8    // 0x01 = AVI_INDEX_OF_CHUNKS
+///   bIndexType         u8    // 0x01 = `AVI_INDEX_OF_CHUNKS`
 ///   nEntriesInUse      u32
 ///   dwChunkId          u32   // fcc the entries reference
 ///   qwBaseOffset       u64   // entries' dwOffset is relative to this
@@ -217,7 +225,7 @@ pub(super) fn parse_indx_body(body: &[u8]) -> Option<Vec<(usize, usize)>> {
 ///     dwSize           u32   // chunk DATA size; high bit = NOT keyframe
 ///
 /// Note `dwOffset` points at the chunk DATA, NOT the chunk header
-/// (FOURCC + size) per the OpenDML 1.02 conformance spec — the
+/// (FOURCC + size) per the `OpenDML` 1.02 conformance spec — the
 /// reasoning being that the indx/ix## pre-locates the data so a player
 /// can jump directly without re-reading the chunk header. We honor
 /// that: the absolute offset we record is `qwBaseOffset + dwOffset`,

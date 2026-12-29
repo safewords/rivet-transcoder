@@ -1,10 +1,10 @@
-//! The audio track's sample entry as QuickTime and ISO BMFF lay it out, and
+//! The audio track's sample entry as `QuickTime` and ISO BMFF lay it out, and
 //! the linear PCM it may describe.
 //!
 //! # Sound sample descriptions
 //!
-//! An audio `stsd` entry is a QuickTime *sound sample description* (Apple,
-//! QuickTime File Format Specification, "Sound Sample Descriptions"); ISO/IEC
+//! An audio `stsd` entry is a `QuickTime` *sound sample description* (Apple,
+//! `QuickTime` File Format Specification, "Sound Sample Descriptions"); ISO/IEC
 //! 14496-12 §12.2.3 `AudioSampleEntry` is its version 0. After the 8-byte
 //! sample-entry header (six reserved bytes, the data reference index) come
 //! `version`, `revision level`, `vendor`, the channel count, the sample size,
@@ -19,7 +19,7 @@
 //!   count, `0x7F000000`, the bits per channel, the LPCM format flags, the
 //!   bytes per packet and the frames per packet — 64 bytes before the boxes.
 //!
-//! A version-1 or -2 entry is what QuickTime writers emit for anything but
+//! A version-1 or -2 entry is what `QuickTime` writers emit for anything but
 //! the simplest audio, and its codec configuration often sits one level
 //! down, in a `wave` (siDecompressionParam) atom: the ALAC magic cookie, the
 //! `enda` byte-order flag of `in24` / `in32` / `fl32` / `fl64`, an `esds`.
@@ -32,7 +32,7 @@
 //!
 //! # Linear PCM
 //!
-//! The uncompressed formats (QuickTime File Format, "Sound Sample
+//! The uncompressed formats (`QuickTime` File Format, "Sound Sample
 //! Descriptions" / "Audio sample description formats"; ISO/IEC 23003-5 for
 //! `ipcm` / `fpcm`): `raw ` (8-bit offset binary), `twos` (signed,
 //! big-endian), `sowt` (signed, little-endian), `in24` / `in32` (signed 24 /
@@ -43,7 +43,7 @@
 //! `pcm_s24le`, `pcm_s32le`, `pcm_f32le`, `pcm_f64le`); the conversion is a
 //! byte swap or a sign flip, so nothing is lost.
 //!
-//! PCM is read by chunk, not by sample: a QuickTime PCM track's samples are
+//! PCM is read by chunk, not by sample: a `QuickTime` PCM track's samples are
 //! single frames (often with a placeholder `stsz` size of 1), so each chunk
 //! of the `stsc` / `stco` tables becomes one packet of `frames × bytes per
 //! frame` bytes, and its duration is its frames' `stts` deltas.
@@ -396,7 +396,7 @@ fn chunk_frames(t: &SampleTables<'_>) -> Option<Vec<(u64, u64)>> {
     Some(out)
 }
 
-/// A QuickTime / ISO BMFF linear PCM track, normalised to little-endian:
+/// A `QuickTime` / ISO BMFF linear PCM track, normalised to little-endian:
 /// one packet per chunk. `None` when the first audio track is not PCM.
 pub(crate) fn extract_mp4_pcm(data: &[u8]) -> Option<AudioTrack> {
     let trak = first_audio_trak(data)?;

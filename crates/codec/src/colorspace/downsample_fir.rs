@@ -49,7 +49,7 @@ fn h_pass_row_scalar(row: &[u16], width: usize, out: &mut [i32]) {
         let c = 2 * cx;
         let s = |off: isize| -> i32 {
             let i = (c as isize + off).clamp(0, last as isize) as usize;
-            row[i] as i32
+            i32::from(row[i])
         };
         // Offsets ±2 carry zero weight.
         *o = H_TAPS[0] * (s(-3) + s(3)) + H_TAPS[2] * (s(-1) + s(1)) + H_TAPS[3] * s(0);
@@ -77,6 +77,7 @@ fn v_rows(cy: usize, height: usize) -> [usize; 6] {
 /// Scalar reference. One full-resolution `u16` chroma plane of
 /// `width`×`height` → its 4:2:0 plane (`⌈w/2⌉`×`⌈h/2⌉`), samples in
 /// `0..=max`.
+#[must_use]
 pub fn downsample_plane_lanczos_scalar(
     plane: &[u16],
     width: usize,
@@ -98,13 +99,14 @@ pub fn downsample_plane_lanczos_scalar(
     let mut out = vec![0u16; cw * ch];
     for cy in 0..ch {
         let rows = v_rows(cy, height).map(|r| &h[r * cw..(r + 1) * cw]);
-        v_pass_row_scalar(rows, cw, max as i32, &mut out[cy * cw..(cy + 1) * cw]);
+        v_pass_row_scalar(rows, cw, i32::from(max), &mut out[cy * cw..(cy + 1) * cw]);
     }
     out
 }
 
 /// Runtime-dispatched (AVX2 on x86 when available) version of
 /// [`downsample_plane_lanczos_scalar`].
+#[must_use]
 pub fn downsample_plane_lanczos(plane: &[u16], width: usize, height: usize, max: u16) -> Vec<u16> {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     {
@@ -121,7 +123,12 @@ mod avx2 {
     #[cfg(target_arch = "x86")]
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::*;
+    use std::arch::x86_64::{
+        _mm_storeu_si128, _mm256_add_epi32, _mm256_and_si256, _mm256_castsi256_si128,
+        _mm256_loadu_si256, _mm256_max_epi32, _mm256_min_epi32, _mm256_mullo_epi32,
+        _mm256_packus_epi32, _mm256_permute4x64_epi64, _mm256_set1_epi32, _mm256_setzero_si256,
+        _mm256_srai_epi32, _mm256_srli_epi32, _mm256_storeu_si256,
+    };
 
     use super::{H_TAPS, Q12_ROUND, V_TAPS, h_pass_row_scalar, v_pass_row_scalar, v_rows};
 
@@ -143,44 +150,44 @@ mod avx2 {
             let lo_mask = _mm256_set1_epi32(0xFFFF);
             let mut cx = 0usize;
             while cx + 8 <= cw && 2 * cx + 16 <= width {
-                let v = _mm256_loadu_si256(row.as_ptr().add(2 * cx) as *const _);
+                let v = _mm256_loadu_si256(row.as_ptr().add(2 * cx).cast());
                 _mm256_storeu_si256(
-                    even.as_mut_ptr().add(cx) as *mut _,
+                    even.as_mut_ptr().add(cx).cast(),
                     _mm256_and_si256(v, lo_mask),
                 );
                 _mm256_storeu_si256(
-                    odd.as_mut_ptr().add(cx + 2) as *mut _,
+                    odd.as_mut_ptr().add(cx + 2).cast(),
                     _mm256_srli_epi32(v, 16),
                 );
                 cx += 8;
             }
             while cx < cw {
-                even[cx] = row[2 * cx] as i32;
-                odd[cx + 2] = row[(2 * cx + 1).min(last)] as i32;
+                even[cx] = i32::from(row[2 * cx]);
+                odd[cx + 2] = i32::from(row[(2 * cx + 1).min(last)]);
                 cx += 1;
             }
             // Replicated edges: odd[−2], odd[−1] → column 0; odd[cw] → last.
-            odd[0] = row[0] as i32;
-            odd[1] = row[0] as i32;
-            odd[cw + 2] = row[last] as i32;
-            odd[cw + 3] = row[last] as i32;
+            odd[0] = i32::from(row[0]);
+            odd[1] = i32::from(row[0]);
+            odd[cw + 2] = i32::from(row[last]);
+            odd[cw + 3] = i32::from(row[last]);
 
             let t_m3 = _mm256_set1_epi32(H_TAPS[0]);
             let t_m1 = _mm256_set1_epi32(H_TAPS[2]);
             let t_0 = _mm256_set1_epi32(H_TAPS[3]);
             let mut cx = 0usize;
             while cx + 8 <= cw {
-                let e0 = _mm256_loadu_si256(even.as_ptr().add(cx) as *const _);
-                let o_m3 = _mm256_loadu_si256(odd.as_ptr().add(cx) as *const _);
-                let o_m1 = _mm256_loadu_si256(odd.as_ptr().add(cx + 1) as *const _);
-                let o_p1 = _mm256_loadu_si256(odd.as_ptr().add(cx + 2) as *const _);
-                let o_p3 = _mm256_loadu_si256(odd.as_ptr().add(cx + 3) as *const _);
+                let e0 = _mm256_loadu_si256(even.as_ptr().add(cx).cast());
+                let o_m3 = _mm256_loadu_si256(odd.as_ptr().add(cx).cast());
+                let o_m1 = _mm256_loadu_si256(odd.as_ptr().add(cx + 1).cast());
+                let o_p1 = _mm256_loadu_si256(odd.as_ptr().add(cx + 2).cast());
+                let o_p3 = _mm256_loadu_si256(odd.as_ptr().add(cx + 3).cast());
                 let acc = _mm256_mullo_epi32(e0, t_0);
                 let acc =
                     _mm256_add_epi32(acc, _mm256_mullo_epi32(_mm256_add_epi32(o_m1, o_p1), t_m1));
                 let acc =
                     _mm256_add_epi32(acc, _mm256_mullo_epi32(_mm256_add_epi32(o_m3, o_p3), t_m3));
-                _mm256_storeu_si256(out.as_mut_ptr().add(cx) as *mut _, acc);
+                _mm256_storeu_si256(out.as_mut_ptr().add(cx).cast(), acc);
                 cx += 8;
             }
             if cx < cw {
@@ -203,7 +210,7 @@ mod avx2 {
             while cx + 8 <= cw {
                 let mut acc = round;
                 for k in 0..6 {
-                    let r = _mm256_loadu_si256(rows[k].as_ptr().add(cx) as *const _);
+                    let r = _mm256_loadu_si256(rows[k].as_ptr().add(cx).cast());
                     acc = _mm256_add_epi32(acc, _mm256_mullo_epi32(r, taps[k]));
                 }
                 let v = _mm256_srai_epi32(acc, 12);
@@ -211,10 +218,7 @@ mod avx2 {
                 // 8 × i32 → 8 × u16: packus within lanes, then fix the order.
                 let p = _mm256_packus_epi32(v, v);
                 let p = _mm256_permute4x64_epi64(p, 0b11_01_10_00);
-                _mm_storeu_si128(
-                    out.as_mut_ptr().add(cx) as *mut _,
-                    _mm256_castsi256_si128(p),
-                );
+                _mm_storeu_si128(out.as_mut_ptr().add(cx).cast(), _mm256_castsi256_si128(p));
                 cx += 8;
             }
             if cx < cw {
@@ -251,7 +255,7 @@ mod avx2 {
             let mut out = vec![0u16; cw * ch];
             for cy in 0..ch {
                 let rows = v_rows(cy, height).map(|r| &h[r * cw..(r + 1) * cw]);
-                v_pass_row(rows, cw, max as i32, &mut out[cy * cw..(cy + 1) * cw]);
+                v_pass_row(rows, cw, i32::from(max), &mut out[cy * cw..(cy + 1) * cw]);
             }
             out
         }

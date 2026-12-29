@@ -50,6 +50,7 @@ pub const EAC3_BITRATE_RANGE: (u32, u32) = (32_000, 6_144_000);
 /// stereo, 256 for three or four, 384 for five or six, 512 for 7.1 (shared
 /// by channel: about 290 for the 5.1 downmix in independent substream 0,
 /// the rest for the dependent substream's four surrounds).
+#[must_use]
 pub fn default_bitrate(codec: AudioCodec, channels: u8) -> u32 {
     let eac3 = codec == AudioCodec::Eac3;
     match channels {
@@ -74,6 +75,7 @@ pub fn default_bitrate(codec: AudioCodec, channels: u8) -> u32 {
 }
 
 /// Whether `bps` is a bit rate `codec` (AC-3 or E-AC-3) codes.
+#[must_use]
 pub fn valid_bitrate(codec: AudioCodec, bps: u32) -> bool {
     match codec {
         AudioCodec::Eac3 => {
@@ -93,7 +95,7 @@ fn encode_error(e: ::ac3::Error) -> AudioError {
 }
 
 fn speaker_label(s: ::ac3::Speaker) -> ChannelLabel {
-    use ::ac3::Speaker::*;
+    use ::ac3::Speaker::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
     match s {
         FL => ChannelLabel::FL,
         FR => ChannelLabel::FR,
@@ -109,8 +111,9 @@ fn speaker_label(s: ::ac3::Speaker) -> ChannelLabel {
 
 /// The A/52 arrangement (and LFE) of `layout`, when it is one; for E-AC-3
 /// (`eac3`) 7.1 too, as 3/4.
+#[must_use]
 pub fn ac3_layout_of(layout: &ChannelLayout, eac3: bool) -> Option<(::ac3::Layout, bool)> {
-    use ::ac3::Layout::*;
+    use ::ac3::Layout::{Mono, Stereo, ThreeFour, ThreeOne, ThreeTwo, ThreeZero, TwoOne, TwoTwo};
     let lfe = layout.has(ChannelLabel::LFE);
     let full = layout.len() - usize::from(lfe);
     let seven = eac3.then_some(ThreeFour);
@@ -222,6 +225,7 @@ impl Ac3Encoder {
     }
 
     /// AC-3 or E-AC-3.
+    #[must_use]
     pub fn codec(&self) -> AudioCodec {
         self.codec
     }

@@ -113,6 +113,7 @@ impl Default for LadderPolicy {
 
 impl LadderPolicy {
     /// The rule set these numbers describe.
+    #[must_use]
     pub fn into_policy(self) -> RungPolicy {
         let mut policy = RungPolicy::new()
             .with_global(EncodeOverrides {
@@ -151,6 +152,7 @@ impl LadderPolicy {
 
 impl RungPolicy {
     /// The recommended ladder policy — [`LadderPolicy::default`] as rules.
+    #[must_use]
     pub fn recommended() -> Self {
         LadderPolicy::default().into_policy()
     }
@@ -255,11 +257,11 @@ fn parse_overrides(assignments: &str, fragment: &str) -> Result<EncodeOverrides,
             "cu_depth" => overrides.cu_depth = Some(parse_cu_depth(value).ok_or_else(bad)?),
             "bitrate" => {
                 overrides.bitrate =
-                    Some(parse_bitrate(value).map_err(|e| format!("`{fragment}`: {e}"))?)
+                    Some(parse_bitrate(value).map_err(|e| format!("`{fragment}`: {e}"))?);
             }
             "buffer" => {
                 overrides.buffer_ms =
-                    Some(parse_buffer_ms(value).map_err(|e| format!("`{fragment}`: {e}"))?)
+                    Some(parse_buffer_ms(value).map_err(|e| format!("`{fragment}`: {e}"))?);
             }
             "rate" => overrides.rate_mode = Some(parse_rate_mode(value).ok_or_else(bad)?),
             _ => return Err(format!("`{fragment}`: `{key}` is not a knob")),
@@ -304,8 +306,8 @@ fn parse_cu_depth(value: &str) -> Option<u8> {
 pub fn parse_bitrate(value: &str) -> Result<u32, String> {
     let t = value.trim();
     let (num, scale) = match t.chars().last() {
-        Some('k') | Some('K') => (&t[..t.len() - 1], 1_000f64),
-        Some('m') | Some('M') => (&t[..t.len() - 1], 1_000_000f64),
+        Some('k' | 'K') => (&t[..t.len() - 1], 1_000f64),
+        Some('m' | 'M') => (&t[..t.len() - 1], 1_000_000f64),
         _ => (t, 1f64),
     };
     let v: f64 = num.trim().parse().map_err(|_| {
@@ -315,7 +317,7 @@ pub fn parse_bitrate(value: &str) -> Result<u32, String> {
         return Err(format!("bitrate must be positive (got '{value}')"));
     }
     let bps = v * scale;
-    if bps > u32::MAX as f64 {
+    if bps > f64::from(u32::MAX) {
         return Err(format!("bitrate '{value}' is too large"));
     }
     Ok(bps.round() as u32)
@@ -341,7 +343,7 @@ pub fn parse_buffer_ms(value: &str) -> Result<u32, String> {
     };
     let v: f64 = num.trim().parse().map_err(|_| bad())?;
     let ms = v * scale;
-    if !ms.is_finite() || ms < 0.0 || ms > u32::MAX as f64 || ms.fract() != 0.0 {
+    if !ms.is_finite() || ms < 0.0 || ms > f64::from(u32::MAX) || ms.fract() != 0.0 {
         return Err(bad());
     }
     Ok(ms as u32)
@@ -356,6 +358,7 @@ fn parse_tiles(value: &str) -> Option<TileGrid> {
 }
 
 /// The `speed` word: `draft`, `standard`, `archive`.
+#[must_use]
 pub fn parse_tier(value: &str) -> Option<SpeedTier> {
     match value.trim().to_ascii_lowercase().as_str() {
         "draft" => Some(SpeedTier::Draft),
@@ -406,6 +409,7 @@ impl FromStr for SpeedTier {
 }
 
 /// `1`/`on`/`true`/`yes` and `0`/`off`/`false`/`no`, case-insensitively.
+#[must_use]
 pub fn parse_bool(raw: &str) -> Option<bool> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "1" | "on" | "true" | "yes" => Some(true),

@@ -151,6 +151,7 @@ fn scale_frame_10bit(
 /// the wider sample type and the absence of u8 saturation at the
 /// output (10-bit values up to 1023 fit comfortably in u16, no
 /// overflow risk in the f64 intermediate).
+#[must_use]
 pub fn bilinear_scale_plane_u16_scalar(
     src: &[u16],
     src_w: usize,
@@ -174,10 +175,10 @@ pub fn bilinear_scale_plane_u16_scalar(
             let x1 = (x0 + 1).min(src_w - 1);
             let fx = sx - x0 as f64;
 
-            let p00 = src[y0 * src_w + x0] as f64;
-            let p10 = src[y0 * src_w + x1] as f64;
-            let p01 = src[y1 * src_w + x0] as f64;
-            let p11 = src[y1 * src_w + x1] as f64;
+            let p00 = f64::from(src[y0 * src_w + x0]);
+            let p10 = f64::from(src[y0 * src_w + x1]);
+            let p01 = f64::from(src[y1 * src_w + x0]);
+            let p11 = f64::from(src[y1 * src_w + x1]);
 
             let val = p00 * (1.0 - fx) * (1.0 - fy)
                 + p10 * fx * (1.0 - fy)
@@ -195,7 +196,7 @@ pub fn bilinear_scale_plane_u16_scalar(
     dst
 }
 
-/// Runtime-dispatched 10-bit bilinear scale. AVX2 on x86_64 when
+/// Runtime-dispatched 10-bit bilinear scale. AVX2 on `x86_64` when
 /// available; falls back to `bilinear_scale_plane_u16_scalar` otherwise.
 ///
 /// Squad-29 (2026-04-17) added the AVX2 path. 256-bit registers
@@ -209,6 +210,7 @@ pub fn bilinear_scale_plane_u16_scalar(
 /// Performance target on 1080p→720p: ≥3× over scalar (realistic
 /// floor for u16 lanes vs u8). Bench in
 /// `crates/codec/benches/bilinear.rs::bilinear_10bit_avx2_vs_scalar`.
+#[must_use]
 pub fn bilinear_scale_plane_u16(
     src: &[u16],
     src_w: usize,
@@ -259,7 +261,12 @@ unsafe fn bilinear_scale_plane_u16_avx2(
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
-        use std::arch::x86_64::*;
+        use std::arch::x86_64::{
+            __m256i, _mm256_add_epi16, _mm256_and_si256, _mm256_i32gather_epi32,
+            _mm256_loadu_si256, _mm256_max_epi16, _mm256_min_epi16, _mm256_mulhrs_epi16,
+            _mm256_packus_epi32, _mm256_permute4x64_epi64, _mm256_set1_epi16, _mm256_set1_epi32,
+            _mm256_setzero_si256, _mm256_srli_epi32, _mm256_storeu_si256,
+        };
 
         // The same arithmetic as before, separated: per output pixel
         // `top = mulhrs(p00, 1 - fx) + mulhrs(p10, fx)` (Q15 weights from
@@ -311,16 +318,16 @@ unsafe fn bilinear_scale_plane_u16_avx2(
                 for (h, v) in half.iter_mut().enumerate() {
                     let g = dx / 8 + h;
                     *v = if gatherable[g] {
-                        let idx = _mm256_loadu_si256(x0s.as_ptr().add(8 * g) as *const __m256i);
+                        let idx = _mm256_loadu_si256(x0s.as_ptr().add(8 * g).cast::<__m256i>());
                         // Byte offsets of the 32-bit words at x0 (scale 2).
-                        _mm256_i32gather_epi32::<2>(row as *const i32, idx)
+                        _mm256_i32gather_epi32::<2>(row.cast::<i32>(), idx)
                     } else {
                         let mut w = [0u32; 8];
                         for (k, w) in w.iter_mut().enumerate() {
                             let (x0, x1) = (x0s[8 * g + k] as usize, x1s[8 * g + k] as usize);
                             *w = u32::from(*row.add(x0)) | (u32::from(*row.add(x1)) << 16);
                         }
-                        _mm256_loadu_si256(w.as_ptr() as *const __m256i)
+                        _mm256_loadu_si256(w.as_ptr().cast::<__m256i>())
                     };
                 }
                 // Words → p00 (low halves) and p10 (high halves), sixteen
@@ -335,14 +342,14 @@ unsafe fn bilinear_scale_plane_u16_avx2(
                     _mm256_srli_epi32::<16>(half[0]),
                     _mm256_srli_epi32::<16>(half[1]),
                 ));
-                let v_fx = _mm256_loadu_si256(fxs_q15.as_ptr().add(dx) as *const __m256i);
+                let v_fx = _mm256_loadu_si256(fxs_q15.as_ptr().add(dx).cast::<__m256i>());
                 let v_omfx =
-                    _mm256_loadu_si256(one_minus_fxs_q15.as_ptr().add(dx) as *const __m256i);
+                    _mm256_loadu_si256(one_minus_fxs_q15.as_ptr().add(dx).cast::<__m256i>());
                 let top = _mm256_add_epi16(
                     _mm256_mulhrs_epi16(p00, v_omfx),
                     _mm256_mulhrs_epi16(p10, v_fx),
                 );
-                _mm256_storeu_si256(out.as_mut_ptr().add(dx) as *mut __m256i, top);
+                _mm256_storeu_si256(out.as_mut_ptr().add(dx).cast::<__m256i>(), top);
                 dx += 16;
             }
         };
@@ -360,11 +367,7 @@ unsafe fn bilinear_scale_plane_u16_avx2(
             let one_minus_fy_q15 = 32767i16 - fy_q15;
             for y in [y0, y1] {
                 if cache[0].0 != y && cache[1].0 != y {
-                    let slot = if cache[0].0 == y0 || cache[0].0 == y1 {
-                        1
-                    } else {
-                        0
-                    };
+                    let slot = usize::from(cache[0].0 == y0 || cache[0].0 == y1);
                     hrow(y, &mut cache[slot].1);
                     cache[slot].0 = y;
                 }
@@ -384,14 +387,17 @@ unsafe fn bilinear_scale_plane_u16_avx2(
             let dst_row = dy * dst_w;
             let mut dx = 0usize;
             while dx < wide {
-                let t = _mm256_loadu_si256(top.as_ptr().add(dx) as *const __m256i);
-                let b = _mm256_loadu_si256(bottom.as_ptr().add(dx) as *const __m256i);
+                let t = _mm256_loadu_si256(top.as_ptr().add(dx).cast::<__m256i>());
+                let b = _mm256_loadu_si256(bottom.as_ptr().add(dx).cast::<__m256i>());
                 let out = _mm256_add_epi16(
                     _mm256_mulhrs_epi16(t, v_one_minus_fy),
                     _mm256_mulhrs_epi16(b, v_fy),
                 );
                 let clamped = _mm256_min_epi16(_mm256_max_epi16(out, v_zero), v_max);
-                _mm256_storeu_si256(dst.as_mut_ptr().add(dst_row + dx) as *mut __m256i, clamped);
+                _mm256_storeu_si256(
+                    dst.as_mut_ptr().add(dst_row + dx).cast::<__m256i>(),
+                    clamped,
+                );
                 dx += 16;
             }
             // Scalar tail, as before.
@@ -399,12 +405,12 @@ unsafe fn bilinear_scale_plane_u16_avx2(
             while dx < dst_w {
                 let x0 = x0s[dx] as usize;
                 let x1 = x1s[dx] as usize;
-                let fx = fxs_q15[dx] as f64 / 32768.0;
-                let fy = fy_q15 as f64 / 32768.0;
-                let p00 = src[row0 + x0] as f64;
-                let p10 = src[row0 + x1] as f64;
-                let p01 = src[row1 + x0] as f64;
-                let p11 = src[row1 + x1] as f64;
+                let fx = f64::from(fxs_q15[dx]) / 32768.0;
+                let fy = f64::from(fy_q15) / 32768.0;
+                let p00 = f64::from(src[row0 + x0]);
+                let p10 = f64::from(src[row0 + x1]);
+                let p01 = f64::from(src[row1 + x0]);
+                let p11 = f64::from(src[row1 + x1]);
                 let val = p00 * (1.0 - fx) * (1.0 - fy)
                     + p10 * fx * (1.0 - fy)
                     + p01 * (1.0 - fx) * fy
@@ -585,7 +591,8 @@ pub(super) unsafe fn bilinear_scale_plane_u16_avx2_gather(
     }
 }
 
-/// Runtime-dispatched bilinear scale. AVX2 on x86_64 when available.
+/// Runtime-dispatched bilinear scale. AVX2 on `x86_64` when available.
+#[must_use]
 pub fn bilinear_scale_plane(
     src: &[u8],
     src_w: usize,
@@ -606,6 +613,7 @@ pub fn bilinear_scale_plane(
     bilinear_scale_plane_scalar(src, src_w, src_h, dst_w, dst_h)
 }
 
+#[must_use]
 pub fn bilinear_scale_plane_scalar(
     src: &[u8],
     src_w: usize,
@@ -629,10 +637,10 @@ pub fn bilinear_scale_plane_scalar(
             let x1 = (x0 + 1).min(src_w - 1);
             let fx = sx - x0 as f64;
 
-            let p00 = src[y0 * src_w + x0] as f64;
-            let p10 = src[y0 * src_w + x1] as f64;
-            let p01 = src[y1 * src_w + x0] as f64;
-            let p11 = src[y1 * src_w + x1] as f64;
+            let p00 = f64::from(src[y0 * src_w + x0]);
+            let p10 = f64::from(src[y0 * src_w + x1]);
+            let p01 = f64::from(src[y1 * src_w + x0]);
+            let p11 = f64::from(src[y1 * src_w + x1]);
 
             let val = p00 * (1.0 - fx) * (1.0 - fy)
                 + p10 * fx * (1.0 - fy)
@@ -658,7 +666,13 @@ unsafe fn bilinear_scale_plane_avx2(
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
-        use std::arch::x86_64::*;
+        use std::arch::x86_64::{
+            __m128i, __m256i, _mm_loadu_si128, _mm_setzero_si128, _mm_shuffle_epi8,
+            _mm_storeu_si128, _mm_unpackhi_epi64, _mm_unpacklo_epi64, _mm256_add_epi16,
+            _mm256_castsi256_si128, _mm256_cvtepu8_epi16, _mm256_loadu_si256, _mm256_mulhrs_epi16,
+            _mm256_packus_epi16, _mm256_permute4x64_epi64, _mm256_set1_epi16, _mm256_slli_epi16,
+            _mm256_srai_epi16, _mm256_storeu_si256,
+        };
 
         // The arithmetic is the separable form of the one the kernel has
         // always used, and gives the same bytes: per output column the Q16
@@ -693,7 +707,7 @@ unsafe fn bilinear_scale_plane_avx2(
         let mut fx_q15: Vec<i16> = vec![0; dst_w];
         let mut one_minus_fx_q15: Vec<i16> = vec![0; dst_w];
         for dx in 0..dst_w {
-            let fxq15 = (fxs[dx] as i32 >> 1).min(32767) as i16;
+            let fxq15 = (i32::from(fxs[dx]) >> 1).min(32767) as i16;
             fx_q15[dx] = fxq15;
             one_minus_fx_q15[dx] = 32767 - fxq15;
         }
@@ -718,7 +732,7 @@ unsafe fn bilinear_scale_plane_avx2(
                     idx[8 + k] = (x1 - base) as u8;
                 }
                 (base + 16 <= src_w)
-                    .then(|| (base, _mm_loadu_si128(idx.as_ptr() as *const __m128i)))
+                    .then(|| (base, _mm_loadu_si128(idx.as_ptr().cast::<__m128i>())))
             })
             .collect();
 
@@ -730,20 +744,19 @@ unsafe fn bilinear_scale_plane_avx2(
                 let mut p = [_mm_setzero_si128(); 2];
                 for (h, p) in p.iter_mut().enumerate() {
                     let g = dx / 8 + h;
-                    *p = match groups[g] {
-                        Some((base, ctl)) => _mm_shuffle_epi8(
-                            _mm_loadu_si128(row.as_ptr().add(base) as *const __m128i),
+                    *p = if let Some((base, ctl)) = groups[g] {
+                        _mm_shuffle_epi8(
+                            _mm_loadu_si128(row.as_ptr().add(base).cast::<__m128i>()),
                             ctl,
-                        ),
-                        None => {
-                            let mut b = [0u8; 16];
-                            for k in 0..8 {
-                                let x0 = x0s[8 * g + k] as usize;
-                                b[k] = *row.get_unchecked(x0);
-                                b[8 + k] = *row.get_unchecked((x0 + 1).min(src_w - 1));
-                            }
-                            _mm_loadu_si128(b.as_ptr() as *const __m128i)
+                        )
+                    } else {
+                        let mut b = [0u8; 16];
+                        for k in 0..8 {
+                            let x0 = x0s[8 * g + k] as usize;
+                            b[k] = *row.get_unchecked(x0);
+                            b[8 + k] = *row.get_unchecked((x0 + 1).min(src_w - 1));
                         }
+                        _mm_loadu_si128(b.as_ptr().cast::<__m128i>())
                     };
                 }
                 // Outputs dx..dx+8 from the first group, dx+8..dx+16 from
@@ -752,14 +765,14 @@ unsafe fn bilinear_scale_plane_avx2(
                     _mm256_slli_epi16::<7>(_mm256_cvtepu8_epi16(_mm_unpacklo_epi64(p[0], p[1])));
                 let p10 =
                     _mm256_slli_epi16::<7>(_mm256_cvtepu8_epi16(_mm_unpackhi_epi64(p[0], p[1])));
-                let v_fx = _mm256_loadu_si256(fx_q15.as_ptr().add(dx) as *const __m256i);
+                let v_fx = _mm256_loadu_si256(fx_q15.as_ptr().add(dx).cast::<__m256i>());
                 let v_omfx =
-                    _mm256_loadu_si256(one_minus_fx_q15.as_ptr().add(dx) as *const __m256i);
+                    _mm256_loadu_si256(one_minus_fx_q15.as_ptr().add(dx).cast::<__m256i>());
                 let top = _mm256_add_epi16(
                     _mm256_mulhrs_epi16(p00, v_omfx),
                     _mm256_mulhrs_epi16(p10, v_fx),
                 );
-                _mm256_storeu_si256(out.as_mut_ptr().add(dx) as *mut __m256i, top);
+                _mm256_storeu_si256(out.as_mut_ptr().add(dx).cast::<__m256i>(), top);
                 dx += 16;
             }
         };
@@ -777,11 +790,7 @@ unsafe fn bilinear_scale_plane_avx2(
             for y in [y0, y1] {
                 if cache[0].0 != y && cache[1].0 != y {
                     // Replace the row neither y0 nor y1 is.
-                    let slot = if cache[0].0 == y0 || cache[0].0 == y1 {
-                        1
-                    } else {
-                        0
-                    };
+                    let slot = usize::from(cache[0].0 == y0 || cache[0].0 == y1);
                     hrow(y, &mut cache[slot].1);
                     cache[slot].0 = y;
                 }
@@ -801,8 +810,8 @@ unsafe fn bilinear_scale_plane_avx2(
             let dst_row = dy * dst_w;
             let mut dx = 0usize;
             while dx < wide {
-                let t = _mm256_loadu_si256(top.as_ptr().add(dx) as *const __m256i);
-                let b = _mm256_loadu_si256(bottom.as_ptr().add(dx) as *const __m256i);
+                let t = _mm256_loadu_si256(top.as_ptr().add(dx).cast::<__m256i>());
+                let b = _mm256_loadu_si256(bottom.as_ptr().add(dx).cast::<__m256i>());
                 let out_q7 = _mm256_add_epi16(
                     _mm256_mulhrs_epi16(t, v_one_minus_fy),
                     _mm256_mulhrs_epi16(b, v_fy),
@@ -813,7 +822,7 @@ unsafe fn bilinear_scale_plane_avx2(
                     shifted, shifted,
                 ));
                 _mm_storeu_si128(
-                    dst.as_mut_ptr().add(dst_row + dx) as *mut __m128i,
+                    dst.as_mut_ptr().add(dst_row + dx).cast::<__m128i>(),
                     _mm256_castsi256_si128(packed),
                 );
                 dx += 16;
@@ -823,12 +832,12 @@ unsafe fn bilinear_scale_plane_avx2(
             while dx < dst_w {
                 let x0 = x0s[dx] as usize;
                 let x1 = (x0 + 1).min(src_w - 1);
-                let fx = fxs[dx] as f64 / 65536.0;
-                let fy = fy_q16 as f64 / 65536.0;
-                let p00 = src[row0 + x0] as f64;
-                let p10 = src[row0 + x1] as f64;
-                let p01 = src[row1 + x0] as f64;
-                let p11 = src[row1 + x1] as f64;
+                let fx = f64::from(fxs[dx]) / 65536.0;
+                let fy = f64::from(fy_q16) / 65536.0;
+                let p00 = f64::from(src[row0 + x0]);
+                let p10 = f64::from(src[row0 + x1]);
+                let p01 = f64::from(src[row1 + x0]);
+                let p11 = f64::from(src[row1 + x1]);
                 let val = p00 * (1.0 - fx) * (1.0 - fy)
                     + p10 * fx * (1.0 - fy)
                     + p01 * (1.0 - fx) * fy

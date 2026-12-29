@@ -39,7 +39,7 @@ pub(super) struct EncodeSession {
     /// Drives both the upload routine (8-bit byte copy vs 16-bit P010
     /// `<<6` shift) and the per-frame `NV_ENC_PIC_PARAMS.buffer_fmt`
     /// field — has to match `NV_ENC_INITIALIZE_PARAMS.buffer_format`
-    /// or NVENC returns INVALID_PARAM on the first encode.
+    /// or NVENC returns `INVALID_PARAM` on the first encode.
     pub(super) buffer_format: c_uint,
 
     // Function pointers captured up front. NVENC's fn-list table holds
@@ -94,14 +94,14 @@ impl EncodeSession {
             // A bytewise copy of the init params; the config pointer is
             // refreshed rather than trusted, in case the box was ever moved.
             ptr::copy_nonoverlapping(
-                &*self.init_params as *const NvEncInitializeParams,
-                &mut params.re_init_encode_params as *mut NvEncInitializeParams,
+                &raw const *self.init_params,
+                &raw mut params.re_init_encode_params,
                 1,
             );
             params.re_init_encode_params.encode_config =
-                &mut *self.enc_config as *mut NvEncConfig as *mut c_void;
+                (&raw mut *self.enc_config).cast::<c_void>();
             params.flags = RECONFIGURE_BIT_RESET_ENCODER | RECONFIGURE_BIT_FORCE_IDR;
-            let rc = reconfigure(self.encoder, &mut params);
+            let rc = reconfigure(self.encoder, &raw mut params);
             if rc != NV_ENC_SUCCESS {
                 bail!("NvEncReconfigureEncoder (resetEncoder=1, forceIDR=1) failed: {rc}");
             }
@@ -133,9 +133,9 @@ impl EncodeSession {
             let mut payload: NvEncSequenceParamPayload = std::mem::zeroed();
             payload.version = NV_ENC_SEQUENCE_PARAM_PAYLOAD_VER;
             payload.in_buffer_size = buf.len() as u32;
-            payload.spspps_buffer = buf.as_mut_ptr() as *mut c_void;
-            payload.out_spspps_payload_size = &mut written;
-            let rc = get(self.encoder, &mut payload);
+            payload.spspps_buffer = buf.as_mut_ptr().cast::<c_void>();
+            payload.out_spspps_payload_size = &raw mut written;
+            let rc = get(self.encoder, &raw mut payload);
             if rc != NV_ENC_SUCCESS {
                 bail!("NvEncGetSequenceParams failed: {rc}");
             }
@@ -151,7 +151,7 @@ impl EncodeSession {
     /// Push this session's CUDA context on the calling thread for the
     /// duration of the returned guard. Required because tokio workers
     /// may migrate between OS threads — without an explicit push the
-    /// encoder calls hit CUDA_ERROR_INVALID_CONTEXT.
+    /// encoder calls hit `CUDA_ERROR_INVALID_CONTEXT`.
     pub(super) unsafe fn ctx_scope(&self) -> Result<CtxScope> {
         unsafe { CtxScope::push(self.cuda_ctx, self.fn_cu_ctx_push, self.fn_cu_ctx_pop) }
     }
@@ -215,7 +215,7 @@ impl Drop for CtxScope {
     fn drop(&mut self) {
         let mut popped: CUcontext = ptr::null_mut();
         unsafe {
-            (self.pop)(&mut popped);
+            (self.pop)(&raw mut popped);
         }
     }
 }

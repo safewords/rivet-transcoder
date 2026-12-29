@@ -69,11 +69,10 @@ pub(crate) fn run(manifest_path: &Path, dry_run: bool, stop_on_error: bool) -> R
                 o.input.display(),
                 o.output
                     .as_ref()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|p| p.display().to_string())
             ),
             manifest::JobStatus::Failed(e) => {
-                println!("  FAIL  {}: {}", o.input.display(), e)
+                println!("  FAIL  {}: {}", o.input.display(), e);
             }
         }
     }

@@ -194,15 +194,12 @@ fn sample_decoded(
         // At the end of the input the decoder is told so, and the pictures it
         // still holds come out: a decoder may keep them until `finish` (h26x
         // keeps a short clip's whole run), and they are frames of the clip.
-        let more = match demuxer.next_video_sample()? {
-            Some(sample) => {
-                decoder.push_sample(&sample.data)?;
-                true
-            }
-            None => {
-                decoder.finish()?;
-                false
-            }
+        let more = if let Some(sample) = demuxer.next_video_sample()? {
+            decoder.push_sample(&sample.data)?;
+            true
+        } else {
+            decoder.finish()?;
+            false
         };
 
         while let Some(frame) = decoder.decode_next()? {
@@ -369,6 +366,7 @@ pub enum Selection {
 impl Selection {
     /// The ladder-wide overrides this selection amounts to. `None` for
     /// [`Selection::KeptBase`] and for a chosen delta of zero.
+    #[must_use]
     pub fn overrides(&self) -> Option<EncodeOverrides> {
         match self {
             Selection::Chosen { sample, .. } if sample.quality_delta != 0 => {
@@ -397,6 +395,7 @@ impl Selection {
 /// list stopped there. A capped result is indistinguishable from a considered
 /// one otherwise, and a ladder quietly leaving savings on the table looks
 /// exactly like a ladder that is done.
+#[must_use]
 pub fn select_shift(sweep: &Sweep, floor: f64, deltas: &[i16]) -> Selection {
     match sweep.cheapest_reaching(floor) {
         Some(best) => {

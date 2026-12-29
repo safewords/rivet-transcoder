@@ -120,8 +120,8 @@ pub struct Av1Mp4Muxer {
     /// The audio track's presentation edit ([`Self::set_audio_edit`]), in
     /// ticks of the audio timescale. The identity writes no edit list.
     audio_edit: TrackEdit,
-    /// Write a QuickTime movie (`.mov`, `ftyp` brand `qt  `) rather than an
-    /// ISO MP4 ([`Self::set_quicktime`]). ProRes is written only this way.
+    /// Write a `QuickTime` movie (`.mov`, `ftyp` brand `qt  `) rather than an
+    /// ISO MP4 ([`Self::set_quicktime`]). `ProRes` is written only this way.
     quicktime: bool,
 }
 
@@ -138,7 +138,7 @@ struct AudioTrackState {
 }
 
 /// Internal discriminator chosen at `with_audio` time. Saves us re-parsing
-/// the codec string at every builder call site (build_audio_stsd, etc.) and
+/// the codec string at every builder call site (`build_audio_stsd`, etc.) and
 /// keeps the AAC / Opus / AC-3 / E-AC-3 dispatch in one place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AudioCodecKind {
@@ -268,8 +268,8 @@ impl Av1Mp4Muxer {
         })
     }
 
-    /// Write a QuickTime movie (`.mov`): `ftyp` major brand `qt  `. The box
-    /// tree is the same; ProRes, a QuickTime codec, is written only into one.
+    /// Write a `QuickTime` movie (`.mov`): `ftyp` major brand `qt  `. The box
+    /// tree is the same; `ProRes`, a `QuickTime` codec, is written only into one.
     pub fn set_quicktime(&mut self, quicktime: bool) -> &mut Self {
         self.quicktime = quicktime;
         self
@@ -286,7 +286,7 @@ impl Av1Mp4Muxer {
     }
 
     /// Carry the source's color metadata into the visual sample entry's
-    /// `colr nclx` box. Apple QuickTime / iOS Safari silently assume
+    /// `colr nclx` box. Apple `QuickTime` / iOS Safari silently assume
     /// BT.709 limited-range when `colr` is missing, which corrupts
     /// BT.2020 HDR / wide-gamut clips. Pipeline calls this once after
     /// demux but before any `add_packet` — though calling order is
@@ -329,34 +329,31 @@ impl Av1Mp4Muxer {
         // sequence header we embed in av1C). H.264/H.265: repackage the
         // Annex-B frame into a length-prefixed mdat sample, capturing the
         // parameter sets for the avcC/hvcC config box.
-        match &mut self.nal_writer {
-            None => {
-                // AV1: one OBU sample per packet. The other stored-verbatim
-                // codecs likewise: one frame / picture / VOP per packet.
-                if self.first_packet_header.is_none() {
-                    self.first_packet_header = Some(packet.data.to_vec());
-                }
-                self.write_sample(&packet.data.clone(), packet.is_keyframe, packet.pts)?;
+        if self.nal_writer.is_none() {
+            // AV1: one OBU sample per packet. The other stored-verbatim
+            // codecs likewise: one frame / picture / VOP per packet.
+            if self.first_packet_header.is_none() {
+                self.first_packet_header = Some(packet.data.to_vec());
             }
-            Some(_) => {
-                // H.264/H.265: split the Annex-B packet into access units, one
-                // length-prefixed sample each (per-AU keyframe from the
-                // bitstream). A packet's timestamp names ONE picture, so a
-                // packet holding several would leave the others with no
-                // timestamp of their own; refuse rather than invent one.
-                let writer = self.nal_writer.as_mut().unwrap();
-                let samples = writer.push_packet(&packet.data);
-                if samples.len() > 1 {
-                    anyhow::bail!(
-                        "H.26x packet at pts {} carries {} access units; the muxer places one \
-                         picture per packet by its timestamp and cannot time the others",
-                        packet.pts,
-                        samples.len()
-                    );
-                }
-                for au in samples {
-                    self.write_sample(&au.data, au.is_keyframe, packet.pts)?;
-                }
+            self.write_sample(&packet.data.clone(), packet.is_keyframe, packet.pts)?;
+        } else {
+            // H.264/H.265: split the Annex-B packet into access units, one
+            // length-prefixed sample each (per-AU keyframe from the
+            // bitstream). A packet's timestamp names ONE picture, so a
+            // packet holding several would leave the others with no
+            // timestamp of their own; refuse rather than invent one.
+            let writer = self.nal_writer.as_mut().unwrap();
+            let samples = writer.push_packet(&packet.data);
+            if samples.len() > 1 {
+                anyhow::bail!(
+                    "H.26x packet at pts {} carries {} access units; the muxer places one \
+                     picture per packet by its timestamp and cannot time the others",
+                    packet.pts,
+                    samples.len()
+                );
+            }
+            for au in samples {
+                self.write_sample(&au.data, au.is_keyframe, packet.pts)?;
             }
         }
         Ok(())
@@ -380,7 +377,7 @@ impl Av1Mp4Muxer {
         }
         self.mdat_payload_bytes = self
             .mdat_payload_bytes
-            .checked_add(size as u64)
+            .checked_add(u64::from(size))
             .context("mdat payload overflow")?;
         Ok(())
     }
@@ -391,9 +388,9 @@ impl Av1Mp4Muxer {
     /// silent degradation, no stubs).
     ///
     /// AAC family path (Squad-18 + Squad-25): emits `mp4a` sample entry +
-    /// `esds` descriptor tree carrying the AudioSpecificConfig verbatim,
+    /// `esds` descriptor tree carrying the `AudioSpecificConfig` verbatim,
     /// plus an Apple `chan` (Channel Layout) box for ≥3-channel streams
-    /// so iOS Safari / QuickTime / AVFoundation render the correct layout
+    /// so iOS Safari / `QuickTime` / `AVFoundation` render the correct layout
     /// instead of defaulting to L+R. Accepts:
     ///   - AAC-LC (AOT=2), mono / stereo / 5.1 / 7.1
     ///   - HE-AAC v1 (explicit-signaled SBR; ASC starts AOT=5)
@@ -404,11 +401,11 @@ impl Av1Mp4Muxer {
     /// HE-AAC) is written as it is, so the output plays as its source did.
     ///
     /// Opus path (Squad-23 + Squad-28, RFC 7845): emits `Opus` sample entry
-    /// and `dOps` (Opus-Specific Box) carrying the OpusHead body verbatim.
+    /// and `dOps` (Opus-Specific Box) carrying the `OpusHead` body verbatim.
     /// Mono / stereo via ChannelMappingFamily=0 (Squad-23) or 3..=8
     /// channels via ChannelMappingFamily=1 surround layouts (Squad-28).
     /// Requires `info.codec_private` populated with the appropriate-form
-    /// OpusHead body. The mdhd timescale is pinned to 48000 per RFC 7845
+    /// `OpusHead` body. The mdhd timescale is pinned to 48000 per RFC 7845
     /// §3 — the `info.timescale` is validated equal.
     ///
     /// AC-3 path (Squad-26, ETSI TS 102 366 §F.2): emits `ac-3` sample
@@ -694,7 +691,7 @@ impl Av1Mp4Muxer {
                                 "audio mux: Opus family=1 CoupledCount ({coupled_count}) > StreamCount ({stream_count})"
                             );
                         }
-                        if (stream_count as u16) + (coupled_count as u16) > info.channels {
+                        if u16::from(stream_count) + u16::from(coupled_count) > info.channels {
                             anyhow::bail!(
                                 "audio mux: Opus family=1 StreamCount ({stream_count}) + CoupledCount ({coupled_count}) > channels ({})",
                                 info.channels
@@ -736,8 +733,7 @@ impl Av1Mp4Muxer {
                 match info.sample_rate {
                     32_000 | 44_100 | 48_000 => {}
                     other => anyhow::bail!(
-                        "audio mux: AC-3 sample_rate must be 32000 / 44100 / 48000; got {}",
-                        other
+                        "audio mux: AC-3 sample_rate must be 32000 / 44100 / 48000; got {other}"
                     ),
                 }
             }
@@ -760,8 +756,7 @@ impl Av1Mp4Muxer {
                     16_000 | 22_050 | 24_000 | 32_000 | 44_100 | 48_000 => {}
                     other => anyhow::bail!(
                         "audio mux: E-AC-3 sample_rate must be 16000 / 22050 / 24000 / 32000 / \
-                         44100 / 48000; got {}",
-                        other
+                         44100 / 48000; got {other}"
                     ),
                 }
             }
@@ -772,8 +767,7 @@ impl Av1Mp4Muxer {
                     16_000 | 22_050 | 24_000 | 32_000 | 44_100 | 48_000 => {}
                     other => anyhow::bail!(
                         "audio mux: MP3 sample_rate must be 16000 / 22050 / 24000 / 32000 / \
-                         44100 / 48000; got {}",
-                        other
+                         44100 / 48000; got {other}"
                     ),
                 }
             }
@@ -788,8 +782,7 @@ impl Av1Mp4Muxer {
                     other => anyhow::bail!(
                         "audio mux: DTS sample_rate must be one of the core rates (8000 / \
                          11025 / 12000 / 16000 / 22050 / 24000 / 32000 / 44100 / 48000); \
-                         got {}",
-                        other
+                         got {other}"
                     ),
                 }
             }
@@ -833,13 +826,13 @@ impl Av1Mp4Muxer {
             match AudioCodecKind::from_codec_tag(&audio.info.codec) {
                 Some(AudioCodecKind::Aac) => 1024,
                 Some(AudioCodecKind::Opus) => 960,
-                Some(AudioCodecKind::Ac3) | Some(AudioCodecKind::Eac3) => 1536,
+                Some(AudioCodecKind::Ac3 | AudioCodecKind::Eac3) => 1536,
                 // DTS core: (NBLKS+1) x 32 samples. 512 is the usual Blu-ray
                 // core frame; this only sizes the chunking heuristic.
                 Some(AudioCodecKind::Dts) => 512,
                 Some(AudioCodecKind::Mp3) => 1152,
                 // The lossless encoders' frame; a passthrough names its own.
-                Some(AudioCodecKind::Flac) | Some(AudioCodecKind::Alac) => 4096,
+                Some(AudioCodecKind::Flac | AudioCodecKind::Alac) => 4096,
                 None => 1024, // unreachable: with_audio gates the codec tag
             }
         } else {
@@ -848,7 +841,7 @@ impl Av1Mp4Muxer {
         audio.durations.push(dur);
         audio.total_duration_ticks = audio
             .total_duration_ticks
-            .checked_add(dur as u64)
+            .checked_add(u64::from(dur))
             .context("audio total duration overflow")?;
         audio.mdat_payload_bytes = audio
             .mdat_payload_bytes
@@ -888,10 +881,10 @@ impl Av1Mp4Muxer {
         // 90 kHz matches ffmpeg/x264/x265 and divides evenly for 23.976 /
         // 29.97 / 59.94 fps.
         let video_timescale: u32 = 90_000;
-        let frame_duration: u32 = ((video_timescale as f64) / self.frame_rate)
+        let frame_duration: u32 = (f64::from(video_timescale) / self.frame_rate)
             .round()
             .max(1.0) as u32;
-        let total_video_duration: u64 = frame_duration as u64 * self.packet_count as u64;
+        let total_video_duration: u64 = u64::from(frame_duration) * u64::from(self.packet_count);
 
         // Where each sample is presented relative to where it is decoded, on
         // the fixed-tick decode timeline above: the display rank of its
@@ -1032,22 +1025,22 @@ impl Av1Mp4Muxer {
             // broken file). The mdhd timescale is `a.info.timescale`
             // (sample_rate for AAC, 48000 for Opus).
             let frames_per_sec = match AudioCodecKind::from_codec_tag(&a.info.codec) {
-                Some(AudioCodecKind::Opus) => (a.info.timescale as f64) / 960.0,
+                Some(AudioCodecKind::Opus) => f64::from(a.info.timescale) / 960.0,
                 // AC-3 / E-AC-3: 1536 samples per syncframe (6 blocks × 256).
-                Some(AudioCodecKind::Ac3) | Some(AudioCodecKind::Eac3) => {
-                    (a.info.timescale as f64) / 1536.0
+                Some(AudioCodecKind::Ac3 | AudioCodecKind::Eac3) => {
+                    f64::from(a.info.timescale) / 1536.0
                 }
-                Some(AudioCodecKind::Dts) => (a.info.timescale as f64) / 512.0,
-                Some(AudioCodecKind::Mp3) => (a.info.timescale as f64) / 1152.0,
-                Some(AudioCodecKind::Flac) | Some(AudioCodecKind::Alac) => {
-                    (a.info.timescale as f64) / 4096.0
+                Some(AudioCodecKind::Dts) => f64::from(a.info.timescale) / 512.0,
+                Some(AudioCodecKind::Mp3) => f64::from(a.info.timescale) / 1152.0,
+                Some(AudioCodecKind::Flac | AudioCodecKind::Alac) => {
+                    f64::from(a.info.timescale) / 4096.0
                 }
-                Some(AudioCodecKind::Aac) | None => (a.info.timescale as f64) / 1024.0,
+                Some(AudioCodecKind::Aac) | None => f64::from(a.info.timescale) / 1024.0,
             };
             let audio_spc = (frames_per_sec.round() as u32).clamp(1, 200);
             let audio_duration_movie: u64 =
-                ((a.total_duration_ticks as u128) * movie_timescale as u128
-                    / a.info.timescale.max(1) as u128) as u64;
+                (u128::from(a.total_duration_ticks) * u128::from(movie_timescale)
+                    / u128::from(a.info.timescale.max(1))) as u64;
             AudioBuildPlan {
                 info: a.info.clone(),
                 sample_sizes: a.sample_sizes.clone(),
@@ -1062,8 +1055,8 @@ impl Av1Mp4Muxer {
         let subtitle_duration_movie: u64 = subtitle_plans
             .iter()
             .map(|p| {
-                (p.total_duration() as u128 * movie_timescale as u128 / p.timescale.max(1) as u128)
-                    as u64
+                (u128::from(p.total_duration()) * u128::from(movie_timescale)
+                    / u128::from(p.timescale.max(1))) as u64
             })
             .max()
             .unwrap_or(0);
@@ -1105,8 +1098,7 @@ impl Av1Mp4Muxer {
         let audio_duration_movie: u64 = audio_edit.map_or(
             audio_plan
                 .as_ref()
-                .map(|p| p.total_duration_in_movie_ts)
-                .unwrap_or(0),
+                .map_or(0, |p| p.total_duration_in_movie_ts),
             |(_, d)| d,
         );
         let movie_duration: u64 = video_duration_movie
@@ -1115,10 +1107,9 @@ impl Av1Mp4Muxer {
 
         // Video-side mdat byte total stays in self; audio side is in plan.
         let video_payload_bytes = self.mdat_payload_bytes;
-        let audio_payload_bytes = audio_plan
-            .as_ref()
-            .map(|p| p.sample_sizes.iter().map(|&s| s as u64).sum::<u64>())
-            .unwrap_or(0);
+        let audio_payload_bytes = audio_plan.as_ref().map_or(0, |p| {
+            p.sample_sizes.iter().map(|&s| u64::from(s)).sum::<u64>()
+        });
         let subtitle_payload_bytes: u64 = subtitle_plans.iter().map(|p| p.payload_bytes()).sum();
         let mdat_payload_total = video_payload_bytes
             .checked_add(audio_payload_bytes)
@@ -1141,7 +1132,7 @@ impl Av1Mp4Muxer {
         // exceeds u32. Tests can force largesize on to exercise the
         // bit-layout without crafting a 4 GiB tempfile.
         let use_largesize_mdat =
-            mdat_payload_plus_short_header > u32::MAX as u64 || self.force_largesize_mdat;
+            mdat_payload_plus_short_header > u64::from(u32::MAX) || self.force_largesize_mdat;
         let mdat_header_len: u64 = if use_largesize_mdat { 16 } else { 8 };
         let mdat_box_size: u64 = mdat_header_len
             .checked_add(mdat_payload_total)
@@ -1151,10 +1142,9 @@ impl Av1Mp4Muxer {
         // of consistent widths to size the moov; on pass 2 we use the real
         // offsets computed against the planned mdat layout.
         let video_chunk_count = chunk_count_of(self.sample_sizes.len(), video_spc);
-        let audio_chunk_count = audio_plan
-            .as_ref()
-            .map(|p| chunk_count_of(p.sample_sizes.len(), p.samples_per_chunk))
-            .unwrap_or(0);
+        let audio_chunk_count = audio_plan.as_ref().map_or(0, |p| {
+            chunk_count_of(p.sample_sizes.len(), p.samples_per_chunk)
+        });
         let video_zero_offsets: Vec<u64> = vec![0; video_chunk_count];
         let audio_zero_offsets: Vec<u64> = vec![0; audio_chunk_count];
         // Each subtitle track is a single chunk, so its offset table is one
@@ -1193,7 +1183,7 @@ impl Av1Mp4Muxer {
             .context("mdat header overflow")?
             .checked_add(mdat_payload_total)
             .context("mdat payload overflow")?;
-        let use_co64 = upper_bound > u32::MAX as u64;
+        let use_co64 = upper_bound > u64::from(u32::MAX);
 
         let moov_without_offsets = build_moov_any(
             self.width,
@@ -1221,10 +1211,9 @@ impl Av1Mp4Muxer {
 
         let mdat_offset_in_file = (ftyp.len() + moov_without_offsets.len()) as u64;
         let first_sample_file_offset = mdat_offset_in_file + mdat_header_len;
-        if !use_co64 && first_sample_file_offset > u32::MAX as u64 {
+        if !use_co64 && first_sample_file_offset > u64::from(u32::MAX) {
             anyhow::bail!(
-                "internal: chose stco but first_sample_file_offset {} exceeds u32",
-                first_sample_file_offset
+                "internal: chose stco but first_sample_file_offset {first_sample_file_offset} exceeds u32"
             );
         }
 
@@ -1367,16 +1356,12 @@ impl Av1Mp4Muxer {
         }
         if video_copied != video_payload_bytes {
             anyhow::bail!(
-                "video mdat payload length mismatch: expected {}, copied {}",
-                video_payload_bytes,
-                video_copied
+                "video mdat payload length mismatch: expected {video_payload_bytes}, copied {video_copied}"
             );
         }
         if audio_copied != audio_payload_bytes {
             anyhow::bail!(
-                "audio mdat payload length mismatch: expected {}, copied {}",
-                audio_payload_bytes,
-                audio_copied
+                "audio mdat payload length mismatch: expected {audio_payload_bytes}, copied {audio_copied}"
             );
         }
         // Subtitles trail the interleaved payload, one contiguous chunk per
@@ -1392,9 +1377,7 @@ impl Av1Mp4Muxer {
             }
             if written != subtitle_payload_bytes {
                 anyhow::bail!(
-                    "subtitle mdat payload length mismatch: expected {}, wrote {}",
-                    subtitle_payload_bytes,
-                    written
+                    "subtitle mdat payload length mismatch: expected {subtitle_payload_bytes}, wrote {written}"
                 );
             }
         }

@@ -2,9 +2,9 @@
 //! (`.m4a`) and the native FLAC stream (`.flac`).
 //!
 //! - `fLaC` + `dfLa`: "Encapsulation of FLAC in ISO Base Media File Format"
-//!   (xiph.org). The `dfLa` FullBox holds the stream's metadata blocks,
+//!   (xiph.org). The `dfLa` `FullBox` holds the stream's metadata blocks,
 //!   STREAMINFO first, the last one flagged; the samples are FLAC frames.
-//! - `alac` + `alac`: the sample entry holds an `alac` FullBox whose body
+//! - `alac` + `alac`: the sample entry holds an `alac` `FullBox` whose body
 //!   is the 24-byte `ALACSpecificConfig`, and for more than two channels a
 //!   `chan` box naming the layout.
 //!
@@ -22,7 +22,7 @@ use super::sample_table::AudioBuildPlan;
 use crate::AudioInfo;
 use crate::edit::TrackEdit;
 
-/// The fields every AudioSampleEntry opens with (ISO/IEC 14496-12
+/// The fields every `AudioSampleEntry` opens with (ISO/IEC 14496-12
 /// §8.5.2.2), with the sample size and rate these codecs call for.
 fn audio_sample_entry_head(b: &mut BoxBuilder, info: &AudioInfo, sample_size: u16) {
     for _ in 0..6 {
@@ -47,15 +47,15 @@ fn audio_sample_entry_head(b: &mut BoxBuilder, info: &AudioInfo, sample_size: u1
 /// Format" (xiph.org) for `fLaC`, and the one used for `alac` too: ISO/IEC
 /// 14496-12 §12.2.3.1 takes the codec's own output configuration as
 /// definitive where it has one — STREAMINFO, the ALAC cookie — and asks
-/// only for "sensible values" in the sample entry. Not 0, which MKVToolNix
+/// only for "sensible values" in the sample entry. Not 0, which `MKVToolNix`
 /// rejects as broken header atoms; and not the §12.2.3 alternative, an
 /// `AudioSampleEntryV1` with a `srat` box in a version 1 `stsd`, which the
 /// standard says to use only when needed (here it is not: the codec
 /// configuration carries the rate) and which QuickTime-lineage readers
-/// take for a QuickTime version 1 sound description: `mkvmerge` 102 reads
+/// take for a `QuickTime` version 1 sound description: `mkvmerge` 102 reads
 /// it only with `srat` the first box after the fields, and with `srat`
 /// after the codec's box reports 0 channels and a nonsense rate. A
-/// QuickTime version 2 sound description (a 64-bit float rate) MediaInfo
+/// `QuickTime` version 2 sound description (a 64-bit float rate) `MediaInfo`
 /// misreads as 1 Hz. The version 0 entry with the divided rate reads
 /// right in both.
 pub(super) fn entry_sample_rate(rate: u32) -> u32 {
@@ -269,13 +269,13 @@ const SEEK_POINT_SECONDS: u64 = 10;
 
 /// A native FLAC stream: `fLaC`, the metadata blocks (STREAMINFO from
 /// `blocks`, a SEEKTABLE with a point every ten seconds on a frame start,
-/// and a VORBIS_COMMENT with an empty vendor string and no comments), then
+/// and a `VORBIS_COMMENT` with an empty vendor string and no comments), then
 /// the frames. `frames` are (frame, samples in it), in order.
 pub fn write_native_flac(blocks: &[u8], frames: &[(Vec<u8>, u32)]) -> Result<Vec<u8>> {
     write_native_flac_with_vendor(blocks, frames, b"")
 }
 
-/// [`write_native_flac`] with `vendor` as the VORBIS_COMMENT vendor string,
+/// [`write_native_flac`] with `vendor` as the `VORBIS_COMMENT` vendor string,
 /// for a caller that wants its files to name what wrote them.
 pub fn write_native_flac_with_vendor(
     blocks: &[u8],

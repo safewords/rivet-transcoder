@@ -13,7 +13,7 @@
 //! muxed into **MP4**. This is a deliberate, royalty-clean target — see the
 //! project README. Input may be any container/codec the [`container`] and
 //! [`codec`] crates can demux + decode (H.264, HEVC, VP8/VP9, AV1, MPEG-2,
-//! MPEG-4, ProRes; MP4/MOV/MKV/WebM/MPEG-TS/AVI).
+//! MPEG-4, `ProRes`; MP4/MOV/MKV/WebM/MPEG-TS/AVI).
 //!
 //! ## Quick start
 //!

@@ -150,7 +150,7 @@ impl ProgressPrinter {
 
         match p.frames_total {
             Some(total) if total > 0 => {
-                s.push_str(&format!("  {}/{} frames", p.frames_done, total))
+                s.push_str(&format!("  {}/{} frames", p.frames_done, total));
             }
             _ => s.push_str(&format!("  {} frames", p.frames_done)),
         }
@@ -230,9 +230,7 @@ mod tests {
             width: 1920,
             height: 1080,
             status: RungStatus::Running,
-            percent: frames_total
-                .map(|t| frames_done as f32 / t as f32 * 100.0)
-                .unwrap_or(0.0),
+            percent: frames_total.map_or(0.0, |t| frames_done as f32 / t as f32 * 100.0),
             frames_done,
             frames_total,
             segments_written: 0,

@@ -38,6 +38,7 @@ impl PerceptualAlgorithm {
         PerceptualAlgorithm::PHash,
     ];
 
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             PerceptualAlgorithm::AHash => "ahash",
@@ -84,11 +85,13 @@ impl std::str::FromStr for PerceptualAlgorithm {
 }
 
 /// The number of bits two hashes differ in.
+#[must_use]
 pub fn hamming(a: u64, b: u64) -> u32 {
     (a ^ b).count_ones()
 }
 
 /// A hash as 16 lowercase hex digits.
+#[must_use]
 pub fn to_hex(hash: u64) -> String {
     format!("{hash:016x}")
 }
@@ -104,6 +107,7 @@ pub fn from_hex(s: &str) -> Result<u64> {
 
 /// `luma` shrunk to `tw × th` by area averaging (each output cell the mean of
 /// the source pixels it covers, fractional coverage weighted).
+#[must_use]
 pub fn shrink(luma: &[u8], w: usize, h: usize, tw: usize, th: usize) -> Vec<f32> {
     let mut out = vec![0f32; tw * th];
     let (fx, fy) = (w as f64 / tw as f64, h as f64 / th as f64);
@@ -119,7 +123,7 @@ pub fn shrink(luma: &[u8], w: usize, h: usize, tw: usize, th: usize) -> Vec<f32>
                 while (x as f64) < x1 && x < w {
                     let wx = (x1.min((x + 1) as f64) - x0.max(x as f64)).max(0.0);
                     let a = wx * wy;
-                    sum += luma[y * w + x] as f64 * a;
+                    sum += f64::from(luma[y * w + x]) * a;
                     area += a;
                     x += 1;
                 }
@@ -132,7 +136,7 @@ pub fn shrink(luma: &[u8], w: usize, h: usize, tw: usize, th: usize) -> Vec<f32>
 }
 
 fn bits_of(cells: impl Iterator<Item = bool>) -> u64 {
-    cells.fold(0u64, |acc, b| (acc << 1) | b as u64)
+    cells.fold(0u64, |acc, b| (acc << 1) | u64::from(b))
 }
 
 fn ahash(luma: &[u8], w: usize, h: usize) -> u64 {
@@ -172,7 +176,7 @@ fn phash(luma: &[u8], w: usize, h: usize) -> u64 {
     for (y, row) in rows.iter_mut().enumerate() {
         for (k, v) in row.iter_mut().enumerate() {
             *v = (0..32)
-                .map(|x| cells[y * 32 + x] as f64 * basis[k][x])
+                .map(|x| f64::from(cells[y * 32 + x]) * basis[k][x])
                 .sum();
         }
     }
@@ -184,6 +188,6 @@ fn phash(luma: &[u8], w: usize, h: usize) -> u64 {
     }
     let mut sorted = low;
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let median = (sorted[31] + sorted[32]) / 2.0;
+    let median = f64::midpoint(sorted[31], sorted[32]);
     bits_of(low.iter().map(|&c| c > median))
 }

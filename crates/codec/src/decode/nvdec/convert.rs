@@ -1,6 +1,6 @@
 //! Pure-Rust conversion and validation helpers:
 //! codec-string → CUVID codec-ID mapping, format validation,
-//! NV12/P016 deinterleave, and decoded-frame → VideoFrame conversion.
+//! NV12/P016 deinterleave, and decoded-frame → `VideoFrame` conversion.
 
 use bytes::Bytes;
 use std::os::raw::{c_int, c_ulong};
@@ -52,16 +52,17 @@ pub fn codec_to_cuvid(codec: &str) -> Option<c_int> {
 /// acceptable for NVDEC decoding on this backend.
 ///
 /// Contract (codec-review-2 HIGH-1 + HIGH-2):
-///   chroma_format values → action
-///     0 (Monochrome) → Err UnsupportedChroma
+///   `chroma_format` values → action
+///     0 (Monochrome) → Err `UnsupportedChroma`
 ///     1 (4:2:0)      → accept (subject to bit depth check)
-///     2 (4:2:2)      → Err UnsupportedChroma
-///     3 (4:4:4)      → Err UnsupportedChroma
-///   bit_depth_luma_minus8 values → action
+///     2 (4:2:2)      → Err `UnsupportedChroma`
+///     3 (4:4:4)      → Err `UnsupportedChroma`
+///   `bit_depth_luma_minus8` values → action
 ///     0 (8-bit)      → accept (NV12 surface)
 ///     2 (10-bit)     → accept (P016 surface)
 ///     4 (12-bit)     → accept (P016 surface, shares wire format)
-///     >4             → Err UnsupportedPixelFormat
+///     >4             → Err `UnsupportedPixelFormat`
+#[must_use]
 pub fn validate_format(
     chroma_format: c_int,
     bit_depth_luma_minus8: u8,
@@ -142,6 +143,7 @@ pub struct OutputGeometry {
 }
 
 /// Work out [`OutputGeometry`] from the six `CUVIDEOFORMAT` fields.
+#[must_use]
 pub fn output_geometry(
     coded_width: u32,
     coded_height: u32,
@@ -217,6 +219,7 @@ pub fn output_geometry(
 ///
 /// 12-bit content also uses this path; the >>6 shift clips to 10-bit
 /// range which is what the downstream 10-bit pipeline expects.
+#[must_use]
 pub fn deinterleave_p016_to_yuv420p10le(p016_bytes: &[u8], w: usize, h: usize) -> Vec<u8> {
     let cw = w.div_ceil(2);
     let ch = h.div_ceil(2);
@@ -256,7 +259,7 @@ pub fn deinterleave_p016_to_yuv420p10le(p016_bytes: &[u8], w: usize, h: usize) -
 
 /// Convert one `DecodedFrame` (NV12 or P016 bytes) into a `VideoFrame`.
 /// Shared between the eager `NvdecDecoder` (Vec drain) and the
-/// streaming `NvdecStreamingDecoder` (VecDeque drain) paths so the
+/// streaming `NvdecStreamingDecoder` (`VecDeque` drain) paths so the
 /// deinterleave / planar conversion has a single source of truth.
 pub fn decoded_frame_to_video_frame(frame: &DecodedFrame) -> VideoFrame {
     let w = frame.width as usize;

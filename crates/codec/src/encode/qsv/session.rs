@@ -70,8 +70,8 @@ pub(super) struct QsvSession {
     #[allow(dead_code)]
     pub(super) vp9_ext: Option<Box<super::ffi::MfxExtVp9Param>>,
     /// Vector of pointers backing `mfxVideoParam.ExtParam[]`.  Length
-    /// varies (2 for 8-bit: tile + signal_info; 3 for 10-bit:
-    /// plus coding_option3).  Kept boxed so the address handed to oneVPL
+    /// varies (2 for 8-bit: tile + `signal_info`; 3 for 10-bit:
+    /// plus `coding_option3`).  Kept boxed so the address handed to oneVPL
     /// stays stable across the session lifetime.
     #[allow(dead_code)]
     pub(super) ext_param_array: Vec<*mut MfxExtBuffer>,

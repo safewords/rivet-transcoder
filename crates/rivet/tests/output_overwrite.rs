@@ -305,9 +305,9 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
         for e in std::fs::read_dir(&d).unwrap() {
             let p = e.unwrap().path();
             if p.is_dir() {
-                stack.push(p)
+                stack.push(p);
             } else {
-                out.push(p)
+                out.push(p);
             }
         }
     }

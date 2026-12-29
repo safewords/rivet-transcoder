@@ -31,7 +31,7 @@ fn g(grad: f32) -> f32 {
 /// reference's order. Rows are split into bands across threads; an
 /// iteration reads only the previous one, so the bands cannot change it.
 pub(super) fn plane(src: &[u8], w: usize, h: usize) -> Vec<u8> {
-    let mut img: Vec<f32> = src.iter().map(|&v| v as f32).collect();
+    let mut img: Vec<f32> = src.iter().map(|&v| f32::from(v)).collect();
     let mut next = img.clone();
     for _ in 0..ITERS {
         let cur = &img;

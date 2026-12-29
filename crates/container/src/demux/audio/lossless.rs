@@ -5,7 +5,7 @@
 //! it came from:
 //! - `flac`: the metadata blocks, STREAMINFO first and the last one flagged
 //!   — the body of an MP4 `dfLa` box after its version and flags, a
-//!   Matroska `A_FLAC` CodecPrivate after its `fLaC` marker, a native
+//!   Matroska `A_FLAC` `CodecPrivate` after its `fLaC` marker, a native
 //!   stream's header after its marker.
 //! - `alac`: the 24-byte `ALACSpecificConfig` (magic cookie).
 //!
@@ -48,7 +48,7 @@ pub(crate) fn alac_stream_params(cookie: &[u8]) -> Option<(u32, u16, u32)> {
 }
 
 /// The 24-byte cookie out of the wrappings it travels in: bare, after a
-/// FullBox version/flags, or inside a whole `alac` atom.
+/// `FullBox` version/flags, or inside a whole `alac` atom.
 pub(crate) fn normalize_alac_cookie(raw: &[u8]) -> Option<Vec<u8>> {
     match raw.len() {
         24 => Some(raw.to_vec()),
@@ -63,7 +63,7 @@ pub(crate) fn normalize_alac_cookie(raw: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The STREAMINFO block out of a Matroska `A_FLAC` CodecPrivate (`fLaC` +
+/// The STREAMINFO block out of a Matroska `A_FLAC` `CodecPrivate` (`fLaC` +
 /// blocks) or a `dfLa` body (version/flags + blocks), flagged last.
 ///
 /// The other blocks go: Vorbis comments, pictures and application data are
@@ -207,7 +207,7 @@ pub(crate) fn frame_durations(
 }
 
 /// A native FLAC stream (`fLaC` + metadata blocks + frames), cut into one
-/// packet per frame. An ID3v2 tag in front of the marker is skipped.
+/// packet per frame. An `ID3v2` tag in front of the marker is skipped.
 pub fn read_native_flac(data: &[u8]) -> Result<AudioTrack> {
     let start = native_flac_offset(data).context("not a native FLAC stream (no fLaC marker)")?;
     let body = &data[start + 4..];
@@ -254,7 +254,7 @@ pub fn read_native_flac(data: &[u8]) -> Result<AudioTrack> {
     })
 }
 
-/// Where the `fLaC` marker is: at the start, or after an ID3v2 tag.
+/// Where the `fLaC` marker is: at the start, or after an `ID3v2` tag.
 pub(crate) fn native_flac_offset(data: &[u8]) -> Option<usize> {
     if data.starts_with(b"fLaC") {
         return Some(0);

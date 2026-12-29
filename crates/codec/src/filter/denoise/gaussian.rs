@@ -39,7 +39,7 @@ fn hpass_span(src: &[u8], tmp: &mut [f32], range: std::ops::Range<usize>) {
         let mut acc = 0f32;
         for (k, &kw) in K.iter().enumerate() {
             let xx = clamp_idx(x as isize + k as isize - R, w);
-            acc += kw * src[xx] as f32;
+            acc += kw * f32::from(src[xx]);
         }
         tmp[x] = acc / KSUM;
     }

@@ -1,13 +1,13 @@
-//! Apple ProRes encode — this workspace's own encoder (`crates/prores`, the
+//! Apple `ProRes` encode — this workspace's own encoder (`crates/prores`, the
 //! rivet-prores repository), written clean-room from SMPTE RDD 36:2022.
 //!
-//! The only ProRes encoder in the tree, built directly by
-//! [`select_encoder`](super::select_encoder) for a ProRes job; see
+//! The only `ProRes` encoder in the tree, built directly by
+//! [`select_encoder`](super::select_encoder) for a `ProRes` job; see
 //! [`native`](super::native).
 //!
 //! # What it takes and writes
 //!
-//! Every frame a key frame — ProRes is intra-only — one MOV sample per frame,
+//! Every frame a key frame — `ProRes` is intra-only — one MOV sample per frame,
 //! in display order. The profile (Proxy, LT, 422, HQ, 4444, 4444 XQ) comes
 //! with the codec (`VideoCodec::ProRes(profile)`) and sets the chroma format
 //! and the target frame size the encoder's per-slice quantiser search lands
@@ -25,7 +25,7 @@
 //!
 //! The frame header's colour primaries, transfer characteristic and matrix
 //! (H.273 codes) are written from `color_metadata`, so a BT.2020 PQ / HLG
-//! picture says so in the bitstream as well as in the `colr` box: ProRes is
+//! picture says so in the bitstream as well as in the `colr` box: `ProRes` is
 //! 10-bit with HDR here.
 
 use std::collections::VecDeque;
@@ -37,7 +37,7 @@ use super::native::{check_frame, frame_rate_ratio, refuse_any_rate, threads};
 use super::{AUTO_FROM_TARGET, EncodedPacket, Encoder, EncoderConfig};
 use crate::frame::{ColorMetadata, PixelFormat, ProresProfile, TransferFn, VideoCodec, VideoFrame};
 
-/// A ProRes encoder behind rivet's [`Encoder`] trait.
+/// A `ProRes` encoder behind rivet's [`Encoder`] trait.
 pub struct ProresEncoder {
     inner: prores::Encoder,
     width: u32,
@@ -49,6 +49,7 @@ pub struct ProresEncoder {
 }
 
 /// The crate's profile for the pipeline's.
+#[must_use]
 pub fn profile(p: ProresProfile) -> prores::Profile {
     match p {
         ProresProfile::Proxy => prores::Profile::Proxy,
@@ -84,7 +85,7 @@ fn metadata(c: &ColorMetadata, frame_rate: f64) -> prores::Metadata {
 }
 
 impl ProresEncoder {
-    /// Build an encoder for `config` (codec ProRes, `yuv420p` or
+    /// Build an encoder for `config` (codec `ProRes`, `yuv420p` or
     /// `yuv420p10le`).
     pub fn new(config: EncoderConfig) -> Result<Self> {
         let VideoCodec::ProRes(p) = config.codec else {

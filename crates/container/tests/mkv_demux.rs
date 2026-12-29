@@ -6,8 +6,8 @@
 //! EBML encoding recap (see <https://www.matroska.org/technical/elements.html>):
 //!   * Each element is `[VInt ID][VInt size][payload]`.
 //!   * IDs are written verbatim from the Matroska spec (they already have
-//!     the VInt leading-1 marker baked in).
-//!   * Size VInts are the same format: an 8-byte upper bound works for
+//!     the `VInt` leading-1 marker baked in).
+//!   * Size `VInts` are the same format: an 8-byte upper bound works for
 //!     all our payloads (leading 0x01 marker + 7 big-endian bytes).
 //!   * Unsigned integers: shortest big-endian encoding (1..=8 bytes).
 //!   * Floats: 8 bytes IEEE-754 big-endian.
@@ -32,7 +32,7 @@ fn be_min_bytes(v: u64) -> Vec<u8> {
     bytes
 }
 
-/// Encode a size VInt as an 8-byte value. The first byte has the marker
+/// Encode a size `VInt` as an 8-byte value. The first byte has the marker
 /// 0x01 in its top bit; the remaining 7 bytes carry the size big-endian.
 /// This is sufficient for any payload we build here (< 2^56 bytes).
 fn size_vint_8(size: u64) -> [u8; 8] {
@@ -217,8 +217,8 @@ fn tag_bit_rate(track_uid: u64, bit_rate: u64) -> Vec<u8> {
     el(ID_TAGS, &tag)
 }
 
-/// A SimpleBlock header: `[track vint][int16 timestamp][flags u8]`. Track
-/// 1 fits in a 1-byte VInt of value `0x81`. We emit a keyframe (flags 0x80).
+/// A `SimpleBlock` header: `[track vint][int16 timestamp][flags u8]`. Track
+/// 1 fits in a 1-byte `VInt` of value `0x81`. We emit a keyframe (flags 0x80).
 fn simple_block_header(track: u8) -> [u8; 4] {
     [0x80 | track, 0x00, 0x00, 0x80]
 }
@@ -402,7 +402,7 @@ fn mkv_bitrate_from_tag_or_computed() {
     assert_eq!(res3.info.bitrate, 1_234_567);
 }
 
-/// Build a minimal avcC with exactly one SPS and one PPS, length_size=4.
+/// Build a minimal avcC with exactly one SPS and one PPS, `length_size=4`.
 fn make_minimal_avcc(sps: &[u8], pps: &[u8]) -> Vec<u8> {
     let mut out = vec![
         0x01, // configurationVersion
@@ -551,11 +551,11 @@ fn mkv_dispatch_routes_to_demux_mkv() {
 }
 
 /// Squad-32 regression: when an MKV ships without a segment-level `Duration`
-/// element (live recordings, some streaming WebMs, MKV-from-screen-recorder
+/// element (live recordings, some streaming `WebMs`, MKV-from-screen-recorder
 /// software), the frame-rate fallback chain must consult the per-track
 /// `DefaultDuration` (Matroska 0x23E383, ns per frame) rather than silently
 /// returning 30.0. Historically this was the source of the "MKV
-/// DefaultDuration parsing issue" listed as a pre-existing fail in
+/// `DefaultDuration` parsing issue" listed as a pre-existing fail in
 /// CLAUDE.md / TODO.md — the parser surfaced the field correctly, but
 /// `demux_mkv` never consumed it.
 #[test]
@@ -611,7 +611,7 @@ fn mkv_default_duration_is_used_when_segment_duration_missing() {
     );
 }
 
-/// Companion: when neither Duration nor DefaultDuration is present, we
+/// Companion: when neither Duration nor `DefaultDuration` is present, we
 /// keep the historical 30.0 sentinel. Belt-and-braces against accidentally
 /// regressing to a panic / NaN.
 #[test]

@@ -14,7 +14,7 @@
 //!   with those code points, `color_range` 1), so a reader that goes by the
 //!   bitstream and one that goes by the container (MIAF 7.3.6.4 has the
 //!   `colr` box win) read the same pixels, and the samples are full-range
-//!   BT.601 Y'CbCr exactly as both say;
+//!   BT.601 Y'`CbCr` exactly as both say;
 //! - or, for a picture larger than one item should be (wider than the
 //!   encoder's 4096 or over [`TILE_PIXELS`]), a `grid` item over equal tiles,
 //!   each its own hidden `av01` item, which are encoded in parallel — the
@@ -71,11 +71,12 @@ const ALPHA_URN: &str = "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha";
 /// worked out again; the crate does not expose the offset or the coded
 /// `base_q_idx`, so no test here can see it move. Checked at rivet-av1
 /// `59692ff`, which retuned speed 8's search and filters but not `KEY_Q`:
-/// the first frames of foreman, mobile, park_joy and ducks_take_off at
+/// the first frames of foreman, mobile, `park_joy` and `ducks_take_off` at
 /// qualities 40 to 98 came out within 1.6 % of `a328e71`'s bytes and
 /// 0.12 dB of its PSNR-Y (on average within 0.4 % and 0.03 dB a quality),
 /// and at quality 20, the smallest files, 1.3 % larger and 0.07 dB better
 /// on average; so the anchors stand.
+#[must_use]
 pub fn quantizer_for_quality(quality: u8) -> u32 {
     const ANCHORS: [(f32, f32); 9] = [
         (1.0, 255.0),
@@ -239,7 +240,7 @@ fn encode_plane_set(
 }
 
 /// The `tw` x `th` tile at (`x0`, `y0`) as an 8-bit frame: 4:2:0 full-range
-/// BT.601 Y'CbCr of the colour, or the alpha as a monochrome (luma-only)
+/// BT.601 Y'`CbCr` of the colour, or the alpha as a monochrome (luma-only)
 /// frame.
 /// Samples past the picture's edge repeat its last row and column.
 #[allow(clippy::too_many_arguments)]
@@ -469,7 +470,7 @@ fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A FullBox: version, flags, body.
+/// A `FullBox`: version, flags, body.
 fn full(kind: &[u8; 4], version: u8, flags: u32, body: &[u8]) -> Vec<u8> {
     let mut b = Vec::with_capacity(4 + body.len());
     b.push(version);

@@ -1,7 +1,7 @@
 //! Integration tests for MP4 avcC → Annex-B PPS prepend (#67/#68).
 //!
 //! These verify the demux wiring for the bug Squad-14 fixed: the old
-//! `prepend on sample_idx==1` heuristic mishandled ExoPlayer open-GOP
+//! `prepend on sample_idx==1` heuristic mishandled `ExoPlayer` open-GOP
 //! MP4s where sample 0 is `SPS + non-IDR slice`. The new tracker
 //! prepends on the first IRAP that is missing parameter sets.
 //!
@@ -9,7 +9,7 @@
 //!   1. Synthetic MP4 we build by hand — runs everywhere, covers the
 //!      box-tree-walk + `length_prefixed_to_annexb_tracked` glue.
 //!   2. Real `exoplayer_h264_main_720p.mp4` if present — gracefully
-//!      skipped when the test_media corpus isn't downloaded.
+//!      skipped when the `test_media` corpus isn't downloaded.
 
 use std::path::Path;
 
@@ -72,7 +72,7 @@ fn lp4_sample(nalus: &[&[u8]]) -> Vec<u8> {
 /// Build a minimal MP4 with one video track (avc1 sample entry) holding
 /// `samples` mdat payloads. `avcc` is embedded under avc1.
 ///
-/// This mimics ExoPlayer's open-GOP layout closely enough that the
+/// This mimics `ExoPlayer`'s open-GOP layout closely enough that the
 /// `mp4-rust` reader walks the trak, finds the avc1 sample entry, reads
 /// stsc/stco/stsz, and yields each sample bytewise to our demuxer.
 fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]) -> Vec<u8> {
@@ -137,8 +137,8 @@ fn build_synthetic_mp4(width: u16, height: u16, avcc: &[u8], samples: &[Vec<u8>]
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0x40000000u32.to_be_bytes());
-        p.extend_from_slice(&((width as u32) << 16).to_be_bytes());
-        p.extend_from_slice(&((height as u32) << 16).to_be_bytes());
+        p.extend_from_slice(&(u32::from(width) << 16).to_be_bytes());
+        p.extend_from_slice(&(u32::from(height) << 16).to_be_bytes());
         p
     });
 
@@ -415,7 +415,7 @@ fn mp4_exoplayer_sps_only_then_idr_pps_prepended_on_irap() {
 }
 
 /// Synthetic well-formed MP4: avcC has SPS+PPS, sample 0 IS the first
-/// IDR with no inline parameter sets (typical FFmpeg output). Demux
+/// IDR with no inline parameter sets (typical `FFmpeg` output). Demux
 /// must prepend SPS+PPS on sample 0.
 #[test]
 fn mp4_avcc_only_first_sample_idr_prepends_both() {
@@ -473,7 +473,7 @@ fn test_media(name: &str) -> Option<Vec<u8>> {
     std::fs::read(&path).ok()
 }
 
-/// Real ExoPlayer file (#67/#68 reproducer). When present, asserts that
+/// Real `ExoPlayer` file (#67/#68 reproducer). When present, asserts that
 /// the demuxer produces a stream where the first IRAP has both SPS and
 /// PPS available before it (either inline in earlier samples or
 /// prepended). This is the demux-layer half of the fix.
@@ -490,7 +490,7 @@ fn mp4_exoplayer_h264_main_720p_first_irap_has_pps() {
         }
     };
     assert_eq!(demuxed.codec, "h264");
-    assert!(!demuxed.samples.is_empty());
+    assert_ne!(demuxed.samples, [] as [std::vec::Vec<u8>; 0]);
 
     // Walk samples, classifying NALs. By the time we see the first IDR
     // (or first slice if there's no IDR — open GOP), both SPS (type 7)
@@ -520,11 +520,8 @@ fn mp4_exoplayer_h264_main_720p_first_irap_has_pps() {
     if let Some(idx) = first_irap_idx {
         assert!(
             saw_sps && saw_pps,
-            "by the first IDR (sample {}), SPS and PPS must have been seen \
-             — saw_sps={}, saw_pps={}",
-            idx,
-            saw_sps,
-            saw_pps
+            "by the first IDR (sample {idx}), SPS and PPS must have been seen \
+             — saw_sps={saw_sps}, saw_pps={saw_pps}"
         );
     } else {
         // Open GOP / no IDR — at minimum SPS+PPS must exist somewhere
@@ -533,9 +530,7 @@ fn mp4_exoplayer_h264_main_720p_first_irap_has_pps() {
         assert!(
             saw_sps && saw_pps,
             "ExoPlayer stream lacks both an IDR and the SPS+PPS prefix \
-             — saw_sps={}, saw_pps={}",
-            saw_sps,
-            saw_pps
+             — saw_sps={saw_sps}, saw_pps={saw_pps}"
         );
     }
 }

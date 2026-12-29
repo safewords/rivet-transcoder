@@ -1,4 +1,4 @@
-//! rivet's own ProRes, VP8, VP9, MPEG-2 and MPEG-4 Part 2 encoders through
+//! rivet's own `ProRes`, VP8, VP9, MPEG-2 and MPEG-4 Part 2 encoders through
 //! rivet's muxers and demuxers and back through rivet's own decoders — the
 //! codec-and-container half of the output path, below the job engine.
 //!
@@ -13,7 +13,7 @@
 //!
 //! The demux gaps this work closed are checked the same way, on files built
 //! here: VP8 in MP4 (`vp08`), MPEG-4 Part 2 whose VOL is only in the `esds`
-//! or the Matroska `CodecPrivate`, MPEG-1 / MPEG-2 and ProRes in Matroska
+//! or the Matroska `CodecPrivate`, MPEG-1 / MPEG-2 and `ProRes` in Matroska
 //! (`V_MPEG1`, `V_MPEG2`, `V_PRORES` with its eight header bytes stripped as
 //! Matroska stores them), and MPEG-1 video in a transport stream (stream
 //! type 0x01).
@@ -367,7 +367,7 @@ fn uint(id: &[u8], v: u64) -> Vec<u8> {
 }
 
 /// A Matroska file with one video track, `codec_id` and `codec_private`,
-/// holding `frames` as SimpleBlocks 40 ms apart, every one flagged key.
+/// holding `frames` as `SimpleBlocks` 40 ms apart, every one flagged key.
 fn matroska(codec_id: &str, codec_private: Option<&[u8]>, frames: &[Vec<u8>]) -> Vec<u8> {
     let mut ebml = Vec::new();
     ebml.extend(uint(&[0x42, 0x86], 1));

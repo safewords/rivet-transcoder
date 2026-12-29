@@ -27,6 +27,7 @@ impl NdiSink {
     }
 
     /// The stream name receivers see after the machine's.
+    #[must_use]
     pub fn name(&self) -> &str {
         self.sender.name()
     }

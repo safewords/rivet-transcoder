@@ -49,7 +49,7 @@
 //! The uncompressed header's `color_space` (BT.601 / BT.709 / BT.2020 /
 //! SMPTE 170 / 240, from the matrix code) and `color_range` are written from
 //! `color_metadata`; primaries and transfer are the container's to carry
-//! (`vpcC`, `colr`, the WebM `Colour` element).
+//! (`vpcC`, `colr`, the `WebM` `Colour` element).
 
 use std::collections::VecDeque;
 
@@ -82,6 +82,7 @@ fn color_space(c: &ColorMetadata) -> vp9::ColorSpace {
 }
 
 /// The bit depth and chroma format of a pixel format VP9 codes, or `None`.
+#[must_use]
 pub fn vp9_layout(format: PixelFormat) -> Option<(u32, vp9::ChromaFormat)> {
     use vp9::ChromaFormat as C;
     Some(match format {

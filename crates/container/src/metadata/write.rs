@@ -20,7 +20,7 @@ use anyhow::{Result, bail};
 use super::isobmff::boxes;
 use super::{Metadata, be16, be32, be64, iso6709};
 
-/// The descriptive names every writer carries, and their QuickTime keys.
+/// The descriptive names every writer carries, and their `QuickTime` keys.
 const DESCRIPTIVE: [&str; 9] = [
     "title",
     "artist",
@@ -35,7 +35,7 @@ const DESCRIPTIVE: [&str; 9] = [
 
 const QT_KEY: &str = "com.apple.quicktime.";
 
-/// `m` as QuickTime metadata keys and their values, in writing order.
+/// `m` as `QuickTime` metadata keys and their values, in writing order.
 fn quicktime_items(m: &Metadata) -> Vec<(String, String)> {
     let mut items = Vec::new();
     let mut push = |key: &str, value: &Option<String>| {
@@ -61,7 +61,7 @@ fn quicktime_items(m: &Metadata) -> Vec<(String, String)> {
     items
 }
 
-/// RFC 3339 in the form QuickTime writes `creationdate`: `…T12:34:56+0200`.
+/// RFC 3339 in the form `QuickTime` writes `creationdate`: `…T12:34:56+0200`.
 fn quicktime_date(t: &str) -> String {
     let b = t.as_bytes();
     let n = b.len();
@@ -98,7 +98,7 @@ impl Builder {
     }
 }
 
-/// `moov/meta`: QuickTime metadata (no version and flags), an `mdta`
+/// `moov/meta`: `QuickTime` metadata (no version and flags), an `mdta`
 /// handler, `keys` and `ilst`.
 fn build_mdta_meta(items: &[(String, String)]) -> Vec<u8> {
     let mut hdlr = Builder::new(b"hdlr");
@@ -341,6 +341,7 @@ pub fn flac(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
 
 /// An MP3 file with an ID3v2.4 tag holding `m` in front of it. Nothing to
 /// write, no tag.
+#[must_use]
 pub fn mp3(file: &[u8], m: &Metadata) -> Vec<u8> {
     let mut frames = Vec::new();
     let mut text_frame = |id: &[u8; 4], body: Vec<u8>| {

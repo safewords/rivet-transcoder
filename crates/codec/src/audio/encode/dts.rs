@@ -37,6 +37,7 @@ pub const DTS_BITRATES: [u32; 25] = [
 ];
 
 /// The default bit rate at a coded `sample_rate`: the format's full rate.
+#[must_use]
 pub fn default_bitrate(sample_rate: u32) -> u32 {
     match sample_rate {
         44_100 => 1_411_200,

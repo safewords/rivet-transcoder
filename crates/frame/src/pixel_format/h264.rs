@@ -44,7 +44,7 @@ pub(super) fn detect_h264(sample: &[u8]) -> Option<PixelFormat> {
     ))
 }
 
-/// Return the SPS RBSP bytes (everything after the nal_unit_type byte,
+/// Return the SPS RBSP bytes (everything after the `nal_unit_type` byte,
 /// up to but not including the next start code). Handles both 3-byte
 /// and 4-byte start codes.
 fn find_h264_sps(data: &[u8]) -> Option<&[u8]> {
@@ -65,9 +65,7 @@ fn find_h264_sps(data: &[u8]) -> Option<&[u8]> {
         if nal_unit_type == 7 {
             // Skip the NAL unit type byte itself; caller parses the RBSP.
             let start = nal_byte + 1;
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             return Some(&data[start..end]);
         }
         i += start_len;
@@ -80,8 +78,8 @@ fn find_h264_sps(data: &[u8]) -> Option<&[u8]> {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct H264SpsInfo {
     pub profile_idc: u8,
-    /// Packed 8-bit constraint_set_flags (Ch) — constraint_set0..5_flag
-    /// in the high 6 bits, 2 reserved_zero bits. Preserved verbatim for
+    /// Packed 8-bit `constraint_set_flags` (Ch) — `constraint_set0..5_flag`
+    /// in the high 6 bits, 2 `reserved_zero` bits. Preserved verbatim for
     /// Std struct output.
     pub constraint_set_flags: u8,
     pub level_idc: u8,
@@ -135,11 +133,12 @@ pub struct H264SpsInfo {
 // ─── Full SPS walker ───────────────────────────────────────────────
 
 /// Full H.264 SPS walker — see §7.3.2.1.1 + §7.4.2.1.1. The parse is
-/// greedy: profile_idc + chroma fields are populated first, then we
+/// greedy: `profile_idc` + chroma fields are populated first, then we
 /// walk the variable-length sections (scaling lists,
-/// pic_order_cnt_type branch) to reach pic_width_in_mbs_minus1 etc.
+/// `pic_order_cnt_type` branch) to reach `pic_width_in_mbs_minus1` etc.
 /// If any of those sections hit end-of-buffer the dims come back as
 /// None but the early fields are returned.
+#[must_use]
 pub fn parse_h264_sps(sample: &[u8]) -> Option<H264SpsInfo> {
     let sps = find_h264_sps(sample)?;
     let rbsp = remove_h264_rbsp_stuffing(sps);
@@ -330,7 +329,7 @@ fn parse_h264_sps_dims(
         2 => { /* no fields */ }
         _ => return None, // reserved; spec says no other values are valid
     }
-    let max_num_ref_frames = br.read_ue()?.min(u8::MAX as u32) as u8;
+    let max_num_ref_frames = br.read_ue()?.min(u32::from(u8::MAX)) as u8;
     let gaps_in_frame_num_value_allowed_flag = br.read_bits(1)? == 1;
     let pic_width_in_mbs_minus1 = br.read_ue()?;
     let pic_height_in_map_units_minus1 = br.read_ue()?;
@@ -411,6 +410,7 @@ fn parse_h264_sps_dims(
 /// Scan an Annex-B H.264 sample for the first coded-slice NAL
 /// (types 1 / 5 / 19) and return its byte offset within `data`.
 /// Parallel to `hevc_first_slice_nal_offset`.
+#[must_use]
 pub fn h264_first_slice_nal_offset(data: &[u8]) -> Option<u32> {
     let mut i = 0;
     while i + 4 < data.len() {
@@ -516,7 +516,7 @@ pub fn parse_h264_pps(sample: &[u8]) -> Option<H264PpsInfo> {
             }
             6 => {
                 let pic_size_in_map_units_minus1 = br.read_ue()?;
-                let bits = ((num_slice_groups_minus1 + 1) as f64).log2().ceil() as usize;
+                let bits = f64::from(num_slice_groups_minus1 + 1).log2().ceil() as usize;
                 let bits = bits.max(1);
                 for _ in 0..=pic_size_in_map_units_minus1 {
                     let _slice_group_id = br.read_bits(bits)?;
@@ -583,7 +583,7 @@ pub fn parse_h264_pps(sample: &[u8]) -> Option<H264PpsInfo> {
         seq_parameter_set_id,
         entropy_coding_mode_flag,
         bottom_field_pic_order_in_frame_present_flag,
-        num_slice_groups_minus1: num_slice_groups_minus1.min(u8::MAX as u32) as u8,
+        num_slice_groups_minus1: num_slice_groups_minus1.min(u32::from(u8::MAX)) as u8,
         num_ref_idx_l0_default_active_minus1,
         num_ref_idx_l1_default_active_minus1,
         weighted_pred_flag,
@@ -631,8 +631,8 @@ impl H264SliceType {
 
 /// Parsed H.264 slice header — just the fields the Vulkan Video
 /// decoder + our DPB manager need. See ITU-T H.264 §7.3.3. Full slice
-/// header has ref_pic_list_modification, weighted_prediction tables,
-/// dec_ref_pic_marking, etc., which we don't consume (the driver
+/// header has `ref_pic_list_modification`, `weighted_prediction` tables,
+/// `dec_ref_pic_marking`, etc., which we don't consume (the driver
 /// re-derives them from the PPS + `StdVideoDecodeH264PictureInfo`
 /// flags).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -671,6 +671,7 @@ pub struct H264SliceHeader {
 /// contains no slice NAL or the SPS/PPS didn't provide the required
 /// context (e.g., SPS `pic_order_cnt_type` was `None` so we can't
 /// branch into the POC reads).
+#[must_use]
 pub fn parse_h264_slice_header(
     sample: &[u8],
     sps: &H264SpsInfo,
@@ -697,12 +698,12 @@ pub fn parse_h264_slice_header(
     let frame_num_bits = (sps.log2_max_frame_num_minus4? as usize) + 4;
     let frame_num = br.read_bits(frame_num_bits)?;
 
-    let (field_pic_flag, bottom_field_flag) = if !sps.frame_mbs_only {
+    let (field_pic_flag, bottom_field_flag) = if sps.frame_mbs_only {
+        (false, false)
+    } else {
         let f = br.read_bits(1)? == 1;
         let b = if f { br.read_bits(1)? == 1 } else { false };
         (f, b)
-    } else {
-        (false, false)
     };
 
     let idr_pic_id = if is_idr { Some(br.read_ue()?) } else { None };
@@ -748,7 +749,7 @@ pub fn parse_h264_slice_header(
     })
 }
 
-/// Find the first coded-slice NAL (nal_unit_type ∈ {1, 5, 19}) in
+/// Find the first coded-slice NAL (`nal_unit_type` ∈ {1, 5, 19}) in
 /// `data` and return `(nal_unit_type, rbsp_bytes_with_stuffing_removed)`.
 fn find_h264_slice_nal(data: &[u8]) -> Option<(u8, Vec<u8>)> {
     let mut i = 0;
@@ -767,9 +768,7 @@ fn find_h264_slice_nal(data: &[u8]) -> Option<(u8, Vec<u8>)> {
         let nal_unit_type = data[nal_byte] & 0x1F;
         if matches!(nal_unit_type, 1 | 5 | 19) {
             let start = nal_byte + 1;
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             let rbsp = remove_h264_rbsp_stuffing(&data[start..end]);
             return Some((nal_unit_type, rbsp));
         }
@@ -798,9 +797,7 @@ fn find_h264_nal_by_type(data: &[u8], target_type: u8) -> Option<&[u8]> {
         let nal_unit_type = data[nal_byte] & 0x1F;
         if nal_unit_type == target_type {
             let start = nal_byte + 1;
-            let end = find_next_start_code(&data[start..])
-                .map(|off| start + off)
-                .unwrap_or(data.len());
+            let end = find_next_start_code(&data[start..]).map_or(data.len(), |off| start + off);
             return Some(&data[start..end]);
         }
         i += start_len;

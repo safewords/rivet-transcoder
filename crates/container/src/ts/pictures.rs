@@ -107,7 +107,7 @@ pub(super) fn count_frames(
         if pkt[0] != TS_SYNC {
             continue;
         }
-        let pid = (((pkt[1] & 0x1F) as u16) << 8) | pkt[2] as u16;
+        let pid = (u16::from(pkt[1] & 0x1F) << 8) | u16::from(pkt[2]);
         if pid != video_pid || (pkt[3] >> 6) & 0x03 != 0 {
             continue;
         }

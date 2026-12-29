@@ -23,23 +23,23 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContainerKind {
     /// ISO base media file format: MP4, MOV, 3GP, CMAF — a `ftyp` box first,
-    /// or a bare `moov` / `mdat` for older QuickTime files.
+    /// or a bare `moov` / `mdat` for older `QuickTime` files.
     IsoBmff,
-    /// Matroska / WebM: the EBML magic.
+    /// Matroska / `WebM`: the EBML magic.
     Matroska,
     /// RIFF AVI.
     Avi,
     /// MPEG transport stream: a `0x47` sync byte on the 188-byte grid, or
     /// the 192-byte grid of a Blu-ray / BDAV `.m2ts` (after each packet's
-    /// 4-byte TP_extra_header), or the 204-byte grid of packets stored with
+    /// 4-byte `TP_extra_header`), or the 204-byte grid of packets stored with
     /// their Reed-Solomon parity.
     MpegTs,
     /// MPEG program stream (`.mpg`, `.vob`): a pack start code, `00 00 01 BA`.
     MpegPs,
-    /// A bare MPEG audio file (`.mp3` / `.mp2`): an ID3v2 tag, or frame
+    /// A bare MPEG audio file (`.mp3` / `.mp2`): an `ID3v2` tag, or frame
     /// headers that agree with each other. Audio only.
     Mp3,
-    /// A native FLAC stream: the `fLaC` marker, possibly after an ID3v2 tag.
+    /// A native FLAC stream: the `fLaC` marker, possibly after an `ID3v2` tag.
     /// Audio only, so it is a source for the audio-only output mode.
     Flac,
     /// An Ogg file (`OggS` pages): Opus, Vorbis or FLAC audio. Read for its
@@ -76,6 +76,7 @@ impl ContainerKind {
     /// `"mkv"`, `"avi"`, `"ts"`, `"ps"`, `"mp3"`, `"flac"`, `"ogg"`, `"wav"`, the
     /// audio elementary streams' `"aac"`, `"ac3"`, `"dts"`, the video ones'
     /// `"h264"`, `"hevc"`, `"ivf"`, `"obu"`, `"m2v"`, `"unknown"`.
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             ContainerKind::IsoBmff => "mp4",
@@ -102,6 +103,7 @@ impl ContainerKind {
     /// A raw video elementary stream — no container, so no timing but what
     /// the bitstream itself states: the inputs `input-fps` sets the frame
     /// rate of. (IVF stamps every frame, so it is not one.)
+    #[must_use]
     pub fn is_video_elementary_stream(self) -> bool {
         matches!(
             self,
@@ -113,6 +115,7 @@ impl ContainerKind {
     }
 
     /// Whether this crate has a demuxer for it.
+    #[must_use]
     pub fn is_known(self) -> bool {
         self != ContainerKind::Unknown
     }
@@ -120,6 +123,7 @@ impl ContainerKind {
     /// Whether the family holds audio alone (no video track is possible):
     /// what [`crate::streaming::demux_audio`] reads and the video demuxer
     /// refuses.
+    #[must_use]
     pub fn is_audio_only(self) -> bool {
         matches!(
             self,
@@ -136,6 +140,7 @@ impl ContainerKind {
 
 /// Which container the bytes open with. Needs at least 12 bytes to say
 /// anything; fewer is [`ContainerKind::Unknown`].
+#[must_use]
 pub fn sniff_container(data: &[u8]) -> ContainerKind {
     if data.len() < 12 {
         return ContainerKind::Unknown;

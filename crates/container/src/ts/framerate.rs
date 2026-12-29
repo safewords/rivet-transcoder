@@ -11,8 +11,8 @@
 /// correct-period deltas around it, and sorting picks the correct
 /// one as the middle.
 ///
-/// PTS is 90 kHz; median_delta = ticks-per-frame; fps = 90000 /
-/// median_delta. Zero deltas (duplicate PTSes, e.g. if a frame's
+/// PTS is 90 kHz; `median_delta` = ticks-per-frame; fps = 90000 /
+/// `median_delta`. Zero deltas (duplicate PTSes, e.g. if a frame's
 /// AU is split across multiple PES packets on the same PID) drop
 /// out — they would otherwise force fps → ∞.
 ///

@@ -138,6 +138,7 @@ pub fn validate_container(
 
 /// Whether a source pixel format needs the per-frame 4:4:4 → 4:2:0 chroma
 /// downsample before encode. The engine consults this to set up the pump.
+#[must_use]
 pub fn needs_chroma_downsample(format: PixelFormat) -> bool {
     matches!(
         format,

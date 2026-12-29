@@ -80,7 +80,7 @@ struct MfxFrameSurfaceInterface {
 }
 const MFX_MAP_READ: u32 = 1;
 
-/// The FrameInterface vtable pointer lives at offset 0 of an internally
+/// The `FrameInterface` vtable pointer lives at offset 0 of an internally
 /// allocated decode surface.
 unsafe fn surface_iface(surf: *mut MfxFrameSurface1) -> *const MfxFrameSurfaceInterface {
     unsafe { *(surf as *const *const MfxFrameSurfaceInterface) }
@@ -155,7 +155,7 @@ unsafe fn open_session(lib: &libloading::Library, adapter: u32) -> Result<Sessio
                 let mut session: MfxSession = ptr::null_mut();
                 if !cfg.is_null()
                     && set_filter(cfg, c"mfxImplDescription.Impl".as_ptr().cast(), hw) >= 0
-                    && create_session(loader, adapter, &mut session) >= 0
+                    && create_session(loader, adapter, &raw mut session) >= 0
                     && !session.is_null()
                 {
                     return Ok(Session { session, loader });
@@ -170,7 +170,7 @@ unsafe fn open_session(lib: &libloading::Library, adapter: u32) -> Result<Sessio
         let mfx_init: libloading::Symbol<FnMfxInit> = lib.get(b"MFXInit")?;
         let mut version = MfxVersion { minor: 0, major: 2 };
         let mut session: MfxSession = ptr::null_mut();
-        let rc = mfx_init(MFX_IMPL_HARDWARE_ANY, &mut version, &mut session);
+        let rc = mfx_init(MFX_IMPL_HARDWARE_ANY, &raw mut version, &raw mut session);
         if rc != MFX_ERR_NONE || session.is_null() {
             bail!(
                 "no Intel hardware decode session: the oneVPL dispatcher found none and MFXInit(HW) answered {rc}"
@@ -224,6 +224,7 @@ fn mfx_codec_for(codec_lower: &str) -> Option<u32> {
 /// codec-string match — the compile-time capability used by dispatch).
 /// For what the **host's silicon** can actually decode, see
 /// [`probe_decode_caps`].
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     mfx_codec_for(codec_lower).is_some()
 }
@@ -292,7 +293,7 @@ fn probe_inner() -> Result<Vec<&'static str>> {
                 fi.frame_rate_ext_d = 1;
                 inp.io_pattern = MFX_IOPATTERN_OUT_SYSTEM_MEMORY;
                 let mut outp: MfxVideoParam = std::mem::zeroed();
-                if query(session, &mut inp, &mut outp) >= 0 {
+                if query(session, &raw mut inp, &raw mut outp) >= 0 {
                     queried.push(label);
                 }
             }
@@ -387,7 +388,7 @@ impl QsvDecoder {
             // VERIFY: DecodeHeader returns MORE_DATA until it has the full SPS/PPS
             // (or seq header). We feed all buffered data; if it still wants more,
             // wait for the next push_sample.
-            let rc = decode_header(self.session, &mut bs, &mut param);
+            let rc = decode_header(self.session, &raw mut bs, &raw mut param);
             if rc == MFX_ERR_MORE_DATA {
                 return Ok(());
             }
@@ -453,7 +454,7 @@ impl QsvDecoder {
             // No external work-surface pool: DecodeFrameAsync runs with
             // surface_work=NULL (oneVPL 2.x internal allocation) and we read the
             // returned surface via its FrameInterface::Map. Just Init.
-            let rc = decode_init(self.session, &mut param);
+            let rc = decode_init(self.session, &raw mut param);
             if rc < 0 {
                 tracing::error!(
                     status = rc,
@@ -479,7 +480,7 @@ impl QsvDecoder {
         Ok(())
     }
 
-    /// Pump `self.pending` through DecodeFrameAsync, collecting decoded frames.
+    /// Pump `self.pending` through `DecodeFrameAsync`, collecting decoded frames.
     unsafe fn pump(&mut self, drain: bool) -> Result<()> {
         if !self.inited {
             return Ok(());
@@ -501,11 +502,7 @@ impl QsvDecoder {
                 bs.data_length = self.pending.len() as u32;
                 bs.max_length = self.pending.len() as u32;
             }
-            let bs_ptr = if drain {
-                ptr::null_mut()
-            } else {
-                &mut bs as *mut MfxBitstream
-            };
+            let bs_ptr = if drain { ptr::null_mut() } else { &raw mut bs };
 
             loop {
                 let mut out: *mut MfxFrameSurface1 = ptr::null_mut();
@@ -513,7 +510,13 @@ impl QsvDecoder {
                 // surface_work = NULL → oneVPL 2.x internal surface allocation
                 // (the path shiguredo_vpl uses; the external work-surface pool
                 // never produced frames on the iHD 2.x runtime).
-                let rc = decode_async(self.session, bs_ptr, ptr::null_mut(), &mut out, &mut syncp);
+                let rc = decode_async(
+                    self.session,
+                    bs_ptr,
+                    ptr::null_mut(),
+                    &raw mut out,
+                    &raw mut syncp,
+                );
                 match rc {
                     MFX_ERR_NONE if !out.is_null() => {
                         if !syncp.is_null() {
@@ -545,7 +548,7 @@ impl QsvDecoder {
         Ok(())
     }
 
-    /// Map an internally-allocated decode surface and copy it to a VideoFrame.
+    /// Map an internally-allocated decode surface and copy it to a `VideoFrame`.
     unsafe fn read_surface(&mut self, surf: *mut MfxFrameSurface1) -> Option<VideoFrame> {
         unsafe {
             // oneVPL 2.x: the plane pointers are only valid between Map/Unmap.

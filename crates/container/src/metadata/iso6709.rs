@@ -1,10 +1,11 @@
-//! ISO 6709 point strings, the form QuickTime, Android and Matroska write a
+//! ISO 6709 point strings, the form `QuickTime`, Android and Matroska write a
 //! location in: `+37.3349-122.0090+010.000/` — signed decimal degrees of
 //! latitude then longitude, an optional altitude in metres, a `/` terminator.
 //! The degrees-minutes(-seconds) forms (`+4012.34-07400.5/`) are read too.
 
 use super::Location;
 
+#[must_use]
 pub fn parse(s: &str) -> Option<Location> {
     let s = s.trim().trim_end_matches('/');
     let mut fields = Vec::with_capacity(3);
@@ -66,6 +67,7 @@ fn angle(field: &str, deg_digits: usize) -> Option<f64> {
 }
 
 /// `loc` as the decimal-degree form: `+DD.DDDD+DDD.DDDD[+AAA.AAA]/`.
+#[must_use]
 pub fn format(loc: &Location) -> Option<String> {
     let (lat, lon) = (loc.latitude?, loc.longitude?);
     let mut s = format!("{lat:+08.4}{lon:+09.4}");

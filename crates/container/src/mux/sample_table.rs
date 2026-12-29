@@ -45,7 +45,7 @@ fn chunk_byte_sizes(sample_sizes: &[u32], spc: u32) -> Vec<u64> {
         let end = (i + spc).min(sample_sizes.len());
         let mut total: u64 = 0;
         for &s in &sample_sizes[i..end] {
-            total += s as u64;
+            total += u64::from(s);
         }
         out.push(total);
         i = end;
@@ -57,7 +57,7 @@ fn chunk_byte_sizes(sample_sizes: &[u32], spc: u32) -> Vec<u64> {
 /// Chunk-alternation: emit one video chunk then one audio chunk, repeating
 /// until both are drained; tail chunks for whichever track has more chunks.
 /// This gives ~1 s interleave granularity on both sides which matches the
-/// spc policy (video: frame_rate fps / 1 chunk; audio: ~46 chunks/s worth).
+/// spc policy (video: `frame_rate` fps / 1 chunk; audio: ~46 chunks/s worth).
 pub(super) fn plan_interleaved_layout(
     first_sample_file_offset: u64,
     video_sample_sizes: &[u32],
@@ -108,8 +108,8 @@ pub(super) fn plan_interleaved_layout(
 
 /// Emit a `stsc` with run-length encoding. Full-size chunks of
 /// `samples_per_chunk` are represented by one entry starting at chunk 1; if
-/// the last chunk has a remainder (< samples_per_chunk), a second entry
-/// records it. sample_description_index is always 1 because we emit a single
+/// the last chunk has a remainder (< `samples_per_chunk`), a second entry
+/// records it. `sample_description_index` is always 1 because we emit a single
 /// stsd entry (`av01`).
 pub(super) fn build_stsc(sample_count: u32, samples_per_chunk: u32) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"stsc");
@@ -176,7 +176,7 @@ pub(super) fn build_stco(chunk_offsets: &[u64]) -> Vec<u8> {
     b.u32(chunk_offsets.len() as u32);
     for &off in chunk_offsets {
         debug_assert!(
-            off <= u32::MAX as u64,
+            u32::try_from(off).is_ok(),
             "stco offset exceeds u32; should be co64"
         );
         b.u32(off as u32);

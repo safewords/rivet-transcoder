@@ -3,12 +3,12 @@
 //! Given raw bitstream samples (the same `Vec<Vec<u8>>` our decoders
 //! consume), parse just enough of the first sequence header to
 //! extract chroma subsampling + luma bit depth, then map to our
-//! PixelFormat enum.
+//! `PixelFormat` enum.
 //!
 //! Why not use the full decoder: our CPU decoders (H.264 / HEVC h26x,
 //! VP9, AV1) each have their own parser
 //! entry points, but none of them expose a "just probe the format"
-//! API. NVDEC's sequence_callback tells us, but only after decode
+//! API. NVDEC's `sequence_callback` tells us, but only after decode
 //! starts. This module gives the pipeline a fast, codec-agnostic
 //! probe path that runs before decoder construction.
 
@@ -32,6 +32,7 @@ pub use mpeg2::*;
 /// Falls back to Yuv420p on any parse failure — that matches the
 /// previous hard-coded behavior so a bad probe doesn't block the
 /// transcode, just the probe payload accuracy.
+#[must_use]
 pub fn detect(codec: &str, samples: &[Vec<u8>]) -> PixelFormat {
     if samples.is_empty() {
         return PixelFormat::Yuv420p;
@@ -56,6 +57,7 @@ pub fn detect(codec: &str, samples: &[Vec<u8>]) -> PixelFormat {
 /// it's load-bearing for MPEG-TS where `StreamInfo` would otherwise
 /// carry `0×0`, but a parse failure on MP4/MKV (which already have
 /// width/height in the sample-entry / track-header) is a no-op.
+#[must_use]
 pub fn detect_dims(codec: &str, samples: &[Vec<u8>]) -> Option<(u32, u32)> {
     if samples.is_empty() {
         return None;
@@ -150,6 +152,7 @@ fn detect_vp9(sample: &[u8]) -> Option<PixelFormat> {
 /// 7 `CS_RGB`) and whether `color_range` is full. `CS_RGB` is full range by
 /// definition. `None` for anything but a keyframe's uncompressed header, the
 /// only frames that carry `color_config()` in every profile.
+#[must_use]
 pub fn parse_vp9_colour(sample: &[u8]) -> Option<Vp9Colour> {
     let mut br = bitreader::BitReader::new(sample);
     if br.read_bits(2)? != 2 {
@@ -202,7 +205,7 @@ impl Vp9Colour {
     /// that standard's code point:
     ///
     /// - `CS_BT_601` (Rec. ITU-R BT.601-7) → 5 (BT.601 625; 6, its 525-line
-    ///   twin, has the same K_R = 0.299 / K_B = 0.114, so the choice changes
+    ///   twin, has the same `K_R` = 0.299 / `K_B` = 0.114, so the choice changes
     ///   no sample);
     /// - `CS_BT_709` (BT.709-6) → 1; `CS_SMPTE_170` → 6; `CS_SMPTE_240` → 7;
     /// - `CS_BT_2020` (BT.2020-2) → 9, non-constant luminance: VP9 does not
@@ -213,6 +216,7 @@ impl Vp9Colour {
     ///   reserved 6 → 2, unspecified.
     ///
     /// VP9 states no primaries or transfer.
+    #[must_use]
     pub fn matrix_coefficients(&self) -> u8 {
         match self.color_space {
             1 => 5,

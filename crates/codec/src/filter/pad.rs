@@ -19,12 +19,8 @@ pub(super) fn apply(
 ) -> Result<VideoFrame> {
     let pw = even(pw.max(frame.width));
     let ph = even(ph.max(frame.height));
-    let px = x
-        .map(even)
-        .unwrap_or_else(|| even(pw.saturating_sub(frame.width) / 2));
-    let py = y
-        .map(even)
-        .unwrap_or_else(|| even(ph.saturating_sub(frame.height) / 2));
+    let px = x.map_or_else(|| even(pw.saturating_sub(frame.width) / 2), even);
+    let py = y.map_or_else(|| even(ph.saturating_sub(frame.height) / 2), even);
     pad(frame, pw, ph, px, py)
 }
 

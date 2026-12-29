@@ -3,9 +3,9 @@
 //! ISOBMFF binding, the VP9 level a stream fits, and the RFC 6381 `codecs`
 //! string.
 //!
-//! Written from the WebM project's *VP Codec ISO Media File Format Binding*
+//! Written from the `WebM` project's *VP Codec ISO Media File Format Binding*
 //! (v1.0): `vp08` / `vp09` sample entries carry a `VPCodecConfigurationBox`
-//! (`vpcC`, a version-1 FullBox) and the `codecs` parameter is
+//! (`vpcC`, a version-1 `FullBox`) and the `codecs` parameter is
 //! `vp09.PP.LL.DD.CC.cp.tc.mc.FF`; the VP9 levels are the table of the VP9
 //! bitstream specification's Annex A.
 
@@ -28,6 +28,7 @@ pub struct VpxFrameInfo {
 
 /// The uncompressed header of a VP8 frame (RFC 6386 §9.1): bit 0 of the
 /// frame tag is 0 for a key frame. `None` for fewer than three bytes.
+#[must_use]
 pub fn vp8_frame_info(frame: &[u8]) -> Option<VpxFrameInfo> {
     let tag = *frame.first()?;
     if frame.len() < 3 {
@@ -46,6 +47,7 @@ pub fn vp8_frame_info(frame: &[u8]) -> Option<VpxFrameInfo> {
 /// last frame of a superframe, which is the one shown. `None` when the bytes
 /// are not a VP9 frame. A `show_existing_frame` header is reported as an
 /// inter frame.
+#[must_use]
 pub fn vp9_frame_info(frame: &[u8]) -> Option<VpxFrameInfo> {
     let frame = last_superframe_frame(frame).unwrap_or(frame);
     let mut r = Bits {
@@ -86,15 +88,15 @@ pub fn vp9_frame_info(frame: &[u8]) -> Option<VpxFrameInfo> {
         info.bit_depth = if r.read(1)? == 1 { 12 } else { 10 };
     }
     let color_space = r.read(3)?;
-    if color_space != 7 {
+    if color_space == 7 {
+        info.full_range = true;
+        info.subsampling = (0, 0);
+    } else {
         // Not CS_RGB.
         info.full_range = r.read(1)? == 1;
         if profile == 1 || profile == 3 {
             info.subsampling = (r.read(1)? as u8, r.read(1)? as u8);
         }
-    } else {
-        info.full_range = true;
-        info.subsampling = (0, 0);
     }
     Some(info)
 }
@@ -130,6 +132,7 @@ fn last_superframe_frame(data: &[u8]) -> Option<&[u8]> {
 /// The lowest VP9 level (10 = 1.0 … 62 = 6.2) whose picture size and luma
 /// sample rate cover `width` x `height` at `frame_rate` (VP9 Annex A,
 /// Table A-1's `MaxPictureSize` and `MaxLumaSampleRate`).
+#[must_use]
 pub fn vp9_level(width: u32, height: u32, frame_rate: f64) -> u8 {
     const LEVELS: [(u8, u64, u64); 14] = [
         (10, 36_864, 829_440),
@@ -176,6 +179,7 @@ impl VpxConfig {
     /// frame), coded at `width` x `height` and `frame_rate`, tagged with
     /// `color`. `vp9` selects the VP9 header reader; VP8 is profile 0, 8-bit
     /// 4:2:0.
+    #[must_use]
     pub fn from_stream(
         vp9: bool,
         first: &[u8],
@@ -218,7 +222,8 @@ impl VpxConfig {
         }
     }
 
-    /// The `vpcC` box (a version-1 FullBox), header included.
+    /// The `vpcC` box (a version-1 `FullBox`), header included.
+    #[must_use]
     pub fn vpcc_box(&self) -> Vec<u8> {
         let mut body = vec![1u8, 0, 0, 0]; // version 1, flags 0
         body.push(self.profile);
@@ -240,6 +245,7 @@ impl VpxConfig {
     }
 
     /// The RFC 6381 `codecs` value, full form: `vp09.00.31.08.00.01.01.01.00`.
+    #[must_use]
     pub fn codecs_string(&self, fourcc: &str) -> String {
         format!(
             "{fourcc}.{:02}.{:02}.{:02}.{:02}.{:02}.{:02}.{:02}.{:02}",
@@ -255,6 +261,7 @@ impl VpxConfig {
     }
 
     /// Read a `vpcC` box body (after the 8-byte header).
+    #[must_use]
     pub fn parse_vpcc_body(body: &[u8]) -> Option<Self> {
         if body.len() < 12 || body[0] != 1 {
             return None;

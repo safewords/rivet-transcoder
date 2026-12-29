@@ -104,9 +104,10 @@ fn h26x_stream(codec: &'static str, chroma: h26x::ChromaFormat, depth: u32) -> S
             out.extend(e.flush().expect("flush"));
         }};
     }
-    match codec {
-        "h264" => encode!(H264Encoder),
-        _ => encode!(H265Encoder),
+    if codec == "h264" {
+        encode!(H264Encoder);
+    } else {
+        encode!(H265Encoder);
     }
     Stream {
         name: format!("{codec} {chroma:?} {depth}-bit"),

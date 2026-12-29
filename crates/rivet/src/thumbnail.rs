@@ -189,17 +189,16 @@ pub(crate) fn capture_frames(
 
     'decode: loop {
         if !finished {
-            match demuxer
+            if let Some(sample) = demuxer
                 .next_video_sample()
                 .context("demuxing next video sample for thumbnail")?
             {
-                Some(sample) => decoder
+                decoder
                     .push_sample(&sample.data)
-                    .context("pushing sample to thumbnail decoder")?,
-                None => {
-                    decoder.finish().context("decoder finish for thumbnail")?;
-                    finished = true;
-                }
+                    .context("pushing sample to thumbnail decoder")?;
+            } else {
+                decoder.finish().context("decoder finish for thumbnail")?;
+                finished = true;
             }
         }
         let mut produced = false;
@@ -426,11 +425,11 @@ fn planar_to_rgb8(
     // works in, which is what the ladder's own downsample does too.
     let sample = move |plane: &[u8], idx: usize| -> f32 {
         match depth {
-            Depth::Eight => plane[idx] as f32,
+            Depth::Eight => f32::from(plane[idx]),
             Depth::Wide { bits } => {
-                let lo = plane[idx * 2] as u16;
-                let hi = plane[idx * 2 + 1] as u16;
-                ((lo | (hi << 8)) >> (bits - 8)) as f32
+                let lo = u16::from(plane[idx * 2]);
+                let hi = u16::from(plane[idx * 2 + 1]);
+                f32::from((lo | (hi << 8)) >> (bits - 8))
             }
         }
     };
@@ -467,7 +466,12 @@ fn nv_to_rgb8(data: &[u8], w: usize, h: usize, cb_first: bool, matrix: YuvMatrix
             } else {
                 (c_plane[base + 1], c_plane[base])
             };
-            matrix.push(&mut rgb, y_plane[row * w + col] as f32, u as f32, v as f32);
+            matrix.push(
+                &mut rgb,
+                f32::from(y_plane[row * w + col]),
+                f32::from(u),
+                f32::from(v),
+            );
         }
     }
     rgb
@@ -491,7 +495,7 @@ pub(crate) struct SourceColor {
 /// assumes —
 /// but that is a statement about the AVIF we produce, not about how to
 /// read the source. The matrix here is a *decode* step: it turns the
-/// source's Y'CbCr back into RGB, and it has to be the matrix the
+/// source's Y'`CbCr` back into RGB, and it has to be the matrix the
 /// source was encoded with. Applying BT.709 coefficients to BT.601
 /// content does not make the result more standards-compliant, it just
 /// decodes it wrong — the error lands mostly on reds and skin tones.

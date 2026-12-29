@@ -100,8 +100,8 @@ pub(super) fn yuv422p_to_yuv420p(frame: &VideoFrame) -> Result<VideoFrame> {
             let y0 = 2 * cy;
             let y1 = (y0 + 1).min(ch_in - 1);
             for cx in 0..cw {
-                let s0 = plane[y0 * cw + cx] as u16;
-                let s1 = plane[y1 * cw + cx] as u16;
+                let s0 = u16::from(plane[y0 * cw + cx]);
+                let s1 = u16::from(plane[y1 * cw + cx]);
                 out.extend_from_slice(&[((s0 + s1 + 1) >> 1) as u8]);
             }
         }
@@ -149,8 +149,8 @@ pub(super) fn yuv422p10le_to_yuv420p10le(frame: &VideoFrame) -> Result<VideoFram
             let y0 = 2 * cy;
             let y1 = (y0 + 1).min(ch_in - 1);
             for cx in 0..cw {
-                let s0 = plane[y0 * cw + cx] as u32;
-                let s1 = plane[y1 * cw + cx] as u32;
+                let s0 = u32::from(plane[y0 * cw + cx]);
+                let s1 = u32::from(plane[y1 * cw + cx]);
                 let avg = ((s0 + s1 + 1) >> 1) as u16;
                 out.extend_from_slice(&avg.to_le_bytes());
             }
@@ -234,9 +234,9 @@ pub(super) fn rgb_to_yuv420p_bt709(frame: &VideoFrame, has_alpha: bool) -> Resul
     for y in 0..h {
         for x in 0..w {
             let off = (y * w + x) * stride;
-            let r = frame.data[off] as i32;
-            let g = frame.data[off + 1] as i32;
-            let b = frame.data[off + 2] as i32;
+            let r = i32::from(frame.data[off]);
+            let g = i32::from(frame.data[off + 1]);
+            let b = i32::from(frame.data[off + 2]);
             let y_val = ((r * Y_R + g * Y_G + b * Y_B + (1 << 14)) >> 15) + 16;
             out[y * w + x] = y_val.clamp(16, 235) as u8;
         }
@@ -258,9 +258,9 @@ pub(super) fn rgb_to_yuv420p_bt709(frame: &VideoFrame, has_alpha: bool) -> Resul
             let mut b_sum = 0i32;
             for &(py, px) in &[(y0, x0), (y0, x1), (y1, x0), (y1, x1)] {
                 let off = (py * w + px) * stride;
-                r_sum += frame.data[off] as i32;
-                g_sum += frame.data[off + 1] as i32;
-                b_sum += frame.data[off + 2] as i32;
+                r_sum += i32::from(frame.data[off]);
+                g_sum += i32::from(frame.data[off + 1]);
+                b_sum += i32::from(frame.data[off + 2]);
             }
             let r = (r_sum + 2) >> 2;
             let g = (g_sum + 2) >> 2;

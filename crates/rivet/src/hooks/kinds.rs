@@ -30,6 +30,7 @@ pub enum HookKind {
 }
 
 impl HookKind {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             HookKind::Source => "source",
@@ -76,6 +77,7 @@ impl ArtifactKind {
         ArtifactKind::Playlist,
     ];
 
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             ArtifactKind::Video => "video",

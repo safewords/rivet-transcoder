@@ -1,4 +1,4 @@
-//! DRUNet — cszn/DPIR's `UNetRes` — on candle.
+//! `DRUNet` — cszn/DPIR's `UNetRes` — on candle.
 //!
 //! The architecture, transcribed from KAIR's `models/network_unet.py`
 //! (`UNetRes(in_nc, out_nc, nc=[64,128,256,512], nb=4, act_mode='R',
@@ -51,7 +51,7 @@ pub(super) struct Arch {
 impl Arch {
     /// Infer the architecture from `{name: shape}`: `m_head.weight` gives the
     /// channel counts at the top, each `m_downN.<nb>.weight` (the stride-2
-    /// conv, which follows the `nb` ResBlocks) the width of the next scale.
+    /// conv, which follows the `nb` `ResBlocks`) the width of the next scale.
     pub(super) fn infer(shapes: &HashMap<String, Vec<usize>>) -> Result<Self> {
         let shape = |n: &str| {
             shapes.get(n).ok_or_else(|| {
@@ -116,7 +116,7 @@ struct Up {
     blocks: Vec<ResBlock>,
 }
 
-/// A loaded DRUNet, ready to run.
+/// A loaded `DRUNet`, ready to run.
 pub(super) struct DrUnet {
     arch: Arch,
     device: Device,

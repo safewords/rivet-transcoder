@@ -1,4 +1,4 @@
-//! Stream probe — analyze video files without FFmpeg.
+//! Stream probe — analyze video files without `FFmpeg`.
 //!
 //! Extracts codec, resolution, frame rate, duration, and container
 //! metadata from MP4/MOV files using the mp4 crate.
@@ -41,16 +41,16 @@ pub fn probe_mp4(data: &[u8]) -> Result<ProbeResult> {
         _ => "unknown",
     };
 
-    let width = video_track.width() as u32;
-    let height = video_track.height() as u32;
+    let width = u32::from(video_track.width());
+    let height = u32::from(video_track.height());
     let sample_count = video_track.sample_count();
     let duration = video_track.duration().as_secs_f64();
     let frame_rate = if duration > 0.0 {
-        sample_count as f64 / duration
+        f64::from(sample_count) / duration
     } else {
         30.0
     };
-    let bitrate = video_track.bitrate() as u64;
+    let bitrate = u64::from(video_track.bitrate());
 
     let audio_track = reader
         .tracks()
@@ -80,7 +80,7 @@ pub fn probe_mp4(data: &[u8]) -> Result<ProbeResult> {
         duration,
         pixel_format: PixelFormat::Yuv420p,
         color_space: ColorSpace::Bt709,
-        total_frames: sample_count as u64,
+        total_frames: u64::from(sample_count),
         bitrate,
         color_metadata,
     };
@@ -231,6 +231,7 @@ fn find_direct_child<'a>(data: &'a [u8], target: &[u8; 4]) -> Option<&'a [u8]> {
 /// (see `decode::hevc_de265::De265Decoder::new`).
 pub use hevc_sei::parse_annexb as parse_hevc_hdr_sei;
 
+#[must_use]
 pub fn detect_container(data: &[u8]) -> &'static str {
     if data.len() < 12 {
         return "unknown";

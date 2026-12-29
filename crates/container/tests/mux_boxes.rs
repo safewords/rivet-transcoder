@@ -12,7 +12,7 @@ use bytes::Bytes;
 use container::mux::Av1Mp4Muxer;
 use frame::EncodedPacket;
 
-/// Minimal AV1 OBU payload: a synthetic OBU_SEQUENCE_HEADER with
+/// Minimal AV1 OBU payload: a synthetic `OBU_SEQUENCE_HEADER` with
 /// `obu_has_size_field=1` followed by a short payload that `extract_sequence_header`
 /// will happily re-emit into av1C. We stop caring about parse fidelity past
 /// av1C — `parse_seq_header_params` defaults everything when it runs out of
@@ -106,7 +106,7 @@ fn build_muxer_with_packets(count: u32, fps: f64, other_packet_size: usize) -> B
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(other_packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("add packet");
@@ -187,9 +187,9 @@ fn mux_emits_co64_when_upper_bound_exceeds_u32() {
     let crafted_co64 = {
         // size(4)='size' | 'co64' | ver flags | count | entries
         let offs: [u64; 3] = [
-            (u32::MAX as u64) + 1,
-            (u32::MAX as u64) + 1_000_000,
-            (u32::MAX as u64) + 2_000_000,
+            u64::from(u32::MAX) + 1,
+            u64::from(u32::MAX) + 1_000_000,
+            u64::from(u32::MAX) + 2_000_000,
         ];
         let body_len = 16 + 8 * offs.len();
         let mut v = Vec::with_capacity(body_len);
@@ -208,7 +208,7 @@ fn mux_emits_co64_when_upper_bound_exceeds_u32() {
     let mut prev = 0u64;
     for v in &parsed {
         assert!(*v > prev, "co64 entries not monotonic BE");
-        assert!(*v > u32::MAX as u64, "co64 entries should be >u32");
+        assert!(*v > u64::from(u32::MAX), "co64 entries should be >u32");
         prev = *v;
     }
 }

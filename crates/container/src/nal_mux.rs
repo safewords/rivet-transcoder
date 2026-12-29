@@ -102,7 +102,7 @@ pub struct AuSample {
 /// # Why this reads the bitstream instead of the container
 ///
 /// Containers carry their own answer — mp4 `stss`, fragmented mp4 `trun` sample
-/// flags, Matroska's SimpleBlock keyframe bit — and those are the obvious
+/// flags, Matroska's `SimpleBlock` keyframe bit — and those are the obvious
 /// source. They are also, in the wild, sometimes wrong: a remux that rebuilds
 /// the sample table can mark every sample sync, and files produced by segmenters
 /// routinely disagree with their own slice headers.
@@ -111,6 +111,7 @@ pub struct AuSample {
 /// warning, it is a chunk whose first frame references a picture the decoder
 /// never saw — silently corrupt output that no size or duration check notices.
 /// The slice header cannot disagree with itself, so it is what this asks.
+#[must_use]
 pub fn sample_is_keyframe(annexb: &[u8], codec: NalMuxCodec) -> bool {
     split_annexb_nals(annexb)
         .iter()
@@ -133,6 +134,7 @@ pub fn sample_is_keyframe(annexb: &[u8], codec: NalMuxCodec) -> bool {
 ///
 /// So a decode range that does not begin at sample 0 has to be given the
 /// parameter sets that were in force where it starts.
+#[must_use]
 pub fn extract_parameter_sets(annexb: &[u8], codec: NalMuxCodec) -> Vec<u8> {
     let mut out = Vec::new();
     for nal in split_annexb_nals(annexb) {
@@ -150,6 +152,7 @@ pub fn extract_parameter_sets(annexb: &[u8], codec: NalMuxCodec) -> Vec<u8> {
 
 /// Split an Annex-B buffer into its NAL units (payloads, start codes removed).
 /// Handles both 3-byte (`00 00 01`) and 4-byte (`00 00 00 01`) start codes.
+#[must_use]
 pub fn split_annexb_nals(data: &[u8]) -> Vec<&[u8]> {
     let mut nals = Vec::new();
     let n = data.len();
@@ -162,14 +165,13 @@ pub fn split_annexb_nals(data: &[u8]) -> Vec<&[u8]> {
         // `find_start_code` reports a 4-byte start code at its first `00`, so the
         // NAL ends exactly at the next start code — legitimate trailing zero
         // bytes in the slice RBSP (cabac_zero_words, rbsp trailing) are kept.
-        let (next_pos, next_len) = match find_start_code(data, cursor) {
-            Some(x) => x,
-            None => {
-                if n > cursor {
-                    nals.push(&data[cursor..n]); // last NAL runs to the end
-                }
-                break;
+        let (next_pos, next_len) = if let Some(x) = find_start_code(data, cursor) {
+            x
+        } else {
+            if n > cursor {
+                nals.push(&data[cursor..n]); // last NAL runs to the end
             }
+            break;
         };
         if next_pos > cursor {
             nals.push(&data[cursor..next_pos]);
@@ -241,6 +243,7 @@ pub struct NalSampleWriter {
 }
 
 impl NalSampleWriter {
+    #[must_use]
     pub fn new(codec: NalMuxCodec) -> Self {
         Self {
             codec,
@@ -255,6 +258,7 @@ impl NalSampleWriter {
 
     /// Inline-parameter-set mode (for the multi-GPU stitch). Keeps SPS/PPS/VPS
     /// inline in each access unit AND records the first set for the config box.
+    #[must_use]
     pub fn new_inline(codec: NalMuxCodec) -> Self {
         Self {
             codec,
@@ -363,17 +367,20 @@ impl NalSampleWriter {
     /// Whether the samples carry parameter sets in band — inline mode, or an
     /// out-of-band stream that changed a set under its id. The sample entry
     /// is `avc3`/`hev1` when it does, `avc1`/`hvc1` when it does not.
+    #[must_use]
     pub fn in_band(&self) -> bool {
         self.inline_param_sets || self.changed
     }
 
     /// Whether the stream has re-sent a parameter set under its id with
     /// different contents — the config box cannot describe it alone.
+    #[must_use]
     pub fn param_sets_changed(&self) -> bool {
         self.changed
     }
 
     /// Whether the parameter sets needed for the config box have been seen.
+    #[must_use]
     pub fn has_param_sets(&self) -> bool {
         let vps_ok = matches!(self.codec, NalMuxCodec::H264) || !self.vps.is_empty();
         vps_ok && !self.sps.is_empty() && !self.pps.is_empty()

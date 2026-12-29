@@ -131,9 +131,7 @@ pub(crate) fn devices_json(devices: &[codec::gpu::GpuDevice]) -> String {
             let load = if matches!(d.vendor, codec::gpu::GpuVendor::Nvidia) {
                 let u = util.read(d);
                 let temp = u
-                    .temperature_c
-                    .map(|t| t.to_string())
-                    .unwrap_or_else(|| "null".into());
+                    .temperature_c.map_or_else(|| "null".into(), |t| t.to_string());
                 format!(
                     ",\"load\":{{\"gpu_percent\":{},\"encoder_percent\":{},\"decoder_percent\":{},\"mem_used_mib\":{},\"mem_total_mib\":{},\"temperature_c\":{}}}",
                     u.util_percent, u.encoder_percent, u.decoder_percent, u.mem_used_mib, u.mem_total_mib, temp

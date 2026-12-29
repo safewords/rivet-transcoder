@@ -1,7 +1,7 @@
 //! Lenient pre-pass for the strict `mp4` crate.
 //!
 //! ISOBMFF box headers carry a `size` field that COULD be wrong —
-//! malformed encoders (older Apple QuickTime, some prosumer cameras,
+//! malformed encoders (older Apple `QuickTime`, some prosumer cameras,
 //! anything that round-trips through a buggy mux) can emit child
 //! boxes whose advertised size exceeds the parent's remaining
 //! payload. The `mp4 0.14` crate (and most strict ISOBMFF parsers)
@@ -66,15 +66,15 @@ fn is_container(fourcc: &[u8; 4]) -> bool {
 /// the start of the first child.
 ///
 /// Standard sizes per ISO 14496-12 §8.5.2:
-///   - VisualSampleEntry: 8 (box header) + 6 (reserved) +
-///     2 (data_reference_index) + 2 (pre_defined) +
-///     2 (reserved) + 12 (pre_defined[3]) + 2 (width) + 2 (height) +
-///     8 (resolution) + 4 (reserved) + 2 (frame_count) + 32 (compressorname) +
-///     2 (depth) + 2 (pre_defined) = 86 bytes total. After the box
+///   - `VisualSampleEntry`: 8 (box header) + 6 (reserved) +
+///     2 (`data_reference_index`) + 2 (`pre_defined`) +
+///     2 (reserved) + 12 (`pre_defined`[3]) + 2 (width) + 2 (height) +
+///     8 (resolution) + 4 (reserved) + 2 (`frame_count`) + 32 (compressorname) +
+///     2 (depth) + 2 (`pre_defined`) = 86 bytes total. After the box
 ///     header we read 78 bytes of fixed fields before children.
-///   - AudioSampleEntry: 8 (box header) + 6 (reserved) +
-///     2 (data_reference_index) + 8 (reserved) + 2 (channels) +
-///     2 (sample_size) + 4 (reserved) + 4 (sample_rate) = 36 bytes
+///   - `AudioSampleEntry`: 8 (box header) + 6 (reserved) +
+///     2 (`data_reference_index`) + 8 (reserved) + 2 (channels) +
+///     2 (`sample_size`) + 4 (reserved) + 4 (`sample_rate`) = 36 bytes
 ///     total. After the box header: 28 bytes of fixed fields.
 fn sample_entry_fixed_fields_len(fourcc: &[u8; 4]) -> Option<usize> {
     let visual = matches!(
@@ -149,6 +149,7 @@ fn child_ranges(data: &[u8], start: usize, end: usize) -> Vec<(usize, usize, [u8
     if cursor == end { out } else { Vec::new() }
 }
 
+#[must_use]
 pub fn sanitize_isobmff_box_sizes(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     // Top-level walk has no parent — `parent` = `*` is fine since
@@ -158,7 +159,7 @@ pub fn sanitize_isobmff_box_sizes(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Walks a parent's payload (data[parent_payload_start..parent_payload_end])
+/// Walks a parent's payload (data[`parent_payload_start..parent_payload_end`])
 /// emitting box headers, recursing into containers, copying leaves
 /// verbatim, and clamping any child whose advertised size exceeds
 /// the parent's remaining payload.
@@ -166,7 +167,7 @@ pub fn sanitize_isobmff_box_sizes(data: &[u8]) -> Vec<u8> {
 /// `parent` is the parent's four-CC. Used to decide whether a
 /// sample-entry-shaped child (mp4a, av01, etc.) actually IS a
 /// sample entry (parent == stsd) or a plain box used inside a
-/// QuickTime extension (e.g. the inner `mp4a` inside `wave` for
+/// `QuickTime` extension (e.g. the inner `mp4a` inside `wave` for
 /// iPhone-recorded MOVs). Only sample-entry-context children get
 /// the 28/78-byte fixed-prefix skip; plain-context children with
 /// the same fourcc walk like any other container.
@@ -181,12 +182,12 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
             return;
         }
 
-        let raw_size = u32::from_be_bytes([
+        let raw_size = u64::from(u32::from_be_bytes([
             data[cursor],
             data[cursor + 1],
             data[cursor + 2],
             data[cursor + 3],
-        ]) as u64;
+        ]));
         let fourcc: &[u8; 4] = data[cursor + 4..cursor + 8].try_into().unwrap();
 
         // size=0 means "extends to end of file (or parent)" per spec.
@@ -237,7 +238,7 @@ fn walk_and_sanitize(data: &[u8], start: usize, end: usize, parent: &[u8; 4], ou
         // largesize form unchanged from the source (this is rare —
         // happens only for >4 GiB boxes, where clamping is a no-op
         // because the file is already huge enough to fit).
-        if clamped <= u32::MAX as u64 && header_len == 8 {
+        if u32::try_from(clamped).is_ok() && header_len == 8 {
             out.extend_from_slice(&(clamped as u32).to_be_bytes());
             out.extend_from_slice(fourcc);
         } else {

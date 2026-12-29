@@ -23,6 +23,7 @@ pub enum FrameFormat {
 }
 
 impl FrameFormat {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             FrameFormat::Ppm => "ppm",
@@ -31,6 +32,7 @@ impl FrameFormat {
         }
     }
 
+    #[must_use]
     pub fn media_type(self) -> &'static str {
         match self {
             FrameFormat::Ppm => "image/x-portable-pixmap",
@@ -39,6 +41,7 @@ impl FrameFormat {
         }
     }
 
+    #[must_use]
     pub fn extension(self) -> &'static str {
         match self {
             FrameFormat::Ppm => "ppm",
@@ -144,7 +147,8 @@ pub fn luma8(frame: &VideoFrame) -> Result<Vec<u8>> {
                 .chunks_exact(step)
                 .take(pixels)
                 .map(|p| {
-                    ((77 * p[0] as u32 + 150 * p[1] as u32 + 29 * p[2] as u32 + 128) >> 8) as u8
+                    ((77 * u32::from(p[0]) + 150 * u32::from(p[1]) + 29 * u32::from(p[2]) + 128)
+                        >> 8) as u8
                 })
                 .collect())
         }
@@ -246,9 +250,9 @@ pub fn rgb8(frame: &VideoFrame) -> Result<Vec<u8>> {
         let crow = (row / sy).min(ch - 1);
         for col in 0..w {
             let ccol = (col / sx).min(cw - 1);
-            let yy = (y[row * w + col] as f32 - 16.0) * (255.0 / 219.0);
-            let cb = (u[crow * cw + ccol] as f32 - 128.0) * (255.0 / 224.0);
-            let cr = (v[crow * cw + ccol] as f32 - 128.0) * (255.0 / 224.0);
+            let yy = (f32::from(y[row * w + col]) - 16.0) * (255.0 / 219.0);
+            let cb = (f32::from(u[crow * cw + ccol]) - 128.0) * (255.0 / 224.0);
+            let cr = (f32::from(v[crow * cw + ccol]) - 128.0) * (255.0 / 224.0);
             let r = yy + 2.0 * (1.0 - kr) * cr;
             let b = yy + 2.0 * (1.0 - kb) * cb;
             let g = (yy - kr * r - kb * b) / kg;
@@ -284,6 +288,7 @@ pub struct Letterbox {
 impl Letterbox {
     /// A point in the letterboxed picture → the same point in the source,
     /// clamped to it.
+    #[must_use]
     pub fn to_source(&self, x: f32, y: f32) -> (f32, f32) {
         let sx = ((x - self.pad_x as f32) / self.scale).clamp(0.0, self.source.0 as f32);
         let sy = ((y - self.pad_y as f32) / self.scale).clamp(0.0, self.source.1 as f32);
@@ -291,6 +296,7 @@ impl Letterbox {
     }
 
     /// A box `(x, y, w, h)` in the letterboxed picture → the source.
+    #[must_use]
     pub fn box_to_source(&self, x: f32, y: f32, w: f32, h: f32) -> (f32, f32, f32, f32) {
         let (x0, y0) = self.to_source(x, y);
         let (x1, y1) = self.to_source(x + w, y + h);
@@ -312,7 +318,7 @@ pub fn rgb8_resized(frame: &VideoFrame, width: u32, height: u32) -> Result<Vec<u
     let mut out = vec![0u8; (width * height * 3) as usize];
     let w = width as usize;
     Planes::of(frame)?.scaled(width, height, |x, y, rgb| {
-        out[(y * w + x) * 3..(y * w + x) * 3 + 3].copy_from_slice(&rgb)
+        out[(y * w + x) * 3..(y * w + x) * 3 + 3].copy_from_slice(&rgb);
     });
     Ok(out)
 }
@@ -418,6 +424,7 @@ const UNIT: [f32; 256] = {
 /// Interleaved 8-bit RGB (`width × height`) → planar `f32` in `0.0..=1.0`,
 /// channel by channel (R plane, G plane, B plane): the NCHW layout (batch of
 /// one) most vision models take.
+#[must_use]
 pub fn rgb8_to_planar_f32(rgb: &[u8], width: u32, height: u32) -> Vec<f32> {
     let n = (width * height) as usize;
     let mut out = vec![0f32; n * 3];
@@ -487,14 +494,17 @@ struct Wide;
 impl Samples for Narrow {
     #[inline(always)]
     fn read(plane: &PlaneView, sample: usize) -> f32 {
-        plane.data[sample] as f32
+        f32::from(plane.data[sample])
     }
 }
 
 impl Samples for Wide {
     #[inline(always)]
     fn read(plane: &PlaneView, sample: usize) -> f32 {
-        u16::from_le_bytes([plane.data[sample * 2], plane.data[sample * 2 + 1]]) as f32 * plane.to8
+        f32::from(u16::from_le_bytes([
+            plane.data[sample * 2],
+            plane.data[sample * 2 + 1],
+        ])) * plane.to8
     }
 }
 
@@ -645,9 +655,9 @@ impl<'a> Planes<'a> {
     /// output needs are read, and only those are converted.
     fn scaled(&self, dw: u32, dh: u32, put: impl FnMut(usize, usize, [u8; 3])) {
         if self.p.iter().all(|p| p.bytes == 1) {
-            self.scaled_as::<Narrow>(dw, dh, put)
+            self.scaled_as::<Narrow>(dw, dh, put);
         } else {
-            self.scaled_as::<Wide>(dw, dh, put)
+            self.scaled_as::<Wide>(dw, dh, put);
         }
     }
 

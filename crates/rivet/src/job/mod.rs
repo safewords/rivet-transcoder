@@ -5,12 +5,12 @@
 //! rung work → assemble the requested output mode. Progress is streamed
 //! through a [`ProgressSink`] as a uniform [`RungProgress`] per rung.
 //!
-//! - **SingleFile** mode: the decode pump fans frames to one per-rung worker
+//! - **`SingleFile`** mode: the decode pump fans frames to one per-rung worker
 //!   that scales + encodes + muxes a self-contained MP4.
 //! - **Hls** mode: the [`crate::multigpu`] orchestrator decodes once and
 //!   schedules every rung's CMAF segments across all GPUs (fair lease pool +
 //!   cross-vendor codec invariant), then this
-//!   module assembles the HLS package (audio rendition + WebVTT subtitle
+//!   module assembles the HLS package (audio rendition + `WebVTT` subtitle
 //!   renditions + playlists).
 
 use std::path::{Path, PathBuf};
@@ -238,20 +238,19 @@ fn artifact_events(out: &JobOutput) -> Vec<crate::hooks::ArtifactEvent> {
 
 /// The files directly in `dir`, sorted.
 fn files_in(dir: &Path) -> Vec<String> {
-    let mut files: Vec<String> = std::fs::read_dir(dir)
-        .map(|rd| {
-            rd.filter_map(|e| e.ok())
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut files: Vec<String> = std::fs::read_dir(dir).map_or_default(|rd| {
+        rd.filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect()
+    });
     files.sort();
     files
 }
 
 /// A single-file artifact's media type: an audio-only output is an `.mp3`,
 /// a `.flac`, an `.m4a` or an `.ogg`, everything else an MP4.
+#[must_use]
 pub fn single_file_media_type(data: &[u8]) -> &'static str {
     match container::sniff_container(data) {
         container::ContainerKind::Mp3 => "audio/mpeg",
@@ -267,6 +266,7 @@ pub fn single_file_media_type(data: &[u8]) -> &'static str {
 /// A single-file artifact's extension, by the same sniff as
 /// [`single_file_media_type`]: `mp3`, `flac`, `m4a`, `opus` (Ogg Opus),
 /// `ogg`, `webm`, `mov` or `mp4`.
+#[must_use]
 pub fn single_file_extension(data: &[u8]) -> &'static str {
     match single_file_media_type(data) {
         "audio/mpeg" => "mp3",
@@ -1056,13 +1056,13 @@ async fn run_splice_job_inner(
         match end_frame {
             Some(e) => {
                 effective_total +=
-                    crate::decode_pump::output_frames(e.saturating_sub(start_frame), clip_decimate)
+                    crate::decode_pump::output_frames(e.saturating_sub(start_frame), clip_decimate);
             }
             None if prep.header.info.total_frames > 0 => {
                 effective_total += crate::decode_pump::output_frames(
                     prep.header.info.total_frames.saturating_sub(start_frame),
                     clip_decimate,
-                )
+                );
             }
             None => total_known = false,
         }
@@ -1101,16 +1101,15 @@ async fn run_splice_job_inner(
             clip.end,
         );
         append_clip_subtitles(&mut combined_subtitles, &clip_subs, offset_seconds);
-        let kept_frames = match end_frame {
-            Some(e) => e.saturating_sub(start_frame),
-            None => {
-                let total = if prep.header.info.total_frames > 0 {
-                    prep.header.info.total_frames
-                } else {
-                    (prep.header.info.duration * cfps).round().max(0.0) as u64
-                };
-                total.saturating_sub(start_frame)
-            }
+        let kept_frames = if let Some(e) = end_frame {
+            e.saturating_sub(start_frame)
+        } else {
+            let total = if prep.header.info.total_frames > 0 {
+                prep.header.info.total_frames
+            } else {
+                (prep.header.info.duration * cfps).round().max(0.0) as u64
+            };
+            total.saturating_sub(start_frame)
         };
         offset_seconds += crate::decode_pump::output_frames(kept_frames, clip_decimate) as f64
             / frame_rate.max(1.0);

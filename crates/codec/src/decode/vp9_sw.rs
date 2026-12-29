@@ -18,6 +18,7 @@ use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 /// The codec labels the VP9 tier serves.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(codec_lower, "vp9" | "vp09")
 }

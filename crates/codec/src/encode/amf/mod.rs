@@ -32,7 +32,7 @@
 //! 6. `encoder->Init(NV12 | P010, width, height)`
 //! 7. Per frame:
 //!    - `ctx->AllocSurface(HOST, fmt, w, h, &surf)`
-//!    - copy YUV420p → NV12 (or 10-bit → P010) into the surface's planes
+//!    - copy `YUV420p` → NV12 (or 10-bit → P010) into the surface's planes
 //!    - `surf->SetPts(pts)`; on an IDR/key frame the plan's force-key
 //!      property (+ SPS/PPS insertion for H.26x)
 //!    - `encoder->SubmitInput(surf)` (with the back-pressure retry below)
@@ -68,6 +68,11 @@
 //! `crate::amf_ffi` (layout, by compile-time offset assertion) and `h26x.rs`
 //! (names and values, by header citation; ABI, against the installed
 //! runtime; fall-through, by running a job on this box).
+
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the AMF headers' names, and what this module's parts and tests share"
+)]
 
 use anyhow::{Result, bail};
 use bytes::Bytes;
@@ -370,7 +375,7 @@ impl AmfEncoder {
         let plan = self.plan;
         let packets = &mut self.encoded_packets;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-            let encoder_vt = &*(*(encoder_ptr as *mut AmfComponentObj)).vtbl;
+            let encoder_vt = &*(*encoder_ptr.cast::<AmfComponentObj>()).vtbl;
             // Drain() marks the pipeline as "no more input will ever
             // arrive". The frames already submitted are still in flight on
             // the hardware, so QueryOutput answers AMF_REPEAT ("nothing yet")
@@ -389,8 +394,7 @@ impl AmfEncoder {
                     DrainEnd::Repeat | DrainEnd::NeedMoreInput => {
                         if std::time::Instant::now() >= deadline {
                             bail!(
-                                "AMF QueryOutput never reached AMF_EOF within {:?} of Drain",
-                                FLUSH_TIMEOUT
+                                "AMF QueryOutput never reached AMF_EOF within {FLUSH_TIMEOUT:?} of Drain"
                             );
                         }
                         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -468,7 +472,7 @@ unsafe fn start_component(
             ring_size = RING_SIZE,
             "AMF tuning applied"
         );
-        let encoder_vt = &*(*(encoder as *mut AmfComponentObj)).vtbl;
+        let encoder_vt = &*(*encoder.cast::<AmfComponentObj>()).vtbl;
         let (w, h) = (config.width as i32, config.height as i32);
         let rc = (encoder_vt.init)(encoder, surface_fmt, w, h);
         if rc != AMF_OK {
@@ -568,7 +572,7 @@ unsafe fn submit_with_backpressure(
     pts_timescale: u64,
 ) -> Result<()> {
     unsafe {
-        let encoder_vt = &*(*(encoder as *mut AmfComponentObj)).vtbl;
+        let encoder_vt = &*(*encoder.cast::<AmfComponentObj>()).vtbl;
         let mut backoff_ms = INPUT_FULL_BACKOFF_MS_INITIAL;
         for attempt in 0..=INPUT_FULL_MAX_RETRIES {
             let rc = (encoder_vt.submit_input)(encoder, guard.as_ptr());
@@ -577,7 +581,7 @@ unsafe fn submit_with_backpressure(
                     // SubmitInput took its own ref; ours is now redundant —
                     // release it exactly once and mark the guard so Drop is
                     // a no-op at scope exit.
-                    let surface_vt = &*(*(guard.as_ptr() as *mut AmfSurfaceObj)).vtbl;
+                    let surface_vt = &*(*guard.as_ptr().cast::<AmfSurfaceObj>()).vtbl;
                     (surface_vt.data.ps.release)(guard.as_ptr());
                     guard.transfer_to_encoder();
                     return Ok(());
@@ -635,10 +639,10 @@ unsafe fn drain_until_hungry_raw(
     pts_timescale: u64,
 ) -> Result<DrainEnd> {
     unsafe {
-        let encoder_vt = &*(*(encoder as *mut AmfComponentObj)).vtbl;
+        let encoder_vt = &*(*encoder.cast::<AmfComponentObj>()).vtbl;
         loop {
             let mut data: *mut c_void = ptr::null_mut();
-            let rc = (encoder_vt.query_output)(encoder, &mut data);
+            let rc = (encoder_vt.query_output)(encoder, &raw mut data);
             match rc {
                 AMF_OK => {
                     // AMF_OK with no data is "nothing this instant", not a
@@ -650,7 +654,7 @@ unsafe fn drain_until_hungry_raw(
                     let converted = buffer_to_packet(data, plan, pts_timescale);
                     // Drop the AMFData ref QueryOutput handed us, whatever
                     // `buffer_to_packet` did.
-                    let data_vt = &*(*(data as *mut AmfObj)).vtbl;
+                    let data_vt = &*(*data.cast::<AmfObj>()).vtbl;
                     (data_vt.release)(data);
                     if let Some(pkt) = converted? {
                         packets.push(pkt);
@@ -679,17 +683,17 @@ unsafe fn buffer_to_packet(
     pts_timescale: u64,
 ) -> Result<Option<EncodedPacket>> {
     unsafe {
-        let data_vt = &*(*(data as *mut AmfObj)).vtbl;
+        let data_vt = &*(*data.cast::<AmfObj>()).vtbl;
 
         let mut buffer: *mut c_void = ptr::null_mut();
-        let qi_rc = (data_vt.query_interface)(data, &AMF_IID_BUFFER, &mut buffer);
+        let qi_rc = (data_vt.query_interface)(data, &AMF_IID_BUFFER, &raw mut buffer);
         if qi_rc != AMF_OK || buffer.is_null() {
             bail!(
                 "AMFData::QueryInterface(AMFBuffer) failed: {qi_rc} ({})",
                 result_name(qi_rc)
             );
         }
-        let buffer_vt = &*(*(buffer as *mut AmfBufferObj)).vtbl;
+        let buffer_vt = &*(*buffer.cast::<AmfBufferObj>()).vtbl;
 
         let size = (buffer_vt.get_size)(buffer);
         let native = (buffer_vt.get_native)(buffer) as *const u8;

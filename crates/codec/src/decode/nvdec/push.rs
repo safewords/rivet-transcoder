@@ -3,7 +3,7 @@
 //! Retained as library code; the production dispatch path uses
 //! `NvdecStreamingDecoder` directly.
 //!
-//! Memory cost: O(total bitstream bytes) until finish() — unchanged from
+//! Memory cost: O(total bitstream bytes) until `finish()` — unchanged from
 //! the pre-Squad-36 steady state, since the eager constructor also took
 //! Vec<Vec<u8>> up front. Task #55's goal was to reduce *frame* memory
 //! (decoded frame bytes × variant count) not *bitstream* memory, so this
@@ -43,6 +43,7 @@ pub struct NvdecPushDecoder {
 }
 
 impl NvdecPushDecoder {
+    #[must_use]
     pub fn new(info: StreamInfo, gpu_index: u32) -> Self {
         Self {
             info,

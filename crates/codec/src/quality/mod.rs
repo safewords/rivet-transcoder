@@ -53,6 +53,7 @@ fn mse(a: &[u8], b: &[u8]) -> f64 {
 /// Infinite for identical planes, which is correct and is also why a caller
 /// averaging PSNR across frames has to decide what to do with it — see
 /// [`Score::psnr`].
+#[must_use]
 pub fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
     let m = mse(a, b);
     if m == 0.0 {
@@ -71,6 +72,7 @@ pub fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
 /// Planes smaller than the window fall back to a single global window. That is
 /// a degenerate SSIM and is only meaningful for the tests that exercise this
 /// function directly.
+#[must_use]
 pub fn ssim_8bit(a: &[u8], b: &[u8], width: usize, height: usize) -> f64 {
     debug_assert_eq!(a.len(), width * height);
     debug_assert_eq!(b.len(), width * height);
@@ -227,6 +229,7 @@ impl Activity {
     /// The thresholds are a default, not a rule — `mean` and `std_dev` are
     /// public so a caller with a different definition of "worth sampling" can
     /// use its own without reimplementing the statistics.
+    #[must_use]
     pub fn looks_blank(&self) -> bool {
         const NEAR_BLACK: f64 = TV_BLACK + 6.0;
         const FLAT: f64 = 3.0;

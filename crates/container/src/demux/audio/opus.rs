@@ -1,7 +1,7 @@
 //! Opus / dOps helpers for MP4 audio extraction.
 //!
 //! Box-walking primitives live in `demux/mod.rs` and are reached via
-//! `super::super::` (super = audio, super::super = demux).
+//! `super::super::` (super = audio, `super::super` = demux).
 
 /// Walk every `trak` looking for one whose `stsd` contains an `Opus`
 /// sample entry (RFC 7845 §4.4). Returns the body bytes of the contained
@@ -56,7 +56,7 @@ fn extract_dops_from_trak(trak: &[u8]) -> Option<Vec<u8>> {
 /// representation a single canonical form regardless of source container.
 ///
 /// The dOps `Version` field (always 0 on the wire per §4.5) is rewritten
-/// to OpusHead `Version` = 1 (RFC 7845 §5.1: "version number, MUST be 1").
+/// to `OpusHead` `Version` = 1 (RFC 7845 §5.1: "version number, MUST be 1").
 pub(super) fn dops_to_opus_head(dops: &[u8]) -> Option<Vec<u8>> {
     if dops.len() < 11 {
         return None;

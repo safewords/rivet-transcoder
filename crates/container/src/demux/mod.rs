@@ -2,7 +2,7 @@
 ///
 /// The full demux implementation is split across concern-scoped submodules:
 ///   - `mp4`  — ISOBMFF / MP4 / MOV demux, fragmented MP4, streaming init
-///   - `mkv`  — Matroska / WebM demux, Colour mapping, EBML scanner, streaming init
+///   - `mkv`  — Matroska / `WebM` demux, Colour mapping, EBML scanner, streaming init
 ///   - `audio` — audio track extraction for all containers (AAC, Opus, AC-3, …)
 ///   - `hdr`  — HDR static metadata (`mdcv`/`clli`) pulled from visual sample entries
 ///   - `tests` — unit tests (compiled only under `#[cfg(test)]`)
@@ -70,14 +70,14 @@ pub struct DemuxResult {
 /// `"flac"`, `"alac"`, and decode-only ones such as `"vorbis"` or PCM);
 /// the two with codec-specific fields are (Squad-18 + Squad-23):
 /// - **AAC-LC**: `codec = "aac"`, `asc` holds the verbatim
-///   AudioSpecificConfig bytes sourced from the MP4 esds descriptor (not
+///   `AudioSpecificConfig` bytes sourced from the MP4 esds descriptor (not
 ///   the mp4 crate's rebuilt form) or MKV `CodecPrivate`, so HE-AAC /
 ///   xHE-AAC signaling survives the copy. `codec_private` is empty.
 /// - **Opus**: `codec = "opus"`, `codec_private` holds the RFC 7845 §5.1
 ///   `OpusHead` body verbatim — for MKV/WebM that's exactly the
 ///   `CodecPrivate` element bytes (post-magic — RFC 7845 §5.2 specifies
-///   no magic prefix for the MKV CodecPrivate); for MP4-Opus that's the
-///   `dOps` body re-serialised in OpusHead's LE numeric convention. `asc`
+///   no magic prefix for the MKV `CodecPrivate`); for MP4-Opus that's the
+///   `dOps` body re-serialised in `OpusHead`'s LE numeric convention. `asc`
 ///   is empty.
 ///
 /// `samples` are codec-native packets (AAC: ADTS-stripped raw access
@@ -89,10 +89,10 @@ pub struct AudioTrack {
     pub samples: Vec<Vec<u8>>,
     pub sample_rate: u32,
     pub channels: u16,
-    /// AAC-only: AudioSpecificConfig bytes. Empty for non-AAC codecs.
+    /// AAC-only: `AudioSpecificConfig` bytes. Empty for non-AAC codecs.
     pub asc: Vec<u8>,
-    /// Opus-only: OpusHead body bytes (RFC 7845 §5.1). Empty for non-Opus
-    /// codecs. The 8-byte 'OpusHead' magic prefix is NOT included — only
+    /// Opus-only: `OpusHead` body bytes (RFC 7845 §5.1). Empty for non-Opus
+    /// codecs. The 8-byte '`OpusHead`' magic prefix is NOT included — only
     /// the post-magic body.
     pub codec_private: Vec<u8>,
     pub timescale: u32,
@@ -185,6 +185,7 @@ pub(super) fn find_box_body<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a
 /// every frame through a general transform — so anything that is not a right
 /// angle reads as 0 and is left alone, which is what happened before this
 /// existed.
+#[must_use]
 pub fn video_rotation_degrees(data: &[u8]) -> u32 {
     let Some(moov) = find_direct_child(data, b"moov") else {
         return 0;

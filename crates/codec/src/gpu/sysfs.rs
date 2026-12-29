@@ -79,8 +79,8 @@ pub(super) fn read_drm_serial(device_path: &std::path::Path) -> Option<String> {
 
 /// Resolve the PCI BDF (e.g. `0000:03:00.0`) backing a
 /// `/sys/class/drm/cardN` entry. The `device` symlink under the card
-/// dir always points to the PCI device node — the file_name segment
-/// of the resolved path IS the BDF. Returns None on read_link failure
+/// dir always points to the PCI device node — the `file_name` segment
+/// of the resolved path IS the BDF. Returns None on `read_link` failure
 /// (non-PCI virtual GPUs etc.).
 #[cfg(target_os = "linux")]
 pub(super) fn read_pci_bdf_from_drm_card(card_dir: &std::path::Path) -> Option<String> {

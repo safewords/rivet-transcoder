@@ -19,7 +19,7 @@ use super::{
 use crate::filter::{assemble, bps, planes};
 use crate::frame::VideoFrame;
 
-/// A loaded DRUNet with its σ, device and tiling, applied per frame by
+/// A loaded `DRUNet` with its σ, device and tiling, applied per frame by
 /// [`FilterChain::apply`](crate::filter::FilterChain::apply).
 pub struct PreparedDpir {
     sigma: f32,
@@ -192,6 +192,7 @@ impl PreparedDpir {
     }
 
     /// The device the network runs on, as a label (`cpu`, `cuda:0`).
+    #[must_use]
     pub fn device_name(&self) -> String {
         device_label(&self.device)
     }
@@ -313,7 +314,7 @@ pub(super) fn load_state_dict(path: &Path, device: &Device) -> Result<HashMap<St
 fn select_device(pref: Option<&str>) -> Result<(Device, String)> {
     let pref = pref.map(|p| p.trim().to_ascii_lowercase());
     match pref.as_deref() {
-        None | Some("") | Some("auto") => {
+        None | Some("" | "auto") => {
             #[cfg(feature = "dpir-cuda")]
             match Device::new_cuda(0) {
                 Ok(d) => return Ok((d, "cuda:0".into())),

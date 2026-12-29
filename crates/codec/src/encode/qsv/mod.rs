@@ -26,7 +26,7 @@
 //! 5. `MFXVideoENCODE_Init(session, &out)`.
 //! 6. Per frame:
 //!    - Take a surface the runtime has released (`Data.Locked == 0`).
-//!    - Convert YUV420p → NV12 into that slot's backing buffer.
+//!    - Convert `YUV420p` → NV12 into that slot's backing buffer.
 //!    - `MFXVideoENCODE_EncodeFrameAsync` → `syncp`.
 //!    - `MFXVideoCORE_SyncOperation(session, syncp, 60_000)` → drain
 //!      the `mfxBitstream` buffer.
@@ -43,6 +43,11 @@
 //! at the bottom of the file fire at compile time if any struct size
 //! drifts — mirroring the pattern established by Squad 5 in
 //! `encode/nvenc.rs`.
+
+#![allow(
+    clippy::wildcard_imports,
+    reason = "the oneVPL headers' names, and what this module's parts and tests share"
+)]
 
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
@@ -131,8 +136,7 @@ fn first_query_rejection(codec: u32, rate_control: u16, low_power: u16) -> bool 
     static SEEN: OnceLock<Mutex<HashSet<(u32, u16, u16)>>> = OnceLock::new();
     SEEN.get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
-        .map(|mut s| s.insert((codec, rate_control, low_power)))
-        .unwrap_or(false)
+        .is_ok_and(|mut s| s.insert((codec, rate_control, low_power)))
 }
 
 impl QsvEncoder {
@@ -149,7 +153,7 @@ impl QsvEncoder {
     /// The dispatcher (`MFXLoad` + `Impl=HARDWARE` + `MFXCreateSession`) can
     /// find no implementation on a host where the hardware is demonstrably
     /// fine. devbox is one: `vainfo` reports `VAProfileAV1Profile0 /
-    /// VAEntrypointEncSliceLP` on all three of its Arc cards, GuC and HuC are
+    /// VAEntrypointEncSliceLP` on all three of its Arc cards, `GuC` and `HuC` are
     /// loaded and authenticated, and every adapter index still answers
     /// `MFXCreateSession: -9`. The decoder on that same host works, because it
     /// has always used `MFXInit`.
@@ -243,7 +247,7 @@ impl QsvEncoder {
                 version: 0,
                 _pad: 0,
                 ty: MFX_VARIANT_TYPE_U32,
-                data: MFX_IMPL_TYPE_HARDWARE as u64,
+                data: u64::from(MFX_IMPL_TYPE_HARDWARE),
             };
             let rc = fn_set_filter(cfg, c"mfxImplDescription.Impl".as_ptr().cast(), impl_var);
             if rc < 0 {
@@ -258,7 +262,7 @@ impl QsvEncoder {
             let rc = match gpu_index {
                 Some(gpu_index) => {
                     let adapter = crate::gpu::vendor_index_of(gpu_index).unwrap_or(gpu_index);
-                    fn_create_session(loader, adapter, &mut session)
+                    fn_create_session(loader, adapter, &raw mut session)
                 }
                 // Legacy path. The dispatcher is still loaded — it owns the
                 // library handle and the unload below — but the session comes
@@ -282,7 +286,7 @@ impl QsvEncoder {
                     // entry point (`decode/qsv_dec.rs`), and it is the reason
                     // decode works on hosts where encode appeared not to.
                     let mut version = crate::qsv_ffi::MfxVersion { minor: 0, major: 2 };
-                    mfx_init(MFX_IMPL_HARDWARE_ANY, &mut version, &mut session)
+                    mfx_init(MFX_IMPL_HARDWARE_ANY, &raw mut version, &raw mut session)
                 }
             };
 
@@ -342,8 +346,8 @@ impl QsvEncoder {
                     buffer_id: MFX_EXTBUFF_AV1_TILE_PARAM,
                     buffer_sz: std::mem::size_of::<MfxExtAv1TileParam>() as u32,
                 },
-                num_tile_rows: tp.num_tile_rows as u16,
-                num_tile_columns: tp.num_tile_columns as u16,
+                num_tile_rows: u16::from(tp.num_tile_rows),
+                num_tile_columns: u16::from(tp.num_tile_columns),
                 num_tile_groups: 1,
                 reserved: [0u16; 5],
             });
@@ -380,11 +384,11 @@ impl QsvEncoder {
                     buffer_sz: std::mem::size_of::<MfxExtVideoSignalInfo>() as u32,
                 },
                 video_format: 5, // unspecified format
-                video_full_range: if cm.full_range { 1 } else { 0 },
+                video_full_range: u16::from(cm.full_range),
                 colour_description_present: 1,
-                colour_primaries: cm.colour_primaries as u16,
+                colour_primaries: u16::from(cm.colour_primaries),
                 transfer_characteristics: transfer_to_h273(cm.transfer),
-                matrix_coefficients: cm.matrix_coefficients as u16,
+                matrix_coefficients: u16::from(cm.matrix_coefficients),
             });
 
             // Build the ExtParam[] vector. Tile + signal info always;
@@ -413,21 +417,17 @@ impl QsvEncoder {
                 ))
             });
             if let Some(ref mut v) = vp9_ext {
-                ext_param_array.push((&mut **v as *mut MfxExtVp9Param) as *mut MfxExtBuffer);
+                ext_param_array.push((&raw mut **v).cast::<MfxExtBuffer>());
             } else {
                 // The AV1 tile-param ext buffer is codec-specific — H.264 /
                 // H.265 Query/Init reject an unknown ext buffer, so attach it
                 // for AV1 only.
                 if config.codec == crate::frame::VideoCodec::Av1 {
-                    ext_param_array
-                        .push((&mut *tile_ext as *mut MfxExtAv1TileParam) as *mut MfxExtBuffer);
+                    ext_param_array.push((&raw mut *tile_ext).cast::<MfxExtBuffer>());
                 }
-                ext_param_array.push(
-                    (&mut *signal_info_ext as *mut MfxExtVideoSignalInfo) as *mut MfxExtBuffer,
-                );
+                ext_param_array.push((&raw mut *signal_info_ext).cast::<MfxExtBuffer>());
                 if let Some(ref mut co3) = coding_option3_ext {
-                    ext_param_array
-                        .push((&mut **co3 as *mut MfxExtCodingOption3) as *mut MfxExtBuffer);
+                    ext_param_array.push((&raw mut **co3).cast::<MfxExtBuffer>());
                 }
             }
             let num_ext_param = ext_param_array.len() as u16;
@@ -619,7 +619,7 @@ impl QsvEncoder {
                 _mfx_union_pad: [0; 32],
                 protected: 0,
                 io_pattern: MFX_IOPATTERN_IN_SYSTEM_MEMORY,
-                ext_param: ext_param_array.as_ptr() as *mut *mut MfxExtBuffer,
+                ext_param: ext_param_array.as_ptr().cast_mut(),
                 num_ext_param,
                 reserved2: 0,
             };
@@ -634,7 +634,7 @@ impl QsvEncoder {
             //    we must Init against the adjusted values, not the
             //    originals.
             let mut out = zeroed_video_param();
-            let rc = (*fn_encode_query)(session, &mut par, &mut out);
+            let rc = (*fn_encode_query)(session, &raw mut par, &raw mut out);
             let rewrote = match rc {
                 MFX_ERR_NONE => false,
                 MFX_WRN_INCOMPATIBLE_VIDEO_PARAM | MFX_WRN_VIDEO_PARAM_CHANGED => {
@@ -747,11 +747,11 @@ impl QsvEncoder {
 
             // Re-attach our ext param list (Query zeroes it out on
             // some runtime versions).
-            par.ext_param = ext_param_array.as_ptr() as *mut *mut MfxExtBuffer;
+            par.ext_param = ext_param_array.as_ptr().cast_mut();
             par.num_ext_param = num_ext_param;
 
             // 4. Init.
-            let rc = (*fn_encode_init)(session, &mut par);
+            let rc = (*fn_encode_init)(session, &raw mut par);
             if rc < 0 {
                 let _ = mfx_close(session);
                 bail!(
@@ -1116,8 +1116,8 @@ impl QsvEncoder {
 
                 // Y plane.
                 for row in 0..h {
-                    let src_row = src_ptr.add(row * w * 2) as *const u16;
-                    let dst_row = y_dst.add(row * pitch) as *mut u16;
+                    let src_row = src_ptr.add(row * w * 2).cast::<u16>();
+                    let dst_row = y_dst.add(row * pitch).cast::<u16>();
                     for col in 0..w {
                         let sample = (*src_row.add(col)) & 0x03FF;
                         *dst_row.add(col) = sample << 6;
@@ -1130,9 +1130,9 @@ impl QsvEncoder {
                 let u_src_base = src_ptr.add(y_size_bytes);
                 let v_src_base = u_src_base.add(uv_size_bytes);
                 for row in 0..ch {
-                    let u_src = u_src_base.add(row * cw * 2) as *const u16;
-                    let v_src = v_src_base.add(row * cw * 2) as *const u16;
-                    let dst_row = uv_dst.add(row * pitch) as *mut u16;
+                    let u_src = u_src_base.add(row * cw * 2).cast::<u16>();
+                    let v_src = v_src_base.add(row * cw * 2).cast::<u16>();
+                    let dst_row = uv_dst.add(row * pitch).cast::<u16>();
                     for col in 0..cw {
                         let u = (*u_src.add(col)) & 0x03FF;
                         let v = (*v_src.add(col)) & 0x03FF;
@@ -1186,7 +1186,7 @@ impl QsvEncoder {
         }
         let ctrl_ptr: *mut std::ffi::c_void = if self.force_idr_next {
             session.surfaces[slot_idx].ctrl = MfxEncodeCtrl::force_idr();
-            &mut session.surfaces[slot_idx].ctrl as *mut MfxEncodeCtrl as *mut std::ffi::c_void
+            (&raw mut session.surfaces[slot_idx].ctrl).cast::<std::ffi::c_void>()
         } else {
             ptr::null_mut()
         };
@@ -1197,9 +1197,9 @@ impl QsvEncoder {
             let mut rc = (session.fn_encode_frame_async)(
                 session.session,
                 ctrl_ptr,
-                &mut session.surfaces[slot_idx].surface as *mut MfxFrameSurface1,
-                &mut session.surfaces[slot_idx].bitstream as *mut MfxBitstream,
-                &mut sync,
+                &raw mut session.surfaces[slot_idx].surface,
+                &raw mut session.surfaces[slot_idx].bitstream,
+                &raw mut sync,
             );
             // The output bitstream is shared across the whole ring, so a run of
             // large frames can fill it before their sync points are drained.
@@ -1230,9 +1230,9 @@ impl QsvEncoder {
                 rc = (session.fn_encode_frame_async)(
                     session.session,
                     ctrl_ptr,
-                    &mut session.surfaces[slot_idx].surface as *mut MfxFrameSurface1,
-                    &mut session.surfaces[slot_idx].bitstream as *mut MfxBitstream,
-                    &mut sync,
+                    &raw mut session.surfaces[slot_idx].surface,
+                    &raw mut session.surfaces[slot_idx].bitstream,
+                    &raw mut sync,
                 );
                 if rc == MFX_ERR_NOT_ENOUGH_BUFFER {
                     let old = session.surfaces[slot_idx].bitstream_buf.len();
@@ -1255,9 +1255,9 @@ impl QsvEncoder {
                     rc = (session.fn_encode_frame_async)(
                         session.session,
                         ctrl_ptr,
-                        &mut session.surfaces[slot_idx].surface as *mut MfxFrameSurface1,
-                        &mut session.surfaces[slot_idx].bitstream as *mut MfxBitstream,
-                        &mut sync,
+                        &raw mut session.surfaces[slot_idx].surface,
+                        &raw mut session.surfaces[slot_idx].bitstream,
+                        &raw mut sync,
                     );
                 }
             }
@@ -1278,9 +1278,9 @@ impl QsvEncoder {
                 rc = (session.fn_encode_frame_async)(
                     session.session,
                     ctrl_ptr,
-                    &mut session.surfaces[slot_idx].surface as *mut MfxFrameSurface1,
-                    &mut session.surfaces[slot_idx].bitstream as *mut MfxBitstream,
-                    &mut sync,
+                    &raw mut session.surfaces[slot_idx].surface,
+                    &raw mut session.surfaces[slot_idx].bitstream,
+                    &raw mut sync,
                 );
             }
             match rc {
@@ -1366,12 +1366,8 @@ impl QsvEncoder {
         let slot = scaled_kbps(kbps, session.video_param.mfx.brc_param_multiplier);
         session.video_param.mfx.qpp_or_kbps_or_icq = slot;
         session.video_param.mfx.qpb_or_maxkbps = slot;
-        let rc = unsafe {
-            (session.fn_encode_reset)(
-                session.session,
-                &mut session.video_param as *mut MfxVideoParam,
-            )
-        };
+        let rc =
+            unsafe { (session.fn_encode_reset)(session.session, &raw mut session.video_param) };
         if rc < 0 {
             bail!("MFXVideoENCODE_Reset (VP9 rate correction to {kbps} kbit/s) failed: {rc}");
         }
@@ -1426,8 +1422,8 @@ impl QsvEncoder {
                     session_ref.session,
                     ptr::null_mut(),
                     ptr::null_mut(),
-                    &mut session_ref.bitstream as *mut MfxBitstream,
-                    &mut sync,
+                    &raw mut session_ref.bitstream,
+                    &raw mut sync,
                 );
                 match rc {
                     MFX_ERR_NONE => {
@@ -1627,12 +1623,8 @@ impl Encoder for QsvEncoder {
             session.video_param.mfx.qpp_or_kbps_or_icq = kbps;
             session.video_param.mfx.qpb_or_maxkbps = kbps;
         }
-        let rc = unsafe {
-            (session.fn_encode_reset)(
-                session.session,
-                &mut session.video_param as *mut MfxVideoParam,
-            )
-        };
+        let rc =
+            unsafe { (session.fn_encode_reset)(session.session, &raw mut session.video_param) };
         if rc < 0 {
             bail!("MFXVideoENCODE_Reset failed: {rc}");
         }

@@ -83,7 +83,7 @@ pub struct H26xSwParams {
 
 // ─── NVENC ───────────────────────────────────────────────────────
 
-/// Concrete parameters for NVENC AV1 (NV_ENC_CONFIG + NV_ENC_RC_PARAMS).
+/// Concrete parameters for NVENC AV1 (`NV_ENC_CONFIG` + `NV_ENC_RC_PARAMS`).
 ///
 /// Consumed in `crates/codec/src/encode/nvenc.rs` when populating
 /// `NV_ENC_INITIALIZE_PARAMS.encode_config` (currently null — see
@@ -112,7 +112,7 @@ pub struct NvencAv1Params {
     /// service; never low-latency.
     pub tuning_info: u32,
     /// Adaptive quantization strength 0–15. 0 disables AQ. ~8 is
-    /// a reasonable default under HIGH_QUALITY tuning.
+    /// a reasonable default under `HIGH_QUALITY` tuning.
     pub aq_strength: u8,
     /// Lookahead depth (frames). 0 disables. Higher = better quality
     /// bias at cost of latency.
@@ -165,7 +165,7 @@ pub struct AmfAv1Params {
     /// P-frames spend fewer bits.
     pub q_index_inter: u8,
     /// `AMF_VIDEO_ENCODER_AV1_QVBR_QUALITY_LEVEL`. 1..100 when
-    /// rc_mode == `QualityVbr`; ignored for CQP. Higher = better.
+    /// `rc_mode` == `QualityVbr`; ignored for CQP. Higher = better.
     pub qvbr_quality: u8,
     /// `AMF_VIDEO_ENCODER_AV1_QUALITY_PRESET`. Lower = better quality.
     pub quality_preset: AmfQualityPreset,

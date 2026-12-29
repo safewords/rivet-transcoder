@@ -442,15 +442,12 @@ fn encodes(codec: VideoCodec) {
                 VideoFrame::new(p.into(), w, h, format, ColorSpace::Bt709, t as u64)
             })
             .collect();
-        let host: anyhow::Result<Box<dyn Encoder>> = match codec {
-            VideoCodec::Av1 => {
-                let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
-                Av1Encoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
-            }
-            _ => {
-                let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
-                H26xEncoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
-            }
+        let host: anyhow::Result<Box<dyn Encoder>> = if codec == VideoCodec::Av1 {
+            let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
+            Av1Encoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
+        } else {
+            let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
+            H26xEncoder::on_device(config.clone(), Arc::new(host)).map(|e| Box::new(e) as _)
         };
         let host = match host {
             Ok(e) => e,

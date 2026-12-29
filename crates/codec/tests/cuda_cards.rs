@@ -124,15 +124,12 @@ struct Want {
 }
 
 fn want(codec: VideoCodec, frames: &[VideoFrame]) -> Want {
-    let encoder: Box<dyn Encoder> = match codec {
-        VideoCodec::Av1 => {
-            let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
-            Box::new(Av1Encoder::on_device(config(codec), Arc::new(host)).unwrap())
-        }
-        _ => {
-            let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
-            Box::new(H26xEncoder::on_device(config(codec), Arc::new(host)).unwrap())
-        }
+    let encoder: Box<dyn Encoder> = if codec == VideoCodec::Av1 {
+        let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(4)) as _);
+        Box::new(Av1Encoder::on_device(config(codec), Arc::new(host)).unwrap())
+    } else {
+        let host = || Ok(Box::new(h26x::gpu::device::HostDevice::new(4)) as _);
+        Box::new(H26xEncoder::on_device(config(codec), Arc::new(host)).unwrap())
     };
     let packets = run_encoder(encoder, frames);
     let decoder: Box<dyn Decoder> = match codec {

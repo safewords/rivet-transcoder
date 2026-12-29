@@ -29,6 +29,7 @@ use crate::gpu_pool::GpuPool;
 use crate::spec::{EncodePolicy, GpuFamily};
 
 /// Build a [`GpuPool`] from the host's detected GPU inventory.
+#[must_use]
 pub fn detect_gpu_pool() -> Arc<GpuPool> {
     Arc::new(GpuPool::new(&codec::gpu::detect_gpus()))
 }
@@ -117,6 +118,7 @@ pub struct SoftwarePoolPlan {
 /// `1..=parallelism` so no slot is left with nothing.
 ///
 /// Pure, so the arithmetic is testable on any machine.
+#[must_use]
 pub fn software_pool_plan(parallelism: usize, slots_override: Option<usize>) -> SoftwarePoolPlan {
     let parallelism = parallelism.max(1);
     let slots = match slots_override {
@@ -135,6 +137,7 @@ pub fn software_pool_plan(parallelism: usize, slots_override: Option<usize>) -> 
 /// parallelism ([`crate::thread_budget::per_job`]: all of it for a job
 /// running alone) and the [`SOFTWARE_SLOTS_ENV`] override, if set to a
 /// number.
+#[must_use]
 pub fn host_software_pool_plan() -> SoftwarePoolPlan {
     let parallelism = crate::thread_budget::per_job();
     let over = std::env::var(SOFTWARE_SLOTS_ENV)
@@ -729,6 +732,7 @@ pub fn gpu_pool_for_policy(
 /// target or a constant rate), and it is in every build, so such a job runs
 /// on the software pool rather than being refused for the cards it would
 /// otherwise lease — what it did before QSV encoded VP9.
+#[must_use]
 pub fn software_only(spec: &crate::spec::OutputSpec) -> bool {
     spec.video_codec.codec() == VideoCodec::Vp9
         && spec.average_rate_rung().is_some()
@@ -869,9 +873,10 @@ fn pool_at(policy: EncodePolicy, codec: VideoCodec, ten_bit: bool) -> Result<Arc
 ///
 /// Where the pool holds several cards, "first" is the card expected to be
 /// fastest ([`speed::fastest_of`](super::speed::fastest_of): measured in this
-/// process, else from the card's memory and PCIe link), not the first one
+/// process, else from the card's memory and `PCIe` link), not the first one
 /// detected: on devbox that is an A380 on a 3.0 x2 chipset link next to an
 /// A750 on 4.0 x16, and a serial job on the A380 took 2-3.5x as long.
+#[must_use]
 pub fn serial_target(policy: EncodePolicy, pool: &GpuPool) -> (Option<u32>, Option<GpuVendor>) {
     if pool.is_software() {
         return (None, None);
@@ -899,6 +904,7 @@ pub fn serial_target(policy: EncodePolicy, pool: &GpuPool) -> (Option<u32>, Opti
 /// The GPU indices an [`EncodePolicy`] selects, in detection order. Used to pin
 /// the decode pump to a device consistent with the policy (so decode honors a
 /// `Family` / `SingleGpu` constraint, not just encode).
+#[must_use]
 pub fn policy_gpu_indices(policy: EncodePolicy) -> Vec<u32> {
     select_gpus_for_policy(policy)
         .into_iter()
@@ -909,6 +915,7 @@ pub fn policy_gpu_indices(policy: EncodePolicy) -> Vec<u32> {
 /// The GPU index to pin a *serial* (single-GPU) encode/decode to under a
 /// policy: `None` (auto/first-available) for `AllGpus`, the pinned index for
 /// `SingleGpu`, the first device of the vendor for `Family`.
+#[must_use]
 pub fn serial_gpu_for_policy(policy: EncodePolicy) -> Option<u32> {
     match policy {
         EncodePolicy::AllGpus | EncodePolicy::PerRung => None,

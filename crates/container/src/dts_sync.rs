@@ -76,6 +76,7 @@ const AMODE_CHANNELS: [u16; 16] = [1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 
 
 /// Number of full-range channels for an `AMODE` code, if it's one of the
 /// standard arrangements.
+#[must_use]
 pub fn amode_channels(amode: u8) -> Option<u16> {
     AMODE_CHANNELS.get(amode as usize).copied()
 }
@@ -159,6 +160,7 @@ pub fn parse_core_sync(bytes: &[u8]) -> Result<DtsSyncInfo, DtsError> {
 
 /// Whether a DTS-HD extension substream follows the core frame — i.e. the
 /// track is DTS-HD MA / High Resolution rather than plain DTS.
+#[must_use]
 pub fn has_hd_extension(bytes: &[u8], core: &DtsSyncInfo) -> bool {
     let at = core.frame_size;
     bytes.len() >= at + 4
@@ -179,7 +181,7 @@ impl BitCursor<'_> {
         for _ in 0..n {
             let byte = self.bytes.get(self.bit >> 3).copied().unwrap_or(0);
             let b = (byte >> (7 - (self.bit & 7))) & 1;
-            v = (v << 1) | b as u32;
+            v = (v << 1) | u32::from(b);
             self.bit += 1;
         }
         v

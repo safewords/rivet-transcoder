@@ -142,9 +142,9 @@ pub struct JobSpec {
     /// `mp3`, `flac`, `mp4` or `ogg`.
     pub audio_container: Option<String>,
     /// The file of a single-file output: `mp4`, `mov` or `webm` (default:
-    /// the codec's own — `mov` for ProRes, `webm` for VP8 / VP9).
+    /// the codec's own — `mov` for `ProRes`, `webm` for VP8 / VP9).
     pub container: Option<String>,
-    /// The ProRes profile with `codec: prores`: `proxy`, `lt`, `422`, `hq`,
+    /// The `ProRes` profile with `codec: prores`: `proxy`, `lt`, `422`, `hq`,
     /// `4444`, `4444xq`.
     pub prores_profile: Option<String>,
     /// Audio filter chain applied before the Opus encoder, e.g.
@@ -436,6 +436,7 @@ pub enum Format {
 
 impl Format {
     /// Pick a format from a file extension; defaults to YAML.
+    #[must_use]
     pub fn from_path(path: &Path) -> Format {
         match path.extension().and_then(|e| e.to_str()) {
             Some(e) if e.eq_ignore_ascii_case("json") => Format::Json,
@@ -473,6 +474,7 @@ pub enum JobStatus {
 }
 
 impl JobStatus {
+    #[must_use]
     pub fn is_ok(&self) -> bool {
         matches!(self, JobStatus::Ok)
     }
@@ -485,12 +487,15 @@ pub struct BatchReport {
 }
 
 impl BatchReport {
+    #[must_use]
     pub fn ok_count(&self) -> usize {
         self.outcomes.iter().filter(|o| o.status.is_ok()).count()
     }
+    #[must_use]
     pub fn failed_count(&self) -> usize {
         self.outcomes.len() - self.ok_count()
     }
+    #[must_use]
     pub fn all_ok(&self) -> bool {
         self.failed_count() == 0
     }
@@ -751,7 +756,7 @@ fn run_one_live(
         (Some(root), _) => root.clone(),
         (None, Some(crate::job::RungArtifact::Written(p))) if out.rungs.len() == 1 => p.clone(),
         (None, Some(crate::job::RungArtifact::Written(p))) => {
-            p.parent().map(Path::to_path_buf).unwrap_or_default()
+            p.parent().map_or_default(Path::to_path_buf)
         }
         (None, Some(crate::job::RungArtifact::Ndi { source })) => {
             PathBuf::from(format!("ndi://{source}"))
@@ -801,11 +806,11 @@ fn run_one(
     // Never the source: an output resolving to the input would replace it.
     match &plan {
         OutputPlan::SingleFile(target) => {
-            crate::output_guard::refuse_input_as_output(target, &[input])?
+            crate::output_guard::refuse_input_as_output(target, &[input])?;
         }
         OutputPlan::Directory(dir) => {
             let writes_at = |rel: &Path| is_hls && crate::output_guard::hls_package_writes_at(rel);
-            crate::output_guard::refuse_input_in_dir(dir, &[input], writes_at)?
+            crate::output_guard::refuse_input_in_dir(dir, &[input], writes_at)?;
         }
     }
 
@@ -886,8 +891,7 @@ fn resolve_output(
 ) -> OutputPlan {
     let stem = input
         .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".into());
+        .map_or_else(|| "output".into(), |s| s.to_string_lossy().into_owned());
     let wants_dir = is_hls || multi;
     let made = |p: PathBuf| crate::output_guard::default_beside_input(p, input);
 
@@ -902,9 +906,10 @@ fn resolve_output(
             OutputPlan::SingleFile(p)
         }
     } else {
-        let base = manifest_out_dir
-            .map(|d| d.to_path_buf())
-            .unwrap_or_else(|| input.parent().map(Path::to_path_buf).unwrap_or_default());
+        let base = manifest_out_dir.map_or_else(
+            || input.parent().map_or_default(Path::to_path_buf),
+            |d| d.to_path_buf(),
+        );
         if wants_dir {
             OutputPlan::Directory(made(base.join(&stem)))
         } else {

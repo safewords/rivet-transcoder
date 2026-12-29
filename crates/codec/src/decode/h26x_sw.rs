@@ -103,6 +103,7 @@ fn threads(share: usize) -> usize {
 }
 
 /// Whether the native tier serves `codec_lower`.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,

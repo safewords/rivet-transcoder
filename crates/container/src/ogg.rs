@@ -40,6 +40,7 @@ const SERIAL: u32 = 0x7269_7674; // "rivt"
 pub const VENDOR: &str = "rivet";
 
 /// Whether `data` opens with an Ogg page.
+#[must_use]
 pub fn sniff(data: &[u8]) -> bool {
     data.len() >= 27 && &data[..4] == b"OggS" && data[4] == 0
 }
@@ -329,6 +330,7 @@ fn first_offset(granules: &[(usize, i64)], durations: &[u32]) -> i64 {
 
 /// The samples (at 48 kHz) an Opus packet decodes to, from its TOC byte and
 /// frame count (RFC 6716 §3.1–3.2).
+#[must_use]
 pub fn opus_packet_samples(packet: &[u8]) -> Option<u32> {
     let toc = *packet.first()?;
     let config = toc >> 3;

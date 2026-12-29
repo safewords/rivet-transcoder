@@ -20,7 +20,7 @@
 //!   (non-local means with its own patch / research-window parameters), both
 //!   8-bit.
 //! - **Resource** filters need one-time setup — `overlay` loads its PNG and
-//!   converts it to YUV + alpha; `denoise=dpir` loads the DRUNet weights (the
+//!   converts it to YUV + alpha; `denoise=dpir` loads the `DRUNet` weights (the
 //!   [`dpir`] module, `dpir` feature). Build a [`FilterChain`] with
 //!   [`FilterChain::prepare`] (loads them once) and call
 //!   [`FilterChain::apply`] per frame.
@@ -202,7 +202,7 @@ pub enum VideoFilter {
         #[cfg_attr(feature = "serde", serde(default))]
         chroma_tmp: f32,
     },
-    /// **Deep denoise** — cszn/DPIR's DRUNet CNN, `denoise=dpir[:SIGMA][:color]`
+    /// **Deep denoise** — cszn/DPIR's `DRUNet` CNN, `denoise=dpir[:SIGMA][:color]`
     /// (see [`dpir`]; needs the `dpir` feature to run). `sigma` is the noise
     /// level in 8-bit code values, `0..=50` (default 15) — not the classical
     /// methods' blend; `color` runs the RGB model on all three planes instead
@@ -280,6 +280,7 @@ impl fmt::Display for VideoFilter {
 
 /// A whole chain as a comma-separated textual string (the inverse of
 /// [`parse_chain`]).
+#[must_use]
 pub fn chain_to_string(chain: &[VideoFilter]) -> String {
     chain
         .iter()
@@ -315,6 +316,7 @@ impl FilterSpec {
     }
 
     /// Collapse to the chain-string form (for string-only surfaces).
+    #[must_use]
     pub fn to_chain(&self) -> String {
         match self {
             FilterSpec::Chain(s) => s.clone(),
@@ -481,22 +483,21 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
             let (mut s, mut p, mut pc, mut r, mut rc) = (1.0f32, 7u32, 0u32, 15u32, 0u32);
             let mut positional = 0usize;
             for &part in &parts {
-                let (key, val) = match part.split_once('=') {
-                    Some((k, v)) => (k.trim(), v.trim()),
-                    None => {
-                        let k = match positional {
-                            0 => "s",
-                            1 => "p",
-                            2 => "pc",
-                            3 => "r",
-                            4 => "rc",
-                            _ => {
-                                bail!("nlmeans takes at most 5 values (s:p:pc:r:rc), got '{args}'")
-                            }
-                        };
-                        positional += 1;
-                        (k, part)
-                    }
+                let (key, val) = if let Some((k, v)) = part.split_once('=') {
+                    (k.trim(), v.trim())
+                } else {
+                    let k = match positional {
+                        0 => "s",
+                        1 => "p",
+                        2 => "pc",
+                        3 => "r",
+                        4 => "rc",
+                        _ => {
+                            bail!("nlmeans takes at most 5 values (s:p:pc:r:rc), got '{args}'")
+                        }
+                    };
+                    positional += 1;
+                    (k, part)
                 };
                 let size = |what: &str| -> Result<u32> {
                     let n: u32 = val
@@ -542,17 +543,16 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
             let mut v = [0f32; 4];
             let mut positional = 0usize;
             for &part in &parts {
-                let (key, val) = match part.split_once('=') {
-                    Some((k, v)) => (k.trim(), v.trim()),
-                    None => {
-                        if positional >= 4 {
-                            bail!(
-                                "hqdn3d takes at most 4 values (luma_spatial:chroma_spatial:luma_tmp:chroma_tmp), got '{args}'"
-                            );
-                        }
-                        positional += 1;
-                        (["ls", "cs", "lt", "ct"][positional - 1], part)
+                let (key, val) = if let Some((k, v)) = part.split_once('=') {
+                    (k.trim(), v.trim())
+                } else {
+                    if positional >= 4 {
+                        bail!(
+                            "hqdn3d takes at most 4 values (luma_spatial:chroma_spatial:luma_tmp:chroma_tmp), got '{args}'"
+                        );
                     }
+                    positional += 1;
+                    (["ls", "cs", "lt", "ct"][positional - 1], part)
                 };
                 let slot = match key {
                     "luma_spatial" | "ls" => 0,
@@ -783,6 +783,7 @@ impl FilterChain {
     }
 
     /// No filters → applying is a no-op.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
@@ -790,6 +791,7 @@ impl FilterChain {
     /// Whether any step carries per-stream state (frame history) — i.e. the
     /// output of a frame depends on the frames before it. A stateful chain
     /// must see a stream's frames in order, on one [`FilterInstance`].
+    #[must_use]
     pub fn is_stateful(&self) -> bool {
         self.steps.iter().any(|s| matches!(s, Step::Hqdn3d(_)))
     }
@@ -797,6 +799,7 @@ impl FilterChain {
     /// Bind this chain to one decode stream: a [`FilterInstance`] holding the
     /// stream's own history for every temporal step, with the chain itself
     /// shared. Call once per stream — per decode pump, per range, per clip.
+    #[must_use]
     pub fn instantiate(self: Arc<Self>) -> FilterInstance {
         FilterInstance::new(self)
     }
@@ -820,6 +823,7 @@ pub struct FilterInstance {
 
 impl FilterInstance {
     /// See [`FilterChain::instantiate`].
+    #[must_use]
     pub fn new(chain: Arc<FilterChain>) -> Self {
         let state = chain.steps.iter().map(|_| None).collect();
         FilterInstance { chain, state }
@@ -849,11 +853,13 @@ impl FilterInstance {
     }
 
     /// No filters → applying is a no-op.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.chain.is_empty()
     }
 
     /// The chain this instance is bound to.
+    #[must_use]
     pub fn chain(&self) -> &FilterChain {
         &self.chain
     }

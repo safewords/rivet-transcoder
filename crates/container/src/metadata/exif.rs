@@ -208,7 +208,7 @@ pub(crate) fn read_tiff(data: &[u8], m: &mut Metadata) {
                         }
                         TAG_CAMERA_OWNER_NAME => m.set_device(DeviceField::Owner, &ascii(x.value)),
                         TAG_BODY_SERIAL_NUMBER | TAG_LENS_SERIAL_NUMBER => {
-                            m.set_device(DeviceField::Serial, &ascii(x.value))
+                            m.set_device(DeviceField::Serial, &ascii(x.value));
                         }
                         TAG_IMAGE_UNIQUE_ID => m.set_device(DeviceField::Serial, &ascii(x.value)),
                         TAG_LENS_MODEL => m.set_device(DeviceField::Lens, &ascii(x.value)),

@@ -1,6 +1,6 @@
 //! `AviStreamingDemuxer` — pull-based streaming AVI demuxer with two
 //! backends: legacy cursor walk (`Backend::Cursor`) and precomputed
-//! OpenDML index walk (`Backend::OpenDml`).
+//! `OpenDML` index walk (`Backend::OpenDml`).
 
 use anyhow::{Context, Result, bail};
 use frame::{ColorSpace, PixelFormat, StreamInfo};
@@ -27,7 +27,7 @@ pub(super) enum Backend {
     /// order; `rec ` sub-LISTs push additional frames during walk and
     /// pop at EOF. We always operate on the LAST entry (top of stack).
     Cursor(Vec<(usize, usize)>),
-    /// Precomputed (absolute_offset_of_chunk_data, data_size) list
+    /// Precomputed (`absolute_offset_of_chunk_data`, `data_size`) list
     /// drawn from the indx → ix## chain. `cursor` indexes into it.
     OpenDml {
         samples: Vec<(usize, usize)>,
@@ -44,7 +44,7 @@ pub(super) enum Backend {
 /// - **Legacy single-movi cursor walk** (`Backend::Cursor`): a stack of
 ///   (pos, end) frames over a single `LIST movi`. `rec ` sub-LISTs push
 ///   a new frame; we pop on EOF to resume the parent.
-/// - **OpenDML index walk** (`Backend::OpenDml`): a precomputed list of
+/// - **`OpenDML` index walk** (`Backend::OpenDml`): a precomputed list of
 ///   `(absolute byte offset, size)` sample chunks assembled from the
 ///   stream's `indx` superindex + each `ix##` sub-index. `next_video_sample`
 ///   advances `cursor` and reads `data[offset..offset+size]`.
@@ -116,7 +116,7 @@ pub(crate) fn demux_avi_streaming_init(data: bytes::Bytes) -> Result<AviStreamin
         })?;
 
     let stream_idx = video.stream_index;
-    let prefix_str = format!("{:02}", stream_idx);
+    let prefix_str = format!("{stream_idx:02}");
     let prefix_bytes = prefix_str.as_bytes();
     if prefix_bytes.len() != 2 {
         bail!("AVI: stream index out of range");
@@ -268,7 +268,7 @@ impl AviStreamingDemuxer {
     /// The colour window over the stream's first samples
     /// ([`crate::demux::hdr::ColourWindow`]), leaving this reader where it is:
     /// a throwaway reader over the same shared buffer walks them. `None` for a
-    /// codec whose bitstream colour is not read. The OpenDML index is not
+    /// codec whose bitstream colour is not read. The `OpenDML` index is not
     /// cloned whole — the window's bound, doubled for entries the walk skips,
     /// is enough.
     fn peek_colour_window(&self) -> Option<crate::demux::hdr::HeadNals> {

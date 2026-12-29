@@ -1,5 +1,5 @@
-//! QuickTime sound sample descriptions (version 0, 1 and 2) read through
-//! `demux_audio`, on movies written here from the QuickTime File Format
+//! `QuickTime` sound sample descriptions (version 0, 1 and 2) read through
+//! `demux_audio`, on movies written here from the `QuickTime` File Format
 //! specification: linear PCM in each of its encodings, and ALAC whose magic
 //! cookie sits in a `wave` atom — then decoded, and compared with the
 //! samples that went in.
@@ -39,35 +39,32 @@ fn sound_entry(
     b.extend_from_slice(&version.to_be_bytes());
     b.extend_from_slice(&[0; 6]); // revision level, vendor
     let bytes = u32::from(bits).div_ceil(8);
-    match version {
-        2 => {
-            // Placeholders, then the version 2 fields (QuickTime File Format,
-            // "Sound Sample Description (Version 2)").
-            b.extend_from_slice(&3u16.to_be_bytes());
-            b.extend_from_slice(&16u16.to_be_bytes());
-            b.extend_from_slice(&(-2i16).to_be_bytes());
-            b.extend_from_slice(&0u16.to_be_bytes());
-            b.extend_from_slice(&be32(65536));
-            b.extend_from_slice(&be32(72)); // sizeOfStructOnly
-            b.extend_from_slice(&f64::from(rate).to_bits().to_be_bytes());
-            b.extend_from_slice(&be32(u32::from(channels)));
-            b.extend_from_slice(&be32(0x7F00_0000));
-            b.extend_from_slice(&be32(u32::from(bits)));
-            // kAudioFormatFlagIsFloat | IsPacked: little-endian float.
-            b.extend_from_slice(&be32(1 | 8));
-            b.extend_from_slice(&be32(bytes * u32::from(channels)));
-            b.extend_from_slice(&be32(1));
-        }
-        _ => {
-            b.extend_from_slice(&channels.to_be_bytes());
-            b.extend_from_slice(&bits.to_be_bytes());
-            b.extend_from_slice(&(if version == 1 { -2i16 } else { 0 }).to_be_bytes());
-            b.extend_from_slice(&0u16.to_be_bytes());
-            b.extend_from_slice(&be32(rate << 16));
-            if version == 1 {
-                for v in [1, bytes, bytes * u32::from(channels), bytes] {
-                    b.extend_from_slice(&be32(v));
-                }
+    if version == 2 {
+        // Placeholders, then the version 2 fields (QuickTime File Format,
+        // "Sound Sample Description (Version 2)").
+        b.extend_from_slice(&3u16.to_be_bytes());
+        b.extend_from_slice(&16u16.to_be_bytes());
+        b.extend_from_slice(&(-2i16).to_be_bytes());
+        b.extend_from_slice(&0u16.to_be_bytes());
+        b.extend_from_slice(&be32(65536));
+        b.extend_from_slice(&be32(72)); // sizeOfStructOnly
+        b.extend_from_slice(&f64::from(rate).to_bits().to_be_bytes());
+        b.extend_from_slice(&be32(u32::from(channels)));
+        b.extend_from_slice(&be32(0x7F00_0000));
+        b.extend_from_slice(&be32(u32::from(bits)));
+        // kAudioFormatFlagIsFloat | IsPacked: little-endian float.
+        b.extend_from_slice(&be32(1 | 8));
+        b.extend_from_slice(&be32(bytes * u32::from(channels)));
+        b.extend_from_slice(&be32(1));
+    } else {
+        b.extend_from_slice(&channels.to_be_bytes());
+        b.extend_from_slice(&bits.to_be_bytes());
+        b.extend_from_slice(&(if version == 1 { -2i16 } else { 0 }).to_be_bytes());
+        b.extend_from_slice(&0u16.to_be_bytes());
+        b.extend_from_slice(&be32(rate << 16));
+        if version == 1 {
+            for v in [1, bytes, bytes * u32::from(channels), bytes] {
+                b.extend_from_slice(&be32(v));
             }
         }
     }
@@ -322,7 +319,7 @@ fn every_quicktime_pcm_encoding_reads_and_decodes_exactly() {
 }
 
 /// ALAC in a `.mov`: a version 1 description whose magic cookie is inside
-/// `wave` (`frma`, then the `alac` atom), as QuickTime writes it.
+/// `wave` (`frma`, then the `alac` atom), as `QuickTime` writes it.
 #[test]
 fn alac_with_its_cookie_in_a_wave_atom_reads_and_decodes_bit_exact() {
     use codec::audio::{AudioCodec, AudioEncoderConfig, AudioFrame, create_encoder};
@@ -330,7 +327,7 @@ fn alac_with_its_cookie_in_a_wave_atom_reads_and_decodes_bit_exact() {
     let ints = signal(FRAMES, 24);
     let pcm: Vec<f32> = ints
         .iter()
-        .map(|&v| ((v >> 8) as i16) as f32 / 32768.0)
+        .map(|&v| f32::from((v >> 8) as i16) / 32768.0)
         .collect();
     let mut enc = create_encoder(AudioEncoderConfig::new(
         AudioCodec::Alac {
@@ -406,5 +403,5 @@ fn an_unsupported_audio_entry_is_named_not_hidden() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "amr_nb");
-    assert!(src.track.samples.is_empty());
+    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
 }

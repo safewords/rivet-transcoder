@@ -145,7 +145,7 @@ pub(super) unsafe fn apply_av1_properties(
         let q_intra = if config.quality == AUTO_FROM_TARGET {
             tp.q_index_intra
         } else {
-            ((config.quality as u32 * 4).min(255)) as u8
+            ((u32::from(config.quality) * 4).min(255)) as u8
         };
         // The header's range is 1-255 (`:273-274`): 0 is rejected, not
         // "lossless".

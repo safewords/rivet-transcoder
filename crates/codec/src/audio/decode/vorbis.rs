@@ -2,7 +2,7 @@
 //! `crates/vorbis` submodule, the rivet-vorbis repository), adapted to
 //! [`AudioDecoder`].
 //!
-//! Matroska / WebM carry no Ogg pages: `CodecPrivate` holds the three Vorbis
+//! Matroska / `WebM` carry no Ogg pages: `CodecPrivate` holds the three Vorbis
 //! headers (identification, comment, setup) in Xiph lacing, and each block
 //! one raw audio packet. An Ogg file's demuxer hands over the same: the
 //! headers laced the same way as `extra_data`, then the audio packets.

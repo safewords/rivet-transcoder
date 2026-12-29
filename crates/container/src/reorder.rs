@@ -85,6 +85,7 @@ pub fn composition_offsets(pts: &[u64], durations: &[u32]) -> Result<Vec<i32>> {
 
 /// Whether any sample is presented away from its decode time — i.e. whether
 /// a composition-offset table has to be written at all.
+#[must_use]
 pub fn is_reordered(offsets: &[i32]) -> bool {
     offsets.iter().any(|&o| o != 0)
 }

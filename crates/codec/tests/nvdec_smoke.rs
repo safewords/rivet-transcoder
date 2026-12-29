@@ -1,10 +1,10 @@
 //! NVDEC smoke test — exists to verify the live decode path on the
 //! dev box (has RTX 3090 NVDEC). Prints progress to stdout since the
-//! decode_integration tests don't initialize tracing.
+//! `decode_integration` tests don't initialize tracing.
 //!
-//! This test intentionally calls NvdecDecoder::new directly rather
-//! than going through create_decoder, because create_decoder swallows
-//! NVDEC errors into a tracing::warn! and falls through to CPU. For
+//! This test intentionally calls `NvdecDecoder::new` directly rather
+//! than going through `create_decoder`, because `create_decoder` swallows
+//! NVDEC errors into a `tracing::warn`! and falls through to CPU. For
 //! diagnosis we want the raw NVDEC error.
 //!
 //! `codec::decode::nvdec` exists only with the `nvidia` feature, so without
@@ -28,13 +28,13 @@ fn test_media(name: &str) -> Option<Vec<u8>> {
 
 fn try_decode_matrix(file: &str, label: &str) -> (bool, usize, Option<String>) {
     let Some(data) = test_media(file) else {
-        eprintln!("  SKIP {}: {} not present", label, file);
+        eprintln!("  SKIP {label}: {file} not present");
         return (false, 0, None);
     };
     let demuxed = match container::demux::demux(&data) {
         Ok(d) => d,
         Err(e) => {
-            eprintln!("  SKIP {}: demux failed: {}", label, e);
+            eprintln!("  SKIP {label}: demux failed: {e}");
             return (false, 0, Some(format!("demux: {e}")));
         }
     };
@@ -54,12 +54,12 @@ fn try_decode_matrix(file: &str, label: &str) -> (bool, usize, Option<String>) {
     let mut decoder = codec::decode::nvdec::NvdecDecoder::new(demuxed.info.clone(), 0);
     for sample in &demuxed.samples {
         if let Err(e) = decoder.push_sample(sample) {
-            eprintln!("  {} push_sample failed: {:#}", label, e);
+            eprintln!("  {label} push_sample failed: {e:#}");
             return (true, 0, Some(format!("{e:#}")));
         }
     }
     if let Err(e) = decoder.finish() {
-        eprintln!("  {} finish failed: {:#}", label, e);
+        eprintln!("  {label} finish failed: {e:#}");
         return (true, 0, Some(format!("{e:#}")));
     }
     let mut count = 0usize;
@@ -69,12 +69,12 @@ fn try_decode_matrix(file: &str, label: &str) -> (bool, usize, Option<String>) {
             break;
         }
     }
-    eprintln!("  {} decoded {} frames", label, count);
+    eprintln!("  {label} decoded {count} frames");
     (true, count, None)
 }
 
 /// Diagnostic for #65: dump H.264 NAL types per sample in the
-/// ExoPlayer Main file to verify whether PPS ever appears in the demux
+/// `ExoPlayer` Main file to verify whether PPS ever appears in the demux
 /// output. If type-8 (PPS) never appears, the avcC extradata parse
 /// path dropped it — container issue, not codec.
 #[test]
@@ -291,15 +291,15 @@ fn nvdec_decodes_h264_big_buck_bunny() {
             if let Some(nvdec_err) = e.downcast_ref::<codec::decode::nvdec::NvdecError>() {
                 match nvdec_err {
                     codec::decode::nvdec::NvdecError::UnsupportedChroma { label, .. } => {
-                        println!("NVDEC correctly rejected {}: {}", label, nvdec_err);
+                        println!("NVDEC correctly rejected {label}: {nvdec_err}");
                         return;
                     }
                     codec::decode::nvdec::NvdecError::UnsupportedPixelFormat { bit_depth } => {
-                        println!("NVDEC correctly rejected {}-bit: {}", bit_depth, nvdec_err);
+                        println!("NVDEC correctly rejected {bit_depth}-bit: {nvdec_err}");
                         return;
                     }
                     codec::decode::nvdec::NvdecError::UnsupportedByHardware { reason } => {
-                        println!("NVDEC correctly rejected (hardware caps): {}", reason);
+                        println!("NVDEC correctly rejected (hardware caps): {reason}");
                         return;
                     }
                 }
@@ -315,7 +315,7 @@ fn nvdec_decodes_h264_big_buck_bunny() {
             break;
         }
     }
-    println!("decoded {} frames", count);
+    println!("decoded {count} frames");
     assert!(count > 0, "NVDEC produced zero frames");
 }
 
@@ -406,7 +406,7 @@ fn test_nvdec_accepts_420_at_standard_bit_depths() {
 }
 
 /// HIGH-2 bit depth reject: 14-bit (HEVC Rext / Main4:4:4:14) must
-/// surface as UnsupportedPixelFormat. The wire P016 format only
+/// surface as `UnsupportedPixelFormat`. The wire P016 format only
 /// accepts data ≤ 12-bit on the mainstream NVDEC API.
 #[test]
 fn test_nvdec_rejects_14bit_with_typed_error() {
@@ -550,8 +550,8 @@ fn test_p016_deinterleave_odd_height_preserves_last_uv_row() {
 /// (0, 20, 40, 60, 80, 120) — non-monotonic decode order would be
 /// different, but since this test bypasses cuvid, we can set the
 /// frames in display order directly. The assertion is that the
-/// emitted VideoFrame carries the exact PTS that was stashed on
-/// its DecodedFrame, not some idx counter.
+/// emitted `VideoFrame` carries the exact PTS that was stashed on
+/// its `DecodedFrame`, not some idx counter.
 #[test]
 fn test_pts_propagated_through_callback_for_b_frame_sequence() {
     use codec::decode::nvdec::NvdecDecoder;
@@ -720,7 +720,7 @@ fn nvdec_output_geometry_rounds_an_odd_picture_up_to_even() {
 
 /// The frame the pipeline receives is sized from what the display callback
 /// recorded (the decoder's target, i.e. the display picture): a 640x360
-/// DecodedFrame comes out as a 640x360 Yuv420p VideoFrame of exactly that
+/// `DecodedFrame` comes out as a 640x360 Yuv420p `VideoFrame` of exactly that
 /// many bytes, with nothing of a 368-row surface in it.
 #[test]
 fn nvdec_decoded_frame_dimensions_reach_the_video_frame() {
@@ -755,7 +755,7 @@ fn nvdec_decoded_frame_dimensions_reach_the_video_frame() {
 /// the decoder and size the frame from it. Two committed clips (no
 /// `test_media/` needed), each a black picture with a white stripe on its
 /// last 8 display rows, three frames each, made by
-/// `tests/data/make_nvdec_geometry.sh` (x264 / x265 through GStreamer, muxed
+/// `tests/data/make_nvdec_geometry.sh` (x264 / x265 through `GStreamer`, muxed
 /// by its mp4mux; the HEVC one in an `hvc1` sample entry).
 ///
 /// H.264 640x360 is coded 368 rows (frame cropping), HEVC 640x354 carries
@@ -808,7 +808,7 @@ fn nvdec_decodes_a_padded_stream_at_its_display_size() {
             let row_mean = |r: usize| {
                 f.data[r * w..(r + 1) * w]
                     .iter()
-                    .map(|&v| v as f64)
+                    .map(|&v| f64::from(v))
                     .sum::<f64>()
                     / w as f64
             };
@@ -853,14 +853,14 @@ fn nvdec_decodes_a_padded_stream_at_its_display_size() {
 // layers. They require a real NVIDIA GPU; skip gracefully on CI hosts
 // without one so this test file stays green everywhere.
 
-/// Task #39 regression: the original symptom was a STATUS_ACCESS_VIOLATION
+/// Task #39 regression: the original symptom was a `STATUS_ACCESS_VIOLATION`
 /// crashing the whole test process on a 4:2:0 H.264 sample. Use the
-/// ExoPlayer and Jellyfin 4:2:0 samples (BBB 720p60 is High 4:2:2 and
+/// `ExoPlayer` and Jellyfin 4:2:0 samples (BBB 720p60 is High 4:2:2 and
 /// now correctly rejects before reaching the fault path) and verify:
-///   1. NvdecDecoder::new returns without crashing.
+///   1. `NvdecDecoder::new` returns without crashing.
 ///   2. ≥ 1 frame is produced for any sample with an IDR.
 ///   3. Any sample that legitimately decodes zero frames (e.g. the
-///      Exoplayer Main file has no IDR — see nvdec_exoplayer_main_nal_dump
+///      Exoplayer Main file has no IDR — see `nvdec_exoplayer_main_nal_dump`
 ///      above, type-5 count = 0) surfaces as a clean error, not a crash.
 ///
 /// The latter case is why the pass predicate is "no crash" rather than
@@ -898,14 +898,14 @@ fn nvdec_h264_real_sample_does_not_segfault() {
     let mut any_present = false;
     for fname in candidates {
         let Some(data) = test_media(fname) else {
-            eprintln!("  skip {}: not present", fname);
+            eprintln!("  skip {fname}: not present");
             continue;
         };
         any_present = true;
         let demuxed = match container::demux::demux(&data) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("  skip {}: demux failed: {e}", fname);
+                eprintln!("  skip {fname}: demux failed: {e}");
                 continue;
             }
         };
@@ -924,7 +924,7 @@ fn nvdec_h264_real_sample_does_not_segfault() {
         let mut decoder = codec::decode::nvdec::NvdecDecoder::new(demuxed.info.clone(), dev.index);
         for sample in &demuxed.samples {
             if let Err(e) = decoder.push_sample(sample) {
-                eprintln!("  {} push_sample error (no crash): {e:#}", fname);
+                eprintln!("  {fname} push_sample error (no crash): {e:#}");
                 continue;
             }
         }
@@ -937,7 +937,7 @@ fn nvdec_h264_real_sample_does_not_segfault() {
                         break;
                     }
                 }
-                eprintln!("  {} decoded {} frames (no crash)", fname, n);
+                eprintln!("  {fname} decoded {n} frames (no crash)");
                 if n > 0 {
                     any_decoded = true;
                 }
@@ -946,7 +946,7 @@ fn nvdec_h264_real_sample_does_not_segfault() {
                 // A clean Err path is acceptable — zero frames on a
                 // file with no IDR is not a segfault. The assertion we
                 // care about is "process still alive".
-                eprintln!("  {} decode error (no crash): {e:#}", fname);
+                eprintln!("  {fname} decode error (no crash): {e:#}");
             }
         }
     }
@@ -969,8 +969,8 @@ fn nvdec_h264_real_sample_does_not_segfault() {
 /// Task #39 hardening: feed the eager NVDEC entry point pathological
 /// inputs (empty buffer, 1 byte, all zeros, random garbage). None of
 /// them should crash the process. They SHOULD return a clean Err from
-/// NvdecDecoder::new or produce zero frames — either is acceptable as
-/// long as the invariant "no STATUS_ACCESS_VIOLATION" holds.
+/// `NvdecDecoder::new` or produce zero frames — either is acceptable as
+/// long as the invariant "no `STATUS_ACCESS_VIOLATION`" holds.
 ///
 /// Extensive fuzzing is out of scope (need cargo-fuzz for a real campaign);
 /// this is a spot-check that the outer API is robust against a small
@@ -1091,12 +1091,12 @@ fn nvdec_robust_against_garbage_input() {
 /// NVIDIA host must engage the streaming NVDEC dispatch (post-gate-lift)
 /// and return a working decoder without driver init failure. This is
 /// the lowest-overhead live-GPU regression guard for the gate-lift —
-/// runs on RTX 3090 even when test_media is absent.
+/// runs on RTX 3090 even when `test_media` is absent.
 ///
-/// Predicate: NvdecStreamingDecoder::try_new must succeed (no driver
-/// init error → no NvdecInitErrorDecoder fallback). We probe by
+/// Predicate: `NvdecStreamingDecoder::try_new` must succeed (no driver
+/// init error → no `NvdecInitErrorDecoder` fallback). We probe by
 /// pushing a single empty buffer, which exercises the FFI fast-path
-/// (push_sample skips empty per Squad-12 hardening) and would crash
+/// (`push_sample` skips empty per Squad-12 hardening) and would crash
 /// if cuCtxPushCurrent or the parser ptr were misaligned.
 #[test]
 fn nvdec_streaming_dispatch_init_smoke() {
@@ -1223,8 +1223,7 @@ fn nvdec_streaming_emits_frames_before_finish() {
     }
 
     eprintln!(
-        "Streaming: first frame at sample={:?}, {} frames emitted pre-finish",
-        first_frame_at, frames_pre_finish
+        "Streaming: first frame at sample={first_frame_at:?}, {frames_pre_finish} frames emitted pre-finish"
     );
     assert!(
         frames_pre_finish > 0,
@@ -1232,15 +1231,14 @@ fn nvdec_streaming_emits_frames_before_finish() {
     );
     assert!(
         first_frame_at.is_some_and(|i| i < demuxed.samples.len() / 2),
-        "First frame should appear in the first half of the stream, got {:?}",
-        first_frame_at
+        "First frame should appear in the first half of the stream, got {first_frame_at:?}"
     );
 }
 
-/// Memory test: pump up to 1000 H.264 samples through push_sample +
-/// decode_next per-frame and assert peak RSS stays bounded. The
+/// Memory test: pump up to 1000 H.264 samples through `push_sample` +
+/// `decode_next` per-frame and assert peak RSS stays bounded. The
 /// streaming shape's whole point is that the per-frame drain pattern
-/// keeps the VecDeque small (≤ B-pyramid reorder window ≈ 16 frames
+/// keeps the `VecDeque` small (≤ B-pyramid reorder window ≈ 16 frames
 /// for High profile). At ~3.1 MiB per 1080p NV12 frame plus the
 /// CUDA driver's own memory footprint, the total should stay well
 /// under 200 MiB — orders of magnitude below the eager
@@ -1325,7 +1323,7 @@ fn nvdec_streaming_peak_rss_under_200mib() {
          decoder is buffering frames between pushes)",
         delta / (1024 * 1024)
     );
-    assert!(frames > 0, "Pumped {} samples, got zero decoded frames", n);
+    assert!(frames > 0, "Pumped {n} samples, got zero decoded frames");
 }
 
 /// Integration test: run the verified Jellyfin H.264 sample
@@ -1351,11 +1349,11 @@ fn nvdec_streaming_jellyfin_h264_full_decode() {
 
 /// 4K H.264 Main L5.1 screen recording — production reproducer for
 /// the SIGSEGV that took down the prod transcoder fleet on
-/// 2026-05-01 (job_id=16, ip-10-0-3-25 → 91a4575d, exit code 139).
+/// 2026-05-01 (`job_id=16`, ip-10-0-3-25 → 91a4575d, exit code 139).
 ///
-/// This file is NOT in the test_media manifest yet — only present on
+/// This file is NOT in the `test_media` manifest yet — only present on
 /// the dev box. Once the underlying CUVID binding bug is fixed, the
-/// file should be uploaded to the test_media S3 bucket so CI can run
+/// file should be uploaded to the `test_media` S3 bucket so CI can run
 /// it as a regression guard.
 ///
 /// Properties:
@@ -1431,8 +1429,7 @@ fn nvdec_streaming_h264_full_decode(fname: &str, expected_frames: Option<usize>,
     if let Some(expected) = expected_frames {
         assert_eq!(
             frames, expected,
-            "Frame count regression: got {} expected {} ({label})",
-            frames, expected
+            "Frame count regression: got {frames} expected {expected} ({label})"
         );
     }
 }
@@ -1501,7 +1498,7 @@ fn current_rss_bytes() -> u64 {
         let mut pmc: ProcessMemoryCounters = core::mem::zeroed();
         pmc.cb = core::mem::size_of::<ProcessMemoryCounters>() as u32;
         let h = GetCurrentProcess();
-        if GetProcessMemoryInfo(h, &mut pmc, pmc.cb) != 0 {
+        if GetProcessMemoryInfo(h, &raw mut pmc, pmc.cb) != 0 {
             pmc.PeakWorkingSetSize as u64
         } else {
             0

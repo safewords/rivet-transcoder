@@ -44,7 +44,7 @@ const _: () = assert!(amf_color_bit_depth_for(PixelFormat::Yuv420p) == 8);
 
 /// Translate `TransferFn` → ITU-T H.273 numeric code, which is also what
 /// `AMF_COLOR_TRANSFER_CHARACTERISTIC_ENUM` uses ("as in VUI
-/// transfer_characteristic AVC and HEVC", `components/ColorSpace.h:80`). Same
+/// `transfer_characteristic` AVC and HEVC", `components/ColorSpace.h:80`). Same
 /// table as `nvenc.rs::transfer_to_h273`, `qsv/config.rs::transfer_to_h273`
 /// and the mux's — keeping them in lockstep means HDR signalling matches
 /// across the container `colr nclx` and every encoder's bitstream.

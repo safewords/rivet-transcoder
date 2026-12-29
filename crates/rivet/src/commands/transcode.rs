@@ -377,10 +377,10 @@ fn parse_wxh(s: &str) -> Result<rivet::settings::RungArg> {
 /// `clip.vp9.webm`. Like every default here, never the input itself (see
 /// [`rivet::output_guard::default_beside_input`]).
 fn default_file(input: &Path, spec: &rivet::OutputSpec) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let codec = spec.video_codec.codec().label();
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{codec}.{}", spec.file_extension()));
@@ -390,20 +390,20 @@ fn default_file(input: &Path, spec: &rivet::OutputSpec) -> PathBuf {
 /// `<stem>.<ext>` beside the input (`--mode audio`: `clip.mp3`), or
 /// `<stem>.rivet.<ext>` when that is the input itself (`x.mp3` from `x.mp3`).
 fn default_file_ext(input: &Path, ext: &str) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{ext}"));
     rivet::output_guard::default_beside_input(out, input)
 }
 
 fn default_dir(input: &Path, suffix: &str) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let stem = input.file_stem().map_or_else(
+        || "output".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
     let mut out = input.to_path_buf();
     out.set_file_name(format!("{stem}.{suffix}"));
     rivet::output_guard::default_beside_input(out, input)

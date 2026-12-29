@@ -12,18 +12,20 @@ use codec::pixel_format::{H264SpsInfo, HevcSpsInfo, parse_av1_sequence_header};
 use container::cmaf::{CmafAudioMuxer, CmafTrackManifest, CmafVideoMuxer, SegmentInfo};
 
 /// Keyframe interval (frames) for a target segment length at a frame rate.
+#[must_use]
 pub fn keyframe_interval_for_segment(segment_duration_seconds: f64, frame_rate: f64) -> u32 {
     ((segment_duration_seconds * frame_rate).round() as u32).max(1)
 }
 
 /// Number of CMAF segments a rung will produce (ceil division).
+#[must_use]
 pub fn total_segments_for_rung(total_input_frames: u64, keyframe_interval: u32) -> u32 {
     if total_input_frames == 0 || keyframe_interval == 0 {
         return 0;
     }
-    let ki = keyframe_interval as u64;
+    let ki = u64::from(keyframe_interval);
     let segs = total_input_frames.div_ceil(ki);
-    segs.min(u32::MAX as u64) as u32
+    segs.min(u64::from(u32::MAX)) as u32
 }
 
 /// Add one encoded video packet to a [`CmafVideoMuxer`], flushing the prior
@@ -154,19 +156,21 @@ pub fn merge_rung_contributions(contributions: Vec<RungContribution>) -> Result<
 }
 
 /// (average, peak) bandwidth in bits/sec across a manifest's segments.
+#[must_use]
 pub fn measure_bandwidth(manifest: &CmafTrackManifest) -> (u32, u32) {
     measure_segments(&manifest.segments, manifest.timescale)
 }
 
 /// (average, peak) bandwidth in bits/sec across `segments` timed in
-/// `timescale` ticks — a CMAF track's, or a WebVTT rendition's.
+/// `timescale` ticks — a CMAF track's, or a `WebVTT` rendition's.
+#[must_use]
 pub fn measure_segments(segments: &[SegmentInfo], timescale: u32) -> (u32, u32) {
     if segments.is_empty() {
         return (0, 0);
     }
     let total_bytes: u64 = segments.iter().map(|s| s.byte_size).sum();
     let total_ticks: u64 = segments.iter().map(|s| s.duration_ticks).sum();
-    let total_seconds = total_ticks as f64 / timescale.max(1) as f64;
+    let total_seconds = total_ticks as f64 / f64::from(timescale.max(1));
     let avg_bps = if total_seconds > 0.0 {
         ((total_bytes as f64 * 8.0) / total_seconds) as u32
     } else {
@@ -174,7 +178,7 @@ pub fn measure_segments(segments: &[SegmentInfo], timescale: u32) -> (u32, u32) 
     };
     let mut peak_bps: u32 = 0;
     for seg in segments {
-        let secs = seg.duration_ticks as f64 / timescale.max(1) as f64;
+        let secs = seg.duration_ticks as f64 / f64::from(timescale.max(1));
         if secs > 0.0 {
             let bps = ((seg.byte_size as f64 * 8.0) / secs) as u32;
             peak_bps = peak_bps.max(bps);
@@ -243,12 +247,12 @@ pub fn codec_string_from_init_with(
                 bail!("hvcC profile-tier-level truncated");
             }
             let b1 = body[1];
-            let constraint = ((body[6] as u64) << 40)
-                | ((body[7] as u64) << 32)
-                | ((body[8] as u64) << 24)
-                | ((body[9] as u64) << 16)
-                | ((body[10] as u64) << 8)
-                | (body[11] as u64);
+            let constraint = (u64::from(body[6]) << 40)
+                | (u64::from(body[7]) << 32)
+                | (u64::from(body[8]) << 24)
+                | (u64::from(body[9]) << 16)
+                | (u64::from(body[10]) << 8)
+                | u64::from(body[11]);
             let sps = HevcSpsInfo {
                 general_profile_space: b1 >> 6,
                 tier_flag: (b1 >> 5) & 1 == 1,

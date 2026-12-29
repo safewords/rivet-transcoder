@@ -46,7 +46,7 @@ impl Nclx {
 }
 
 /// Parse a `colr` box body. `nclx` (ISO/IEC 14496-12) and `nclc`
-/// (QuickTime) share the layout: u16 primaries, u16 transfer, u16 matrix;
+/// (`QuickTime`) share the layout: u16 primaries, u16 transfer, u16 matrix;
 /// `nclx` adds one byte whose top bit is `full_range_flag`. Other colour
 /// types (`rICC`, `prof`) carry an ICC profile and no H.273 triple.
 fn parse_colr(body: &[u8]) -> Option<Nclx> {
@@ -71,6 +71,7 @@ fn parse_colr(body: &[u8]) -> Option<Nclx> {
 /// colour. With the flag and no `colour_description_present_flag` the triple
 /// is unspecified (2, 2, 2) and the range is the stream's: `-color_range pc`
 /// alone is a full-range stream, and reading it as nothing lost that.
+#[must_use]
 pub fn colour_from_parameter_sets(codec: &str, parameter_sets: &[Vec<u8>]) -> Option<Nclx> {
     for entry in parameter_sets {
         let nal: &[u8] = if entry.starts_with(&[0, 0, 0, 1]) {
@@ -319,7 +320,7 @@ pub(crate) fn fill_hdr_static_from_sei(
                 container_mastering_display = ?c,
                 sei_mastering_display = ?s,
                 "source HDR metadata: the container's mastering display differs from the stream's SEI 137; keeping the container's"
-            )
+            );
         }
         _ => {}
     }
@@ -337,7 +338,7 @@ pub(crate) fn fill_hdr_static_from_sei(
                 container_content_light_level = ?c,
                 sei_content_light_level = ?s,
                 "source HDR metadata: the container's content light level differs from the stream's SEI 144; keeping the container's"
-            )
+            );
         }
         _ => {}
     }
@@ -544,9 +545,8 @@ pub(crate) fn bitstream_colour(
         "av1" | "vp9" | "mpeg2" => return header_colour(codec, parameter_sets, first_au),
         _ => {}
     }
-    let in_band: Vec<Vec<u8>> = first_au
-        .map(|au| h26x::nal::annexb_nals(au).map(<[u8]>::to_vec).collect())
-        .unwrap_or_default();
+    let in_band: Vec<Vec<u8>> =
+        first_au.map_or_default(|au| h26x::nal::annexb_nals(au).map(<[u8]>::to_vec).collect());
     let vui = colour_from_parameter_sets(codec, parameter_sets)
         .or_else(|| colour_from_parameter_sets(codec, &in_band));
     let mut annexb = Vec::new();
@@ -655,6 +655,7 @@ pub(crate) fn resolve_source_colour(
 /// demuxers name them). For these a stream's resolved colour is at least what
 /// a decoder could see in it; for any other, a silent container resolves to
 /// the default and says nothing about the stream.
+#[must_use]
 pub fn reads_bitstream_colour(codec: &str) -> bool {
     matches!(codec, "h264" | "h265" | "av1" | "vp9" | "mpeg2")
 }
@@ -750,15 +751,15 @@ fn default_unstated_sd_colour(
 /// sample entry — same nesting level as `colr`. Layouts:
 ///
 ///   `mdcv` body (24 bytes):
-///     u16[2] display_primaries[3]   // wire order GBR
-///     u16    white_point_x
-///     u16    white_point_y
-///     u32    max_display_mastering_luminance  (in 0.0001 cd/m²)
-///     u32    min_display_mastering_luminance  (in 0.0001 cd/m²)
+///     u16[2] `display_primaries`[3]   // wire order GBR
+///     u16    `white_point_x`
+///     u16    `white_point_y`
+///     u32    `max_display_mastering_luminance`  (in 0.0001 cd/m²)
+///     u32    `min_display_mastering_luminance`  (in 0.0001 cd/m²)
 ///
 ///   `clli` body (4 bytes):
-///     u16    max_content_light_level
-///     u16    max_pic_average_light_level
+///     u16    `max_content_light_level`
+///     u16    `max_pic_average_light_level`
 pub(super) fn extract_mp4_visual_color_metadata(data: &[u8]) -> Mp4VisualColorMetadata {
     let Some(stsd_body) = super::find_video_stsd(data) else {
         return Mp4VisualColorMetadata::default();

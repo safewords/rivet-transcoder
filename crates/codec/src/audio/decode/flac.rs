@@ -24,7 +24,7 @@ pub struct FlacDecoder {
 
 impl FlacDecoder {
     /// `extra_data` is the codec configuration: an MP4 `dfLa` body or a
-    /// Matroska CodecPrivate (`fLaC` + metadata blocks). Without it, every
+    /// Matroska `CodecPrivate` (`fLaC` + metadata blocks). Without it, every
     /// frame header has to be self-describing.
     pub fn new(
         extra_data: Option<&[u8]>,
@@ -38,6 +38,7 @@ impl FlacDecoder {
     }
 
     /// The stream's STREAMINFO, when the configuration carried one.
+    #[must_use]
     pub fn stream_info(&self) -> Option<&StreamInfo> {
         self.inner.stream_info()
     }
@@ -51,6 +52,7 @@ impl FlacDecoder {
     /// Whether the audio decoded so far hashes to STREAMINFO's MD5: `None`
     /// when there is none to compare, or the stream has not been decoded to
     /// its stated end.
+    #[must_use]
     pub fn md5_matches(&self) -> Option<bool> {
         self.inner.md5_matches()
     }

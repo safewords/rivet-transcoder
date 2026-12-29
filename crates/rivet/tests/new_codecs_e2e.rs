@@ -1,14 +1,14 @@
-//! VP9, VP8, MPEG-2, MPEG-4 Part 2 and ProRes output, end to end through the
+//! VP9, VP8, MPEG-2, MPEG-4 Part 2 and `ProRes` output, end to end through the
 //! job engine: a source is transcoded by `run_job_blocking` to each codec in
 //! each file it goes in, and the output is read back with rivet's own
 //! demuxers and decoded with rivet's own decoders. No other implementation
 //! is run.
 //!
-//! What is checked, per output: the file's kind (`ftyp` brand, WebM
-//! DocType), the codec the demuxer reports, the size, one frame per source
+//! What is checked, per output: the file's kind (`ftyp` brand, `WebM`
+//! `DocType`), the codec the demuxer reports, the size, one frame per source
 //! frame, presentation timestamps one frame apart, the luma PSNR of every
 //! frame against the source as rivet decodes it, and the audio track the
-//! file carries (Opus in WebM, AAC copied into an MP4 / QuickTime movie).
+//! file carries (Opus in `WebM`, AAC copied into an MP4 / `QuickTime` movie).
 //! VP9 is also packaged as HLS: its master playlist names a `vp09` codecs
 //! string, and the init segment and media segments, joined, decode to every
 //! frame.
@@ -327,7 +327,7 @@ fn prores_to_mov() {
     }
 }
 
-/// The codec alone picks the file: a `.mov` for ProRes, a `.webm` for VP9.
+/// The codec alone picks the file: a `.mov` for `ProRes`, a `.webm` for VP9.
 #[test]
 fn the_codec_picks_its_file() {
     let src = synthetic_h264();
@@ -346,8 +346,8 @@ fn the_codec_picks_its_file() {
     );
 }
 
-/// Real H.264 + AAC (a committed transport stream): VP9 in WebM carries the
-/// audio as Opus; MPEG-4 in a QuickTime movie copies the AAC.
+/// Real H.264 + AAC (a committed transport stream): VP9 in `WebM` carries the
+/// audio as Opus; MPEG-4 in a `QuickTime` movie copies the AAC.
 #[test]
 fn audio_goes_where_the_file_takes_it() {
     let src = fixture("timing/video_first.ts");
@@ -377,8 +377,8 @@ fn audio_goes_where_the_file_takes_it() {
     assert_eq!(decode(&mov).audio_codec.as_deref(), Some("aac"));
 }
 
-/// Other codecs in: an MPEG-2 transport stream to VP9, a VP9 WebM to MPEG-4
-/// Part 2 and to ProRes.
+/// Other codecs in: an MPEG-2 transport stream to VP9, a VP9 `WebM` to MPEG-4
+/// Part 2 and to `ProRes`.
 #[test]
 fn mpeg2_and_vp9_sources() {
     // Colour kept (`passthrough`): these are BT.601 sources, which the
@@ -452,7 +452,7 @@ fn vp9_hls() {
     }
 }
 
-/// The real clip, when it is there: VP9 in WebM with its audio as Opus.
+/// The real clip, when it is there: VP9 in `WebM` with its audio as Opus.
 #[test]
 fn bbb_to_vp9_webm() {
     let Some(src) = common::read_test_media("bbb_h264_360p_short.mp4") else {
@@ -523,7 +523,7 @@ fn decoded_depth(file: &[u8]) -> u8 {
     codec::colorspace::planar_bit_depth(f.format).unwrap_or(8)
 }
 
-/// VP9 at 10 bits: profile 2, in WebM and in MP4, decoded back at 10 bits
+/// VP9 at 10 bits: profile 2, in `WebM` and in MP4, decoded back at 10 bits
 /// by rivet's own decoder, near the source.
 #[test]
 fn vp9_ten_bit_profile_2() {

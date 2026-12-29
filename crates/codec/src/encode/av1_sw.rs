@@ -117,6 +117,7 @@ pub struct Av1Encoder {
 }
 
 /// The H.273 colour description of the job, as the encoder writes it.
+#[must_use]
 pub fn color_info(m: &ColorMetadata) -> av1::ColorInfo {
     let transfer = match m.transfer {
         TransferFn::Bt709 => 1,
@@ -138,6 +139,7 @@ pub fn color_info(m: &ColorMetadata) -> av1::ColorInfo {
 /// The job's HDR10 metadata in AV1's units: chromaticities from ST 2086's
 /// 0.00002 steps to 0.16 fixed point, luminance from 0.0001 cd/m² to 24.8
 /// (maximum) and 18.14 (minimum) fixed point.
+#[must_use]
 pub fn hdr_metadata(m: &ColorMetadata) -> av1::HdrMetadata {
     let xy = |v: u16| ((u64::from(v) * 65_536 + 25_000) / 50_000).min(65_535) as u16;
     av1::HdrMetadata {
@@ -167,6 +169,7 @@ pub fn hdr_metadata(m: &ColorMetadata) -> av1::HdrMetadata {
 /// largest power of two no more than the threads and no narrower than 256
 /// pixels a tile; `asked` names a count (rounded up to a power of two)
 /// either way. The encoder adds columns a frame wider than 4096 needs.
+#[must_use]
 pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront: bool) -> u32 {
     if let Some(n) = asked {
         return n.max(1).next_power_of_two().trailing_zeros();
@@ -175,7 +178,7 @@ pub fn tile_cols_log2(width: u32, threads: usize, asked: Option<u32>, wavefront:
         return 0;
     }
     let n = (threads.max(1) as u32).min((width / 256).max(1));
-    31 - n.leading_zeros()
+    n.ilog2()
 }
 
 /// The preset whose tools a device's encoder is given: one with alt-ref
@@ -247,10 +250,10 @@ impl Av1Encoder {
         let rate = average_rate("software AV1", &config)?;
         let rung = tuning::RungContext::standalone(config.width, config.height);
         let p = tuning::av1_sw_params_with(config.target, config.tier, &rung, &config.overrides);
-        let quantizer = if config.quality != AUTO_FROM_TARGET {
-            (u32::from(config.quality) * 4).clamp(1, 255)
-        } else {
+        let quantizer = if config.quality == AUTO_FROM_TARGET {
             p.quantizer
+        } else {
+            (u32::from(config.quality) * 4).clamp(1, 255)
         };
         let threads = if config.threads == 0 {
             std::thread::available_parallelism().map_or(1, |n| n.get())
@@ -365,6 +368,7 @@ impl Av1Encoder {
     }
 
     /// The settings the encoder was built with.
+    #[must_use]
     pub fn config(&self) -> &av1::Config {
         &self.cfg
     }

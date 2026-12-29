@@ -177,7 +177,7 @@ struct ConfigRecord {
     /// Every parameter set NAL unit the record holds.
     sets: Vec<Vec<u8>>,
     /// `hvcC` only: offset into the record body of each array's header byte
-    /// (array_completeness | NAL_unit_type).
+    /// (`array_completeness` | `NAL_unit_type`).
     array_headers: Vec<usize>,
 }
 

@@ -57,9 +57,9 @@ pub fn bt601_to_bt709_planes_10bit_scalar(
         let cy = yi >> 1;
         for xi in 0..width {
             let cx = xi >> 1;
-            let cbl = cb[cy * cw + cx] as i32 - CHROMA_CENTER_10BIT;
-            let crl = cr[cy * cw + cx] as i32 - CHROMA_CENTER_10BIT;
-            let y_orig = y[yi * width + xi] as i32;
+            let cbl = i32::from(cb[cy * cw + cx]) - CHROMA_CENTER_10BIT;
+            let crl = i32::from(cr[cy * cw + cx]) - CHROMA_CENTER_10BIT;
+            let y_orig = i32::from(y[yi * width + xi]);
             let delta =
                 (super::M_Y_CB * cbl + super::M_Y_CR * crl + super::Q15_ROUND) >> super::Q15;
             y[yi * width + xi] = clamp_y_10bit(y_orig + delta);
@@ -69,8 +69,8 @@ pub fn bt601_to_bt709_planes_10bit_scalar(
     // Chroma: pure 2×2 chroma → chroma transform (no luma coupling).
     for v in cb.iter_mut().zip(cr.iter_mut()) {
         let (cbp, crp) = v;
-        let cbl = *cbp as i32 - CHROMA_CENTER_10BIT;
-        let crl = *crp as i32 - CHROMA_CENTER_10BIT;
+        let cbl = i32::from(*cbp) - CHROMA_CENTER_10BIT;
+        let crl = i32::from(*crp) - CHROMA_CENTER_10BIT;
         let new_cb = (super::M_CB_CB * cbl + super::M_CB_CR * crl + super::Q15_ROUND) >> super::Q15;
         let new_cr = (super::M_CR_CB * cbl + super::M_CR_CR * crl + super::Q15_ROUND) >> super::Q15;
         *cbp = clamp_c_10bit(new_cb + CHROMA_CENTER_10BIT);
@@ -78,7 +78,7 @@ pub fn bt601_to_bt709_planes_10bit_scalar(
     }
 }
 
-/// Runtime-dispatched 10-bit BT.601 → BT.709. AVX2 on x86_64 when
+/// Runtime-dispatched 10-bit BT.601 → BT.709. AVX2 on `x86_64` when
 /// available, scalar fallback otherwise. Squad-29.
 pub fn bt601_to_bt709_planes_10bit(
     y: &mut [u16],
@@ -108,8 +108,8 @@ pub fn bt601_to_bt709_planes_10bit(
 ///
 /// Q15 fixed-point math via `_mm256_mulhrs_epi16` ((a*b + 0x4000) >> 15).
 /// Chroma deltas are in [-512, 511] (10-bit center 512), so values
-/// fit in i16 with room to spare. Coefficients ≥ 1 (M_CB_CB=33379,
-/// M_CR_CR=33598) split off the identity contribution as the 8-bit
+/// fit in i16 with room to spare. Coefficients ≥ 1 (`M_CB_CB=33379`,
+/// `M_CR_CR=33598`) split off the identity contribution as the 8-bit
 /// path does.
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[target_feature(enable = "avx2")]
@@ -124,7 +124,10 @@ unsafe fn bt601_to_bt709_10bit_avx2(
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
-        use std::arch::x86_64::*;
+        use std::arch::x86_64::{
+            _mm256_add_epi16, _mm256_loadu_si256, _mm256_max_epi16, _mm256_min_epi16,
+            _mm256_mulhrs_epi16, _mm256_set1_epi16, _mm256_storeu_si256, _mm256_sub_epi16,
+        };
 
         let cw = width / 2;
         let ch = height / 2;
@@ -155,8 +158,8 @@ unsafe fn bt601_to_bt709_10bit_avx2(
             let mut cx = 0usize;
             while cx + 16 <= cw {
                 // Load 16 Cb/Cr u16, compute deltas (subtract chroma center).
-                let cb_i16 = _mm256_loadu_si256(cb.as_ptr().add(c_row + cx) as *const _);
-                let cr_i16 = _mm256_loadu_si256(cr.as_ptr().add(c_row + cx) as *const _);
+                let cb_i16 = _mm256_loadu_si256(cb.as_ptr().add(c_row + cx).cast());
+                let cr_i16 = _mm256_loadu_si256(cr.as_ptr().add(c_row + cx).cast());
                 let cbl = _mm256_sub_epi16(cb_i16, v_chroma_center);
                 let crl = _mm256_sub_epi16(cr_i16, v_chroma_center);
 
@@ -169,21 +172,20 @@ unsafe fn bt601_to_bt709_10bit_avx2(
                 // scratch (same as 8-bit kernel — see comment there for
                 // the in-register-vs-scratch tradeoff).
                 let mut dy_luma = [0i16; 16];
-                _mm256_storeu_si256(dy_luma.as_mut_ptr() as *mut _, dy_chroma);
+                _mm256_storeu_si256(dy_luma.as_mut_ptr().cast(), dy_chroma);
                 let mut dy_luma_pair = [0i16; 32];
                 for i in 0..16 {
                     dy_luma_pair[i * 2] = dy_luma[i];
                     dy_luma_pair[i * 2 + 1] = dy_luma[i];
                 }
-                let dy_luma_lo = _mm256_loadu_si256(dy_luma_pair.as_ptr() as *const _);
-                let dy_luma_hi = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(16) as *const _);
+                let dy_luma_lo = _mm256_loadu_si256(dy_luma_pair.as_ptr().cast());
+                let dy_luma_hi = _mm256_loadu_si256(dy_luma_pair.as_ptr().add(16).cast());
 
                 // Apply to both luma rows for this chroma row.
                 for row_off in [y_row0, y_row1] {
                     // Load 32 luma u16 across two 256-bit registers.
-                    let y_lo = _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2) as *const _);
-                    let y_hi =
-                        _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2 + 16) as *const _);
+                    let y_lo = _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2).cast());
+                    let y_hi = _mm256_loadu_si256(y.as_ptr().add(row_off + cx * 2 + 16).cast());
 
                     let y_lo_out = _mm256_add_epi16(y_lo, dy_luma_lo);
                     let y_hi_out = _mm256_add_epi16(y_hi, dy_luma_hi);
@@ -194,11 +196,8 @@ unsafe fn bt601_to_bt709_10bit_avx2(
                     let y_hi_out =
                         _mm256_min_epi16(_mm256_max_epi16(y_hi_out, v_luma_lo), v_luma_hi);
 
-                    _mm256_storeu_si256(y.as_mut_ptr().add(row_off + cx * 2) as *mut _, y_lo_out);
-                    _mm256_storeu_si256(
-                        y.as_mut_ptr().add(row_off + cx * 2 + 16) as *mut _,
-                        y_hi_out,
-                    );
+                    _mm256_storeu_si256(y.as_mut_ptr().add(row_off + cx * 2).cast(), y_lo_out);
+                    _mm256_storeu_si256(y.as_mut_ptr().add(row_off + cx * 2 + 16).cast(), y_hi_out);
                 }
 
                 cx += 16;
@@ -207,15 +206,15 @@ unsafe fn bt601_to_bt709_10bit_avx2(
             // Scalar tail for luma of this chroma row.
             while cx < cw {
                 let cb_idx = c_row + cx;
-                let cbl = cb[cb_idx] as i32 - CHROMA_CENTER_10BIT;
-                let crl = cr[cb_idx] as i32 - CHROMA_CENTER_10BIT;
+                let cbl = i32::from(cb[cb_idx]) - CHROMA_CENTER_10BIT;
+                let crl = i32::from(cr[cb_idx]) - CHROMA_CENTER_10BIT;
                 let delta =
                     (super::M_Y_CB * cbl + super::M_Y_CR * crl + super::Q15_ROUND) >> super::Q15;
                 let xi = cx * 2;
                 for row_off in [y_row0, y_row1] {
                     for sub in 0..2 {
                         let idx = row_off + xi + sub;
-                        y[idx] = clamp_y_10bit(y[idx] as i32 + delta);
+                        y[idx] = clamp_y_10bit(i32::from(y[idx]) + delta);
                     }
                 }
                 cx += 1;
@@ -227,8 +226,8 @@ unsafe fn bt601_to_bt709_10bit_avx2(
         let total_c = cb.len();
         let mut i = 0usize;
         while i + 16 <= total_c {
-            let cb_i16 = _mm256_loadu_si256(cb.as_ptr().add(i) as *const _);
-            let cr_i16 = _mm256_loadu_si256(cr.as_ptr().add(i) as *const _);
+            let cb_i16 = _mm256_loadu_si256(cb.as_ptr().add(i).cast());
+            let cr_i16 = _mm256_loadu_si256(cr.as_ptr().add(i).cast());
             let cbl = _mm256_sub_epi16(cb_i16, v_chroma_center);
             let crl = _mm256_sub_epi16(cr_i16, v_chroma_center);
 
@@ -248,16 +247,16 @@ unsafe fn bt601_to_bt709_10bit_avx2(
             let new_cb = _mm256_min_epi16(_mm256_max_epi16(new_cb, v_chroma_lo), v_chroma_hi);
             let new_cr = _mm256_min_epi16(_mm256_max_epi16(new_cr, v_chroma_lo), v_chroma_hi);
 
-            _mm256_storeu_si256(cb.as_mut_ptr().add(i) as *mut _, new_cb);
-            _mm256_storeu_si256(cr.as_mut_ptr().add(i) as *mut _, new_cr);
+            _mm256_storeu_si256(cb.as_mut_ptr().add(i).cast(), new_cb);
+            _mm256_storeu_si256(cr.as_mut_ptr().add(i).cast(), new_cr);
 
             i += 16;
         }
 
         // Scalar tail for chroma.
         while i < total_c {
-            let cbl = cb[i] as i32 - CHROMA_CENTER_10BIT;
-            let crl = cr[i] as i32 - CHROMA_CENTER_10BIT;
+            let cbl = i32::from(cb[i]) - CHROMA_CENTER_10BIT;
+            let crl = i32::from(cr[i]) - CHROMA_CENTER_10BIT;
             let new_cb =
                 (super::M_CB_CB * cbl + super::M_CB_CR * crl + super::Q15_ROUND) >> super::Q15;
             let new_cr =

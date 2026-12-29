@@ -80,14 +80,14 @@ fn luma_spread(frame: &VideoFrame) -> u32 {
             let y = &data[..(w * h).min(data.len())];
             // ~every 17th byte — coprime-ish stride avoids sampling one column.
             for &b in y.iter().step_by(17) {
-                sample(b as u32);
+                sample(u32::from(b));
             }
         }
         PixelFormat::Yuv420p10le => {
             let n = (w * h * 2).min(data.len());
             let y = &data[..n];
             for px in y.as_chunks::<2>().0.iter().step_by(17) {
-                let v = u16::from_le_bytes([px[0], px[1]]) as u32; // 0..=1023
+                let v = u32::from(u16::from_le_bytes([px[0], px[1]])); // 0..=1023
                 sample(v >> 2); // → 8-bit scale
             }
         }

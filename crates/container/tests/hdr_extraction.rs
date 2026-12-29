@@ -7,7 +7,7 @@
 //!     stsd box-walk it depends on.
 //!   * MKV `MasteringMetadata` + `MaxCLL` / `MaxFALL` — synthetic MKV
 //!     built end-to-end so the test exercises `demux_mkv` and the
-//!     unified ColorMetadata wiring.
+//!     unified `ColorMetadata` wiring.
 //!   * Real HDR10 media (`bbb_hdr10.mp4` or any HEVC HDR10 sample) —
 //!     opt-in: skips with a notice when no fixture is present.
 
@@ -62,7 +62,7 @@ fn build_clli(cll: &ContentLightLevel) -> Vec<u8> {
 
 /// Build a minimal MP4 carrying an HEVC video track with optional
 /// `mdcv` and `clli` boxes nested inside the `hvc1` visual sample
-/// entry. Returns the full byte stream demux_mp4 can read.
+/// entry. Returns the full byte stream `demux_mp4` can read.
 fn build_synthetic_mp4_with_hdr_boxes(
     width: u16,
     height: u16,
@@ -132,8 +132,8 @@ fn build_synthetic_mp4_with_hdr_boxes(
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0u32.to_be_bytes());
         p.extend_from_slice(&0x40000000u32.to_be_bytes());
-        p.extend_from_slice(&((width as u32) << 16).to_be_bytes());
-        p.extend_from_slice(&((height as u32) << 16).to_be_bytes());
+        p.extend_from_slice(&(u32::from(width) << 16).to_be_bytes());
+        p.extend_from_slice(&(u32::from(height) << 16).to_be_bytes());
         p
     });
 
@@ -557,7 +557,7 @@ fn real_hdr10_sample_round_trips_mdcv_clli() {
         .map(std::path::Path::new)
         .find(|p| p.exists());
     let Some(path) = path else {
-        eprintln!("[skip] no real HDR10 sample at any of {:?}", candidates);
+        eprintln!("[skip] no real HDR10 sample at any of {candidates:?}");
         return;
     };
     let bytes = std::fs::read(path).expect("read HDR10 sample");

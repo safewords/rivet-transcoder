@@ -35,9 +35,7 @@ fn scan(root: &std::path::Path) -> Vec<GpuDevice> {
     let mut slots: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
     slots.sort();
     let read = |path: std::path::PathBuf| {
-        std::fs::read_to_string(path)
-            .map(|s| s.trim().to_ascii_lowercase())
-            .unwrap_or_default()
+        std::fs::read_to_string(path).map_or_default(|s| s.trim().to_ascii_lowercase())
     };
     let amd = slots.into_iter().filter(|slot| {
         let class = read(slot.join("class"));

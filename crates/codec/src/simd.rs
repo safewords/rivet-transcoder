@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 /// The vector level the pipeline kernels run at. Ordered: a cap is a `min`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
-    /// The scalar references (and, on AArch64, where a kernel has one, its
+    /// The scalar references (and, on `AArch64`, where a kernel has one, its
     /// NEON form — NEON is baseline there and is not capped separately).
     Scalar,
     /// x86-64 AVX2 (256-bit; FMA is not used).
@@ -29,6 +29,7 @@ pub enum Level {
 
 impl Level {
     /// What the host can run, ignoring the environment.
+    #[must_use]
     pub fn host() -> Level {
         #[cfg(target_arch = "x86_64")]
         {
@@ -44,9 +45,10 @@ impl Level {
 
     /// `host` capped by a `RIVET_PIPE_MAX_SIMD` value. An unrecognised
     /// value is ignored rather than silently downgrading.
+    #[must_use]
     pub fn cap(host: Level, env: Option<&str>) -> Level {
         match env.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
-            Some("none") | Some("scalar") | Some("0") => Level::Scalar,
+            Some("none" | "scalar" | "0") => Level::Scalar,
             Some("avx2") => host.min(Level::Avx2),
             _ => host,
         }

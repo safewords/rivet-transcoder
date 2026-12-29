@@ -122,12 +122,13 @@ impl AppState {
         // machine before the others start. Without one, each job's share is
         // the machine divided by the jobs running when it asks.
         crate::thread_budget::reserve_jobs(limit.unwrap_or(0));
-        match limit {
-            Some(n) => tracing::info!(
+        if let Some(n) = limit {
+            tracing::info!(
                 jobs = n,
                 "rivet serve: at most {n} jobs at once; the rest wait queued"
-            ),
-            None => tracing::info!("rivet serve: no job limit; every accepted job starts at once"),
+            );
+        } else {
+            tracing::info!("rivet serve: no job limit; every accepted job starts at once");
         }
         Self::with_limit(hooks, limit)
     }

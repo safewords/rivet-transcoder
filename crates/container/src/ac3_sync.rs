@@ -13,20 +13,20 @@
 //! ("Do NOT introduce a Dolby decoder").
 
 /// Parsed AC-3 sync-header fields needed to populate the MP4 `dac3`
-/// AudioSpecificConfig box per ETSI TS 102 366 §F.4 (AC3SpecificBox).
+/// `AudioSpecificConfig` box per ETSI TS 102 366 §F.4 (`AC3SpecificBox`).
 ///
 /// All fields come straight off the BSI (Bit Stream Information) header:
 ///   syncinfo (5 bytes) + bsi { bsid bsmod acmod cmixlev/surmixlev dsurmod
 ///   lfeon ... }.
 ///
 /// `bit_rate_code` and `fscod` come from the syncinfo block (frmsizecod
-/// upper 5 bits = bit_rate_code; fscod = 2 bits at top of syncinfo
+/// upper 5 bits = `bit_rate_code`; fscod = 2 bits at top of syncinfo
 /// after the 4-byte sync prefix).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ac3SyncInfo {
     /// fscod (2 bits): sample rate code. 0=48k, 1=44.1k, 2=32k, 3=reserved.
     pub fscod: u8,
-    /// bit_rate_code (5 bits, ETSI TS 102 366 Table F.6 / Table 4.6):
+    /// `bit_rate_code` (5 bits, ETSI TS 102 366 Table F.6 / Table 4.6):
     /// indexes the nominal bit-rate table 0..=18 → 32..=640 kbps.
     pub bit_rate_code: u8,
     /// bsid (5 bits): bit-stream identification. AC-3 = 8; bsid==16 marks
@@ -43,7 +43,7 @@ pub struct Ac3SyncInfo {
 }
 
 /// Parsed E-AC-3 sync-header fields needed to populate the MP4 `dec3`
-/// AudioSpecificConfig box per ETSI TS 102 366 §F.6 (EC3SpecificBox).
+/// `AudioSpecificConfig` box per ETSI TS 102 366 §F.6 (`EC3SpecificBox`).
 ///
 /// Independent-substream subset only — no dependent substream fields are
 /// extracted (`num_dep_sub` defaults to 0). Vanilla 5.1 E-AC-3 is the
@@ -57,9 +57,9 @@ pub struct Eac3SyncInfo {
     pub substreamid: u8,
     /// frmsiz (11 bits): frame size in 16-bit words minus one (frame size
     /// in bytes = (frmsiz + 1) * 2). Squad-26 uses this only to derive
-    /// data_rate for the dec3 box.
+    /// `data_rate` for the dec3 box.
     pub frmsiz: u16,
-    /// fscod (2 bits): 0=48k 1=44.1k 2=32k 3=use_fscod2 (reduced-rate).
+    /// fscod (2 bits): 0=48k 1=44.1k 2=32k `3=use_fscod2` (reduced-rate).
     pub fscod: u8,
     /// fscod2 (2 bits): only valid when fscod==3. 0=24k 1=22.05k 2=16k.
     pub fscod2: u8,
@@ -259,6 +259,7 @@ fn parse_eac3(bytes: &[u8]) -> Result<Eac3SyncInfo, SyncError> {
 /// `chanmape` is set (Annex E `bsi()`: after `compr`, and for 1+1 the second
 /// programme's `dialnorm2` / `compr2`). `None` for an independent
 /// substream, or a dependent one without a map.
+#[must_use]
 pub fn eac3_chanmap(bytes: &[u8]) -> Option<u16> {
     if bytes.len() < 12 || bytes[0] != 0x0B || bytes[1] != 0x77 {
         return None;
@@ -318,6 +319,7 @@ impl Eac3Programme {
     /// from its MSB, which put 7.1's back pair at 0x080, Cvh.) A dependent
     /// substream with no map replaces channels the independent one has and
     /// adds none.
+    #[must_use]
     pub fn chan_loc(&self) -> u16 {
         // The chanmap bit (counted from its MSB) of each chan_loc bit 0..=8.
         const FROM_CHANMAP: [u32; 9] = [5, 6, 7, 8, 9, 10, 11, 12, 14];
@@ -334,6 +336,7 @@ impl Eac3Programme {
 
     /// Output channels: the independent substream's and the locations the
     /// dependent ones add (a pair counting two). 8 for 7.1.
+    #[must_use]
     pub fn channels(&self) -> u16 {
         channel_count(self.independent.acmod, self.independent.lfeon)
             + chan_loc_channels(self.chan_loc())
@@ -343,6 +346,7 @@ impl Eac3Programme {
 /// Channels a `dec3` `chan_loc` adds: its pair locations (Lc/Rc, Lrs/Rrs,
 /// Lsd/Rsd, Lw/Rw, Lvh/Rvh: bits 0, 1, 4, 5 and 6 counted from the LSB,
 /// ETSI TS 102 366 Table F.6.1) two each, the others one.
+#[must_use]
 pub fn chan_loc_channels(chan_loc: u16) -> u16 {
     (0..9u16)
         .filter(|k| chan_loc & (1 << k) != 0)
@@ -391,6 +395,7 @@ fn eac3_frame_bytes(frmsiz: u16) -> usize {
 /// 1+1 dual-mono (acmod==0) gets two distinct mono streams (count=2). All
 /// other modes follow the conventional layout: 1.0 / 2.0 / 3.0 / 2.1 /
 /// 3.1 / 2.2 / 3.2 plus an optional LFE.
+#[must_use]
 pub fn channel_count(acmod: u8, lfeon: bool) -> u16 {
     let base = match acmod {
         0 => 2, // 1+1 (dual mono)
@@ -403,12 +408,13 @@ pub fn channel_count(acmod: u8, lfeon: bool) -> u16 {
         7 => 5, // 3/2 (L C R Ls Rs)
         _ => 0,
     };
-    base + if lfeon { 1 } else { 0 }
+    base + u16::from(lfeon)
 }
 
 /// Nominal bit-rate (in kbps) for an AC-3 frame given `bit_rate_code`
 /// (frmsizecod >> 1) per ETSI TS 102 366 Table F.6 / ATSC A/52 Table 5.18.
 /// 0..=18 are valid; everything above is reserved (returns 0).
+#[must_use]
 pub fn ac3_bit_rate_kbps(bit_rate_code: u8) -> u32 {
     match bit_rate_code {
         0 => 32,
@@ -437,6 +443,7 @@ pub fn ac3_bit_rate_kbps(bit_rate_code: u8) -> u32 {
 /// Sample rate in Hz from the AC-3 fscod (Table F.5). Reserved (3) is
 /// invalid for AC-3 — caller already rejected it; for E-AC-3 with fscod==3
 /// the sample rate comes from `eac3_sample_rate_hz` instead.
+#[must_use]
 pub fn ac3_sample_rate_hz(fscod: u8) -> u32 {
     match fscod {
         0 => 48_000,
@@ -449,6 +456,7 @@ pub fn ac3_sample_rate_hz(fscod: u8) -> u32 {
 /// Sample rate in Hz for an E-AC-3 frame. fscod==3 selects the reduced-
 /// rate table (24/22.05/16 kHz); otherwise the standard 48/44.1/32 kHz
 /// table applies.
+#[must_use]
 pub fn eac3_sample_rate_hz(fscod: u8, fscod2: u8) -> u32 {
     if fscod < 3 {
         return ac3_sample_rate_hz(fscod);
@@ -464,6 +472,7 @@ pub fn eac3_sample_rate_hz(fscod: u8, fscod2: u8) -> u32 {
 /// Number of audio samples per E-AC-3 syncframe = numblkscod-derived
 /// blocks × 256 samples/block. AC-3 syncframes are always 6 blocks ×
 /// 256 = 1536 samples.
+#[must_use]
 pub fn eac3_samples_per_frame(numblkscod: u8) -> u32 {
     let blocks = match numblkscod & 0x03 {
         0 => 1u32,
@@ -502,7 +511,7 @@ impl<'a> BitReader<'a> {
             } else {
                 0
             };
-            value = (value << 1) | bit as u32;
+            value = (value << 1) | u32::from(bit);
             self.bit_pos += 1;
         }
         value

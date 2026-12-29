@@ -10,7 +10,7 @@ pub use crate::fit::{Fit, Orientation, Placement};
 /// Encoder quality knobs for a rung.
 #[derive(Debug, Clone)]
 pub struct Quality {
-    /// Constant rate factor in the encoder-native scale (the software AV1 encoder takes four times it as base_q_idx, 0..=255; NVENC scales it).
+    /// Constant rate factor in the encoder-native scale (the software AV1 encoder takes four times it as `base_q_idx`, 0..=255; NVENC scales it).
     /// `None` derives the quantizer from [`Quality::target`].
     pub crf: Option<u8>,
     /// Encoder-native speed preset. `None` derives it from [`Quality::tier`].
@@ -44,6 +44,7 @@ impl Default for Quality {
 
 impl Quality {
     /// A constant-rate-factor quality.
+    #[must_use]
     pub fn crf(crf: u8) -> Self {
         Self {
             crf: Some(crf),
@@ -52,6 +53,7 @@ impl Quality {
     }
 
     /// A perceptual-target quality.
+    #[must_use]
     pub fn target(target: QualityTarget) -> Self {
         Self {
             target,
@@ -60,6 +62,7 @@ impl Quality {
     }
 
     /// A quality with these per-rung knobs.
+    #[must_use]
     pub fn with_overrides(mut self, overrides: EncodeOverrides) -> Self {
         self.overrides = overrides;
         self
@@ -120,6 +123,7 @@ pub struct Rung {
 impl Rung {
     /// A rung at `width × height` with default quality and an auto label
     /// (`"<short-side>p"`).
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             width,
@@ -136,12 +140,14 @@ impl Rung {
 
     /// Give this rung the engine's standard rate whatever spec-wide rate is
     /// set. See [`Rung::standard_rate`].
+    #[must_use]
     pub fn with_standard_rate(mut self) -> Self {
         self.standard_rate = true;
         self
     }
 
     /// Fit the source into this rung's box this way, whatever the spec says.
+    #[must_use]
     pub fn with_fit(mut self, fit: Fit) -> Self {
         self.fit = Some(fit);
         self
@@ -149,6 +155,7 @@ impl Rung {
 
     /// Turn (or not) this rung's box to the source's orientation, whatever
     /// the spec says.
+    #[must_use]
     pub fn with_orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = Some(orientation);
         self
@@ -156,6 +163,7 @@ impl Rung {
 
     /// Allow (or not) this rung to be larger than the source, whatever the
     /// spec says.
+    #[must_use]
     pub fn with_upscale(mut self, upscale: bool) -> Self {
         self.upscale = Some(upscale);
         self
@@ -171,6 +179,7 @@ impl Rung {
     }
 
     /// Override the per-rung quality.
+    #[must_use]
     pub fn with_quality(mut self, quality: Quality) -> Self {
         self.quality = quality;
         self
@@ -183,6 +192,7 @@ impl Rung {
     }
 
     /// Short side (the "p" number).
+    #[must_use]
     pub fn short_side(&self) -> u32 {
         self.width.min(self.height)
     }

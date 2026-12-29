@@ -34,3 +34,6 @@ default = []
 # Metal; CPU otherwise.
 cuda = ["candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]
 metal = ["candle-core/metal", "candle-nn/metal", "candle-transformers/metal"]
+
+[lints]
+workspace = true

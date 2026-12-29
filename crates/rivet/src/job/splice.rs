@@ -72,7 +72,7 @@ pub(super) fn trim_audio_to_video(
     if start.is_none() && end.is_none() && video_start == 0 {
         return Some(a.clone());
     }
-    let ticks_per_sec = a.info.timescale.max(1) as f64;
+    let ticks_per_sec = f64::from(a.info.timescale.max(1));
     let start_tick = video_start + (start.unwrap_or(0.0).max(0.0) * ticks_per_sec) as u64;
     let end_tick = end.map(|e| video_start + (e.max(0.0) * ticks_per_sec) as u64);
     if !a.edit.is_identity() || video_start > 0 {
@@ -99,7 +99,7 @@ pub(super) fn trim_audio_to_video(
     let mut kept = Vec::new();
     for (payload, dur) in &a.samples {
         let sample_start = acc;
-        acc += *dur as u64;
+        acc += u64::from(*dur);
         if sample_start < start_tick {
             continue;
         }

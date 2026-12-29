@@ -170,8 +170,8 @@ fn the_software_encoder_encodes_and_the_software_decoder_decodes_it_back() {
     // progresses, so checking row 0 alone would pass while the picture sheared.
     for row in 0..h {
         let line = &first.data[row * w..(row + 1) * w];
-        let left = line[w / 4] as i32;
-        let right = line[3 * w / 4] as i32;
+        let left = i32::from(line[w / 4]);
+        let right = i32::from(line[3 * w / 4]);
         assert!(
             right - left > 100,
             "row {row}: expected a dark-to-light edge, got left={left} right={right}. \

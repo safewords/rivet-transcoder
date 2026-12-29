@@ -45,6 +45,7 @@ pub struct NdiEndpoint {
 }
 
 /// Whether `s` is a live URI rather than a path.
+#[must_use]
 pub fn is_live_uri(s: &str) -> bool {
     let lower = s.trim_start().to_ascii_lowercase();
     lower.starts_with("ndi://") || lower.starts_with("ndi:")
@@ -114,6 +115,7 @@ impl LiveUri {
 
     /// The name a default output file is made from: the source's name, its
     /// characters a file name cannot hold replaced.
+    #[must_use]
     pub fn file_stem(&self) -> String {
         match self {
             LiveUri::Ndi(e) => sanitize_stem(&e.name),

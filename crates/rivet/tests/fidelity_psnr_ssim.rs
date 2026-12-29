@@ -75,7 +75,7 @@ fn mse(a: &[u8], b: &[u8]) -> f64 {
     }
     let mut acc: f64 = 0.0;
     for i in 0..a.len() {
-        let d = a[i] as f64 - b[i] as f64;
+        let d = f64::from(a[i]) - f64::from(b[i]);
         acc += d * d;
     }
     acc / (a.len() as f64)
@@ -157,8 +157,8 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
             for dy in 0..WIN {
                 for dx in 0..WIN {
                     let weight = k[dy] * k[dx];
-                    let pa = a[(r0 + dy) * w + c0 + dx] as f64;
-                    let pb = b[(r0 + dy) * w + c0 + dx] as f64;
+                    let pa = f64::from(a[(r0 + dy) * w + c0 + dx]);
+                    let pb = f64::from(b[(r0 + dy) * w + c0 + dx]);
                     mu_a += weight * pa;
                     mu_b += weight * pb;
                 }
@@ -170,8 +170,8 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
             for dy in 0..WIN {
                 for dx in 0..WIN {
                     let weight = k[dy] * k[dx];
-                    let pa = a[(r0 + dy) * w + c0 + dx] as f64;
-                    let pb = b[(r0 + dy) * w + c0 + dx] as f64;
+                    let pa = f64::from(a[(r0 + dy) * w + c0 + dx]);
+                    let pb = f64::from(b[(r0 + dy) * w + c0 + dx]);
                     let da = pa - mu_a;
                     let db = pb - mu_b;
                     var_a += weight * da * da;
@@ -194,8 +194,8 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     let mut sa = 0f64;
     let mut sb = 0f64;
     for i in 0..a.len() {
-        sa += a[i] as f64;
-        sb += b[i] as f64;
+        sa += f64::from(a[i]);
+        sb += f64::from(b[i]);
     }
     let mu_a = sa / n;
     let mu_b = sb / n;
@@ -203,8 +203,8 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     let mut var_b = 0f64;
     let mut cov = 0f64;
     for i in 0..a.len() {
-        let da = a[i] as f64 - mu_a;
-        let db = b[i] as f64 - mu_b;
+        let da = f64::from(a[i]) - mu_a;
+        let db = f64::from(b[i]) - mu_b;
         var_a += da * da;
         var_b += db * db;
         cov += da * db;
@@ -284,7 +284,7 @@ fn pattern_gradient(pts: u64) -> VideoFrame {
         |c, _| {
             // Luma 16..=235 across the width (BT.709 limited range to
             // avoid clipping artifacts that aren't the encoder's fault).
-            let frac = (c as f64) / (W as f64 - 1.0);
+            let frac = (c as f64) / (f64::from(W) - 1.0);
             (16.0 + frac * (235.0 - 16.0)).round() as u8
         },
         |_, _| 128,
@@ -324,8 +324,8 @@ fn pattern_natural(pts: u64) -> VideoFrame {
         move |c, r| {
             // Sum of two cosines + a low-amplitude high-frequency term
             // = smooth gradient + texture, all scaled to limited range.
-            let x = c as f64 / W as f64 * std::f64::consts::TAU;
-            let y = r as f64 / H as f64 * std::f64::consts::TAU;
+            let x = c as f64 / f64::from(W) * std::f64::consts::TAU;
+            let y = r as f64 / f64::from(H) * std::f64::consts::TAU;
             let v = 0.5
                 + 0.25 * (x * 2.0 + phase).cos()
                 + 0.15 * (y * 1.5 + phase).cos()
@@ -333,14 +333,14 @@ fn pattern_natural(pts: u64) -> VideoFrame {
             (16.0 + v.clamp(0.0, 1.0) * (235.0 - 16.0)).round() as u8
         },
         move |c, r| {
-            let x = c as f64 / (W as f64 / 2.0) * std::f64::consts::TAU;
-            let y = r as f64 / (H as f64 / 2.0) * std::f64::consts::TAU;
+            let x = c as f64 / (f64::from(W) / 2.0) * std::f64::consts::TAU;
+            let y = r as f64 / (f64::from(H) / 2.0) * std::f64::consts::TAU;
             let v = 0.5 + 0.2 * (x + phase * 0.5).sin() + 0.1 * (y + phase).cos();
             (16.0 + v.clamp(0.0, 1.0) * (240.0 - 16.0)).round() as u8
         },
         move |c, r| {
-            let x = c as f64 / (W as f64 / 2.0) * std::f64::consts::TAU;
-            let y = r as f64 / (H as f64 / 2.0) * std::f64::consts::TAU;
+            let x = c as f64 / (f64::from(W) / 2.0) * std::f64::consts::TAU;
+            let y = r as f64 / (f64::from(H) / 2.0) * std::f64::consts::TAU;
             let v = 0.5 + 0.2 * (y + phase * 0.7).sin() + 0.1 * (x + phase * 1.3).cos();
             (16.0 + v.clamp(0.0, 1.0) * (240.0 - 16.0)).round() as u8
         },
@@ -547,7 +547,7 @@ fn ssim_drops_on_noisy_signal() {
     assert!(s < 0.5, "noisy plane should have low SSIM; got {s}");
     // And a small perturbation should keep SSIM near 1.
     for i in 0..b.len() {
-        b[i] = a[i].wrapping_add(if i & 1 == 0 { 1 } else { 0 });
+        b[i] = a[i].wrapping_add(u8::from(i & 1 == 0));
     }
     let s2 = ssim_8bit(&a, &b, 32, 32);
     assert!(
@@ -625,7 +625,7 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // sample is the constant 128). Floor is generous.
     run(
         "solid",
-        (0..FRAMES as u64).map(pattern_solid).collect(),
+        (0..u64::from(FRAMES)).map(pattern_solid).collect(),
         40.0,
         40.0,
         0.99,
@@ -635,7 +635,7 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // shows up as banding. Calibrated floor 32 dB Y / 38 dB UV.
     run(
         "gradient",
-        (0..FRAMES as u64).map(pattern_gradient).collect(),
+        (0..u64::from(FRAMES)).map(pattern_gradient).collect(),
         32.0,
         38.0,
         0.97,
@@ -645,7 +645,7 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // Worst-case PSNR. Calibrated floor 22 dB Y.
     run(
         "checkerboard",
-        (0..FRAMES as u64).map(pattern_checkerboard).collect(),
+        (0..u64::from(FRAMES)).map(pattern_checkerboard).collect(),
         22.0,
         32.0,
         0.85,
@@ -657,7 +657,7 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // CRF 32 on a typical video clip.
     run(
         "natural",
-        (0..FRAMES as u64).map(pattern_natural).collect(),
+        (0..u64::from(FRAMES)).map(pattern_natural).collect(),
         30.0,
         35.0,
         0.92,
@@ -683,7 +683,7 @@ fn multi_quality_psnr_curve() {
         ("natural", Box::new(pattern_natural)),
     ];
 
-    eprintln!("\n=== PSNR vs CRF sweep (mean over {} frames) ===", FRAMES);
+    eprintln!("\n=== PSNR vs CRF sweep (mean over {FRAMES} frames) ===");
     eprintln!(
         "{:>12}  {:>4}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}",
         "pattern", "CRF", "PSNR_Y", "PSNR_U", "PSNR_V", "SSIM_Y", "SSIM_U", "SSIM_V"
@@ -691,7 +691,7 @@ fn multi_quality_psnr_curve() {
 
     for (name, mk) in &patterns {
         for &crf in &crfs {
-            let frames: Vec<VideoFrame> = (0..FRAMES).map(|i| mk(i as u64)).collect();
+            let frames: Vec<VideoFrame> = (0..FRAMES).map(|i| mk(u64::from(i))).collect();
             let Some(qs) = round_trip_measure(&frames, crf) else {
                 return;
             };

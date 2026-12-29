@@ -76,6 +76,7 @@ impl fmt::Display for AudioFilter {
 
 /// A whole chain as a comma-separated textual string (the inverse of
 /// [`parse_chain`]).
+#[must_use]
 pub fn chain_to_string(chain: &[AudioFilter]) -> String {
     chain
         .iter()

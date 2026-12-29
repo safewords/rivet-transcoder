@@ -4,8 +4,8 @@
 //! that tell a player the stream's length, where to seek, and (gapless)
 //! how many samples at each end are codec delay rather than audio.
 //!
-//! A `.mp3` file is the frames back to back, optionally behind an ID3v2 tag
-//! and followed by an ID3v1 / APE tag. Nothing in the frames says how long
+//! A `.mp3` file is the frames back to back, optionally behind an `ID3v2` tag
+//! and followed by an `ID3v1` / APE tag. Nothing in the frames says how long
 //! the stream is, so a player either scans it or trusts an `Info` frame (a
 //! Layer III frame whose main data is the tag, which decodes as silence and
 //! which players skip): frame and byte counts, a 100-entry seek table, and
@@ -65,6 +65,7 @@ impl FrameHeader {
     /// The header at the start of `b`, or `None` when `b` does not open with
     /// a valid one (a reserved version, layer, rate or bitrate index, or free
     /// format, whose frame length the header does not give).
+    #[must_use]
     pub fn parse(b: &[u8]) -> Option<Self> {
         if b.len() < 4 || b[0] != 0xFF || b[1] & 0xE0 != 0xE0 {
             return None;
@@ -111,6 +112,7 @@ impl FrameHeader {
     }
 
     /// Bytes in the frame, header included (§2.4.3.1).
+    #[must_use]
     pub fn frame_len(&self) -> usize {
         let (br, sr, pad) = (
             self.bitrate_kbps as usize * 1000,
@@ -125,6 +127,7 @@ impl FrameHeader {
     }
 
     /// PCM samples per channel the frame decodes to.
+    #[must_use]
     pub fn samples(&self) -> u32 {
         match (self.layer, self.version) {
             (1, _) => 384,
@@ -133,6 +136,7 @@ impl FrameHeader {
         }
     }
 
+    #[must_use]
     pub fn channels(&self) -> u16 {
         if self.mode == 3 { 1 } else { 2 }
     }
@@ -155,6 +159,7 @@ impl FrameHeader {
 
     /// The pipeline's codec label: `mp3` for Layer III, `mp2` for I and II
     /// (which the same decoder reads, and which no browser plays).
+    #[must_use]
     pub fn codec(&self) -> &'static str {
         if self.layer == 3 { "mp3" } else { "mp2" }
     }
@@ -184,6 +189,7 @@ impl FrameHeader {
 /// past bytes that are not a frame. A frame counts only when the one after
 /// it (or the end of the stream) is where its header says: two headers
 /// agreeing is how a random `0xFFE` in the data is told from a sync word.
+#[must_use]
 pub fn frames(es: &[u8]) -> Vec<(usize, FrameHeader)> {
     let mut out = Vec::new();
     let mut at = 0usize;
@@ -235,6 +241,7 @@ pub struct XingTag {
 
 impl XingTag {
     /// The tag in `frame`, if it is a Xing / Info frame.
+    #[must_use]
     pub fn parse(frame: &[u8]) -> Option<Self> {
         let h = FrameHeader::parse(frame)?;
         let mut at = h.tag_offset();
@@ -404,7 +411,7 @@ pub fn write_file(
             *d = s;
         }
         tag[at..at + 9].copy_from_slice(&name);
-        tag[at + 9] = if cbr { 1 } else { 0 }; // tag revision 0, VBR method (1 = CBR)
+        tag[at + 9] = u8::from(cbr); // tag revision 0, VBR method (1 = CBR)
         // Lowpass, peak, two ReplayGains, flags: unset.
         tag[at + 20] = h.bitrate_kbps.min(255) as u8;
         let pair = (delay << 12) | padding;
@@ -440,8 +447,9 @@ fn crc16_lame(bytes: &[u8]) -> u16 {
     crc
 }
 
-/// Whether `data` looks like a bare MPEG audio file: an ID3v2 tag, or two
+/// Whether `data` looks like a bare MPEG audio file: an `ID3v2` tag, or two
 /// frame headers that agree where the first says the second is.
+#[must_use]
 pub fn sniff(data: &[u8]) -> bool {
     if data.len() >= 10 && &data[..3] == b"ID3" {
         return true;
@@ -513,8 +521,7 @@ pub fn read_file(data: &[u8]) -> Result<(AudioTrack, Option<AudioEdit>)> {
         codec_private: tag
             .and_then(|t| t.delay.and(t.encoder))
             .filter(|_| edit.is_some())
-            .map(String::into_bytes)
-            .unwrap_or_default(),
+            .map_or_default(String::into_bytes),
         timescale: first.sample_rate,
         durations: vec![spf; packets.len()],
     };

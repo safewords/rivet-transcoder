@@ -10,9 +10,9 @@
 //!   3. QSV   (Intel, hand-rolled oneVPL FFI; `qsv` feature)
 //!   4. rivet's own pure-Rust decoders, always compiled: `h26x` for H.264 /
 //!      HEVC (`RIVET_DISABLE_H26X=1` skips it), and AV1, VP8, VP9, MPEG-1/2,
-//!      MPEG-4 Part 2 and ProRes
+//!      MPEG-4 Part 2 and `ProRes`
 //!
-//! No FFmpeg: libavcodec is not a tier, in any build (see the note in
+//! No `FFmpeg`: libavcodec is not a tier, in any build (see the note in
 //! `crates/codec/Cargo.toml`).
 //!
 //! A hardware tier that cannot start, or that refuses the stream after it
@@ -168,6 +168,7 @@ impl RotatingDecoder {
     // Returns `inner` itself when there is nothing to rotate, so it cannot
     // return `Self`; renaming it would break every caller.
     #[allow(clippy::new_ret_no_self)]
+    #[must_use]
     pub fn new(inner: Box<dyn Decoder>, degrees: u32) -> Box<dyn Decoder> {
         if !matches!(degrees, 90 | 180 | 270) {
             return inner;
@@ -304,6 +305,7 @@ fn nvdec_supports(codec_lower: &str) -> bool {
 }
 
 /// Decode backends compiled into this build, in dispatch-preference order.
+#[must_use]
 pub fn decode_backends() -> Vec<&'static str> {
     let mut v = Vec::new();
     if cfg!(feature = "nvidia") {
@@ -345,6 +347,7 @@ pub struct DecodeSupport {
 }
 
 /// Which compiled backends decode each common codec, for `rivet capabilities`.
+#[must_use]
 pub fn decode_capabilities() -> Vec<DecodeSupport> {
     const CODECS: &[&str] = &[
         "h264", "hevc", "vp8", "vp9", "av1", "mpeg2", "mpeg4", "h263", "prores",
@@ -422,7 +425,7 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
 /// then the software tiers: rivet's own decoders (see the module docs). Fails only when no compiled tier
 /// takes the codec.
 /// The threads one of the workspace's own threaded software decoders (VP8,
-/// VP9, MPEG-2, ProRes) decodes on: `env` when it holds a positive count,
+/// VP9, MPEG-2, `ProRes`) decodes on: `env` when it holds a positive count,
 /// else the runtime's available parallelism (which respects a container CPU
 /// quota) held to the [thread budget](crate::threads) of the decode pump
 /// building it (several range pumps, or several jobs, share the machine). A
@@ -920,8 +923,7 @@ fn create_software_decoder(
         return Ok(Box::new(dec));
     }
     bail!(
-        "no decoder available for codec '{}' on this host \n         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \n          Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \n          the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2).",
-        codec_lower
+        "no decoder available for codec '{codec_lower}' on this host \n         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \n          Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \n          the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2)."
     )
 }
 
@@ -940,8 +942,8 @@ fn h26x_disabled() -> bool {
 /// decoder for, except VP9 unless `RIVET_AMF_VP9=1`.
 ///
 /// VP9 is off by default on AMF. On the one AMD GPU this was run on (a Ryzen
-/// 9 9950X iGPU), the WebM project's VP9 vectors drove the video engine into
-/// timeouts (LiveKernelEvent 141 / a2000002) — first through two decoder
+/// 9 9950X iGPU), the `WebM` project's VP9 vectors drove the video engine into
+/// timeouts (`LiveKernelEvent` 141 / a2000002) — first through two decoder
 /// bugs since fixed (`AMF_REPEAT` answered by resubmitting the buffer, frames
 /// larger than the decoder was set up for), then on an eight-frame
 /// superframe the VP9 guard now keeps from it, and then once more on a run
@@ -1149,6 +1151,7 @@ impl Decoder for HardwareThenSoftware {
 /// `create_decoder_on(.., Some(idx))` would dispatch a decoder for — the
 /// `--decode-with-fastest` benchmark times each one and pins the pump to the
 /// quickest. Order follows `detect_gpus()`.
+#[must_use]
 pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
     let codec_lower = codec.to_ascii_lowercase();
     gpu::detect_gpus()

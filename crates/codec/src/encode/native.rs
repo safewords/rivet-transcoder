@@ -1,5 +1,5 @@
 //! What the adapters of this workspace's own clean-room encoders share —
-//! ProRes ([`prores_sw`](super::prores_sw)), VP8 ([`vp8_sw`](super::vp8_sw)),
+//! `ProRes` ([`prores_sw`](super::prores_sw)), VP8 ([`vp8_sw`](super::vp8_sw)),
 //! VP9 ([`vp9_sw`](super::vp9_sw)), MPEG-2 ([`mpeg2_sw`](super::mpeg2_sw)) and
 //! MPEG-4 Part 2 ([`mpeg4_sw`](super::mpeg4_sw)): frame checks, the frame
 //! rate as a ratio, the quantiser a rung asks for, and the timestamps of
@@ -124,7 +124,7 @@ pub(crate) fn tier(config: &EncoderConfig) -> tuning::SpeedTier {
 
 /// Refuse, by name, a rung that asks `name` for a rate it does not code:
 /// any rate at all for an encoder with a fixed quantiser (VP8, VP9) or a
-/// fixed frame size (ProRes).
+/// fixed frame size (`ProRes`).
 pub(crate) fn refuse_any_rate(name: &str, config: &EncoderConfig) -> Result<()> {
     let o = &config.overrides;
     if o.rate_mode.is_some() || o.bitrate.is_some() || o.buffer_ms.is_some_and(|ms| ms > 0) {

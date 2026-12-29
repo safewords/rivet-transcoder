@@ -21,10 +21,10 @@
 //!
 //! The frames are self-describing and are sliced exactly as the transport
 //! stream reader slices them (`ts::audio`): ADTS headers stripped and an
-//! AudioSpecificConfig synthesised from the first (ISO/IEC 14496-3 §1.A.2,
+//! `AudioSpecificConfig` synthesised from the first (ISO/IEC 14496-3 §1.A.2,
 //! 13818-7 §6.2); AC-3 / E-AC-3 syncframes by the size their BSI states
 //! (ETSI TS 102 366); DTS core frames with their extension (ETSI TS 102 114).
-//! An ID3v2 tag in front of an ADTS stream is skipped. None of them states
+//! An `ID3v2` tag in front of an ADTS stream is skipped. None of them states
 //! an encoder delay, so the track has no edit.
 //!
 //! # Sniffing
@@ -41,7 +41,7 @@ use crate::demux::audio::qt::PcmLayout;
 /// How many chained frames make an elementary stream.
 const CHAIN: usize = 3;
 
-/// The length of an ID3v2 tag (and any more after it) at the start.
+/// The length of an `ID3v2` tag (and any more after it) at the start.
 fn id3v2_len(data: &[u8]) -> usize {
     let mut start = 0usize;
     // id3.org v2.4 §3.1: "ID3", version, flags, a 28-bit syncsafe size that
@@ -128,11 +128,12 @@ fn dts_len(b: &[u8]) -> Option<usize> {
 }
 
 /// Whether `data` is a RIFF / RF64 / BW64 WAVE file.
+#[must_use]
 pub fn sniff_wav(data: &[u8]) -> bool {
     data.len() >= 12 && matches!(&data[..4], b"RIFF" | b"RF64" | b"BW64") && &data[8..12] == b"WAVE"
 }
 
-/// Whether `data` is an ADTS stream (after any ID3v2 tag).
+/// Whether `data` is an ADTS stream (after any `ID3v2` tag).
 pub fn sniff_adts(data: &[u8]) -> bool {
     chains(data, id3v2_len(data), adts_len)
 }
@@ -208,7 +209,7 @@ pub fn read_wav(data: &[u8]) -> Result<AudioTrack> {
             b"ds64" => {
                 ds64_data = data
                     .get(body_at + 8..body_at + 16)
-                    .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+                    .map(|b| u64::from_le_bytes(b.try_into().unwrap()));
             }
             b"data" => {
                 // A size never written (0) or one past the end: to the end.

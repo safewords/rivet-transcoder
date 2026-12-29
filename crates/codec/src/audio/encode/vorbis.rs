@@ -47,6 +47,7 @@ pub struct VorbisEncoder {
 
 impl VorbisEncoder {
     /// The thread count handed to the encoder (`config.threads`).
+    #[must_use]
     pub fn threads(&self) -> usize {
         self.threads
     }

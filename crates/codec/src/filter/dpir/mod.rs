@@ -1,7 +1,7 @@
-//! `denoise=dpir` — **deep denoise** with DPIR's DRUNet CNN.
+//! `denoise=dpir` — **deep denoise** with DPIR's `DRUNet` CNN.
 //!
 //! [DPIR](https://github.com/cszn/DPIR) (Zhang et al., "Plug-and-Play Image
-//! Restoration with Deep Denoiser Prior", MIT licence) ships **DRUNet**, a
+//! Restoration with Deep Denoiser Prior", MIT licence) ships **`DRUNet`**, a
 //! residual U-Net trained as a Gaussian denoiser for noise levels σ ∈ [0, 50]
 //! (on the 8-bit scale). It takes the image plus a constant channel holding σ,
 //! so one network covers every strength. This module runs it on
@@ -66,7 +66,7 @@ mod tests;
 #[cfg(feature = "dpir")]
 pub use run::PreparedDpir;
 
-/// Noise levels DRUNet was trained for, in 8-bit code values.
+/// Noise levels `DRUNet` was trained for, in 8-bit code values.
 pub const SIGMA_RANGE: RangeInclusive<f32> = 0.0..=50.0;
 /// The σ `denoise=dpir` runs at when none is given: moderate, and about what
 /// visible sensor / compression noise measures at.
@@ -101,7 +101,7 @@ pub(super) fn default_sigma() -> f32 {
     DEFAULT_SIGMA
 }
 
-/// Which DRUNet: the single-channel one on luma, or the RGB one.
+/// Which `DRUNet`: the single-channel one on luma, or the RGB one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DpirModel {
     /// `drunet_gray.pth`: 1 image channel + σ → 1 channel. Runs on luma only.
@@ -116,6 +116,7 @@ impl DpirModel {
     }
 
     /// The release asset's file name.
+    #[must_use]
     pub fn file_name(self) -> &'static str {
         match self {
             Self::Gray => "drunet_gray.pth",
@@ -124,6 +125,7 @@ impl DpirModel {
     }
 
     /// Where to download it from.
+    #[must_use]
     pub fn url(self) -> String {
         format!("{MODEL_URL_BASE}{}", self.file_name())
     }
@@ -220,6 +222,7 @@ pub fn expected_model_path(
 
 /// The error for a model file that is not there: names the path and the one
 /// command that fixes it.
+#[must_use]
 pub fn missing_model_error(model: DpirModel, path: &Path) -> anyhow::Error {
     anyhow::anyhow!(
         "DPIR model file not found: {p}\n\
@@ -337,10 +340,10 @@ pub(crate) fn plane_to_f32(plane: &[u8], bps: usize) -> Vec<f32> {
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|c| u16::from_le_bytes([c[0], c[1]]) as f32)
+            .map(|c| f32::from(u16::from_le_bytes([c[0], c[1]])))
             .collect()
     } else {
-        plane.iter().map(|&v| v as f32).collect()
+        plane.iter().map(|&v| f32::from(v)).collect()
     }
 }
 
@@ -355,7 +358,7 @@ pub(crate) fn f32_to_plane(v: &[f32], bps: usize, max: f32) -> Vec<u8> {
     }
 }
 
-/// The value written into DRUNet's noise-level channel for a σ given in 8-bit
+/// The value written into `DRUNet`'s noise-level channel for a σ given in 8-bit
 /// code values. The network was trained with the map = σ/255 over images in
 /// `[0, 1]`:
 ///
@@ -387,7 +390,7 @@ pub(crate) fn kr_kb(cs: ColorSpace) -> (f32, f32) {
 /// lossless; a clamp is not. Values outside the cube are common — a source
 /// whose real matrix is not the one it is tagged with (untagged files are
 /// BT.709 to the pipeline while ffmpeg wrote them BT.601) puts *most* pixels
-/// outside it, and clamping cost 12 dB on such a clip. DRUNet is
+/// outside it, and clamping cost 12 dB on such a clip. `DRUNet` is
 /// convolutional with no input bound, so it takes the overshoot in stride.
 pub(crate) fn yuv420_to_rgb(
     y: &[f32],

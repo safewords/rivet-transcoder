@@ -143,19 +143,17 @@ impl LiveSource for FileSource {
                 self.ended = true;
                 continue;
             }
-            match pass
+            if let Some(sample) = pass
                 .demuxer
                 .next_video_sample()
                 .context("next_video_sample")?
             {
-                Some(sample) => pass
-                    .decoder
+                pass.decoder
                     .push_sample(&sample.data)
-                    .context("push_sample")?,
-                None => {
-                    pass.decoder.finish().context("decoder.finish")?;
-                    pass.drained = true;
-                }
+                    .context("push_sample")?;
+            } else {
+                pass.decoder.finish().context("decoder.finish")?;
+                pass.drained = true;
             }
         }
     }
@@ -257,6 +255,7 @@ impl AudioFeed {
 
 /// A frame rate as a fraction: the NTSC rates exactly (`30000/1001`), others
 /// to a thousandth.
+#[must_use]
 pub fn rational_frame_rate(fps: f64) -> (u32, u32) {
     if !(fps.is_finite() && fps > 0.0) {
         return (30, 1);

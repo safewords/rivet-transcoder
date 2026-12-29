@@ -36,6 +36,7 @@ use crate::streaming::{DemuxHeader, Sample, StreamingDemuxer};
 const PTS_HZ: u32 = 90_000;
 
 /// Whether `data` opens like a program stream: a pack start code.
+#[must_use]
 pub fn is_program_stream(data: &[u8]) -> bool {
     data.len() >= 12 && data[..4] == [0, 0, 1, 0xBA]
 }

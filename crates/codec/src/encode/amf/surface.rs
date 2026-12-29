@@ -55,7 +55,7 @@ impl Drop for SurfaceGuard {
     fn drop(&mut self) {
         if self.owned && !self.surface.is_null() {
             unsafe {
-                let obj = self.surface as *mut AmfSurfaceObj;
+                let obj = self.surface.cast::<AmfSurfaceObj>();
                 let vt = &*(*obj).vtbl;
                 (vt.data.ps.release)(self.surface);
             }
@@ -80,21 +80,21 @@ pub(super) struct SessionSnapshot {
 
 // ─── Surface upload ───────────────────────────────────────────────
 
-/// Copy a YUV420p (8-bit) or Yuv420p10le (10-bit) frame into a freshly-
+/// Copy a `YUV420p` (8-bit) or Yuv420p10le (10-bit) frame into a freshly-
 /// allocated AMF surface. The surface format must already have been
 /// captured into `snap.surface_format` at session-create time —
 /// dispatching here per-frame would silently mismatch the encoder
 /// component's Init format.
 ///
 /// Returns an AMF-owned surface pointer; caller must Release when
-/// done (SubmitInput keeps its own internal ref, so one Release
-/// balances one AllocSurface regardless of SubmitInput outcome).
+/// done (`SubmitInput` keeps its own internal ref, so one Release
+/// balances one `AllocSurface` regardless of `SubmitInput` outcome).
 pub(super) unsafe fn upload_frame_static(
     snap: &SessionSnapshot,
     frame: &VideoFrame,
 ) -> Result<*mut c_void> {
     unsafe {
-        let context_obj = snap.context as *mut AmfContextObj;
+        let context_obj = snap.context.cast::<AmfContextObj>();
         let context_vt = &*(*context_obj).vtbl;
 
         let mut surface: *mut c_void = ptr::null_mut();
@@ -104,7 +104,7 @@ pub(super) unsafe fn upload_frame_static(
             snap.surface_format,
             snap.width as i32,
             snap.height as i32,
-            &mut surface,
+            &raw mut surface,
         );
         if rc != AMF_OK || surface.is_null() {
             bail!(
@@ -116,7 +116,7 @@ pub(super) unsafe fn upload_frame_static(
             );
         }
 
-        let surface_obj = surface as *mut AmfSurfaceObj;
+        let surface_obj = surface.cast::<AmfSurfaceObj>();
         let surface_vt = &*(*surface_obj).vtbl;
 
         let y_plane = (surface_vt.get_plane)(surface, AMF_PLANE_Y);
@@ -164,7 +164,7 @@ pub(super) unsafe fn upload_frame_static(
     }
 }
 
-/// 8-bit YUV420p → AMF NV12 surface. Y plane: byte copy at
+/// 8-bit `YUV420p` → AMF NV12 surface. Y plane: byte copy at
 /// surface pitch. UV plane: interleave U + V from separate planes
 /// into the single NV12 chroma plane.
 unsafe fn copy_yuv420p_to_nv12_surface(
@@ -195,9 +195,9 @@ unsafe fn copy_yuv420p_to_nv12_surface(
             );
         }
 
-        let y_plane_obj = y_plane as *mut AmfPlaneObj;
+        let y_plane_obj = y_plane.cast::<AmfPlaneObj>();
         let y_vt = &*(*y_plane_obj).vtbl;
-        let y_dst = (y_vt.get_native)(y_plane) as *mut u8;
+        let y_dst = (y_vt.get_native)(y_plane).cast::<u8>();
         let y_pitch = (y_vt.get_h_pitch)(y_plane) as usize;
         if y_dst.is_null() {
             (surface_vt.data.ps.release)(surface);
@@ -209,9 +209,9 @@ unsafe fn copy_yuv420p_to_nv12_surface(
             ptr::copy_nonoverlapping(src, dst, w);
         }
 
-        let uv_plane_obj = uv_plane as *mut AmfPlaneObj;
+        let uv_plane_obj = uv_plane.cast::<AmfPlaneObj>();
         let uv_vt = &*(*uv_plane_obj).vtbl;
-        let uv_dst = (uv_vt.get_native)(uv_plane) as *mut u8;
+        let uv_dst = (uv_vt.get_native)(uv_plane).cast::<u8>();
         let uv_pitch = (uv_vt.get_h_pitch)(uv_plane) as usize;
         if uv_dst.is_null() {
             (surface_vt.data.ps.release)(surface);
@@ -267,9 +267,9 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
             );
         }
 
-        let y_plane_obj = y_plane as *mut AmfPlaneObj;
+        let y_plane_obj = y_plane.cast::<AmfPlaneObj>();
         let y_vt = &*(*y_plane_obj).vtbl;
-        let y_dst = (y_vt.get_native)(y_plane) as *mut u8;
+        let y_dst = (y_vt.get_native)(y_plane).cast::<u8>();
         let y_pitch_bytes = (y_vt.get_h_pitch)(y_plane) as usize;
         if y_dst.is_null() {
             (surface_vt.data.ps.release)(surface);
@@ -282,7 +282,7 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
         // (the frame buffer is a byte slice), so read them as bytes.
         for row in 0..h {
             let src_row = src_ptr.add(row * w * 2);
-            let dst_row = y_dst.add(row * y_pitch_bytes) as *mut u16;
+            let dst_row = y_dst.add(row * y_pitch_bytes).cast::<u16>();
             for col in 0..w {
                 let sample =
                     u16::from_le_bytes([*src_row.add(col * 2), *src_row.add(col * 2 + 1)]) & 0x03FF;
@@ -290,9 +290,9 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
             }
         }
 
-        let uv_plane_obj = uv_plane as *mut AmfPlaneObj;
+        let uv_plane_obj = uv_plane.cast::<AmfPlaneObj>();
         let uv_vt = &*(*uv_plane_obj).vtbl;
-        let uv_dst = (uv_vt.get_native)(uv_plane) as *mut u8;
+        let uv_dst = (uv_vt.get_native)(uv_plane).cast::<u8>();
         let uv_pitch_bytes = (uv_vt.get_h_pitch)(uv_plane) as usize;
         if uv_dst.is_null() {
             (surface_vt.data.ps.release)(surface);
@@ -305,7 +305,7 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
         for row in 0..ch {
             let u_src = u_src_base.add(row * cw * 2);
             let v_src = v_src_base.add(row * cw * 2);
-            let dst_row = uv_dst.add(row * uv_pitch_bytes) as *mut u16;
+            let dst_row = uv_dst.add(row * uv_pitch_bytes).cast::<u16>();
             for col in 0..cw {
                 let u = u16::from_le_bytes([*u_src.add(col * 2), *u_src.add(col * 2 + 1)]) & 0x03FF;
                 let v = u16::from_le_bytes([*v_src.add(col * 2), *v_src.add(col * 2 + 1)]) & 0x03FF;

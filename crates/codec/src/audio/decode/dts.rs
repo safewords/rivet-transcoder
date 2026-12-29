@@ -39,7 +39,7 @@ fn decode_error(e: dts::Error) -> AudioError {
 /// only the extensions carry (wides, heights, centres of front), which this
 /// adapter does not decode.
 fn label(s: dts::Speaker) -> Option<ChannelLabel> {
-    use dts::Speaker::*;
+    use dts::Speaker::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
     Some(match s {
         FL => ChannelLabel::FL,
         FR => ChannelLabel::FR,
@@ -129,7 +129,7 @@ impl AudioDecoder for DtsDecoder {
         let mut out = Vec::with_capacity(frames.len());
         for f in frames {
             let pts_us = self.next_pts_us.unwrap_or(0);
-            let dur_us = (f.samples_per_channel() as i64 * 1_000_000) / f.sample_rate as i64;
+            let dur_us = (f.samples_per_channel() as i64 * 1_000_000) / i64::from(f.sample_rate);
             self.next_pts_us = Some(pts_us.saturating_add(dur_us));
             out.push(AudioFrame {
                 samples: f.samples,

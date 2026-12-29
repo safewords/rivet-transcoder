@@ -155,7 +155,7 @@ pub(super) fn parse_strl(strl: &[u8], stream_index: u32) -> Option<VideoStream> 
     let scale = u32::from_le_bytes([strh[20], strh[21], strh[22], strh[23]]);
     let rate = u32::from_le_bytes([strh[24], strh[25], strh[26], strh[27]]);
     let frame_rate = if scale > 0 {
-        rate as f64 / scale as f64
+        f64::from(rate) / f64::from(scale)
     } else {
         30.0
     };
@@ -232,7 +232,7 @@ pub(crate) fn fourcc_to_codec(fcc: &[u8; 4]) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 /// Walk a movi LIST body pulling out every video sample (chunks whose
-/// fourcc starts with `<stream_prefix>d`). `rec ` sub-LISTs (OpenDML
+/// fourcc starts with `<stream_prefix>d`). `rec ` sub-LISTs (`OpenDML`
 /// segmentation) recurse one level. Anything else is skipped.
 ///
 /// A zero-length video chunk is not a frame, and is not pushed: it is a
@@ -248,7 +248,7 @@ pub(super) fn collect_movi_samples(
 ) -> Result<u64> {
     let prefix = stream_prefix.as_bytes();
     if prefix.len() != 2 {
-        bail!("stream prefix must be 2 chars, got {:?}", stream_prefix);
+        bail!("stream prefix must be 2 chars, got {stream_prefix:?}");
     }
     let mut chunks = 0u64;
     let mut pos = 0;
@@ -417,7 +417,7 @@ pub(super) fn ascii(b: &[u8; 4]) -> String {
 
 /// Top-level scanner: walks the file picking out `LIST hdrl` (always
 /// in the primary `RIFF AVI ` segment) and every `LIST movi` (which
-/// in OpenDML files is split across the primary `RIFF AVI ` and one
+/// in `OpenDML` files is split across the primary `RIFF AVI ` and one
 /// or more `RIFF AVIX` continuation segments at file top level). The
 /// hdrl record is single-occurrence; `movi_lists` accumulates in file
 /// order so the caller can walk segments left-to-right.

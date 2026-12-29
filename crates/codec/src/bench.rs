@@ -93,6 +93,7 @@ impl Sample {
     /// The floor exists because SSIM near 1.0 makes the denominator tiny and
     /// the ratio meaningless; comparing candidates by "bytes per unit of
     /// quality *worth having*" needs a baseline for worth having.
+    #[must_use]
     pub fn bytes_per_ssim_above(&self, floor: f64) -> f64 {
         let headroom = (self.ssim - floor).max(f64::EPSILON);
         self.bytes as f64 / headroom
@@ -123,6 +124,7 @@ impl Sample {
     /// Capped at 60 dB so a perfect slice does not return infinity and poison
     /// a comparison — beyond that the residual is far below anything a display
     /// can show.
+    #[must_use]
     pub fn ssim_db(&self) -> f64 {
         let error = (1.0 - self.ssim).max(1e-6);
         (-10.0 * error.log10()).min(60.0)
@@ -142,6 +144,7 @@ impl Sweep {
     /// acceptable" — with the caller naming what acceptable means. `None` when
     /// nothing cleared the floor, which is a real answer and not an error: it
     /// says this content needs more bits than any candidate offered.
+    #[must_use]
     pub fn best_at_or_above(&self, floor: f64) -> Option<&Sample> {
         self.samples
             .iter()
@@ -153,6 +156,7 @@ impl Sweep {
     ///
     /// This is the reference every relative judgement is made against: it is
     /// what the ladder would have shipped without a sweep at all.
+    #[must_use]
     pub fn base(&self) -> Option<&Sample> {
         self.samples.iter().find(|s| s.quality_delta == 0)
     }
@@ -182,6 +186,7 @@ impl Sweep {
     ///
     /// `None` when there is no base row to compare against, or when nothing —
     /// not even the base itself — satisfies the constraints.
+    #[must_use]
     pub fn best_within_drop(
         &self,
         max_drop_db: f64,
@@ -220,6 +225,7 @@ impl Sweep {
     ///
     /// `None` when nothing reaches the floor, which is a real answer: this
     /// content needs more than any candidate offered, so the base stands.
+    #[must_use]
     pub fn cheapest_reaching(&self, floor: f64) -> Option<&Sample> {
         self.samples
             .iter()
@@ -267,6 +273,7 @@ impl Sweep {
     /// `pixels_per_frame` is the encoded size of one frame of the sample;
     /// `frames` how many were encoded. `None` when the sweep is empty or those
     /// are zero, because dividing by them is the whole point.
+    #[must_use]
     pub fn rd_optimal(&self, lambda: f64, pixels_per_frame: u64, frames: usize) -> Option<&Sample> {
         let pixels = (pixels_per_frame as f64) * (frames as f64);
         if self.samples.is_empty() || pixels <= 0.0 {

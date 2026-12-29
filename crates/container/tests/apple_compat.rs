@@ -1,4 +1,4 @@
-//! Apple QuickTime / iOS Safari compatibility tests for `Av1Mp4Muxer` output.
+//! Apple `QuickTime` / iOS Safari compatibility tests for `Av1Mp4Muxer` output.
 //!
 //! Covers the three Apple-compat fixes that landed with audio (Squad-18):
 //!   1. `ftyp` `compatible_brands` lists `av01` (REQUIRED per AV1-ISOBMFF
@@ -52,7 +52,7 @@ fn build_video_only(packets: u32, fps: f64, packet_size: usize) -> Bytes {
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("packet");
@@ -179,9 +179,7 @@ fn faststart_moov_precedes_mdat() {
     let mdat_pos = find_fourcc(&out, b"mdat").expect("mdat missing");
     assert!(
         moov_pos < mdat_pos,
-        "moov ({}) must precede mdat ({}) for faststart / progressive playback",
-        moov_pos,
-        mdat_pos
+        "moov ({moov_pos}) must precede mdat ({mdat_pos}) for faststart / progressive playback"
     );
 }
 
@@ -289,17 +287,16 @@ fn mdat_largesize_offsets_account_for_16_byte_header() {
         out[stco_pos + 11],
     ]);
     assert!(count >= 1, "expected at least one stco entry");
-    let first_offset = u32::from_be_bytes([
+    let first_offset = u64::from(u32::from_be_bytes([
         out[stco_pos + 12],
         out[stco_pos + 13],
         out[stco_pos + 14],
         out[stco_pos + 15],
-    ]) as u64;
+    ]));
     assert_eq!(
         first_offset, expected_first_sample_offset,
         "first chunk offset must point past the 16-byte largesize header: \
-         expected {}, got {}",
-        expected_first_sample_offset, first_offset
+         expected {expected_first_sample_offset}, got {first_offset}"
     );
 }
 
@@ -324,14 +321,13 @@ fn mdat_short_header_used_for_small_payloads() {
     );
     assert!(
         size_field > 8,
-        "short-header size must include header (8 bytes) plus payload; got {}",
-        size_field
+        "short-header size must include header (8 bytes) plus payload; got {size_field}"
     );
 }
 
 // ---- Squad-20: HDR atoms (mdcv + clli) end-to-end through Av1Mp4Muxer ----
 
-/// Build a video-only output with a populated HDR10 ColorMetadata
+/// Build a video-only output with a populated HDR10 `ColorMetadata`
 /// (BT.2020 primaries, PQ transfer, mastering display, content light
 /// level). Used to assert mdcv/clli round-trip through the muxer's
 /// public surface (`set_color_metadata`).
@@ -371,7 +367,7 @@ fn build_video_only_hdr10(packets: u32, fps: f64, packet_size: usize) -> Bytes {
         muxer
             .add_packet(EncodedPacket {
                 data: opaque_packet(packet_size),
-                pts: i as u64,
+                pts: u64::from(i),
                 is_keyframe: false,
             })
             .expect("packet");
@@ -493,20 +489,14 @@ fn hdr_atoms_nest_inside_av01_after_colr() {
     let clli_pos = find_fourcc(&out, b"clli").expect("clli missing");
     assert!(
         av01_pos < colr_pos,
-        "av01 ({}) must precede colr ({})",
-        av01_pos,
-        colr_pos
+        "av01 ({av01_pos}) must precede colr ({colr_pos})"
     );
     assert!(
         colr_pos < mdcv_pos,
-        "colr ({}) must precede mdcv ({})",
-        colr_pos,
-        mdcv_pos
+        "colr ({colr_pos}) must precede mdcv ({mdcv_pos})"
     );
     assert!(
         mdcv_pos < clli_pos,
-        "mdcv ({}) must precede clli ({})",
-        mdcv_pos,
-        clli_pos
+        "mdcv ({mdcv_pos}) must precede clli ({clli_pos})"
     );
 }

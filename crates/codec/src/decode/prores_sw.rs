@@ -1,8 +1,8 @@
-//! ProRes through this workspace's own decoder (`crates/prores`, the
+//! `ProRes` through this workspace's own decoder (`crates/prores`, the
 //! rivet-prores repository), written clean-room from SMPTE RDD 36.
 //!
 //! Every profile shares one syntax, so one decoder serves all six. Each MOV
-//! sample is one ProRes frame (`icpf`); ProRes is intra-only, so a sample in
+//! sample is one `ProRes` frame (`icpf`); `ProRes` is intra-only, so a sample in
 //! is a frame out, in order. 4:2:2 comes out 10-bit and 4:4:4 12-bit (the
 //! depths the profiles are defined at). An alpha plane, when a 4444 frame has
 //! one, is dropped: the pipeline has no alpha.
@@ -15,8 +15,9 @@ use bytes::Bytes;
 use super::Decoder;
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
-/// The codec labels the ProRes tier serves: the label demux gives every
-/// ProRes track, and the six profile fourccs.
+/// The codec labels the `ProRes` tier serves: the label demux gives every
+/// `ProRes` track, and the six profile fourccs.
+#[must_use]
 pub fn supports(codec_lower: &str) -> bool {
     matches!(
         codec_lower,
@@ -24,7 +25,7 @@ pub fn supports(codec_lower: &str) -> bool {
     )
 }
 
-/// A ProRes decoder behind rivet's [`Decoder`] trait.
+/// A `ProRes` decoder behind rivet's [`Decoder`] trait.
 pub struct ProresDecoder {
     inner: prores::Decoder,
     info: StreamInfo,

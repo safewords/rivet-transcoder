@@ -74,6 +74,7 @@ fn coverage_error(label: &str, expected: usize, indices: &[usize]) -> Option<Str
 const GOPS_PER_CHUNK: u32 = 10;
 
 /// Frames per single-file chunk at this GOP: [`GOPS_PER_CHUNK`] GOPs.
+#[must_use]
 pub fn single_file_chunk_frames(keyframe_interval: u32) -> u32 {
     keyframe_interval.saturating_mul(GOPS_PER_CHUNK).max(1)
 }

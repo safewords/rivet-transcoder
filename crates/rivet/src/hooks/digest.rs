@@ -18,6 +18,7 @@ impl DigestAlgorithm {
         DigestAlgorithm::Md5,
     ];
 
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             DigestAlgorithm::Sha256 => "sha256",
@@ -27,6 +28,7 @@ impl DigestAlgorithm {
     }
 
     /// The digest of `data`.
+    #[must_use]
     pub fn digest(self, data: &[u8]) -> Vec<u8> {
         match self {
             DigestAlgorithm::Sha256 => sha2::Sha256::digest(data).to_vec(),
@@ -36,6 +38,7 @@ impl DigestAlgorithm {
     }
 
     /// The digest of `data` as lowercase hex.
+    #[must_use]
     pub fn hex(self, data: &[u8]) -> String {
         to_hex(&self.digest(data))
     }

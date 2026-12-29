@@ -38,6 +38,7 @@ pub const STREAM_BITRATE_MAX: u32 = 510_000;
 
 /// The default bit rate for `channels`: 96 kb/s per coupled stream of the
 /// family 0 / 1 layout, 64 kb/s per mono one.
+#[must_use]
 pub fn default_bitrate(channels: u8) -> u32 {
     match ::opus::family1_layout(channels) {
         Some((streams, coupled, _)) => {
@@ -50,6 +51,7 @@ pub fn default_bitrate(channels: u8) -> u32 {
 
 /// The total bit rates `channels` can be coded at: every stream of the
 /// layout between 6 and 510 kb/s.
+#[must_use]
 pub fn bitrate_range(channels: u8) -> (u32, u32) {
     let streams = ::opus::family1_layout(channels).map_or(1, |(s, _, _)| u32::from(s));
     (STREAM_BITRATE_MIN * streams, STREAM_BITRATE_MAX * streams)
@@ -212,7 +214,7 @@ impl AudioEncoder for OpusEncoder {
         self.drain()
     }
 
-    /// The encoder's lookahead, in 48 kHz samples (the `OpusHead` PreSkip).
+    /// The encoder's lookahead, in 48 kHz samples (the `OpusHead` `PreSkip`).
     fn pre_skip(&self) -> u16 {
         self.pre_skip
     }

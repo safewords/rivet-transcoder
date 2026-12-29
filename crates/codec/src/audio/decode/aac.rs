@@ -1,12 +1,12 @@
 //! AAC decode through the workspace's AAC decoder (`aac::decode`, the
 //! `crates/aac` submodule), adapted to [`AudioDecoder`].
 //!
-//! - Packets are raw access units under the AudioSpecificConfig the demuxer
-//!   found (MP4 `esds`, Matroska CodecPrivate, or the one the TS demuxer
+//! - Packets are raw access units under the `AudioSpecificConfig` the demuxer
+//!   found (MP4 `esds`, Matroska `CodecPrivate`, or the one the TS demuxer
 //!   synthesises from the first ADTS header), or, with no configuration,
 //!   ADTS bytes in any chunking.
 //! - AAC-LC is decoded fully: channel configurations 1–7 and
-//!   program_config_element layouts, every AAC-LC tool. Output is in the
+//!   `program_config_element` layouts, every AAC-LC tool. Output is in the
 //!   native order for the layout, which [`AudioDecoder::layout`] names.
 //! - HE-AAC and HE-AAC v2 decode in full: spectral band replication at the
 //!   SBR rate (twice the core's), parametric stereo to two channels. A
@@ -36,7 +36,7 @@ fn decode_error(e: aac::Error) -> AudioError {
 
 /// The rivet label of a speaker the decoder names.
 fn label(s: aac::decode::Speaker) -> ChannelLabel {
-    use aac::decode::Speaker::*;
+    use aac::decode::Speaker::{BC, BL, BR, FC, FL, FR, LFE, SL, SR};
     match s {
         FL => ChannelLabel::FL,
         FR => ChannelLabel::FR,
@@ -51,7 +51,7 @@ fn label(s: aac::decode::Speaker) -> ChannelLabel {
 }
 
 impl AacDecoder {
-    /// `asc` is the AudioSpecificConfig for raw access units; `None` (or
+    /// `asc` is the `AudioSpecificConfig` for raw access units; `None` (or
     /// empty) reads the packets as ADTS. HE-AAC decodes in full.
     pub fn new(asc: Option<&[u8]>) -> Result<Self, AudioError> {
         Self::build(asc, false)
@@ -77,6 +77,7 @@ impl AacDecoder {
     }
 
     /// Whether the stream turned out to be HE-AAC.
+    #[must_use]
     pub fn he_aac(&self) -> bool {
         self.inner.he_aac().is_some()
     }

@@ -31,6 +31,7 @@ use anyhow::{Result, bail};
 /// object: device and inode on Unix, volume and file index on Windows).
 /// Either path missing is `false` — a path that does not exist yet cannot be
 /// an existing input.
+#[must_use]
 pub fn is_same_file(a: &Path, b: &Path) -> bool {
     same_file::is_same_file(a, b).unwrap_or(false)
 }
@@ -40,6 +41,7 @@ pub fn is_same_file(a: &Path, b: &Path) -> bool {
 /// HLS directory `<stem>.hls` from a file called that), in which case
 /// `.rivet` goes before its extension (`x.mp3` → `x.rivet.mp3`), as many
 /// times as it takes to name something that is not the input.
+#[must_use]
 pub fn default_beside_input(candidate: PathBuf, input: &Path) -> PathBuf {
     let mut out = candidate;
     // Bounded: each round makes the name longer, and only one file is the
@@ -63,8 +65,7 @@ fn aliases(out: &Path, input: &Path) -> bool {
 fn with_rivet_infix(path: &Path) -> PathBuf {
     let stem = path
         .file_stem()
-        .map(|s| s.to_os_string())
-        .unwrap_or_else(|| OsString::from("output"));
+        .map_or_else(|| OsString::from("output"), |s| s.to_os_string());
     let mut name = stem;
     name.push(".rivet");
     if let Some(ext) = path.extension() {
@@ -144,6 +145,7 @@ pub fn refuse_input_in_dir(
 
 /// Where an HLS package writes, relative to its root: `master.m3u8`, and
 /// everything below the root (`video/`, `audio/`, `subs/`).
+#[must_use]
 pub fn hls_package_writes_at(rel: &Path) -> bool {
     rel.components().count() > 1 || rel.as_os_str().eq_ignore_ascii_case("master.m3u8")
 }

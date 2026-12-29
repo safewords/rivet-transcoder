@@ -124,6 +124,7 @@ pub struct DecodePumpConfig {
 /// The ratio a source at `source_fps` is decimated by when its output is
 /// capped at `max_fps`: `Some(max_fps / source_fps)` when the cap is below the
 /// source's rate, else `None`. An unknown source rate (0) is not decimated.
+#[must_use]
 pub fn decimation(source_fps: f64, max_fps: Option<f64>) -> Option<f64> {
     let cap = max_fps?;
     (source_fps > 0.0 && cap > 0.0 && cap < source_fps * (1.0 - 1e-6)).then_some(cap / source_fps)
@@ -139,6 +140,7 @@ fn out_index(k: u64, ratio: f64) -> u64 {
 
 /// How many output frames `source_frames` consecutive source frame periods
 /// become at `ratio` (see [`DecodePumpConfig::decimate`]).
+#[must_use]
 pub fn output_frames(source_frames: u64, ratio: Option<f64>) -> u64 {
     match ratio {
         Some(r) => out_index(source_frames, r),
@@ -155,6 +157,7 @@ impl DecodePumpConfig {
     ///
     /// What the job engine builds for every clip, and what the paths that
     /// decode a source themselves build too (`FrameNormalizer`).
+    #[must_use]
     pub fn for_source(
         header: &streaming::DemuxHeader,
         spec: &crate::spec::OutputSpec,
@@ -215,6 +218,7 @@ impl DecodeRange {
     /// The single range meaning "decode all of it" — what every path used
     /// before range-parallel decode existed, and the fallback whenever a
     /// source cannot be split safely.
+    #[must_use]
     pub fn whole_source() -> Self {
         Self {
             start_sample: 0,
@@ -226,6 +230,7 @@ impl DecodeRange {
     }
 
     /// A range that starts decoding at its own first sample, with no lead-in.
+    #[must_use]
     pub fn new(start_sample: u64, end_sample: Option<u64>, start_frame: u64) -> Self {
         Self {
             start_sample,
@@ -238,6 +243,7 @@ impl DecodeRange {
 
     /// The `sample_range` a pump config takes for this range: `None` for the
     /// whole source (nothing to skip), the range otherwise.
+    #[must_use]
     pub fn sample_range(&self) -> Option<DecodeRange> {
         if *self == Self::whole_source() {
             None
@@ -248,6 +254,7 @@ impl DecodeRange {
 
     /// The frames this range contributes (lead-in excluded), given the
     /// frames in the whole source and where the next range starts.
+    #[must_use]
     pub fn frames(&self, next_start_frame: Option<u64>, total_frames: u64) -> u64 {
         next_start_frame
             .unwrap_or(total_frames)
@@ -1055,7 +1062,10 @@ fn normalize_frame(
     } else {
         frame
     };
-    let normalized = if !cfg.tonemap_to_sdr {
+    let normalized = if cfg.tonemap_to_sdr {
+        colorspace::convert_to_sdr_bt709(&downsampled, &cfg.source_color_metadata)
+            .context("shared decode pump colorspace convert (HDR-aware)")?
+    } else {
         // Passthrough / HDR output: preserve the source colour and (up to
         // the encoder's 10-bit ceiling) bit depth; only the layout changes.
         let layout = colorspace::normalize_layout_to_420(&downsampled)
@@ -1066,9 +1076,6 @@ fn normalize_frame(
                 .context("shared decode pump SDR → HDR mapping")?,
             None => layout,
         }
-    } else {
-        colorspace::convert_to_sdr_bt709(&downsampled, &cfg.source_color_metadata)
-            .context("shared decode pump colorspace convert (HDR-aware)")?
     };
     let depth_matched = match_output_bit_depth(&normalized, cfg.output_pixel_format)?;
     // Video filters (crop/pad/flip/rotate/grayscale/overlay/colour/denoise)
@@ -1146,7 +1153,7 @@ pub fn fastest_decode_gpu(
                 tracing::warn!(
                     gpu_index = gpu,
                     "decode-with-fastest: no frames; skipping candidate"
-                )
+                );
             }
             Err(e) => tracing::warn!(
                 gpu_index = gpu,
@@ -1182,32 +1189,29 @@ fn bench_decode_gpu(
     let mut decoded = 0usize;
     let mut clock: Option<Instant> = None;
     'outer: loop {
-        match demuxer.next_video_sample().context("bench next sample")? {
-            Some(s) => {
-                decoder.push_sample(&s.data).context("bench push")?;
-                while decoder.decode_next().context("bench decode")?.is_some() {
-                    decoded += 1;
-                    if decoded == WARMUP {
-                        clock = Some(Instant::now());
-                    }
-                    if decoded >= target {
-                        break 'outer;
-                    }
+        if let Some(s) = demuxer.next_video_sample().context("bench next sample")? {
+            decoder.push_sample(&s.data).context("bench push")?;
+            while decoder.decode_next().context("bench decode")?.is_some() {
+                decoded += 1;
+                if decoded == WARMUP {
+                    clock = Some(Instant::now());
+                }
+                if decoded >= target {
+                    break 'outer;
                 }
             }
-            None => {
-                decoder.finish().context("bench finish")?;
-                while decoder.decode_next().context("bench drain")?.is_some() {
-                    decoded += 1;
-                    if decoded == WARMUP {
-                        clock = Some(Instant::now());
-                    }
-                    if decoded >= target {
-                        break 'outer;
-                    }
+        } else {
+            decoder.finish().context("bench finish")?;
+            while decoder.decode_next().context("bench drain")?.is_some() {
+                decoded += 1;
+                if decoded == WARMUP {
+                    clock = Some(Instant::now());
                 }
-                break;
+                if decoded >= target {
+                    break 'outer;
+                }
             }
+            break;
         }
     }
     let measured = decoded.saturating_sub(WARMUP);

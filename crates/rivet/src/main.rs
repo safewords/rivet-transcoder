@@ -89,7 +89,7 @@ pub(crate) enum AudioArg {
     /// goes).
     #[value(name = "he-aacv2")]
     HeAacV2,
-    /// Produce Vorbis audio (WebM, or an audio-only `.ogg`; `--audio-quality`).
+    /// Produce Vorbis audio (`WebM`, or an audio-only `.ogg`; `--audio-quality`).
     Vorbis,
     /// Produce AC-3 / Dolby Digital audio (up to 5.1; single-file MP4 / MOV,
     /// HLS, or an audio-only `.m4a`).
@@ -329,8 +329,8 @@ enum Command {
         /// Subtitle tracks to carry: `all` (default) keeps every text track,
         /// `none` drops them, `eng,deu` keeps only those languages (in that
         /// order). A single-file MP4 gets a tx3g track per language; an HLS
-        /// package gets a WebVTT rendition per language. Bitmap subtitles
-        /// (PGS / VobSub / DVB) are always dropped — they have no text form.
+        /// package gets a `WebVTT` rendition per language. Bitmap subtitles
+        /// (PGS / `VobSub` / DVB) are always dropped — they have no text form.
         #[arg(long, default_value = "all", value_name = "SELECTION")]
         subtitles: String,
         /// Cap the output frame rate, or `source` (the default: no cap).
@@ -406,7 +406,7 @@ enum Command {
         /// Output video codec: `av1` (default, royalty-clean), `h264`, `h265`,
         /// `vp9`, `vp8`, `mpeg2`, `mpeg4` or `prores` (`prores-proxy`, `-lt`,
         /// `-422`, `-hq`, `-4444`, `-4444xq`). AV1, H.264, H.265 and VP9 work
-        /// for single files and CMAF/HLS; VP8, MPEG-2, MPEG-4 and ProRes for
+        /// for single files and CMAF/HLS; VP8, MPEG-2, MPEG-4 and `ProRes` for
         /// single files (see `--container`).
         #[arg(long)]
         codec: Option<String>,
@@ -738,9 +738,9 @@ fn run() -> Result<()> {
             codec,
             trim_start,
             trim_end,
-            live,
             fitting,
             file,
+            live,
         }),
         Command::Splice(args) => commands::splice::run(args),
         #[cfg(feature = "image")]

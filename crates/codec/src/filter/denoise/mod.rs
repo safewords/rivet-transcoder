@@ -196,7 +196,7 @@ fn blend(src: &[u8], filtered: &[u8], w: usize, strength: f32, tier: Tier) -> Ve
 fn blend_scalar(src: &[u8], filtered: &[u8], strength: f32, out: &mut [u8]) {
     let inv = 1.0 - strength;
     for ((o, &s), &f) in out.iter_mut().zip(src).zip(filtered) {
-        *o = (s as f32 * inv + f as f32 * strength)
+        *o = (f32::from(s) * inv + f32::from(f) * strength)
             .round()
             .clamp(0.0, 255.0) as u8;
     }
@@ -233,9 +233,7 @@ tiered!(fn blend_row(src: &[u8], filtered: &[u8], strength: f32, out: &mut [u8])
 pub(super) fn max_threads() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
     *N.get_or_init(|| {
-        let cores = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1);
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
         match std::env::var("RIVET_DENOISE_THREADS")
             .ok()
             .and_then(|v| v.trim().parse::<usize>().ok())

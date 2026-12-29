@@ -259,12 +259,14 @@ impl Default for OutputSpec {
 
 impl OutputSpec {
     /// This spec with `hooks` run on every job it drives.
+    #[must_use]
     pub fn with_hooks(mut self, hooks: crate::hooks::Hooks) -> Self {
         self.hooks = hooks;
         self
     }
 
     /// One self-contained MP4 per rung (AV1 + Opus/passthrough audio).
+    #[must_use]
     pub fn single_file(rungs: Vec<Rung>) -> Self {
         Self {
             mode: OutputMode::SingleFile,
@@ -276,6 +278,7 @@ impl OutputSpec {
     }
 
     /// A segmented CMAF + HLS package with the given rungs and segment length.
+    #[must_use]
     pub fn hls(rungs: Vec<Rung>, segment_seconds: f32) -> Self {
         Self {
             mode: OutputMode::Hls { segment_seconds },
@@ -288,6 +291,7 @@ impl OutputSpec {
 
     /// The audio alone, as one `.mp3` file: no rungs, no video decoded.
     /// `audio` stays `Auto`, which here means MP3.
+    #[must_use]
     pub fn audio_only() -> Self {
         Self {
             mode: OutputMode::AudioOnly,
@@ -298,6 +302,7 @@ impl OutputSpec {
     }
 
     /// Set the audio policy.
+    #[must_use]
     pub fn with_audio(mut self, audio: AudioCodecPolicy) -> Self {
         self.audio = audio;
         self
@@ -305,30 +310,35 @@ impl OutputSpec {
 
     /// Set the target bitrate in bits per second for transcoded audio.
     /// Omit to let the encoder derive it from the channel layout.
+    #[must_use]
     pub fn with_audio_bitrate(mut self, bits_per_second: u32) -> Self {
         self.audio_bitrate = Some(bits_per_second);
         self
     }
 
     /// Set the output channel layout. See [`AudioChannels`].
+    #[must_use]
     pub fn with_audio_channels(mut self, channels: AudioChannels) -> Self {
         self.audio_channels = channels;
         self
     }
 
     /// HLS: add a stereo downmix rendition beside a surround one.
+    #[must_use]
     pub fn with_audio_stereo_fallback(mut self, on: bool) -> Self {
         self.audio_stereo_fallback = on;
         self
     }
 
     /// What an HE-AAC source becomes. See [`HeAacPolicy`].
+    #[must_use]
     pub fn with_he_aac(mut self, policy: HeAacPolicy) -> Self {
         self.he_aac = policy;
         self
     }
 
     /// Source audio codecs that may not be decoded. See [`AudioDecodeDeny`].
+    #[must_use]
     pub fn with_audio_decode_deny(mut self, deny: AudioDecodeDeny) -> Self {
         self.audio_decode_deny = deny;
         self
@@ -339,6 +349,7 @@ impl OutputSpec {
     /// for an `.mp3` audio-only output, Opus otherwise. A lossless depth left
     /// to the source is not known until the track is read; 24 stands in for
     /// it.
+    #[must_use]
     pub fn audio_encode_codec(&self) -> codec::audio::AudioCodec {
         use codec::audio::AudioCodec;
         let bits_per_sample = self.audio_bit_depth.bits().unwrap_or(24);
@@ -355,6 +366,7 @@ impl OutputSpec {
     }
 
     /// Set the Vorbis quality (-1 to 10).
+    #[must_use]
     pub fn with_audio_quality(mut self, quality: f32) -> Self {
         self.audio_quality = Some(quality);
         self
@@ -362,6 +374,7 @@ impl OutputSpec {
 
     /// Set the subtitle policy — every text track, none, or a language list.
     /// See [`SubtitlePolicy`].
+    #[must_use]
     pub fn with_subtitles(mut self, policy: SubtitlePolicy) -> Self {
         self.subtitles = policy;
         self
@@ -369,18 +382,21 @@ impl OutputSpec {
 
     /// Set the audio filter chain (`channelmap`) applied before the encoder.
     /// See [`codec::audio::filter`].
+    #[must_use]
     pub fn with_audio_filters(mut self, filters: Vec<codec::audio::filter::AudioFilter>) -> Self {
         self.audio_filters = filters;
         self
     }
 
     /// Cap output frame rate.
+    #[must_use]
     pub fn with_max_frame_rate(mut self, fps: f64) -> Self {
         self.max_frame_rate = Some(fps);
         self
     }
 
     /// Pin to a GPU index. Implies `EncodePolicy::SingleGpu(Some(idx))`.
+    #[must_use]
     pub fn with_gpu_index(mut self, idx: u32) -> Self {
         self.gpu_index = Some(idx);
         self.encode_policy = EncodePolicy::SingleGpu(Some(idx));
@@ -398,6 +414,7 @@ impl OutputSpec {
     /// // serial encode, pinned to GPU 1:
     /// let _ = OutputSpec::single_file(rungs).encode_policy(EncodePolicy::SingleGpu(Some(1)));
     /// ```
+    #[must_use]
     pub fn encode_policy(mut self, policy: EncodePolicy) -> Self {
         self.encode_policy = policy;
         if let EncodePolicy::SingleGpu(idx) = policy {
@@ -410,6 +427,7 @@ impl OutputSpec {
     /// `Whole` (one decoder), `SpecificGpu(i)` (decode on an iGPU while dGPUs
     /// encode, say), `FastestGpu` (benchmark decoders up front and pick the
     /// quickest) or `Ranges(n)`.
+    #[must_use]
     pub fn decode_policy(mut self, policy: DecodePolicy) -> Self {
         self.decode_policy = policy;
         self
@@ -417,12 +435,14 @@ impl OutputSpec {
 
     /// Set the per-rung [`RungPolicy`](codec::encode::tuning::RungPolicy). See
     /// [`OutputSpec::rung_policy`].
+    #[must_use]
     pub fn with_rung_policy(mut self, policy: codec::encode::tuning::RungPolicy) -> Self {
         self.rung_policy = policy;
         self
     }
 
     /// Set the GOP length in frames for every rung. See [`OutputSpec::gop`].
+    #[must_use]
     pub fn with_gop(mut self, frames: Option<u32>) -> Self {
         self.gop = frames;
         self
@@ -430,6 +450,7 @@ impl OutputSpec {
 
     /// Set the GOP length in seconds of output for every rung. See
     /// [`OutputSpec::gop_seconds`]; a `gop` in frames wins over it.
+    #[must_use]
     pub fn with_gop_seconds(mut self, seconds: Option<f64>) -> Self {
         self.gop_seconds = seconds;
         self
@@ -437,6 +458,7 @@ impl OutputSpec {
 
     /// The GOP the multi-GPU single-file path chunks on: `gop`, else
     /// `gop_seconds` at `frame_rate`, else two seconds at `frame_rate`.
+    #[must_use]
     pub fn gop_frames(&self, frame_rate: f64) -> u32 {
         self.gop
             .unwrap_or_else(|| {
@@ -449,6 +471,7 @@ impl OutputSpec {
     /// `gop` set from `gop_seconds` (when `gop` is not already set) and
     /// `gop_seconds` cleared. A spec with no `gop_seconds` comes back
     /// unchanged — the default two seconds stays the default.
+    #[must_use]
     pub fn with_gop_seconds_resolved(&self, frame_rate: f64) -> OutputSpec {
         let mut resolved = self.clone();
         if let Some(seconds) = resolved.gop_seconds.take()
@@ -466,6 +489,7 @@ impl OutputSpec {
     /// [`Rung`]s are ordered) and the rung's own overrides are layered on
     /// top: a rung-specific knob wins over the ladder-wide one, and quality
     /// deltas accumulate. A spec with an empty policy comes back unchanged.
+    #[must_use]
     pub fn with_rung_policy_resolved(&self) -> OutputSpec {
         use codec::encode::tuning::RungContext;
         let mut resolved = self.clone();
@@ -510,6 +534,7 @@ impl OutputSpec {
     }
 
     /// Set the output color / tonemap policy (SDR tonemap vs HDR passthrough).
+    #[must_use]
     pub fn with_color(mut self, color: ColorPolicy) -> Self {
         self.color = color;
         self
@@ -517,6 +542,7 @@ impl OutputSpec {
 
     /// Choose the 4:4:4 → 4:2:0 chroma filter (see
     /// [`codec::colorspace::ChromaDownsample`]).
+    #[must_use]
     pub fn with_chroma_downsample(mut self, filter: codec::colorspace::ChromaDownsample) -> Self {
         self.chroma_downsample = filter;
         self
@@ -525,6 +551,7 @@ impl OutputSpec {
     /// Set the output **bit depth** (`Auto` / `EightBit` / `TenBit`). Sets bits
     /// per sample only — the gamut/SDR-HDR choice is [`Self::with_color`]. For
     /// HDR you usually don't need this (the HDR [`ColorPolicy`] implies 10-bit).
+    #[must_use]
     pub fn with_bit_depth(mut self, depth: BitDepth) -> Self {
         self.bit_depth = depth;
         self
@@ -538,6 +565,7 @@ impl OutputSpec {
     /// **Web-safe SDR** (the default): BT.709 8-bit, tonemapping any HDR source
     /// down. Plays everywhere. Same as `.with_color(TonemapToSdr)
     /// .with_bit_depth(EightBit)`.
+    #[must_use]
     pub fn web_sdr(self) -> Self {
         self.with_color(ColorPolicy::TonemapToSdr)
             .with_bit_depth(BitDepth::EightBit)
@@ -549,18 +577,21 @@ impl OutputSpec {
     /// 8-bit); H.265 on those or `h26x-fallback` (Main 10); H.264 on
     /// `h26x-fallback` only (High 10). Same as
     /// `.with_color(Hdr10)` — the policy already implies 10-bit.
+    #[must_use]
     pub fn hdr10(self) -> Self {
         self.with_color(ColorPolicy::Hdr10)
     }
 
     /// **HLG**: BT.2020 wide gamut + HLG transfer, 10-bit, no tonemap. Same as
     /// `.with_color(Hlg)`.
+    #[must_use]
     pub fn hlg(self) -> Self {
         self.with_color(ColorPolicy::Hlg)
     }
 
     /// **Passthrough**: keep the source's gamut, transfer, and bit depth
     /// verbatim. Same as `.with_color(Passthrough)`.
+    #[must_use]
     pub fn passthrough(self) -> Self {
         self.with_color(ColorPolicy::Passthrough)
     }
@@ -568,12 +599,14 @@ impl OutputSpec {
     /// Set how the multi-GPU single-file path handles chunk seams
     /// (`Parallel` fastest / `ParallelConstQp` seam-flat; seam-free is an
     /// encode plan — [`EncodePolicy::SingleGpu`] — not a seam mode).
+    #[must_use]
     pub fn chunk_seam_mode(mut self, mode: ChunkSeamMode) -> Self {
         self.chunk_seam_mode = mode;
         self
     }
 
     /// How the source meets every rung's box. See [`OutputSpec::fit`].
+    #[must_use]
     pub fn with_fit(mut self, fit: Fit) -> Self {
         self.fit = fit;
         self
@@ -581,12 +614,14 @@ impl OutputSpec {
 
     /// Whether rung boxes turn to the source's orientation. See
     /// [`OutputSpec::orientation`].
+    #[must_use]
     pub fn with_orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = orientation;
         self
     }
 
     /// Whether rungs may be larger than the source. See [`OutputSpec::upscale`].
+    #[must_use]
     pub fn with_upscale(mut self, upscale: bool) -> Self {
         self.upscale = upscale;
         self
@@ -597,6 +632,7 @@ impl OutputSpec {
     /// its output size, its label follows, and rungs that came out the same
     /// as an earlier one are gone. Also returns what became of each requested
     /// rung, in request order. See [`crate::fit::fit_rungs`].
+    #[must_use]
     pub fn with_rungs_fitted(
         &self,
         source: crate::fit::SourceShape,
@@ -626,6 +662,7 @@ impl OutputSpec {
 
     /// Set the per-frame video filter chain (crop / pad / flip / rotate /
     /// grayscale), applied before per-rung scaling. See [`codec::filter`].
+    #[must_use]
     pub fn with_filters(mut self, filters: Vec<codec::filter::VideoFilter>) -> Self {
         self.filters = filters;
         self
@@ -635,6 +672,7 @@ impl OutputSpec {
     /// (either bound `None` = open). The output is re-based to zero. Trimmed
     /// jobs use the serial encode path. For joining multiple clips, see
     /// [`run_splice_job`](crate::run_splice_job).
+    #[must_use]
     pub fn with_trim(mut self, start: Option<f64>, end: Option<f64>) -> Self {
         self.trim_start = start;
         self.trim_end = end;
@@ -645,9 +683,10 @@ impl OutputSpec {
     /// `H265`, `Vp9`, `Vp8`, `Mpeg2`, `Mpeg4`, `ProRes(profile)`). AV1, H.264,
     /// H.265 and VP9 work for single-file output and CMAF/HLS; the others
     /// for single-file output. A single-file spec still in its default MP4
-    /// moves to the codec's own file — a `.mov` for ProRes, a `.webm` for
+    /// moves to the codec's own file — a `.mov` for `ProRes`, a `.webm` for
     /// VP8 / VP9 ([`VideoCodecPolicy::default_container`]); call
     /// [`Self::with_container`] after this to pick another.
+    #[must_use]
     pub fn with_video_codec(mut self, codec: VideoCodecPolicy) -> Self {
         self.video_codec = codec;
         if self.mode == OutputMode::SingleFile && self.container == Container::Mp4 {
@@ -657,9 +696,10 @@ impl OutputSpec {
     }
 
     /// Set the file a single-file output is: [`Container::Mp4`],
-    /// [`Container::Mov`] (a QuickTime movie) or [`Container::WebM`], with the
+    /// [`Container::Mov`] (a `QuickTime` movie) or [`Container::WebM`], with the
     /// muxer that writes it. [`Self::validate`] refuses a codec the file
     /// cannot carry ([`VideoCodecPolicy::fits`]).
+    #[must_use]
     pub fn with_container(mut self, container: Container) -> Self {
         self.container = container;
         if let Some(muxer) = container.single_file_muxer() {
@@ -670,6 +710,7 @@ impl OutputSpec {
 
     /// Whether the decode pump tonemaps HDR→SDR for this spec (policy-driven —
     /// the pump never decides on its own).
+    #[must_use]
     pub fn tonemaps(&self) -> bool {
         self.color.tonemaps()
     }
@@ -683,6 +724,7 @@ impl OutputSpec {
     /// BT.709 on the way and is tagged as such. `Hdr10`/`Hlg` force BT.2020
     /// 10-bit; `Passthrough` keeps the source; `pixel_format` overrides the
     /// bit depth.
+    #[must_use]
     pub fn resolve_output(
         &self,
         source_color: ColorMetadata,
@@ -771,6 +813,7 @@ impl OutputSpec {
     /// The HDR transfer this spec has the decode pump map an SDR `source`
     /// into — see [`sdr_into_hdr`]. `None` when the policy is not HDR or the
     /// source already is.
+    #[must_use]
     pub fn sdr_to_hdr(&self, source: &ColorMetadata) -> Option<TransferFn> {
         let (output, _) = self.resolve_output(*source, PixelFormat::Yuv420p);
         sdr_into_hdr(self.tonemaps(), source, &output)
@@ -977,7 +1020,7 @@ impl OutputSpec {
     /// What only some codecs' encoders can do, refused by name before a frame
     /// is decoded: the frame sizes the bitstreams can code, B frames where the
     /// codec or its encoder has none, and the rates each of rivet's own
-    /// encoders codes (VP8 / VP9 a fixed quantiser, ProRes its profile's
+    /// encoders codes (VP8 / VP9 a fixed quantiser, `ProRes` its profile's
     /// frame size, MPEG-2 / MPEG-4 an average rate with no buffer model).
     pub(crate) fn check_codec_limits(&self) -> Result<()> {
         /// Whether this build has an encoder that codes VP9 at a constant
@@ -1283,6 +1326,7 @@ impl OutputSpec {
 
     /// The first rung, with the rung policy resolved, that is coded to a
     /// bitrate: its label and rate. `None` for a job of quality targets.
+    #[must_use]
     pub fn bitrate_rung(&self) -> Option<(String, u32)> {
         self.with_rung_policy_resolved()
             .rungs
@@ -1292,6 +1336,7 @@ impl OutputSpec {
 
     /// The first rung, with the rung policy resolved, coded to an **average**
     /// bitrate (a bitrate rung that is not `rate=cbr`): its label and rate.
+    #[must_use]
     pub fn average_rate_rung(&self) -> Option<(String, u32)> {
         self.with_rung_policy_resolved()
             .rungs
@@ -1308,6 +1353,7 @@ impl OutputSpec {
     /// The first rung, with the rung policy resolved, coded at a **constant**
     /// rate (`rate=cbr`): its label and rate, `None` for the rate when it has
     /// none of its own yet (see [`Self::with_constant_rates_resolved`]).
+    #[must_use]
     pub fn constant_rate_rung(&self) -> Option<(String, Option<u32>)> {
         self.with_rung_policy_resolved()
             .rungs
@@ -1442,6 +1488,7 @@ impl OutputSpec {
 /// Before the mapping existed an HDR policy on an SDR source only changed the
 /// tags: SDR pixels went out labelled PQ or HLG and played as a different,
 /// wrong picture.
+#[must_use]
 pub fn sdr_into_hdr(
     tonemap_to_sdr: bool,
     source: &ColorMetadata,
@@ -1457,6 +1504,7 @@ pub fn sdr_into_hdr(
 /// chroma-downsampled; RGB is matrixed). Mirrors
 /// [`codec::colorspace::normalize_layout_to_420`] and
 /// [`codec::colorspace::convert_bit_depth_frame`].
+#[must_use]
 pub fn encoder_input_format(format: PixelFormat) -> PixelFormat {
     match codec::colorspace::planar_bit_depth(format) {
         Some(b) if b > 8 => PixelFormat::Yuv420p10le,
@@ -1475,6 +1523,7 @@ pub const DEFAULT_GOP_SECONDS: f64 = 2.0;
 /// A GOP of `seconds` in frames at `frame_rate`: rounded to the nearest
 /// frame, never fewer than one. The one conversion the default GOP and a
 /// GOP given in seconds (`gop=1.5s`) both go through.
+#[must_use]
 pub fn gop_frames_for_seconds(seconds: f64, frame_rate: f64) -> u32 {
     ((frame_rate * seconds).round() as u32).max(1)
 }
@@ -1510,7 +1559,7 @@ pub const SDR_IN_PQ_MASTERING_DISPLAY: codec::frame::MasteringDisplay =
     };
 
 /// The content light level an SDR source mapped into PQ is signalled with
-/// (CTA-861.3, HEVC SEI 144, MP4 `clli`): MaxCLL and MaxFALL both 203 cd/m², the
+/// (CTA-861.3, HEVC SEI 144, MP4 `clli`): `MaxCLL` and `MaxFALL` both 203 cd/m², the
 /// bound the BT.2408 mapping puts on every pixel. Bounds, not measurements —
 /// the values are declared before the frames are seen — so they never claim
 /// less light than the picture has; the frame average is usually well below.

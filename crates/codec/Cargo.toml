@@ -286,11 +286,5 @@ harness = false
 name = "downsample_444_to_420"
 harness = false
 
-[lints.rust]
-# `streaming_api_landed` is the post-merge gate flag for the
-# streaming-migration #55 QA decoder regression tests
-# (`tests/streaming_decoder_equality.rs`). Tests are compile-
-# excluded on this branch; flipped on at integration time via
-# `RUSTFLAGS="--cfg streaming_api_landed"`. Registering the cfg
-# here silences the rust 1.80+ `unexpected_cfgs` warning.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(streaming_api_landed)'] }
+[lints]
+workspace = true

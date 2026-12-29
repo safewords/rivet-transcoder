@@ -47,17 +47,20 @@ impl HdrSei {
     }
 
     /// Neither message was found.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.mastering_display.is_none() && self.content_light_level.is_none()
     }
 }
 
 /// Scan an HEVC Annex-B byte buffer (SEI NAL unit types 39 and 40).
+#[must_use]
 pub fn parse_annexb(buf: &[u8]) -> HdrSei {
     scan(buf, 2, |nal| matches!((nal[0] >> 1) & 0x3F, 39 | 40))
 }
 
 /// Scan an H.264 Annex-B byte buffer (SEI NAL unit type 6).
+#[must_use]
 pub fn parse_h264_annexb(buf: &[u8]) -> HdrSei {
     scan(buf, 1, |nal| nal[0] & 0x1F == 6)
 }
@@ -65,6 +68,7 @@ pub fn parse_h264_annexb(buf: &[u8]) -> HdrSei {
 /// Scan an Annex-B byte buffer of the codec named by `codec` (the labels the
 /// demuxers use: `h264` / `avc*`, `h265` / `hevc` / `hvc1` / `hev1`). Any other
 /// codec has no H.264 / HEVC SEI to read and gives an empty result.
+#[must_use]
 pub fn parse_annexb_for(codec: &str, buf: &[u8]) -> HdrSei {
     match codec.to_ascii_lowercase().as_str() {
         "h264" | "avc" | "avc1" | "avc3" => parse_h264_annexb(buf),
@@ -74,7 +78,7 @@ pub fn parse_annexb_for(codec: &str, buf: &[u8]) -> HdrSei {
 }
 
 /// The HDR10 static metadata in an AV1 temporal unit's metadata OBUs
-/// (`OBU_METADATA`, obu_type 5; AV1 §5.8.2 / §6.7.3 / §6.7.4) — the AV1
+/// (`OBU_METADATA`, `obu_type` 5; AV1 §5.8.2 / §6.7.3 / §6.7.4) — the AV1
 /// counterpart of SEI 137 / 144: `METADATA_TYPE_HDR_CLL` (1) and
 /// `METADATA_TYPE_HDR_MDCV` (2). The values are given in the SEI's units,
 /// which [`MasteringDisplay`] holds — H.265 D.3.28 (mastering display
@@ -86,6 +90,7 @@ pub fn parse_annexb_for(codec: &str, buf: &[u8]) -> HdrSei {
 /// `buf` is a sequence of low-overhead-format OBUs (`obu_has_size_field`
 /// set, as in MP4 / Matroska / IVF); an OBU without a size field is taken to
 /// run to the end of `buf`.
+#[must_use]
 pub fn parse_av1_obus(buf: &[u8]) -> HdrSei {
     let mut out = HdrSei::default();
     let mut at = 0usize;
@@ -304,7 +309,7 @@ fn parse_sei_rbsp(rbsp: &[u8], out: &mut HdrSei) {
 }
 
 /// Sum leading 0xFF bytes with the first non-0xFF byte, yielding the SEI
-/// payload_type or payload_size field. Returns `(value, next_idx)`.
+/// `payload_type` or `payload_size` field. Returns `(value, next_idx)`.
 fn read_sei_ff_byte_sum(buf: &[u8], mut idx: usize) -> Option<(usize, usize)> {
     let mut acc = 0usize;
     while idx < buf.len() && buf[idx] == 0xFF {
@@ -318,7 +323,7 @@ fn read_sei_ff_byte_sum(buf: &[u8], mut idx: usize) -> Option<(usize, usize)> {
     Some((acc, idx + 1))
 }
 
-/// Parse mastering_display_colour_volume() (H.265 D.2.28, H.264 D.1.29).
+/// Parse `mastering_display_colour_volume()` (H.265 D.2.28, H.264 D.1.29).
 ///
 /// Payload (big-endian), 24 bytes: `display_primaries_x/y[0..3]` in wire
 /// order G, B, R; `white_point_x/y`; u32 `max_display_mastering_luminance`;
@@ -344,7 +349,7 @@ fn parse_mastering_display(p: &[u8]) -> Option<MasteringDisplay> {
     })
 }
 
-/// Parse content_light_level_info() (H.265 D.2.35, H.264 D.1.31): u16
+/// Parse `content_light_level_info()` (H.265 D.2.35, H.264 D.1.31): u16
 /// `max_content_light_level`, u16 `max_pic_average_light_level`.
 fn parse_content_light_level(p: &[u8]) -> Option<ContentLightLevel> {
     if p.len() < 4 {

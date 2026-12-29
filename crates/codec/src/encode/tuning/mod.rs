@@ -142,13 +142,14 @@ const NV_ENC_PRESET_P7_GUID_BYTES: [u8; 16] = [
 
 // ─── Shared helpers (used by adapters and tests) ──────────────────
 
-/// libaom `cq-level` that corresponds to a given QualityTarget. libaom
+/// libaom `cq-level` that corresponds to a given `QualityTarget`. libaom
 /// is the cross-encoder reference: we equalize other encoders *to*
 /// libaom's VMAF at each CQ.
 ///
 /// Exposed `pub` so the software encoder path (`encode::av1_sw`) can
 /// route through the same adapter tables as the hardware encoders,
 /// which is what keeps a CPU-encoded rung looking like a GPU-encoded one.
+#[must_use]
 pub fn libaom_cq_for_target(target: QualityTarget) -> u8 {
     match target {
         QualityTarget::VisuallyLossless => 20,
@@ -191,7 +192,7 @@ const NVENC_ANCHORS: &[(i32, i32)] = &[(100, 10), (98, 19), (95, 25), (90, 30), 
 /// `(vmaf, cq)` pairs in descending VMAF order. Out-of-range VMAF
 /// values clamp to the nearest anchor's CQ.
 fn piecewise_cq(vmaf: u8, anchors: &[(i32, i32)]) -> u8 {
-    let v = vmaf as i32;
+    let v = i32::from(vmaf);
     // Above the top anchor: return its CQ (asymptote).
     if v >= anchors[0].0 {
         return anchors[0].1.clamp(0, 63) as u8;
@@ -222,7 +223,7 @@ fn piecewise_cq(vmaf: u8, anchors: &[(i32, i32)]) -> u8 {
 /// `piecewise_cq` but with configurable clamp bounds so the same logic
 /// serves AMF's 1..100 and QSV's 1..51.
 fn piecewise_quality(vmaf: u8, anchors: &[(i32, i32)], lo: i32, hi: i32) -> u8 {
-    let v = vmaf as i32;
+    let v = i32::from(vmaf);
     if v >= anchors[0].0 {
         return anchors[0].1.clamp(lo, hi) as u8;
     }
@@ -256,7 +257,7 @@ fn vmaf_to_nvenc_cq(vmaf: u8) -> u8 {
 
 /// Tile grid for NVENC AV1. Returns `(columns, rows)`. NVENC has enough
 /// internal parallelism that it does not need large tile grids for
-/// throughput — and its HIGH_QUALITY tuning is sensitive to the ~1%
+/// throughput — and its `HIGH_QUALITY` tuning is sensitive to the ~1%
 /// quality cost per extra tile row/column (tile boundaries break loop
 /// filter continuity, and AV1 tiles are entropy-coded independently).
 /// Cap at 2×2 even at 4K.

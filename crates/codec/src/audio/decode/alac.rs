@@ -29,6 +29,7 @@ impl AlacDecoder {
         })
     }
 
+    #[must_use]
     pub fn config(&self) -> &AlacConfig {
         self.inner.config()
     }
@@ -44,7 +45,7 @@ impl AlacDecoder {
 /// it has no label for (ALAC's eight-channel front left- and
 /// right-of-centre pair).
 fn label(s: lossless::Speaker) -> Option<ChannelLabel> {
-    use lossless::Speaker::*;
+    use lossless::Speaker::{BC, BL, BR, FC, FL, FLC, FR, FRC, LFE, SL, SR};
     Some(match s {
         FL => ChannelLabel::FL,
         FR => ChannelLabel::FR,

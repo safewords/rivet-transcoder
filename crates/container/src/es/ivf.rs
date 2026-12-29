@@ -1,4 +1,4 @@
-//! IVF, the WebM project's frame file for VP8, VP9 and AV1.
+//! IVF, the `WebM` project's frame file for VP8, VP9 and AV1.
 //!
 //! A 32-byte header — `DKIF`, a version (0), the header's length (32), the
 //! codec's fourcc (`VP80`, `VP90`, `AV01`), the width and height, the time

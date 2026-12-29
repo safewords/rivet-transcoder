@@ -25,6 +25,7 @@ use super::{CmafSample, SampleFlags};
 ///   flags:u24         = 0
 ///   sequence_number:u32
 /// ```
+#[must_use]
 pub fn build_mfhd(sequence_number: u32) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"mfhd");
     b.u8(0); // version
@@ -43,13 +44,14 @@ pub fn build_mfhd(sequence_number: u32) -> Vec<u8> {
 ///
 /// Optional fields are emitted based on the bitwise combination of
 /// `tf_flags`:
-///   0x000001 base_data_offset            (NOT emitted; we use default-base-is-moof)
-///   0x000002 sample_description_index    (only if non-default needed)
-///   0x000008 default_sample_duration     (emitted when `default_duration.is_some()`)
-///   0x000010 default_sample_size         (emitted when `default_size.is_some()`)
-///   0x000020 default_sample_flags        (emitted when `default_flags.is_some()`)
+///   0x000001 `base_data_offset`            (NOT emitted; we use default-base-is-moof)
+///   0x000002 `sample_description_index`    (only if non-default needed)
+///   0x000008 `default_sample_duration`     (emitted when `default_duration.is_some()`)
+///   0x000010 `default_sample_size`         (emitted when `default_size.is_some()`)
+///   0x000020 `default_sample_flags`        (emitted when `default_flags.is_some()`)
 ///   0x010000 duration-is-empty
 ///   0x020000 default-base-is-moof        (always emitted)
+#[must_use]
 pub fn build_tfhd(
     track_id: u32,
     default_duration: Option<u32>,
@@ -103,6 +105,7 @@ pub fn build_tfhd(
 ///   flags:u24         = 0
 ///   base_media_decode_time:u64
 /// ```
+#[must_use]
 pub fn build_tfdt(base_media_decode_time: u64) -> Vec<u8> {
     let mut b = BoxBuilder::new(b"tfdt");
     b.u8(1); // version 1
@@ -144,7 +147,7 @@ fn build_trun_video(samples: &[CmafSample]) -> (Vec<u8>, usize) {
     let reordered = is_reordered(&offsets);
     let mut b = BoxBuilder::new(b"trun");
     // Version 1 only when the signed composition-offset column is present.
-    b.u8(if reordered { 1 } else { 0 });
+    b.u8(u8::from(reordered));
     // Flags: data-offset (1) | first-sample-flags (4) | duration (0x100) | size (0x200)
     //        [| composition-time-offsets (0x800)]
     let mut flags: u32 = 0x000001 | 0x000004 | 0x000100 | 0x000200;
@@ -243,7 +246,7 @@ pub struct MoofData {
 impl MoofData {
     /// Patch the `trun.data_offset` field in place. Call once with the
     /// final byte offset from the START of the moof to the START of
-    /// the mdat payload (i.e. moof_size + 8 for a no-gap layout).
+    /// the mdat payload (i.e. `moof_size` + 8 for a no-gap layout).
     pub fn patch_data_offset(&mut self, data_offset: u32) {
         self.bytes[self.data_offset_pos..self.data_offset_pos + 4]
             .copy_from_slice(&data_offset.to_be_bytes());
@@ -264,6 +267,7 @@ impl MoofData {
 /// position of `trun.data_offset` so the caller can patch it once
 /// the moof's final size is known (or accept the default no-gap
 /// layout via [`MoofData::patch_default_no_gap`]).
+#[must_use]
 pub fn build_moof_video(
     sequence_number: u32,
     track_id: u32,
@@ -311,6 +315,7 @@ pub fn build_moof_video(
 /// Build an audio `moof`. Same composition as video but without
 /// first-sample-flags differentiation in `trun` (every audio sample
 /// is independently decodable).
+#[must_use]
 pub fn build_moof_audio(
     sequence_number: u32,
     track_id: u32,

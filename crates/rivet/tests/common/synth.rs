@@ -425,7 +425,7 @@ fn escape(rbsp: &[u8]) -> Vec<u8> {
 }
 
 /// An H.264 SPS NAL unit (header byte included) rewritten to signal the
-/// sample aspect ratio `sar` as `aspect_ratio_idc` 255 (Extended_SAR) in
+/// sample aspect ratio `sar` as `aspect_ratio_idc` 255 (`Extended_SAR`) in
 /// its VUI (H.264 7.3.2.1.1, E.1.1). Every other field is kept: the bits
 /// before the VUI are copied, a VUI is added if there was none (every other
 /// VUI flag 0), and an existing one keeps everything after its
@@ -1062,7 +1062,7 @@ fn ts_packets(out: &mut Vec<u8>, pid: u16, cc: &mut u8, payload: &[u8], pcr: Opt
     }
 }
 
-/// A PSI section (table_id .. CRC) in a packet of its own.
+/// A PSI section (`table_id` .. CRC) in a packet of its own.
 fn psi(out: &mut Vec<u8>, pid: u16, cc: &mut u8, table_id: u8, id: u16, body: &[u8]) {
     let mut s = vec![table_id];
     let len = 5 + body.len() + 4;

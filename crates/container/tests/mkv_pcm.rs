@@ -24,7 +24,7 @@ fn el_uint(id: &[u8], v: u64) -> Vec<u8> {
     el(id, &bytes[skip..])
 }
 
-/// One audio track, `blocks` as SimpleBlocks of one cluster, 10 ms apart.
+/// One audio track, `blocks` as `SimpleBlocks` of one cluster, 10 ms apart.
 fn mkv(
     codec_id: &str,
     codec_private: &[u8],
@@ -214,6 +214,6 @@ fn a_matroska_audio_codec_without_a_reader_is_named() {
         .expect("demux")
         .expect("a named track");
     assert_eq!(src.track.codec, "truehd");
-    assert!(src.track.samples.is_empty());
+    assert_eq!(src.track.samples, [] as [std::vec::Vec<u8>; 0]);
     assert_eq!(src.track.channels, 6);
 }
