@@ -547,8 +547,9 @@ impl Metadata {
         if keep.capture_time == TimeKeep::Date
             && let Some(t) = &self.capture_time
             && t.len() > 10
-            && !t[10..].starts_with("T00:00:00")
-            && !t[10..].starts_with(" 00:00:00")
+            && !t
+                .get(10..)
+                .is_some_and(|rest| rest.starts_with("T00:00:00") || rest.starts_with(" 00:00:00"))
         {
             out.push(format!(
                 "carries a time of day ({t}) where only the date is kept"
@@ -813,16 +814,14 @@ pub(crate) fn normalize_date(raw: &str) -> String {
                 let r = rest.as_bytes();
                 if matches!(r.first(), Some(b'+' | b'-')) {
                     let hh = rest.get(1..3);
-                    let mm = rest.get(3..).map(|m| m.trim_start_matches(':'));
+                    let mm = rest
+                        .get(3..)
+                        .and_then(|m| m.trim_start_matches(':').get(..2));
                     if let (Some(hh), Some(mm)) = (hh, mm)
                         && hh.len() == 2
-                        && mm.len() >= 2
-                        && hh
-                            .bytes()
-                            .chain(mm[..2].bytes())
-                            .all(|c| c.is_ascii_digit())
+                        && hh.bytes().chain(mm.bytes()).all(|c| c.is_ascii_digit())
                     {
-                        let _ = write!(out, "{}{hh}:{}", &rest[..1], &mm[..2]);
+                        let _ = write!(out, "{}{hh}:{mm}", &rest[..1]);
                     }
                 }
             }
@@ -834,7 +833,7 @@ pub(crate) fn normalize_date(raw: &str) -> String {
 
 /// Seconds since 1904-01-01 (the `QuickTime` epoch) as RFC 3339 UTC.
 pub(crate) fn quicktime_time(secs: u64) -> String {
-    unix_time((secs as i64) - 2_082_844_800)
+    unix_time((secs as i64).saturating_sub(2_082_844_800))
 }
 
 /// Seconds since 1970-01-01 as RFC 3339 UTC.

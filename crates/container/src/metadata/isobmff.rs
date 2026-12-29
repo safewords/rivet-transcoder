@@ -259,7 +259,7 @@ fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
         }
     };
     let runs: Vec<(usize, usize)> = (0..be32(stsc, 4).unwrap_or(0) as usize)
-        .filter_map(|r| {
+        .map_while(|r| {
             Some((
                 be32(stsc, 8 + 12 * r)? as usize,
                 be32(stsc, 12 + 12 * r)? as usize,
@@ -281,19 +281,28 @@ fn first_last_samples(stbl: &[u8]) -> Vec<(usize, usize)> {
         if per == 0 {
             break;
         }
-        if wanted.iter().any(|&w| w >= sample && w < sample + per) {
-            let Some(mut at) = chunk_offset(chunk) else {
+        let end = sample.saturating_add(per);
+        if wanted.iter().any(|&w| w >= sample && w < end) {
+            let Some(start) = chunk_offset(chunk) else {
                 break;
             };
-            for i in sample..sample + per {
-                let Some(len) = size(i) else { break };
-                if wanted.contains(&i) && !out.contains(&(at, len)) {
+            for &i in wanted.iter().filter(|&&w| w >= sample && w < end) {
+                // Behind the samples before it in the chunk.
+                let before = if fixed != 0 {
+                    fixed.checked_mul(i - sample)
+                } else {
+                    (sample..i).try_fold(0usize, |sum, j| sum.checked_add(size(j)?))
+                };
+                let at = before.and_then(|before| start.checked_add(before));
+                let (Some(at), Some(len)) = (at, size(i)) else {
+                    break;
+                };
+                if !out.contains(&(at, len)) {
                     out.push((at, len));
                 }
-                at += len;
             }
         }
-        sample += per;
+        sample = end;
         if sample >= count {
             break;
         }
@@ -749,8 +758,9 @@ fn read_heif_items(meta: &[u8], file: &[u8], m: &mut Metadata) {
     }
 }
 
-/// An item's bytes, through `iloc` (ISO/IEC 14496-12 §8.11.3).
-fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>> {
+/// An item's bytes, through `iloc` (ISO/IEC 14496-12 §8.11.3). `None` for an
+/// item whose extents come to more than the file they are in.
+pub(super) fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>> {
     let version = *iloc.first()?;
     let sizes = *iloc.get(4)?;
     let (offset_size, length_size) = (usize::from(sizes >> 4), usize::from(sizes & 15));
@@ -789,26 +799,29 @@ fn heif_item(iloc: &[u8], want: u32, file: &[u8], idat: &[u8]) -> Option<Vec<u8>
         let _data_ref = read_n(&mut at, 2)?;
         let base = read_n(&mut at, base_size)?;
         let extents = read_n(&mut at, 2)?;
+        if id != want {
+            at += extents as usize * (index_size + offset_size + length_size);
+            continue;
+        }
         let mut out = Vec::new();
         for _ in 0..extents {
             let _index = read_n(&mut at, index_size)?;
             let off = read_n(&mut at, offset_size)?;
             let len = read_n(&mut at, length_size)?;
-            if id != want {
-                continue;
-            }
             let src = if method == 1 { idat } else { file };
-            let start = usize::try_from(base + off).ok()?;
+            let start = usize::try_from(base.checked_add(off)?).ok()?;
             let end = if len == 0 {
                 src.len()
             } else {
                 start.checked_add(usize::try_from(len).ok()?)?
             };
-            out.extend_from_slice(src.get(start..end)?);
+            let part = src.get(start..end)?;
+            if out.len() + part.len() > src.len() {
+                return None;
+            }
+            out.extend_from_slice(part);
         }
-        if id == want {
-            return Some(out);
-        }
+        return Some(out);
     }
     None
 }

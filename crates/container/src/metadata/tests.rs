@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod damaged;
+
 fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
     b.extend_from_slice(&kind);

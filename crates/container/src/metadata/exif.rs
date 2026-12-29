@@ -535,7 +535,8 @@ fn exif_date(t: &str) -> Option<(String, Option<String>)> {
     if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b' ') {
         return None;
     }
-    let date = format!("{}:{}:{} {}", &t[0..4], &t[5..7], &t[8..10], &t[11..19]);
+    let time = t.get(11..19)?;
+    let date = format!("{}:{}:{} {time}", &t[0..4], &t[5..7], &t[8..10]);
     let tail = t[19..].trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
     let offset = match tail {
         "Z" | "z" => Some("+00:00".to_string()),

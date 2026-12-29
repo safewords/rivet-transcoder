@@ -127,7 +127,6 @@ pub fn demux(data: &[u8]) -> Result<DemuxResult> {
     }
 }
 
-/// [`crate::sniff_container`]'s label — one detector for every dispatch.
 /// A whole-file [`DemuxResult`] read through a streaming demuxer, for the
 /// containers that have only the one reader.
 fn demux_whole(mut d: impl crate::streaming::StreamingDemuxer) -> Result<DemuxResult> {
@@ -146,6 +145,7 @@ fn demux_whole(mut d: impl crate::streaming::StreamingDemuxer) -> Result<DemuxRe
     })
 }
 
+/// [`crate::sniff_container`]'s label — one detector for every dispatch.
 pub(crate) fn detect_container(data: &[u8]) -> &'static str {
     crate::sniff::sniff_container(data).label()
 }

@@ -18,6 +18,11 @@ const TAG_NAME: u32 = 0x45A3;
 const TAG_STRING: u32 = 0x4487;
 const TAG_BINARY: u32 = 0x4485;
 
+/// How deep a `SimpleTag` inside a `SimpleTag` is read. Tags nest a level or
+/// two; a file that nests them by the thousand would run the reader out of
+/// stack.
+const MAX_TAG_DEPTH: usize = 32;
+
 /// Seconds from 1970-01-01 to 2001-01-01, Matroska's `DateUTC` epoch.
 const MKV_EPOCH: i64 = 978_307_200;
 
@@ -99,7 +104,7 @@ fn read_segment(segment: &[u8], m: &mut Metadata) {
                 for tag in elements(body).filter(|t| t.id == TAG) {
                     for st in elements(tag.body.unwrap_or_default()).filter(|s| s.id == SIMPLE_TAG)
                     {
-                        read_simple_tag(st.body.unwrap_or_default(), m);
+                        read_simple_tag(st.body.unwrap_or_default(), MAX_TAG_DEPTH, m);
                     }
                 }
             }
@@ -127,7 +132,8 @@ fn read_info(info: &[u8], m: &mut Metadata) {
     }
 }
 
-fn read_simple_tag(st: &[u8], m: &mut Metadata) {
+/// A `SimpleTag`, and those inside it down to `depth` levels in all.
+fn read_simple_tag(st: &[u8], depth: usize, m: &mut Metadata) {
     let mut name = String::new();
     let mut value = String::new();
     let mut binary = false;
@@ -137,7 +143,7 @@ fn read_simple_tag(st: &[u8], m: &mut Metadata) {
             TAG_NAME => name = super::text(body),
             TAG_STRING => value = super::text(body),
             TAG_BINARY => binary = !body.is_empty(),
-            SIMPLE_TAG => read_simple_tag(body, m),
+            SIMPLE_TAG if depth > 1 => read_simple_tag(body, depth - 1, m),
             _ => {}
         }
     }

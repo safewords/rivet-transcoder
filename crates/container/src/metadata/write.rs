@@ -151,7 +151,8 @@ fn build_udta(m: &Metadata) -> Option<Vec<u8>> {
 /// # Errors
 ///
 /// When the file is fragmented or has no `moov`, its `mvhd` has an unknown
-/// version, or a 32-bit chunk offset would pass 4 GiB.
+/// version or is too short for its times, or a chunk offset would pass what
+/// its field holds (4 GiB for a 32-bit one).
 pub fn mp4(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
     let items = quicktime_items(m);
     let udta = build_udta(m);
@@ -179,7 +180,8 @@ pub fn mp4(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
             b"mvhd" => {
                 let mut mvhd = moov.body[c.start..c.end].to_vec();
                 if let Some(secs) = created {
-                    set_mvhd_times(&mut mvhd, secs as u64)?;
+                    let body_at = mvhd.len() - c.body.len();
+                    set_mvhd_times(&mut mvhd[body_at..], secs as u64)?;
                 }
                 body.extend_from_slice(&mvhd);
             }
@@ -208,19 +210,17 @@ pub fn mp4(file: &[u8], m: &Metadata) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Set the creation and modification times in the body of an `mvhd`.
 fn set_mvhd_times(mvhd: &mut [u8], secs: u64) -> Result<()> {
-    match mvhd.get(8) {
-        Some(0) => {
-            let s = u32::try_from(secs).unwrap_or(0).to_be_bytes();
-            mvhd[12..16].copy_from_slice(&s);
-            mvhd[16..20].copy_from_slice(&s);
-        }
-        Some(1) => {
-            mvhd[12..20].copy_from_slice(&secs.to_be_bytes());
-            mvhd[20..28].copy_from_slice(&secs.to_be_bytes());
-        }
+    let times = match mvhd.first() {
+        Some(0) => u32::try_from(secs).unwrap_or(0).to_be_bytes().repeat(2),
+        Some(1) => secs.to_be_bytes().repeat(2),
         _ => bail!("mvhd: unknown version"),
-    }
+    };
+    let Some(field) = mvhd.get_mut(4..4 + times.len()) else {
+        bail!("mvhd: too short for its times")
+    };
+    field.copy_from_slice(&times);
     Ok(())
 }
 
@@ -238,8 +238,11 @@ fn shift_chunk_offsets(moov: &mut [u8], from: u64, delta: i64) -> Result<()> {
             let kind: [u8; 4] = moov[at + 4..at + 8].try_into().unwrap_or_default();
             match &kind {
                 b"trak" | b"mdia" | b"minf" | b"stbl" => stack.push((at + 8, at + size)),
+                // A count past the end of its box stops there: what follows is
+                // another box.
                 b"stco" => {
                     let n = be32(moov, at + 12).unwrap_or(0) as usize;
+                    let n = n.min(size.saturating_sub(16) / 4);
                     for i in 0..n {
                         let p = at + 16 + i * 4;
                         let Some(v) = be32(moov, p) else { break };
@@ -253,11 +256,14 @@ fn shift_chunk_offsets(moov: &mut [u8], from: u64, delta: i64) -> Result<()> {
                 }
                 b"co64" => {
                     let n = be32(moov, at + 12).unwrap_or(0) as usize;
+                    let n = n.min(size.saturating_sub(16) / 8);
                     for i in 0..n {
                         let p = at + 16 + i * 8;
                         let Some(v) = be64(moov, p) else { break };
                         if v >= from {
-                            let nv = (v as i64 + delta) as u64;
+                            let Some(nv) = v.checked_add_signed(delta) else {
+                                bail!("chunk offset past 64 bits after writing metadata")
+                            };
                             moov[p..p + 8].copy_from_slice(&nv.to_be_bytes());
                         }
                     }
@@ -452,7 +458,14 @@ fn jpeg_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
     // After SOI, and after a JFIF APP0 when there is one.
     let mut at = 2;
     if file.get(2..4) == Some(&[0xFF, 0xE0]) {
-        at = 4 + usize::from(be16(file, 4).unwrap_or(0));
+        // The length counts its own two bytes.
+        let end = be16(file, 4)
+            .filter(|&len| len >= 2)
+            .map(|len| 4 + usize::from(len));
+        let Some(end) = end.filter(|&end| end <= file.len()) else {
+            bail!("JPEG: the APP0 segment does not fit")
+        };
+        at = end;
     }
     let mut out = Vec::with_capacity(file.len() + len + 2);
     out.extend_from_slice(&file[..at]);
@@ -469,7 +482,10 @@ fn png_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
     if file.get(12..16) != Some(b"IHDR") {
         bail!("PNG: IHDR is not the first chunk");
     }
-    let at = 8 + 12 + be32(file, 8).unwrap_or(0) as usize;
+    let end = be32(file, 8).and_then(|len| (len as usize).checked_add(8 + 12));
+    let Some(at) = end.filter(|&end| end <= file.len()) else {
+        bail!("PNG: the IHDR chunk does not fit")
+    };
     let mut chunk = Vec::with_capacity(tiff.len() + 12);
     chunk.extend_from_slice(&(tiff.len() as u32).to_be_bytes());
     chunk.extend_from_slice(b"eXIf");
@@ -515,7 +531,10 @@ fn webp_exif(file: &[u8], tiff: &[u8], width: u32, height: u32) -> Result<Vec<u8
     match chunks.get(..4) {
         Some(b"VP8X") => {
             let mut rest = chunks.to_vec();
-            rest[8] |= 0x08; // EXIF present
+            let Some(flags) = rest.get_mut(8) else {
+                bail!("WebP: the VP8X chunk ends early")
+            };
+            *flags |= 0x08; // EXIF present
             body.extend_from_slice(&rest);
         }
         Some(kind @ (b"VP8 " | b"VP8L")) => {
@@ -569,6 +588,15 @@ fn read_iloc(b: &[u8]) -> Result<Iloc> {
     } else {
         0
     };
+    if [offset_size, length_size, base_size, index_size]
+        .iter()
+        .any(|&n| n > 8)
+    {
+        bail!("HEIF: an iloc field is wider than 64 bits");
+    }
+    if offset_size < 4 || length_size < 4 {
+        bail!("HEIF: iloc offsets too narrow to point at new data");
+    }
     let read_n = |at: &mut usize, n: usize| -> Result<u64> {
         let mut v = 0u64;
         for i in 0..n {
@@ -622,14 +650,21 @@ fn read_iloc(b: &[u8]) -> Result<Iloc> {
     })
 }
 
+/// `v`, a file offset, moved by `delta`, when the result fits `n` bytes.
+fn moved(v: u64, delta: i64, n: usize) -> Result<u64> {
+    v.checked_add_signed(delta)
+        .filter(|v| n >= 8 || v >> (8 * n) == 0)
+        .ok_or_else(|| anyhow::anyhow!("HEIF: an iloc offset does not fit its field"))
+}
+
 fn write_n(out: &mut Vec<u8>, v: u64, n: usize) {
     out.extend_from_slice(&v.to_be_bytes()[8 - n..]);
 }
 
 impl Iloc {
     /// The box body, with file offsets at or past `moved_from` moved by
-    /// `delta`.
-    fn body(&self, moved_from: u64, delta: u64) -> Vec<u8> {
+    /// `delta`. An offset that then does not fit its field is an error.
+    fn body(&self, moved_from: u64, delta: i64) -> Result<Vec<u8>> {
         let id_size = if self.version < 2 { 2 } else { 4 };
         let mut out = self.head.clone();
         write_n(&mut out, self.items.len() as u64, id_size);
@@ -644,7 +679,7 @@ impl Iloc {
             write_n(
                 &mut out,
                 if base_moves {
-                    item.base + delta
+                    moved(item.base, delta, self.base_size)?
                 } else {
                     item.base
                 },
@@ -653,16 +688,21 @@ impl Iloc {
             write_n(&mut out, item.extents.len() as u64, 2);
             for &(index, offset, length) in &item.extents {
                 write_n(&mut out, index, self.index_size);
-                let moves = in_file && !base_moves && item.base + offset >= moved_from;
+                // A sum past 64 bits is past `moved_from` too.
+                let past = item.base.saturating_add(offset) >= moved_from;
                 write_n(
                     &mut out,
-                    if moves { offset + delta } else { offset },
+                    if in_file && !base_moves && past {
+                        moved(offset, delta, self.offset_size)?
+                    } else {
+                        offset
+                    },
                     self.offset_size,
                 );
                 write_n(&mut out, length, self.length_size);
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -689,20 +729,19 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
         bail!("HEIF: no iinf")
     };
     let mut iloc = read_iloc(iloc_box.body)?;
-    if iloc.offset_size < 4 || iloc.length_size < 4 {
-        bail!("HEIF: iloc offsets too narrow to point at new data");
-    }
-    let exif_id = iloc
+    let highest_id = iloc
         .items
         .iter()
         .map(|i| i.id)
         .max()
         .unwrap_or(0)
-        .max(primary)
-        + 1;
-    if iloc.version < 2 && exif_id > 0xFFFF {
-        bail!("HEIF: no item id left");
-    }
+        .max(primary);
+    let Some(exif_id) = highest_id
+        .checked_add(1)
+        .filter(|&id| iloc.version >= 2 || id <= 0xFFFF)
+    else {
+        bail!("HEIF: no item id left")
+    };
     // The item: a 4-byte offset to the TIFF header (0), then the TIFF.
     let mut payload = 0u32.to_be_bytes().to_vec();
     payload.extend_from_slice(tiff);
@@ -717,13 +756,23 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
     // iinf with one more `infe` (version 2: 16-bit ids; 3: 32-bit).
     let iv = iinf.body.first().copied().unwrap_or(0);
     let head = if iv == 0 { 6 } else { 8 };
-    let mut iinf_body = iinf.body[..4].to_vec();
-    if iv == 0 {
-        iinf_body.extend_from_slice(&(be16(iinf.body, 4).unwrap_or(0) + 1).to_be_bytes());
+    let (Some(version_flags_of_iinf), Some(entries)) = (iinf.body.get(..4), iinf.body.get(head..))
+    else {
+        bail!("HEIF: iinf too short")
+    };
+    let count = if iv == 0 {
+        be16(iinf.body, 4)
+            .and_then(|n| n.checked_add(1))
+            .map(|n| n.to_be_bytes().to_vec())
     } else {
-        iinf_body.extend_from_slice(&(be32(iinf.body, 4).unwrap_or(0) + 1).to_be_bytes());
-    }
-    iinf_body.extend_from_slice(&iinf.body[head..]);
+        be32(iinf.body, 4)
+            .and_then(|n| n.checked_add(1))
+            .map(|n| n.to_be_bytes().to_vec())
+    };
+    let Some(count) = count else {
+        bail!("HEIF: iinf has no room for another item")
+    };
+    let mut iinf_body = [version_flags_of_iinf, &count, entries].concat();
     let mut infe = Builder::new(*b"infe");
     if exif_id > 0xFFFF {
         infe.u32(0x0300_0000)
@@ -749,14 +798,14 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
     }
     let cdsc = cdsc.finish();
 
-    let build_meta = |iloc: &Iloc, delta: u64| -> Vec<u8> {
+    let build_meta = |iloc: &Iloc, delta: i64| -> Result<Vec<u8>> {
         let mut meta_body = version_flags.to_vec();
         let mut had_iref = false;
         for k in &kids {
             match &k.kind {
                 b"iloc" => {
                     let mut bx = Builder::new(*b"iloc");
-                    bx.bytes(&iloc.body(meta.end as u64, delta));
+                    bx.bytes(&iloc.body(meta.end as u64, delta)?);
                     meta_body.extend(bx.finish());
                 }
                 b"iinf" => {
@@ -780,18 +829,19 @@ fn heif_exif(file: &[u8], tiff: &[u8]) -> Result<Vec<u8>> {
         }
         let mut bx = Builder::new(*b"meta");
         bx.bytes(&meta_body);
-        bx.finish()
+        Ok(bx.finish())
     };
     // The meta box's size does not depend on the offsets in it. The new
     // item's data goes last, in an `mdat` of its own: at the old file's end
     // (plus that box's header), moved by the meta box's growth like every
-    // other offset past it.
-    let old_len = (meta.end - meta.start) as u64;
-    let delta = build_meta(&iloc, 0).len() as u64 - old_len;
+    // other offset past it. (Or its shrinking: bytes after its last box are not
+    // carried over.)
+    let old_len = (meta.end - meta.start) as i64;
+    let delta = build_meta(&iloc, 0)?.len() as i64 - old_len;
     if let Some(item) = iloc.items.last_mut() {
         item.extents[0].1 = file.len() as u64 + 8;
     }
-    let new_meta = build_meta(&iloc, delta);
+    let new_meta = build_meta(&iloc, delta)?;
     let mut out = Vec::with_capacity(file.len() + new_meta.len() + payload.len() + 8);
     out.extend_from_slice(&file[..meta.start]);
     out.extend_from_slice(&new_meta);

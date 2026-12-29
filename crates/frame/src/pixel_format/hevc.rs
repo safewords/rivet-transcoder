@@ -330,11 +330,7 @@ pub fn parse_hevc_sps(sample: &[u8]) -> Option<HevcSpsInfo> {
 
     let sps_seq_parameter_set_id = br.read_ue()? as u8;
     let chroma_format_idc = br.read_ue()? as u8;
-    let separate_colour_plane_flag = if chroma_format_idc == 3 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    let separate_colour_plane_flag = chroma_format_idc == 3 && br.read_bits(1)? == 1;
     let pic_width = br.read_ue()?;
     let pic_height = br.read_ue()?;
     let conformance_window_flag = br.read_bits(1)?;
@@ -516,11 +512,7 @@ fn skip_hevc_scaling_list_data(br: &mut BitReader) -> Option<()> {
 /// we advance past the bits without populating state (we don't
 /// need the values to build Std SPS).
 fn skip_hevc_short_term_rps(br: &mut BitReader, st_rps_idx: u8, num_st_rps: u8) -> Option<()> {
-    let inter_ref_pic_set_prediction_flag = if st_rps_idx != 0 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    let inter_ref_pic_set_prediction_flag = st_rps_idx != 0 && br.read_bits(1)? == 1;
     if inter_ref_pic_set_prediction_flag {
         if st_rps_idx == num_st_rps {
             let _delta_idx_minus1 = br.read_ue()?;
@@ -735,12 +727,9 @@ pub fn parse_h265_slice_header(
         let _no_output_of_prior_pics_flag = br.read_bits(1)?;
     }
     let slice_pic_parameter_set_id = br.read_ue()? as u8;
-    let dependent_slice_segment_flag =
-        if !first_slice_segment_in_pic_flag && pps.dependent_slice_segments_enabled_flag {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+    let dependent_slice_segment_flag = !first_slice_segment_in_pic_flag
+        && pps.dependent_slice_segments_enabled_flag
+        && br.read_bits(1)? == 1;
     if !first_slice_segment_in_pic_flag {
         // slice_segment_address — ceil(log2(PicSizeInCtbsY)) bits.
         // For our purposes this is a skip; we don't need the value.

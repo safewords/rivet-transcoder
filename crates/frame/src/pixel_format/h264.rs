@@ -163,11 +163,7 @@ pub fn parse_h264_sps(sample: &[u8]) -> Option<H264SpsInfo> {
         scaling_matrix,
     ) = if profile_gates_chroma {
         let chroma = br.read_ue()? as u8;
-        let separate = if chroma == 3 {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let separate = chroma == 3 && br.read_bits(1)? == 1;
         let bit_depth_luma_m8 = br.read_ue()?;
         let bit_depth_chroma_m8 = br.read_ue()?;
         let qpprime = br.read_bits(1)? == 1;
@@ -708,7 +704,7 @@ pub fn parse_h264_slice_header(
         (false, false)
     } else {
         let f = br.read_bits(1)? == 1;
-        let b = if f { br.read_bits(1)? == 1 } else { false };
+        let b = f && br.read_bits(1)? == 1;
         (f, b)
     };
 

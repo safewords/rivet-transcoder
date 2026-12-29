@@ -506,11 +506,7 @@ pub(super) fn parse_seq_header_params(obu: &[u8]) -> (u8, u8, u8, bool, bool, bo
 
     // color_config() per AV1 §5.5.2
     let high_bitdepth = br.bits(1).unwrap_or(0) != 0;
-    let twelve_bit = if seq_profile == 2 && high_bitdepth {
-        br.bits(1).unwrap_or(0) != 0
-    } else {
-        false
-    };
+    let twelve_bit = seq_profile == 2 && high_bitdepth && br.bits(1).unwrap_or(0) != 0;
     let monochrome = if seq_profile == 1 {
         false
     } else {

@@ -280,7 +280,7 @@ pub fn parse_av1_sequence_header(sample: &[u8]) -> Option<Av1SequenceHeader> {
             2 => {
                 if bit_depth == 12 {
                     subx = br.read_bits(1)? == 1;
-                    suby = if subx { br.read_bits(1)? == 1 } else { false };
+                    suby = subx && br.read_bits(1)? == 1;
                 } else {
                     subx = true;
                     suby = false;

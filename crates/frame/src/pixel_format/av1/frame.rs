@@ -339,11 +339,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         let (w, h2) = parse_av1_frame_size(&mut br, seq, h.frame_size_override_flag)?;
         // superres_params() is INSIDE frame_size() per §5.9.5 /
         // §5.9.6 — before render_size().
-        h.use_superres = if seq.enable_superres {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        h.use_superres = seq.enable_superres && br.read_bits(1)? == 1;
         if h.use_superres {
             let _superres_denom_minus9 = br.read_bits(3)?;
         }
@@ -360,11 +356,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         // use_ref_frame_mvs. For our key-frame-focused scope, this
         // branch ISN'T the critical path — but we still read bits
         // to keep the parser position in sync.
-        let frame_refs_short_signaling = if seq.enable_order_hint {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let frame_refs_short_signaling = seq.enable_order_hint && br.read_bits(1)? == 1;
         if frame_refs_short_signaling {
             let _last_frame_idx = br.read_bits(3)?;
             let _gold_frame_idx = br.read_bits(3)?;
@@ -383,11 +375,7 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
         } else {
             let (w, h2) = parse_av1_frame_size(&mut br, seq, h.frame_size_override_flag)?;
             // superres_params() inside frame_size() per spec.
-            h.use_superres = if seq.enable_superres {
-                br.read_bits(1)? == 1
-            } else {
-                false
-            };
+            h.use_superres = seq.enable_superres && br.read_bits(1)? == 1;
             if h.use_superres {
                 let _superres_denom_minus9 = br.read_bits(3)?;
             }
@@ -457,21 +445,13 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
     parse_av1_segmentation_params(&mut br, &mut h)?;
 
     // ─── Phase 8: delta_q_params / delta_lf_params ─────────────
-    h.delta_q_present = if h.base_q_idx > 0 {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.delta_q_present = h.base_q_idx > 0 && br.read_bits(1)? == 1;
     h.delta_q_res = if h.delta_q_present {
         br.read_bits(2)? as u8
     } else {
         0
     };
-    h.delta_lf_present = if h.delta_q_present && !h.allow_intrabc {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.delta_lf_present = h.delta_q_present && !h.allow_intrabc && br.read_bits(1)? == 1;
     if h.delta_lf_present {
         h.delta_lf_res = br.read_bits(2)? as u8;
         h.delta_lf_multi = br.read_bits(1)? == 1;
@@ -533,20 +513,14 @@ pub fn parse_av1_frame_header(sample: &[u8], seq: &Av1SequenceHeader) -> Option<
     // forward/backward refs). Inter
     // would derive from ref_frame_idx
     // + order hints — scaffolded.
-    h.skip_mode_present = if skip_mode_allowed {
-        br.read_bits(1)? == 1
-    } else {
-        false
-    };
+    h.skip_mode_present = skip_mode_allowed && br.read_bits(1)? == 1;
 
     // allow_warped_motion (§5.9.1) — 1 bit gated by seq.enable_warped_motion
     // AND !error_resilient_mode AND !FrameIsIntra.
-    h.allow_warped_motion =
-        if !frame_is_intra && !h.error_resilient_mode && seq.enable_warped_motion {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+    h.allow_warped_motion = !frame_is_intra
+        && !h.error_resilient_mode
+        && seq.enable_warped_motion
+        && br.read_bits(1)? == 1;
 
     // reduced_tx_set (1 bit) — the last bitstream bit we care about
     // for Vulkan Std picture info. global_motion_params,
@@ -846,11 +820,7 @@ fn parse_av1_quantization_params(
     let (diff_uv_delta, num_planes) = if seq.monochrome {
         (false, 1u32)
     } else {
-        let diff = if seq.seq_profile == 2 {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let diff = seq.seq_profile == 2 && br.read_bits(1)? == 1;
         (diff, 3u32)
     };
     if num_planes > 1 {
@@ -1062,16 +1032,8 @@ fn parse_av1_lr_params(
 fn skip_av1_global_motion_params(br: &mut BitReader) -> Option<()> {
     for _ in 0..7 {
         let is_global = br.read_bits(1)? == 1;
-        let is_rot_zoom = if is_global {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
-        let _is_translation = if is_global && !is_rot_zoom {
-            br.read_bits(1)? == 1
-        } else {
-            false
-        };
+        let is_rot_zoom = is_global && br.read_bits(1)? == 1;
+        let _is_translation = is_global && !is_rot_zoom && br.read_bits(1)? == 1;
         let gm_type = if is_global && !is_rot_zoom {
             2u8 /*TRANSLATION*/
         } else if is_rot_zoom {

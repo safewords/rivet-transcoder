@@ -49,7 +49,8 @@ pub fn aac_frame(frame: &mut [u8]) -> bool {
         let Some(esc) = bits(frame, at, 8) else {
             return false;
         };
-        count += esc - 1;
+        // The escape counts on from 14: one of 0 is a fill of 14 bytes.
+        count = count - 1 + esc;
         at += 8;
     }
     if count == 0 {
