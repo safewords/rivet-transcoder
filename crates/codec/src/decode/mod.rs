@@ -949,7 +949,10 @@ fn create_software_decoder(
         return Ok(Box::new(dec));
     }
     bail!(
-        "no decoder available for codec '{codec_lower}' on this host \n         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \n          Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \n          the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2)."
+        "no decoder available for codec '{codec_lower}' on this host \
+         (NVIDIA GPUs cover h264/h265/vp8/vp9/av1/mpeg2/mpeg4; \
+         Intel Arc/Meteor Lake+ covers h264/h265/vp9/av1; \
+         the native software tiers cover H.264 and HEVC to 12-bit 4:2:0/4:2:2/4:4:4, AV1, ProRes, VP8, VP9, MPEG-1/2 and MPEG-4 Part 2)."
     )
 }
 

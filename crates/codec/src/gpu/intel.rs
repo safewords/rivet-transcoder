@@ -108,16 +108,6 @@ pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
     }
 }
 
-/// Map an Intel PCI device id (`0xNNNN`) to a human-readable label.
-/// Discrete Arc GPUs (Alchemist DG2, Battlemage BMG) are SKU-specific
-/// where the device id is well-known so admins can tell A310 from A750
-/// in the inventory log; family-level for unknown variants. Meteor Lake
-/// / Lunar Lake / Arrow Lake iGPUs are family-level only (the AV1 QSV
-/// silicon is a property of the family, not the SKU).
-///
-/// Device-id table cross-checked against
-/// `i915_pci_ids.h` / `xe_pci.c` in upstream kernel
-/// (`drivers/gpu/drm/i915/i915_pciids.h` for DG2 + BMG entries).
 /// Catalog VRAM total in MiB for known Intel discrete SKUs. The
 /// i915 driver on the dev box's kernel doesn't expose
 /// `/sys/class/drm/card*/device/mem_info_vram_total` — that path was
@@ -160,6 +150,16 @@ fn intel_vram_mib_from_device_id(device_id: &str) -> Option<u32> {
     })
 }
 
+/// Map an Intel PCI device id (`0xNNNN`) to a human-readable label.
+/// Discrete Arc GPUs (Alchemist DG2, Battlemage BMG) are SKU-specific
+/// where the device id is well-known so admins can tell A310 from A750
+/// in the inventory log; family-level for unknown variants. Meteor Lake
+/// / Lunar Lake / Arrow Lake iGPUs are family-level only (the AV1 QSV
+/// silicon is a property of the family, not the SKU).
+///
+/// Device-id table cross-checked against
+/// `i915_pci_ids.h` / `xe_pci.c` in upstream kernel
+/// (`drivers/gpu/drm/i915/i915_pciids.h` for DG2 + BMG entries).
 #[cfg(target_os = "linux")] // one caller: the Linux sysfs walk above
 fn intel_label_from_device_id(device_id: &str) -> String {
     let id_u16 = device_id

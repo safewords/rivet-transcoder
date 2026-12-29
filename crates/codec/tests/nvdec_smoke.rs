@@ -713,7 +713,10 @@ fn nvdec_output_geometry_falls_back_to_the_coded_size_only_when_the_display_area
 fn nvdec_output_geometry_rounds_an_odd_picture_up_to_even() {
     let g = output_geometry(648, 360, 0, 0, 641, 353);
     assert_eq!((g.width, g.height), (642, 354), "{g:?}");
-    assert_eq!((g.display_right, g.display_bottom), (641, 353));
+    // One column and one row of the coded surface's padding, so that nothing is
+    // resampled; the frame is cropped to the picture when it is converted.
+    assert_eq!((g.display_right, g.display_bottom), (642, 354));
+    assert_eq!((g.picture_width, g.picture_height), (641, 353));
     assert!(!g.coded_fallback);
 }
 

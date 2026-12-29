@@ -1260,7 +1260,9 @@ impl NvencEncoder {
                         );
                     }
                     None => bail!(
-                        "NVENC slot {oldest} yielded no packet on a blocking lock. The                              encoder is holding {RING_SIZE} frames and will not release one;                              overwriting a held surface would emit the wrong picture."
+                        "NVENC slot {oldest} yielded no packet on a blocking lock. The \
+                         encoder is holding {RING_SIZE} frames and will not release one; \
+                         overwriting a held surface would emit the wrong picture."
                     ),
                 }
                 self.slot_in_flight[oldest] = false;
