@@ -197,6 +197,10 @@ pub fn cache_dir() -> Option<PathBuf> {
 /// Where `model`'s weights are expected, given the [`ENV_MODEL`] override
 /// (a file — anything ending in `.pth` / `.safetensors` — or a directory) and
 /// the cache dir. Pure: does not touch the file system.
+///
+/// # Errors
+///
+/// When there is neither an override nor a cache directory.
 pub fn expected_model_path(
     model: DpirModel,
     override_: Option<&Path>,
@@ -235,6 +239,10 @@ pub fn missing_model_error(model: DpirModel, path: &Path) -> anyhow::Error {
 }
 
 /// Resolve `model`'s file from the environment and check it exists.
+///
+/// # Errors
+///
+/// When there is no cache directory to look in, or no file at the path.
 pub fn model_path(model: DpirModel) -> Result<PathBuf> {
     let override_ = std::env::var_os(ENV_MODEL).map(PathBuf::from);
     let cache = cache_dir();
@@ -472,12 +480,16 @@ pub(crate) fn rgb_to_yuv420(
 /// displays like any filter, and [`prepare`](Self::prepare) says what to build.
 #[cfg(not(feature = "dpir"))]
 pub struct PreparedDpir {
-    _never: std::convert::Infallible,
+    never: std::convert::Infallible,
 }
 
 #[cfg(not(feature = "dpir"))]
 impl PreparedDpir {
-    /// Always an error naming the feature: the network needs candle.
+    /// Never prepares anything: the network needs candle.
+    ///
+    /// # Errors
+    ///
+    /// Always: with the name of the feature, or of a `sigma` out of range.
     pub fn prepare(sigma: f32, color: bool) -> Result<Self> {
         validate_sigma(sigma)?;
         let _ = color;
@@ -488,7 +500,11 @@ impl PreparedDpir {
     }
 
     /// Unreachable: no value of this type can be constructed.
+    ///
+    /// # Errors
+    ///
+    /// Never, for the same reason.
     pub fn apply(&self, _frame: &crate::frame::VideoFrame) -> Result<crate::frame::VideoFrame> {
-        match self._never {}
+        match self.never {}
     }
 }

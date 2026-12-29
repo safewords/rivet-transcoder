@@ -56,7 +56,9 @@ pub fn remix_matrix(from: &ChannelLayout, to: &ChannelLayout) -> Vec<f32> {
         .map(|row| row.iter().map(|c| c.abs()).sum::<f32>())
         .fold(0.0f32, f32::max);
     if widest > 1.0 + 1e-6 {
-        m.iter_mut().for_each(|c| *c /= widest);
+        for c in &mut m {
+            *c /= widest;
+        }
     }
     m
 }
@@ -147,6 +149,10 @@ impl Remixer {
 
     /// One frame in `from`'s layout, in `to`'s. A frame whose channel count is
     /// not `from`'s is refused rather than read as some other layout.
+    ///
+    /// # Errors
+    ///
+    /// When the frame's channel count is not `from`'s.
     pub fn apply(&self, frame: &AudioFrame) -> Result<AudioFrame> {
         let (inn, out) = (self.from.len(), self.to.len());
         if usize::from(frame.channels) != inn {

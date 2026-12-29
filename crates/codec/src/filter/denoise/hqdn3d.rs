@@ -219,7 +219,7 @@ impl Prepared {
         }
         *state = Some(State { w, h, planes: next });
         let [y, u, v] = out;
-        Ok(assemble(frame, frame.width, frame.height, y, u, v))
+        Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
     }
 }
 
@@ -526,7 +526,7 @@ mod tests {
                 let prev: Vec<f32> = (0..w * h).map(|_| (next() % 2560) as f32 / 10.0).collect();
                 for strength in [0.0f32, 1.0, 4.0, 12.0] {
                     let c = Curve::new(strength);
-                    let base: Vec<f32> = src.iter().map(|&v| v as f32).collect();
+                    let base: Vec<f32> = src.iter().map(|&v| f32::from(v)).collect();
                     let mut want_rows = base.clone();
                     sweep_rows_scalar(&mut want_rows, w, &c.k);
                     let mut want_cols = want_rows.clone();

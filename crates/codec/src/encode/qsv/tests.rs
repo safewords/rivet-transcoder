@@ -13,7 +13,7 @@ use crate::encode::tuning::{self, QsvRateControl, QualityTarget, SpeedTier};
 use crate::frame::{ColorMetadata, PixelFormat, TransferFn};
 use crate::qsv_ffi::{MfxExtBuffer, MfxFrameInfo};
 
-/// ICQQuality must land in `qpp_or_kbps_or_icq` (slot 1 of the
+/// `ICQQuality` must land in `qpp_or_kbps_or_icq` (slot 1 of the
 /// `mfxInfoMFX` rate-control union) per vendor/intel/mfxstructs.h:83.
 /// An earlier rev of this file put it in slot 0; that's the bug
 /// task #60 caught (HIGH severity — silent quality fallback to
@@ -51,7 +51,7 @@ fn test_qsv_cqp_slots_mirror_qpi_qpp_qpb() {
     assert_eq!(slots.slot2_qpb_or_maxkbps, 96);
 }
 
-/// TargetUsage must be a valid oneVPL 1..7 value. The tuning
+/// `TargetUsage` must be a valid oneVPL 1..7 value. The tuning
 /// adapter returns 1 (Archive), 4 (Standard), 6 (Draft); this
 /// test covers the end-to-end mapping from `SpeedTier` through
 /// the adapter to the `clamp_target_usage` gate.
@@ -127,14 +127,14 @@ fn the_pool_is_larger_than_the_async_depth() {
             POOL_SIZE > ASYNC_DEPTH,
             "the pool must cover what the runtime retains beyond its async queue, \
              or there is no free surface to write the next frame into"
-        )
+        );
     };
 }
 
-/// `MFX_ERR_MORE_DATA` (-10) on EncodeFrameAsync means the
+/// `MFX_ERR_MORE_DATA` (-10) on `EncodeFrameAsync` means the
 /// encoder wants another frame before it can emit output —
 /// normal at startup. The caller's contract: submitting a frame
-/// that hits MORE_DATA should not produce a packet and should
+/// that hits `MORE_DATA` should not produce a packet and should
 /// not fail. This test emulates the match arm that handles it.
 #[test]
 fn test_qsv_more_data_on_encode_returns_no_packet() {
@@ -155,8 +155,8 @@ fn test_qsv_more_data_on_encode_returns_no_packet() {
 }
 
 /// `flush_drain` loops EncodeFrameAsync(NULL) and terminates on
-/// MFX_ERR_MORE_DATA. The state machine must not panic when
-/// it walks directly to MORE_DATA with zero pending in-flight
+/// `MFX_ERR_MORE_DATA`. The state machine must not panic when
+/// it walks directly to `MORE_DATA` with zero pending in-flight
 /// frames (the clean-EOF case).
 #[test]
 fn test_qsv_eof_drain_ends_cleanly() {
@@ -204,12 +204,12 @@ fn test_qsv_more_data_and_more_surface_are_distinct() {
 
 /// oneVPL FOURCC encoding is little-endian: the first char in the
 /// macro becomes the low byte of the u32. Verify our AV1 codec +
-/// NV12 FourCC literals match the `MFX_MAKE_FOURCC` definition at
+/// NV12 `FourCC` literals match the `MFX_MAKE_FOURCC` definition at
 /// vendor/intel/mfxdefs.h:61-62.
 #[test]
 fn test_qsv_fourcc_literals_match_macro() {
     fn make(a: u8, b: u8, c: u8, d: u8) -> u32 {
-        (a as u32) | ((b as u32) << 8) | ((c as u32) << 16) | ((d as u32) << 24)
+        u32::from(a) | (u32::from(b) << 8) | (u32::from(c) << 16) | (u32::from(d) << 24)
     }
     assert_eq!(MFX_CODEC_AV1, make(b'A', b'V', b'1', b' '));
     assert_eq!(MFX_FOURCC_NV12, make(b'N', b'V', b'1', b'2'));
@@ -362,8 +362,8 @@ fn test_qsv_icq_flow_preserves_tuning_adapter_value() {
     }
 }
 
-/// The MfxEncodeCtrl struct is named + sized but not passed to
-/// the encoder today. Verify its size here so the const_assert
+/// The `MfxEncodeCtrl` struct is named + sized but not passed to
+/// the encoder today. Verify its size here so the `const_assert!`
 /// citation stays attached to a live reference.
 #[test]
 fn test_qsv_encode_ctrl_struct_size() {
@@ -418,7 +418,7 @@ fn test_qsv_fourcc_dispatch_rejects_4_2_2_and_4_4_4() {
 /// Bit-depth triple: NV12 → (8, 8, 0); P010 → (10, 10, 1).
 /// Shift=1 is mandatory for P010 — without it, oneVPL reads
 /// samples as if the valid bits were in the lower 10 → silently
-/// encodes garbage. const_assert! pins this; the test mirrors it
+/// encodes garbage. `const_assert!` pins this; the test mirrors it
 /// for the test summary.
 #[test]
 fn test_qsv_bit_depth_triple_dispatch() {
@@ -434,7 +434,7 @@ fn test_qsv_bit_depth_triple_dispatch() {
 }
 
 /// Per-encoder H.273 transfer codes must agree with the NVENC +
-/// AMF + mux paths so a single ColorMetadata maps to identical
+/// AMF + mux paths so a single `ColorMetadata` maps to identical
 /// numeric values across every backend.
 #[test]
 fn test_qsv_transfer_to_h273_codes() {
@@ -446,7 +446,7 @@ fn test_qsv_transfer_to_h273_codes() {
     assert_eq!(transfer_to_h273(TransferFn::Unspecified), 1);
 }
 
-/// Build a 10-bit MfxFrameInfo by hand and assert all four fields
+/// Build a 10-bit `MfxFrameInfo` by hand and assert all four fields
 /// (`bit_depth_luma` / `_chroma` / `shift` / `fourcc`) are
 /// consistent with what oneVPL expects for P010. A future field
 /// reorder during an SDK port surfaces as a diff here.
@@ -492,7 +492,7 @@ fn test_qsv_frame_info_p010_layout() {
     // accidental field reorder during an SDK port.
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &fi as *const MfxFrameInfo as *const u8,
+            (&raw const fi).cast::<u8>(),
             std::mem::size_of::<MfxFrameInfo>(),
         )
     };
@@ -506,7 +506,7 @@ fn test_qsv_frame_info_p010_layout() {
 
 /// `mfxExtCodingOption3` for 10-bit job: `TargetBitDepthLuma` /
 /// `TargetBitDepthChroma` = 10; `TargetChromaFormatPlus1` = 2
-/// (= MFX_CHROMAFORMAT_YUV420 + 1, oneVPL's "plus one" convention).
+/// (= `MFX_CHROMAFORMAT_YUV420` + 1, oneVPL's "plus one" convention).
 /// Without the ext buffer the encoder silently truncates samples
 /// to 8-bit even though the surface is P010.
 #[test]
@@ -571,11 +571,11 @@ fn test_qsv_signal_info_hdr10_layout() {
             buffer_sz: std::mem::size_of::<MfxExtVideoSignalInfo>() as u32,
         },
         video_format: 5,
-        video_full_range: if cm.full_range { 1 } else { 0 },
+        video_full_range: u16::from(cm.full_range),
         colour_description_present: 1,
-        colour_primaries: cm.colour_primaries as u16,
+        colour_primaries: u16::from(cm.colour_primaries),
         transfer_characteristics: transfer_to_h273(cm.transfer),
-        matrix_coefficients: cm.matrix_coefficients as u16,
+        matrix_coefficients: u16::from(cm.matrix_coefficients),
     };
 
     assert_eq!(
@@ -597,8 +597,8 @@ fn test_qsv_signal_info_hdr10_layout() {
 
 /// 8-bit SDR config still shapes correctly — paranoid regression
 /// guard against the 10-bit additions silently breaking the SDR
-/// path. ICQ rate-control + the 8-bit FrameInfo + the default
-/// SDR ColorMetadata round-trip.
+/// path. ICQ rate-control + the 8-bit `FrameInfo` + the default
+/// SDR `ColorMetadata` round-trip.
 #[test]
 fn test_qsv_8bit_sdr_layout_unchanged() {
     let (bdl, bdc, shift) = qsv_bit_depth_triple(PixelFormat::Yuv420p);
@@ -611,11 +611,11 @@ fn test_qsv_8bit_sdr_layout_unchanged() {
             buffer_sz: std::mem::size_of::<MfxExtVideoSignalInfo>() as u32,
         },
         video_format: 5,
-        video_full_range: if cm.full_range { 1 } else { 0 },
+        video_full_range: u16::from(cm.full_range),
         colour_description_present: 1,
-        colour_primaries: cm.colour_primaries as u16,
+        colour_primaries: u16::from(cm.colour_primaries),
         transfer_characteristics: transfer_to_h273(cm.transfer),
-        matrix_coefficients: cm.matrix_coefficients as u16,
+        matrix_coefficients: u16::from(cm.matrix_coefficients),
     };
 
     assert_eq!(signal_info.colour_primaries, 1, "BT.709 default");
@@ -987,10 +987,14 @@ fn vp9_quantiser_is_constant_and_on_vp9s_scale() {
             target,
             SpeedTier::Standard,
             &tuning::RungContext::standalone(1280, 720),
-            &Default::default(),
+            &tuning::EncodeOverrides::default(),
         );
         assert_eq!(p.rc_mode, QsvRateControl::Cqp, "{target:?}");
-        let sw = tuning::native_sw_quantizer(VideoCodec::Vp9, target, &Default::default());
+        let sw = tuning::native_sw_quantizer(
+            VideoCodec::Vp9,
+            target,
+            &tuning::EncodeOverrides::default(),
+        );
         assert_eq!(
             (p.qp_i, p.qp_p),
             (u16::from(sw), u16::from(sw)),
@@ -1006,7 +1010,7 @@ fn vp9_quantiser_is_constant_and_on_vp9s_scale() {
         QualityTarget::Standard,
         SpeedTier::Standard,
         &tuning::RungContext::standalone(1280, 720),
-        &Default::default(),
+        &tuning::EncodeOverrides::default(),
     );
     let coarser = tuning::qsv_params_with(
         VideoCodec::Vp9,
@@ -1083,7 +1087,7 @@ fn vp9_hidden_frames_fold_into_the_next_shown_frame() {
         },
     )
     .unwrap();
-    assert!(held.is_empty());
+    assert_eq!(held.len(), 0);
     assert!(
         !out.is_keyframe,
         "an inter packet is no sync sample whatever the runtime said"
@@ -1114,7 +1118,7 @@ fn annexb_parameter_sets_are_found_by_nal_type() {
         ]
     );
     // A slice alone has none.
-    assert!(super::annexb_parameter_sets(&hevc[21..], true).is_empty());
+    assert_eq!(super::annexb_parameter_sets(&hevc[21..], true).len(), 0);
     // H.264: SPS (7), PPS (8), IDR (5).
     let avc = [
         0, 0, 0, 1, 0x67, 0x11, 0, 0, 0, 1, 0x68, 0x22, 0, 0, 1, 0x65, 0x33,

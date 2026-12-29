@@ -33,7 +33,7 @@ fn bench_nv12_to_yuv420p(c: &mut Criterion) {
             b.iter(|| {
                 let out = colorspace::convert_to_yuv420p_bt709(black_box(&frame)).expect("convert");
                 black_box(out);
-            })
+            });
         });
     }
 

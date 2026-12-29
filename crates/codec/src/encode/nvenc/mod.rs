@@ -12,7 +12,7 @@
 //!
 //! Session flow:
 //! 1. `NvEncodeAPICreateInstance`                (get fn table)
-//! 2. cuInit + cuCtxCreate                     (CUDA ctx for device)
+//! 2. cuInit + cuCtxCreate                       (CUDA ctx for device)
 //! 3. `fn_list.nvEncOpenEncodeSessionEx`         (attach session)
 //! 4. `fn_list.nvEncGetEncodePresetConfigEx`     (seed encode config)
 //! 5. `fn_list.nvEncInitializeEncoder`           (AV1 + P5 + tuning)
@@ -140,7 +140,22 @@ pub struct NvencEncoder {
 }
 
 impl NvencEncoder {
+    /// Opens an NVENC session for `config` on card `gpu_index`.
+    ///
+    /// # Errors
+    ///
+    /// When NVENC does not encode the codec, the format or the rate is one it
+    /// does not take, its library cannot be loaded, or the card refuses the
+    /// session.
     pub fn new(config: EncoderConfig, gpu_index: u32) -> Result<Self> {
+        /// The preset's configuration with room behind it for what a newer
+        /// driver writes past the end of ours: see the call that fills it.
+        #[repr(C)]
+        struct NvEncPresetConfigPadded {
+            base: NvEncPresetConfig,
+            _overflow_pad: [u8; 16384],
+        }
+
         // A constant rate (`rate=cbr`) is coded as `NV_ENC_PARAMS_RC_CBR`
         // (`helpers::apply_constant_rate`); an average rate is refused by
         // name (software tier only).
@@ -565,11 +580,6 @@ impl NvencEncoder {
             // about in the block below. Backwards-compatible struct
             // growth (driver added new fields at the end) lands in our
             // padding and is silently ignored on read.
-            #[repr(C)]
-            struct NvEncPresetConfigPadded {
-                base: NvEncPresetConfig,
-                _overflow_pad: [u8; 16384],
-            }
             let mut padded: NvEncPresetConfigPadded = std::mem::zeroed();
             padded.base.version = NV_ENC_PRESET_CONFIG_VER;
             padded.base.preset_cfg.version = NV_ENC_CONFIG_VER;
@@ -1081,6 +1091,12 @@ impl NvencEncoder {
         slot: usize,
         do_not_wait: bool,
     ) -> Result<Option<(u32, EncodedPacket)>> {
+        // Defensive cap: the bitstream output buffer is allocated
+        // at 16 MiB (see CreateBitstreamBuffer). Anything larger
+        // would mean the driver wrote past its own buffer or the
+        // NV_ENC_LOCK_BITSTREAM struct layout drifted — refuse
+        // rather than try to allocate gigabytes.
+        const MAX_BITSTREAM_BYTES: usize = 16 * 1024 * 1024;
         unsafe {
             let bitstream_buffer = session.bitstream_buffers[slot];
             let mut lock: NvEncLockBitstream = std::mem::zeroed();
@@ -1127,12 +1143,6 @@ impl NvencEncoder {
             }
 
             let size = lock.bitstream_size_in_bytes as usize;
-            // Defensive cap: the bitstream output buffer is allocated
-            // at 16 MiB (see CreateBitstreamBuffer). Anything larger
-            // would mean the driver wrote past its own buffer or the
-            // NV_ENC_LOCK_BITSTREAM struct layout drifted — refuse
-            // rather than try to allocate gigabytes.
-            const MAX_BITSTREAM_BYTES: usize = 16 * 1024 * 1024;
             if size > MAX_BITSTREAM_BYTES {
                 let _ = (session.fn_unlock_bitstream)(session.encoder, bitstream_buffer);
                 bail!(

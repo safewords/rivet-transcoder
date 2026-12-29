@@ -147,7 +147,7 @@ fn main() {
             yuv[w * h * 5 / 4..].to_vec(),
         );
         time(rounds, "bt601->709 8-bit", || {
-            colorspace::bt601_to_bt709_planes(&mut y, &mut u, &mut v, w, h)
+            colorspace::bt601_to_bt709_planes(&mut y, &mut u, &mut v, w, h);
         });
         let (mut y, mut u, mut v) = (
             s10[..w * h].to_vec(),
@@ -155,7 +155,7 @@ fn main() {
             s10[w * h * 5 / 4..].to_vec(),
         );
         time(rounds, "bt601->709 10-bit", || {
-            colorspace::bt601_to_bt709_planes_10bit(&mut y, &mut u, &mut v, w, h)
+            colorspace::bt601_to_bt709_planes_10bit(&mut y, &mut u, &mut v, w, h);
         });
     }
     if want("tonemap") {

@@ -55,6 +55,12 @@ fn label(s: dts::Speaker) -> Option<ChannelLabel> {
 }
 
 impl DtsDecoder {
+    /// A decoder of the DTS core. The rate and channel count are the
+    /// container's, a cross-check: the frame headers are authoritative.
+    ///
+    /// # Errors
+    ///
+    /// When `channels` is not 1 to 6.
     pub fn new(sample_rate: u32, channels: u8) -> Result<Self, AudioError> {
         if channels == 0 || channels > 6 {
             return Err(AudioError::Unsupported(format!(

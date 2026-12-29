@@ -36,6 +36,11 @@ fn decode_error(e: ::mp3::Error) -> AudioError {
 }
 
 impl Mp3Decoder {
+    /// A decoder of MPEG audio layers I to III.
+    ///
+    /// # Errors
+    ///
+    /// When `channels` is not 1 or 2.
     pub fn new(sample_rate: u32, channels: u8) -> Result<Self, AudioError> {
         if channels == 0 || channels > 2 {
             return Err(AudioError::Unsupported(format!(

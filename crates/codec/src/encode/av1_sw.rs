@@ -193,6 +193,13 @@ pub type MakeDevice =
 #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
 type MakeDevice = std::convert::Infallible;
 
+#[cfg_attr(
+    not(any(feature = "nvidia", feature = "amd", feature = "qsv")),
+    allow(
+        clippy::unnecessary_wraps,
+        reason = "only a build with a device can fail here"
+    )
+)]
 fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::Encoder> {
     match device {
         None => Ok(av1::Encoder::new(cfg.clone())),
@@ -211,17 +218,33 @@ fn build_inner(cfg: &av1::Config, device: Option<&MakeDevice>) -> Result<av1::En
 
 impl Av1Encoder {
     /// Build an encoder for `config` (codec AV1, `yuv420p` or `yuv420p10le`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not AV1, the format is neither `yuv420p` nor
+    /// `yuv420p10le`, or the size, the colour description or the rate is one
+    /// the encoder does not take.
     pub fn new(config: EncoderConfig) -> Result<Self> {
         Self::build(config, None)
     }
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not AV1, the format is neither `yuv420p` nor
+    /// `yuv420p10le`, or the size, the colour description or the rate is one
+    /// the encoder does not take, or the device does not start.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "what the public constructors take, handed on"
+    )]
     fn build(config: EncoderConfig, device: Option<MakeDevice>) -> Result<Self> {
         if config.codec != VideoCodec::Av1 {
             bail!("the AV1 encoder encodes AV1, not {}", config.codec.label());
@@ -344,8 +367,8 @@ impl Av1Encoder {
             inner,
             device,
             cfg,
-            ready: Default::default(),
-            pending_pts: Default::default(),
+            ready: std::collections::VecDeque::new(),
+            pending_pts: std::collections::VecDeque::new(),
         })
     }
 
@@ -758,7 +781,7 @@ mod tests {
             seed = seed
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
-            let x = (i as u32 % w) as u64;
+            let x = u64::from(i as u32 % w);
             *v = ((x * 2 + n * 3) % 160 + 40) as u8 ^ ((seed >> 59) as u8);
         }
         VideoFrame::new(

@@ -106,6 +106,11 @@ impl Drop for Current<'_> {
 
 impl Context {
     /// The context for card `ordinal` (the driver's numbering).
+    ///
+    /// # Errors
+    ///
+    /// When the runtime cannot be loaded, or the card has no such number or
+    /// gives no context.
     pub fn on(runtime: Runtime, ordinal: u32) -> Result<Arc<Self>> {
         type Open = ((Runtime, u32), Weak<Context>);
         static OPEN: Mutex<Vec<Open>> = Mutex::new(Vec::new());
@@ -185,6 +190,10 @@ impl Context {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "it frees the memory, so nobody may keep the block"
+    )]
     unsafe fn drop_block(&self, b: Block) {
         unsafe {
             (self.api.host_free)(b.ptr.cast());
@@ -200,7 +209,7 @@ impl Context {
     }
 
     /// The module of `kernels`, loaded for this card on its first use.
-    fn module(&self, kernels: Kernels) -> Result<CUmodule> {
+    fn module(&self, kernels: &Kernels) -> Result<CUmodule> {
         let mut modules = self.modules.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(m) = modules.get(kernels.name) {
             return Ok(m.raw as CUmodule);
@@ -210,11 +219,11 @@ impl Context {
             Image::Ptx(text) => CString::new(text)
                 .context("PTX with a NUL in it")?
                 .into_bytes_with_nul(),
-            Image::Bundle(z) => unpack(z, &kernels)?,
+            Image::Bundle(z) => unpack(z, kernels)?,
             Image::OpenCl { spirv, bundle } => {
                 let native = !super::ocl::takes_spirv(self.raw) && !bundle.is_empty();
                 // Neither says how long it is.
-                let words = unpack(if native { bundle } else { spirv }, &kernels)?;
+                let words = unpack(if native { bundle } else { spirv }, kernels)?;
                 let mut image = (words.len() as u64).to_ne_bytes().to_vec();
                 image.extend_from_slice(&words);
                 image
@@ -354,12 +363,17 @@ fn size_class(len: usize) -> usize {
 
 impl ComputeDevice {
     /// A stream on card `ordinal` with `kernels`.
+    ///
+    /// # Errors
+    ///
+    /// When the card or its driver cannot be used, or does not load the
+    /// kernels.
     pub fn new(runtime: Runtime, ordinal: u32, kernels: Kernels) -> Result<Self> {
         Self::in_context(Context::on(runtime, ordinal)?, kernels)
     }
 
     pub(super) fn in_context(ctx: Arc<Context>, kernels: Kernels) -> Result<Self> {
-        let module = ctx.module(kernels)?;
+        let module = ctx.module(&kernels)?;
         let mut stream = null_mut();
         {
             let _current = ctx.current()?;
@@ -479,6 +493,11 @@ impl ComputeDevice {
         Ok(ptr + offset as u64)
     }
 
+    /// A buffer of at least `len` bytes, zeroed when it is a new one.
+    ///
+    /// # Errors
+    ///
+    /// When the card has not that much memory left, or the driver fails.
     pub fn alloc(&mut self, len: usize) -> Result<CUdeviceptr> {
         let size = size_class(len);
         if let Some(ptr) = self.pool.get_mut(&size).and_then(Vec::pop) {
@@ -539,6 +558,12 @@ impl ComputeDevice {
         }
     }
 
+    /// Copies `data` into the buffer of `size` bytes at `ptr`, from `offset`.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
     pub fn upload(
         &mut self,
         ptr: CUdeviceptr,
@@ -563,6 +588,11 @@ impl ComputeDevice {
         ctx.api.check("cuMemcpyHtoDAsync", rc)
     }
 
+    /// Sets `len` bytes of the buffer of `size` bytes at `ptr`, from `offset`.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses.
     pub fn fill(
         &mut self,
         ptr: CUdeviceptr,
@@ -581,6 +611,17 @@ impl ComputeDevice {
         self.ctx.api.check("cuMemsetD8Async", rc)
     }
 
+    /// Copies out of the buffer of `size` bytes at `ptr`, from `offset`, and
+    /// waits for it.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
+    ///
+    /// # Panics
+    ///
+    /// Never: the block it reads was set just before.
     pub fn download(
         &mut self,
         ptr: CUdeviceptr,
@@ -618,6 +659,11 @@ impl ComputeDevice {
 
     /// Begins a copy of `len` bytes out of a buffer: its number, for
     /// [`Self::take`].
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not inside a live buffer, or the driver refuses the
+    /// copy.
     pub fn read(
         &mut self,
         ptr: CUdeviceptr,
@@ -656,6 +702,10 @@ impl ComputeDevice {
     }
 
     /// Whether a copy [`Self::read`] began has been made.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, or the driver reports a failure.
     pub fn arrived(&mut self, id: u64) -> Result<bool> {
         let block = self.reads.get(&id).context("no such copy")?;
         let _current = self.ctx.current()?;
@@ -667,6 +717,11 @@ impl ComputeDevice {
     }
 
     /// Waits for a copy [`Self::read`] began, and not for what came after it.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such copy, the driver reports a failure, or `out` is
+    /// not the length that was copied.
     pub fn take(&mut self, id: u64, out: &mut [u8]) -> Result<()> {
         let block = self.reads.remove(&id).context("no such copy")?;
         let ctx = self.ctx.clone();
@@ -716,6 +771,12 @@ impl ComputeDevice {
         Ok(f)
     }
 
+    /// Runs the kernel `name` on items `first..first + count`.
+    ///
+    /// # Errors
+    ///
+    /// When the kernels have none of that name, or the driver refuses the
+    /// launch.
     pub fn run(
         &mut self,
         name: &'static str,
@@ -792,6 +853,11 @@ impl ComputeDevice {
         Ok(())
     }
 
+    /// Waits for everything asked of the stream.
+    ///
+    /// # Errors
+    ///
+    /// When the driver reports a failure of the work before.
     pub fn finish(&mut self) -> Result<()> {
         let _current = self.ctx.current()?;
         // SAFETY: this decoder's stream.

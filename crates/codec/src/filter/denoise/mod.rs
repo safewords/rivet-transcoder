@@ -129,9 +129,9 @@ pub(super) fn apply_nlmeans(
         frame,
         frame.width,
         frame.height,
-        nlmeans::plane_params(&yp, w, h, p, r, s),
-        nlmeans::plane_params(&up, cw, ch, chroma_patch, chroma_research, s),
-        nlmeans::plane_params(&vp, cw, ch, chroma_patch, chroma_research, s),
+        &nlmeans::plane_params(&yp, w, h, p, r, s),
+        &nlmeans::plane_params(&up, cw, ch, chroma_patch, chroma_research, s),
+        &nlmeans::plane_params(&vp, cw, ch, chroma_patch, chroma_research, s),
     ))
 }
 
@@ -149,9 +149,9 @@ pub(super) fn apply(
         frame,
         frame.width,
         frame.height,
-        plane(method, &yp, w, h, s),
-        plane(method, &up, cw, ch, s),
-        plane(method, &vp, cw, ch, s),
+        &plane(method, &yp, w, h, s),
+        &plane(method, &up, cw, ch, s),
+        &plane(method, &vp, cw, ch, s),
     ))
 }
 

@@ -102,6 +102,16 @@ pub fn vp9_layout(format: PixelFormat) -> Option<(u32, vp9::ChromaFormat)> {
 impl Vp9Encoder {
     /// Build an encoder for `config` (codec VP9; any planar 4:2:0, 4:2:2 or
     /// 4:4:4 format at 8, 10 or 12 bits).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not VP9, the format is not planar YUV, the rate asked
+    /// for is one it does not take (a constant one, one with a buffer, or one
+    /// beside a crf), or the encoder refuses the configuration.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         if config.codec != VideoCodec::Vp9 {
             bail!("the VP9 encoder encodes VP9, not {}", config.codec.label());

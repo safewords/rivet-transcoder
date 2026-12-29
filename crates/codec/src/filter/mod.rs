@@ -308,6 +308,11 @@ impl FilterSpec {
     /// validated by [`parse_chain`]; the structured form is validated by
     /// round-tripping through its textual rendering, so e.g. `rotate: 45` is
     /// rejected at config time rather than at apply time.
+    ///
+    /// # Errors
+    ///
+    /// When the chain is empty, or a filter in it is unknown or has a parameter
+    /// out of range.
     pub fn resolve(&self) -> Result<Vec<VideoFilter>> {
         match self {
             FilterSpec::Chain(s) => parse_chain(s),
@@ -326,6 +331,11 @@ impl FilterSpec {
 }
 
 /// Parse an ffmpeg-`-vf`-style chain, e.g. `"crop=1280:720,hflip"`.
+///
+/// # Errors
+///
+/// When the chain is empty, or a filter is unknown or its arguments do not
+/// parse.
 pub fn parse_chain(s: &str) -> Result<Vec<VideoFilter>> {
     let mut out = Vec::new();
     for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
@@ -586,9 +596,14 @@ fn parse_one(spec: &str) -> Result<VideoFilter> {
     Ok(f)
 }
 
-/// Apply a whole **stateless** chain to a frame, in order. Returns an error if
-/// the chain contains an `overlay` (use [`FilterChain`] for that) or a
-/// temporal filter (use [`FilterInstance`]).
+/// Apply a whole **stateless** chain to a frame, in order.
+///
+/// # Errors
+///
+/// When the chain contains an `overlay` or `denoise=dpir` (use [`FilterChain`]
+/// for those) or a temporal filter (use [`FilterInstance`]), when the frame is
+/// neither `Yuv420p` nor `Yuv420p10le`, or has too little data, or when a
+/// filter does not fit the frame.
 pub fn apply_chain(frame: VideoFrame, chain: &[VideoFilter]) -> Result<VideoFrame> {
     let mut f = frame;
     for filter in chain {
@@ -597,9 +612,14 @@ pub fn apply_chain(frame: VideoFrame, chain: &[VideoFilter]) -> Result<VideoFram
     Ok(f)
 }
 
-/// Apply one **stateless** filter, dispatching to its module. (`Overlay` errors
-/// here — use [`FilterChain`]; so does the temporal `Hqdn3d` — use
-/// [`FilterInstance`].)
+/// Apply one **stateless** filter, dispatching to its module.
+///
+/// # Errors
+///
+/// For `Overlay` and `Dpir` (use [`FilterChain`]) and the temporal `Hqdn3d`
+/// (use [`FilterInstance`]), when the frame is neither `Yuv420p` nor
+/// `Yuv420p10le`, or has too little data, or when the filter does not fit the
+/// frame.
 pub fn apply(frame: &VideoFrame, filter: &VideoFilter) -> Result<VideoFrame> {
     match filter {
         VideoFilter::Crop { w, h, x, y } => crop::apply(frame, *w, *h, *x, *y),
@@ -666,11 +686,11 @@ fn planes(frame: &VideoFrame, bps: usize) -> Result<(&[u8], &[u8], &[u8])> {
 }
 
 /// Reassemble a frame from new Y/U/V planes + new dims.
-fn assemble(src: &VideoFrame, w: u32, h: u32, y: Vec<u8>, u: Vec<u8>, v: Vec<u8>) -> VideoFrame {
+fn assemble(src: &VideoFrame, w: u32, h: u32, y: &[u8], u: &[u8], v: &[u8]) -> VideoFrame {
     let mut data = BytesMut::with_capacity(y.len() + u.len() + v.len());
-    data.extend_from_slice(&y);
-    data.extend_from_slice(&u);
-    data.extend_from_slice(&v);
+    data.extend_from_slice(y);
+    data.extend_from_slice(u);
+    data.extend_from_slice(v);
     VideoFrame::new(data.freeze(), w, h, src.format, src.color_space, src.pts)
 }
 
@@ -716,9 +736,12 @@ pub struct FilterChain {
 
 impl FilterChain {
     /// Prepare a chain: load + convert every `overlay` image and load every
-    /// `denoise=dpir` model (the rest pass through). Fails if an overlay image
-    /// can't be read or decoded, or a DPIR model file is missing / the build
-    /// lacks the `dpir` feature.
+    /// `denoise=dpir` model (the rest pass through).
+    ///
+    /// # Errors
+    ///
+    /// When an overlay image can't be read or decoded, or a DPIR model file is
+    /// missing or the build lacks the `dpir` feature.
     pub fn prepare(filters: &[VideoFilter]) -> Result<Self> {
         let mut steps = Vec::with_capacity(filters.len());
         for f in filters {
@@ -766,6 +789,12 @@ impl FilterChain {
     /// a temporal step errors here, because its history has to belong to one
     /// stream — [`instantiate`](FilterChain::instantiate) and apply through
     /// the [`FilterInstance`] instead.
+    ///
+    /// # Errors
+    ///
+    /// On a temporal step, when the frame is neither `Yuv420p` nor
+    /// `Yuv420p10le`, or has too little data, or when a filter does not fit the
+    /// frame.
     pub fn apply(&self, frame: VideoFrame) -> Result<VideoFrame> {
         let mut f = frame;
         for step in &self.steps {
@@ -831,6 +860,11 @@ impl FilterInstance {
 
     /// Apply the whole chain to the stream's next frame, in order, updating
     /// the temporal steps' history.
+    ///
+    /// # Errors
+    ///
+    /// When the frame is neither `Yuv420p` nor `Yuv420p10le`, or has too little
+    /// data, or when a filter does not fit the frame.
     pub fn apply(&mut self, frame: VideoFrame) -> Result<VideoFrame> {
         let mut f = frame;
         for (step, state) in self.chain.steps.iter().zip(self.state.iter_mut()) {

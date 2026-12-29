@@ -20,7 +20,7 @@ mod card;
 use std::time::Instant;
 
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 struct Stream {
     name: String,
@@ -39,7 +39,7 @@ fn info(codec: &str) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -270,10 +270,11 @@ fn check(streams: Vec<Stream>) {
 
 #[test]
 fn h264() {
+    use h26x::ChromaFormat::*;
+
     if !card::wanted("h264") {
         return;
     }
-    use h26x::ChromaFormat::*;
     check(vec![
         h26x_stream("h264", Yuv420, 8),
         h26x_stream("h264", Yuv420, 10),
@@ -284,10 +285,11 @@ fn h264() {
 
 #[test]
 fn hevc() {
+    use h26x::ChromaFormat::*;
+
     if !card::wanted("h265") {
         return;
     }
-    use h26x::ChromaFormat::*;
     check(vec![
         h26x_stream("hevc", Yuv420, 8),
         h26x_stream("hevc", Yuv420, 10),
@@ -298,10 +300,11 @@ fn hevc() {
 
 #[test]
 fn av1() {
+    use ::av1::ChromaFormat::*;
+
     if !card::wanted("av1") {
         return;
     }
-    use ::av1::ChromaFormat::*;
     check(vec![
         av1_stream(Yuv420, 8),
         av1_stream(Yuv420, 10),

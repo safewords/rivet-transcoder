@@ -335,6 +335,11 @@ impl Sweep {
 /// Candidates are sorted before encoding so [`Sweep::knee`] can rely on the
 /// ordering, and duplicates are dropped — encoding the same setting twice
 /// costs real time and tells you nothing new.
+///
+/// # Errors
+///
+/// When no encoder or decoder can be had for `base`, or a frame does not scale,
+/// encode or decode.
 pub fn sweep(base: &EncoderConfig, frames: &[VideoFrame], candidates: &[i16]) -> Result<Sweep> {
     if frames.is_empty() {
         return Ok(Sweep::default());
@@ -361,6 +366,11 @@ pub fn sweep(base: &EncoderConfig, frames: &[VideoFrame], candidates: &[i16]) ->
 /// Pin the device through `base.gpu_index` / `base.gpu_vendor` before calling,
 /// or every candidate lands on whichever card the dispatch chain picks first
 /// and the fan-out is a queue with extra steps.
+///
+/// # Errors
+///
+/// When no encoder or decoder can be had for `base`, or a frame does not scale,
+/// encode or decode.
 pub fn measure_candidate(
     base: &EncoderConfig,
     frames: &[VideoFrame],

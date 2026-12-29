@@ -55,6 +55,16 @@ pub struct Mpeg2Encoder {
 
 impl Mpeg2Encoder {
     /// Build an encoder for `config` (codec MPEG-2, `yuv420p`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not MPEG-2, the format is not `Yuv420p`, the rate
+    /// asked for is one it does not take (a constant one, one with a buffer, or
+    /// one beside a crf), or the encoder refuses the configuration.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         if config.codec != VideoCodec::Mpeg2 {
             bail!(
@@ -94,8 +104,8 @@ impl Mpeg2Encoder {
     }
 
     /// Split what the encoder returned into one packet per picture, stamped.
-    fn collect(&mut self, bytes: Vec<u8>) -> Result<()> {
-        let units = split_pictures(&bytes);
+    fn collect(&mut self, bytes: &[u8]) -> Result<()> {
+        let units = split_pictures(bytes);
         let stamps = self.order.take(units.len())?;
         for (unit, pts) in units.into_iter().zip(stamps) {
             let is_keyframe = picture_type(&unit) == Some(1);
@@ -169,7 +179,7 @@ impl Encoder for Mpeg2Encoder {
             .inner
             .encode(&picture)
             .context("the MPEG-2 encoder refused a frame")?;
-        self.collect(bytes)
+        self.collect(&bytes)
     }
 
     fn flush(&mut self) -> Result<()> {
@@ -177,7 +187,7 @@ impl Encoder for Mpeg2Encoder {
             .inner
             .finish()
             .context("the MPEG-2 encoder failed to finish")?;
-        self.collect(bytes)
+        self.collect(&bytes)
     }
 
     fn receive_packet(&mut self) -> Result<Option<EncodedPacket>> {

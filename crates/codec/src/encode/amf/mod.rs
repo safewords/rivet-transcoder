@@ -217,6 +217,12 @@ impl AmfEncoder {
     /// `index`). On Windows that ordinal selects the DXGI adapter the AMF
     /// context binds to; on Linux AMF picks the first AMD GPU itself and the
     /// ordinal is logged when it is not zero.
+    ///
+    /// # Errors
+    ///
+    /// When AMF does not encode the codec, the format or the rate is one it
+    /// does not take, its library cannot be loaded, or the card refuses the
+    /// session.
     pub fn new(config: EncoderConfig, gpu_vendor_index: u32) -> Result<Self> {
         // A constant rate (`rate=cbr`) is coded as the component's CBR method
         // (`h26x::cbr_properties`); an average rate is refused by name
@@ -609,7 +615,6 @@ unsafe fn submit_with_backpressure(
                         std::thread::sleep(std::time::Duration::from_millis(backoff_ms));
                         backoff_ms = (backoff_ms * 2).min(INPUT_FULL_BACKOFF_MS_MAX);
                     }
-                    continue;
                 }
                 other => {
                     // Hard error: surface still caller-owned. Guard's Drop

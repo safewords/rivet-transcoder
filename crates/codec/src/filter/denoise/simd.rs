@@ -378,7 +378,7 @@ mod avx2_impl {
         }
         #[inline(always)]
         unsafe fn load_i32(p: *const i32) -> __m256i {
-            unsafe { _mm256_loadu_si256(p.cast::<__m256i>()) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn set1_i32(x: i32) -> __m256i {
@@ -391,7 +391,7 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8_i32(p: *const u8) -> __m256i {
-            unsafe { _mm256_cvtepu8_epi32(_mm_loadl_epi64(p.cast::<__m128i>())) }
+            unsafe { _mm256_cvtepu8_epi32(_mm_loadl_epi64(p.cast())) }
         }
         #[inline(always)]
         unsafe fn sub_i32(a: __m256i, b: __m256i) -> __m256i {
@@ -404,15 +404,15 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8_u16(p: *const u8) -> __m256i {
-            unsafe { _mm256_cvtepu8_epi16(_mm_loadu_si128(p.cast::<__m128i>())) }
+            unsafe { _mm256_cvtepu8_epi16(_mm_loadu_si128(p.cast())) }
         }
         #[inline(always)]
         unsafe fn load_u16(p: *const u16) -> __m256i {
-            unsafe { _mm256_loadu_si256(p.cast::<__m256i>()) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u16(p: *mut u16, v: __m256i) {
-            unsafe { _mm256_storeu_si256(p.cast::<__m256i>(), v) }
+            unsafe { _mm256_storeu_si256(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn store_u16_u8(p: *mut u8, v: __m256i) {
@@ -420,8 +420,8 @@ mod avx2_impl {
                 // Pack within each 128-bit half; the first eight bytes of each
                 // half are that half's lanes.
                 let b = _mm256_packus_epi16(v, v);
-                _mm_storel_epi64(p.cast::<__m128i>(), _mm256_castsi256_si128(b));
-                _mm_storel_epi64(p.add(8).cast::<__m128i>(), _mm256_extracti128_si256::<1>(b));
+                _mm_storel_epi64(p.cast(), _mm256_castsi256_si128(b));
+                _mm_storel_epi64(p.add(8).cast(), _mm256_extracti128_si256::<1>(b));
             }
         }
         #[inline(always)]
@@ -439,11 +439,11 @@ mod avx2_impl {
 
         #[inline(always)]
         unsafe fn load_u8(p: *const u8) -> __m256i {
-            unsafe { _mm256_loadu_si256(p.cast::<__m256i>()) }
+            unsafe { _mm256_loadu_si256(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u8(p: *mut u8, v: __m256i) {
-            unsafe { _mm256_storeu_si256(p.cast::<__m256i>(), v) }
+            unsafe { _mm256_storeu_si256(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn min_u8(a: __m256i, b: __m256i) -> __m256i {
@@ -584,7 +584,7 @@ mod sse41_impl {
         }
         #[inline(always)]
         unsafe fn load_i32(p: *const i32) -> __m128i {
-            unsafe { _mm_loadu_si128(p.cast::<__m128i>()) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn set1_i32(x: i32) -> __m128i {
@@ -610,19 +610,19 @@ mod sse41_impl {
 
         #[inline(always)]
         unsafe fn load_u8_u16(p: *const u8) -> __m128i {
-            unsafe { _mm_cvtepu8_epi16(_mm_loadl_epi64(p.cast::<__m128i>())) }
+            unsafe { _mm_cvtepu8_epi16(_mm_loadl_epi64(p.cast())) }
         }
         #[inline(always)]
         unsafe fn load_u16(p: *const u16) -> __m128i {
-            unsafe { _mm_loadu_si128(p.cast::<__m128i>()) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u16(p: *mut u16, v: __m128i) {
-            unsafe { _mm_storeu_si128(p.cast::<__m128i>(), v) }
+            unsafe { _mm_storeu_si128(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn store_u16_u8(p: *mut u8, v: __m128i) {
-            unsafe { _mm_storel_epi64(p.cast::<__m128i>(), _mm_packus_epi16(v, v)) }
+            unsafe { _mm_storel_epi64(p.cast(), _mm_packus_epi16(v, v)) }
         }
         #[inline(always)]
         unsafe fn set1_u16(x: u16) -> __m128i {
@@ -639,11 +639,11 @@ mod sse41_impl {
 
         #[inline(always)]
         unsafe fn load_u8(p: *const u8) -> __m128i {
-            unsafe { _mm_loadu_si128(p.cast::<__m128i>()) }
+            unsafe { _mm_loadu_si128(p.cast()) }
         }
         #[inline(always)]
         unsafe fn store_u8(p: *mut u8, v: __m128i) {
-            unsafe { _mm_storeu_si128(p.cast::<__m128i>(), v) }
+            unsafe { _mm_storeu_si128(p.cast(), v) }
         }
         #[inline(always)]
         unsafe fn min_u8(a: __m128i, b: __m128i) -> __m128i {

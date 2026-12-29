@@ -15,7 +15,7 @@ use bytes::Bytes;
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{EncodedPacket, h26x_sw::H26xEncoder};
 use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 const CODECS: [VideoCodec; 3] = [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1];
 const SIZE: (usize, usize) = (640, 368);
@@ -81,7 +81,7 @@ fn info(codec: VideoCodec) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 

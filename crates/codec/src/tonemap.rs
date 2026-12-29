@@ -1,8 +1,8 @@
 //! HDR → SDR tonemap.
 //!
-//! Pipeline: 10-bit BT.2020 PQ/HLG Y'`CbCr` → linear scene-referred RGB →
+//! Pipeline: 10-bit BT.2020 PQ/HLG `Y'CbCr` → linear scene-referred RGB →
 //! BT.709 gamut → Hable filmic curve → BT.709 gamma → 8-bit BT.709
-//! limited-range Y'`CbCr`.
+//! limited-range `Y'CbCr`.
 //!
 //! Single-output policy: every HDR upload gets tonemapped to SDR at
 //! transcode time and the encoded ABR ladder is 8-bit BT.709. Every
@@ -193,7 +193,7 @@ fn bt709_oetf(l: f32) -> f32 {
 
 // ── matrix coefficients ───────────────────────────────────────────────
 
-/// BT.2020 NCL Y'`CbCr` → R'G'B' (still in encoded transfer function
+/// BT.2020 NCL `Y'CbCr` → R'G'B' (still in encoded transfer function
 /// domain). Cb / Cr inputs are normalised to [-0.5, 0.5].
 #[inline(always)]
 fn yuv2020ncl_to_rgb(y: f32, cb: f32, cr: f32) -> (f32, f32, f32) {
@@ -216,7 +216,7 @@ fn rgb2020_to_rgb709_linear(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
     (r_out, g_out, b_out)
 }
 
-/// R'G'B' BT.709 (gamma) → Y'`CbCr` 8-bit limited range.
+/// R'G'B' BT.709 (gamma) → `Y'CbCr` 8-bit limited range.
 /// Output triplet is (y, cb, cr) ∈ [16..235], [16..240], [16..240].
 #[inline(always)]
 fn rgb709_to_yuv709_limited(r: f32, g: f32, b: f32) -> (u8, u8, u8) {
@@ -247,8 +247,8 @@ fn c10_to_normalised(c: u16) -> f32 {
     (f32::from(c) - C_NEUTRAL_10) / (C_HALFRANGE_10 * 2.0)
 }
 
-/// The whole per-pixel chain, scalar: normalised Y'`CbCr` in, 8-bit BT.709
-/// limited Y'`CbCr` out. Steps 1–6 of the module doc.
+/// The whole per-pixel chain, scalar: normalised `Y'CbCr` in, 8-bit BT.709
+/// limited `Y'CbCr` out. Steps 1–6 of the module doc.
 #[inline(always)]
 fn tonemap_pixel_scalar(
     y_n: f32,
@@ -406,6 +406,10 @@ fn planes_10(src: &VideoFrame) -> Result<Planes10<'_>> {
 }
 
 /// `b` as `u16` samples when it is 2-aligned (and the host little-endian).
+#[allow(
+    clippy::cast_ptr_alignment,
+    reason = "the address is checked to be even before the cast"
+)]
 fn bytemuck_u16(b: &[u8]) -> Option<&[u16]> {
     if cfg!(target_endian = "little") && (b.as_ptr() as usize).is_multiple_of(2) {
         // SAFETY: the pointer is 2-aligned and the slice is `2 * len` bytes
@@ -420,11 +424,11 @@ fn max_white_for(max_white_nits: Option<f32>) -> f32 {
     (max_white_nits.unwrap_or(DEFAULT_MAX_WHITE_NITS) / 100.0).max(1.0)
 }
 
-fn pack_frame(src: &VideoFrame, out_y: Vec<u8>, out_cb: Vec<u8>, out_cr: Vec<u8>) -> VideoFrame {
+fn pack_frame(src: &VideoFrame, out_y: &[u8], out_cb: &[u8], out_cr: &[u8]) -> VideoFrame {
     let mut out = Vec::with_capacity(out_y.len() + out_cb.len() + out_cr.len());
-    out.extend_from_slice(&out_y);
-    out.extend_from_slice(&out_cb);
-    out.extend_from_slice(&out_cr);
+    out.extend_from_slice(out_y);
+    out.extend_from_slice(out_cb);
+    out.extend_from_slice(out_cr);
     VideoFrame::new(
         Bytes::from(out),
         src.width,
@@ -462,15 +466,20 @@ fn scalar_forced() -> bool {
 ///
 /// Runtime-dispatched: AVX2 + FMA when the CPU has them (and
 /// `RIVET_TONEMAP_SCALAR` is unset), else the scalar reference.
+///
+/// # Errors
+///
+/// When the frame is not `Yuv420p10le`, has an odd dimension or one of 0, or
+/// has too little data.
 pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(
     src: &VideoFrame,
     transfer: TransferFn,
     max_white_nits: Option<f32>,
 ) -> Result<VideoFrame> {
+    static ANNOUNCED: std::sync::Once = std::sync::Once::new();
     let use_avx2 = cfg!(any(target_arch = "x86", target_arch = "x86_64"))
         && !scalar_forced()
         && avx2_fma_available();
-    static ANNOUNCED: std::sync::Once = std::sync::Once::new();
     ANNOUNCED.call_once(|| {
         tracing::info!(
             path = if use_avx2 { "avx2+fma" } else { "scalar" },
@@ -491,7 +500,7 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(
             let out = in_strips(&p, threads, |s| unsafe {
                 simd512::tonemap_planes_avx512(s, transfer, max_white)
             });
-            return Ok(pack_frame(src, out.0, out.1, out.2));
+            return Ok(pack_frame(src, &out.0, &out.1, &out.2));
         }
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         {
@@ -507,12 +516,17 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(
             tonemap_planes_scalar(s, transfer, max_white)
         })
     };
-    Ok(pack_frame(src, out_y, out_cb, out_cr))
+    Ok(pack_frame(src, &out_y, &out_cb, &out_cr))
 }
 
 /// The AVX-512 path: the AVX2 + FMA kernel sixteen pixels a vector, writing
 /// the same bytes it does (see `simd512`). Falls back to the AVX2 path on a
 /// CPU without AVX-512 F.
+///
+/// # Errors
+///
+/// When the frame is not `Yuv420p10le`, has an odd dimension or one of 0, or
+/// has too little data.
 #[cfg(target_arch = "x86_64")]
 pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx512(
     src: &VideoFrame,
@@ -526,7 +540,7 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx512(
         // bounds-checked by `planes_10`.
         let (out_y, out_cb, out_cr) =
             unsafe { simd512::tonemap_planes_avx512(&p, transfer, max_white) };
-        return Ok(pack_frame(src, out_y, out_cb, out_cr));
+        return Ok(pack_frame(src, &out_y, &out_cb, &out_cr));
     }
     tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx2(src, transfer, max_white_nits)
 }
@@ -544,6 +558,11 @@ fn avx2_fma_available() -> bool {
 
 /// The scalar f32 reference. Same contract as
 /// [`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`].
+///
+/// # Errors
+///
+/// When the frame is not `Yuv420p10le`, has an odd dimension or one of 0, or
+/// has too little data.
 pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_scalar(
     src: &VideoFrame,
     transfer: TransferFn,
@@ -552,7 +571,7 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_scalar(
     let p = planes_10(src)?;
     let max_white = max_white_for(max_white_nits);
     let (out_y, out_cb, out_cr) = tonemap_planes_scalar(&p, transfer, max_white);
-    Ok(pack_frame(src, out_y, out_cb, out_cr))
+    Ok(pack_frame(src, &out_y, &out_cb, &out_cr))
 }
 
 /// The scalar reference over planes.
@@ -600,6 +619,11 @@ fn tonemap_planes_scalar(
 /// [`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`]; agrees with the scalar
 /// reference to within one 8-bit code per sample (see the module doc).
 /// Falls back to the scalar reference on a CPU without AVX2 + FMA.
+///
+/// # Errors
+///
+/// When the frame is not `Yuv420p10le`, has an odd dimension or one of 0, or
+/// has too little data.
 pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx2(
     src: &VideoFrame,
     transfer: TransferFn,
@@ -614,7 +638,7 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx2(
                 // SAFETY: avx2 + fma runtime-detected above; the planes were
                 // bounds-checked by `planes_10`.
                 unsafe { simd::tonemap_planes_avx2(&p, transfer, max_white) };
-            return Ok(pack_frame(src, out_y, out_cb, out_cr));
+            return Ok(pack_frame(src, &out_y, &out_cb, &out_cr));
         }
     }
     tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_scalar(src, transfer, max_white_nits)
@@ -638,15 +662,15 @@ mod simd {
     use std::arch::x86::*;
     #[cfg(target_arch = "x86_64")]
     use std::arch::x86_64::{
-        __m128i, __m256, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC,
-        _MM_FROUND_TO_NEAREST_INT, _mm_cvtsi128_si32, _mm_loadu_si128, _mm256_add_epi32,
-        _mm256_add_ps, _mm256_and_ps, _mm256_blendv_ps, _mm256_castps_si256, _mm256_castsi256_ps,
-        _mm256_castsi256_si128, _mm256_cmp_ps, _mm256_cvtepi32_ps, _mm256_cvtepu16_epi32,
-        _mm256_cvtps_epi32, _mm256_cvttps_epi32, _mm256_div_ps, _mm256_extracti128_si256,
-        _mm256_floor_ps, _mm256_fmadd_ps, _mm256_fmsub_ps, _mm256_fnmadd_ps, _mm256_hadd_ps,
-        _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_packus_epi16,
-        _mm256_packus_epi32, _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_epi32,
-        _mm256_set1_ps, _mm256_setr_epi32, _mm256_setzero_ps, _mm256_slli_epi32, _mm256_srli_epi32,
+        __m256, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC, _MM_FROUND_TO_NEAREST_INT,
+        _mm_cvtsi128_si32, _mm_loadu_si128, _mm256_add_epi32, _mm256_add_ps, _mm256_and_ps,
+        _mm256_blendv_ps, _mm256_castps_si256, _mm256_castsi256_ps, _mm256_castsi256_si128,
+        _mm256_cmp_ps, _mm256_cvtepi32_ps, _mm256_cvtepu16_epi32, _mm256_cvtps_epi32,
+        _mm256_cvttps_epi32, _mm256_div_ps, _mm256_extracti128_si256, _mm256_floor_ps,
+        _mm256_fmadd_ps, _mm256_fmsub_ps, _mm256_fnmadd_ps, _mm256_hadd_ps, _mm256_max_ps,
+        _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_packus_epi16, _mm256_packus_epi32,
+        _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_epi32, _mm256_set1_ps,
+        _mm256_setr_epi32, _mm256_setzero_ps, _mm256_slli_epi32, _mm256_srli_epi32,
         _mm256_sub_epi32, _mm256_sub_ps,
     };
 
@@ -962,7 +986,7 @@ mod simd {
     #[target_feature(enable = "avx2,fma")]
     unsafe fn load_8_u16_ps(src: *const u16) -> __m256 {
         unsafe {
-            let v = _mm_loadu_si128(src.cast::<__m128i>());
+            let v = _mm_loadu_si128(src.cast());
             _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(v))
         }
     }
@@ -1124,16 +1148,16 @@ mod simd512 {
     //! the AVX2 kernel leaves to its scalar tail are left to the same tail.
 
     use std::arch::x86_64::{
-        __m128i, __m256i, __m512, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC,
-        _MM_FROUND_TO_NEAREST_INT, _MM_FROUND_TO_NEG_INF, _mm_storeu_si128, _mm256_loadu_si256,
-        _mm512_add_epi32, _mm512_add_ps, _mm512_and_si512, _mm512_castps_si512,
-        _mm512_castsi512_ps, _mm512_cmp_ps_mask, _mm512_cvtepi32_epi8, _mm512_cvtepi32_ps,
-        _mm512_cvtepu16_epi32, _mm512_cvtps_epi32, _mm512_cvttps_epi32, _mm512_div_ps,
-        _mm512_fmadd_ps, _mm512_fmsub_ps, _mm512_fnmadd_ps, _mm512_mask_blend_ps,
-        _mm512_mask_mov_ps, _mm512_maskz_mov_ps, _mm512_max_ps, _mm512_min_ps, _mm512_mul_ps,
-        _mm512_or_si512, _mm512_permutex2var_ps, _mm512_permutexvar_ps, _mm512_roundscale_ps,
-        _mm512_set1_epi32, _mm512_set1_ps, _mm512_setr_epi32, _mm512_setzero_ps, _mm512_slli_epi32,
-        _mm512_srli_epi32, _mm512_sub_epi32, _mm512_sub_ps,
+        __m512, _CMP_GT_OS, _CMP_LE_OS, _CMP_LT_OS, _MM_FROUND_NO_EXC, _MM_FROUND_TO_NEAREST_INT,
+        _MM_FROUND_TO_NEG_INF, _mm_storeu_si128, _mm256_loadu_si256, _mm512_add_epi32,
+        _mm512_add_ps, _mm512_and_si512, _mm512_castps_si512, _mm512_castsi512_ps,
+        _mm512_cmp_ps_mask, _mm512_cvtepi32_epi8, _mm512_cvtepi32_ps, _mm512_cvtepu16_epi32,
+        _mm512_cvtps_epi32, _mm512_cvttps_epi32, _mm512_div_ps, _mm512_fmadd_ps, _mm512_fmsub_ps,
+        _mm512_fnmadd_ps, _mm512_mask_blend_ps, _mm512_mask_mov_ps, _mm512_maskz_mov_ps,
+        _mm512_max_ps, _mm512_min_ps, _mm512_mul_ps, _mm512_or_si512, _mm512_permutex2var_ps,
+        _mm512_permutexvar_ps, _mm512_roundscale_ps, _mm512_set1_epi32, _mm512_set1_ps,
+        _mm512_setr_epi32, _mm512_setzero_ps, _mm512_slli_epi32, _mm512_srli_epi32,
+        _mm512_sub_epi32, _mm512_sub_ps,
     };
 
     use super::{
@@ -1352,10 +1376,7 @@ mod simd512 {
     #[target_feature(enable = "avx512f,avx2,fma")]
     unsafe fn store_16_bytes(dst: *mut u8, v: __m512) {
         unsafe {
-            _mm_storeu_si128(
-                dst.cast::<__m128i>(),
-                _mm512_cvtepi32_epi8(_mm512_cvtps_epi32(v)),
-            );
+            _mm_storeu_si128(dst.cast(), _mm512_cvtepi32_epi8(_mm512_cvtps_epi32(v)));
         }
     }
 
@@ -1366,11 +1387,7 @@ mod simd512 {
     #[inline]
     #[target_feature(enable = "avx512f,avx2,fma")]
     unsafe fn load_16_u16_ps(src: *const u16) -> __m512 {
-        unsafe {
-            _mm512_cvtepi32_ps(_mm512_cvtepu16_epi32(_mm256_loadu_si256(
-                src.cast::<__m256i>(),
-            )))
-        }
+        unsafe { _mm512_cvtepi32_ps(_mm512_cvtepu16_epi32(_mm256_loadu_si256(src.cast()))) }
     }
 
     /// The full frame, as `simd::tonemap_planes_avx2`: sixteen chroma sites
@@ -1511,9 +1528,9 @@ mod tests {
         let cb = out.data[16 * 16];
         let cr = out.data[16 * 16 + 8 * 8];
         // Black should map to BT.709 limited black: Y≈16, Cb≈Cr≈128.
-        assert!((y as i32 - 16).abs() <= 1, "Y near 16, got {}", y);
-        assert!((cb as i32 - 128).abs() <= 1, "Cb near 128, got {}", cb);
-        assert!((cr as i32 - 128).abs() <= 1, "Cr near 128, got {}", cr);
+        assert!((i32::from(y) - 16).abs() <= 1, "Y near 16, got {y}");
+        assert!((i32::from(cb) - 128).abs() <= 1, "Cb near 128, got {cb}");
+        assert!((i32::from(cr) - 128).abs() <= 1, "Cr near 128, got {cr}");
     }
 
     #[test]
@@ -1528,8 +1545,8 @@ mod tests {
         // max_white=1000 nits, that's 10x overrange — Hable curve
         // saturates near 1.0, OETF gives ~235 limited-range. Allow
         // a small numerical margin.
-        assert!(y >= 200, "PQ peak should map near limited-white; got {}", y);
-        assert!(y <= 235, "limited-range upper bound 235, got {}", y);
+        assert!(y >= 200, "PQ peak should map near limited-white; got {y}");
+        assert!(y <= 235, "limited-range upper bound 235, got {y}");
     }
 
     #[test]
@@ -1545,8 +1562,7 @@ mod tests {
         let y = out.data[0];
         assert!(
             (130..=210).contains(&y),
-            "PQ ~92 nits should land in upper-mid limited range, got {}",
-            y
+            "PQ ~92 nits should land in upper-mid limited range, got {y}"
         );
     }
 
@@ -1556,7 +1572,7 @@ mod tests {
         let src = make_solid_yuv420p10le(8, 8, 64, 512, 512);
         let out = tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(&src, TransferFn::AribStdB67, None)
             .expect("tonemap HLG");
-        assert!((out.data[0] as i32 - 16).abs() <= 1);
+        assert!((i32::from(out.data[0]) - 16).abs() <= 1);
     }
 
     #[test]
@@ -1571,7 +1587,7 @@ mod tests {
         );
         let err = tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(&src, TransferFn::St2084, None)
             .expect_err("must reject 8-bit input");
-        assert!(format!("{:?}", err).contains("Yuv420p10le"));
+        assert!(format!("{err:?}").contains("Yuv420p10le"));
     }
 
     #[test]
@@ -1580,7 +1596,7 @@ mod tests {
         let mut last = -1.0;
         for i in 0..=100 {
             let v = pq_to_linear(i as f32 / 100.0);
-            assert!(v >= last, "non-monotonic at {}: {} < {}", i, v, last);
+            assert!(v >= last, "non-monotonic at {i}: {v} < {last}");
             last = v;
         }
     }
@@ -1590,7 +1606,7 @@ mod tests {
         // Inputs above max_white should clamp to <= 1.0.
         for x in [0.0, 1.0, 5.0, 50.0, 500.0_f32] {
             let v = hable_tonemap(x, 10.0);
-            assert!((0.0..=1.0).contains(&v), "out of range at x={}: {}", x, v);
+            assert!((0.0..=1.0).contains(&v), "out of range at x={x}: {v}");
         }
     }
 
@@ -1811,10 +1827,6 @@ mod tests {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[test]
     fn simd_exp_log_pow_match_libm_to_a_few_ulp() {
-        if !avx2_available() {
-            eprintln!("SKIP: no AVX2+FMA on this host");
-            return;
-        }
         #[cfg(target_arch = "x86")]
         use std::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
@@ -1864,6 +1876,10 @@ mod tests {
                 );
                 assert!(got.iter().all(|v| *v == 0.0));
             }
+        }
+        if !avx2_available() {
+            eprintln!("SKIP: no AVX2+FMA on this host");
+            return;
         }
         unsafe { run() }
     }

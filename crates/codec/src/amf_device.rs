@@ -217,6 +217,11 @@ impl Drop for AmdD3d11Device {
 
 /// Create a D3D11 device on the `vendor_index`-th AMD (PCI vendor `0x1002`)
 /// adapter so AMF binds to that GPU instead of DXGI adapter 0.
+///
+/// # Errors
+///
+/// When DXGI or D3D11 cannot be loaded, there is no AMD adapter at that index,
+/// or the device cannot be created or guarded for use from several threads.
 pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
     unsafe {
         let dxgi = libloading::Library::new("dxgi.dll")
@@ -295,7 +300,7 @@ pub fn create_amd_d3d11_device(vendor_index: u32) -> Result<AmdD3d11Device> {
 
 #[cfg(test)]
 mod tests {
-    /// Exercises the DXGI enumeration + D3D11CreateDevice + the `Drop`
+    /// Exercises the DXGI enumeration + `D3D11CreateDevice` + the `Drop`
     /// `com_release` path. A wrong vtable offset would segfault here. Prints +
     /// passes when no AMD adapter is present (non-AMD CI), so it's safe to run
     /// anywhere; on the foxbox it must construct + drop a real device cleanly.

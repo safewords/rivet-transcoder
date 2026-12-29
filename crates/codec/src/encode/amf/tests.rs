@@ -89,10 +89,10 @@ thread_local! {
     static MOCK_SUBMIT_CALLS: AtomicUsize = const { AtomicUsize::new(0) };
     static MOCK_QUERY_CALLS: AtomicUsize = const { AtomicUsize::new(0) };
     static MOCK_SURFACE_REFCOUNT: AtomicI64 = const { AtomicI64::new(0) };
-    /// Records the surface pointer passed to each SubmitInput call so we
+    /// Records the surface pointer passed to each `SubmitInput` call so we
     /// can assert the driver retries with the SAME pointer.
     static MOCK_SUBMIT_POINTERS: RefCell<Vec<*mut c_void>> = const { RefCell::new(Vec::new()) };
-    /// Every `(name, int64 value)` SetProperty recorded on any mock object.
+    /// Every `(name, int64 value)` `SetProperty` recorded on any mock object.
     pub(super) static RECORDED: RefCell<Vec<(String, AmfVariant)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -150,7 +150,7 @@ unsafe extern "system" fn mock_acquire(_: *mut c_void) -> AmfLong {
 unsafe extern "system" fn mock_release_component(_: *mut c_void) -> AmfLong {
     1
 }
-/// Records every SetProperty (component and surface alike).
+/// Records every `SetProperty` (component and surface alike).
 unsafe extern "system" fn mock_set_property(
     _: *mut c_void,
     name: *const AmfWchar,
@@ -298,17 +298,17 @@ pub(super) static MOCK_COMPONENT_VTBL: AmfComponentVtbl = AmfComponentVtbl {
 /// A fake surface + component that resolve to the mock vtables.
 pub(super) fn make_mock_pair() -> (Box<AmfSurfaceObj>, Box<AmfComponentObj>) {
     let surface = Box::new(AmfSurfaceObj {
-        vtbl: &MOCK_SURFACE_VTBL,
+        vtbl: &raw const MOCK_SURFACE_VTBL,
     });
     let component = Box::new(AmfComponentObj {
-        vtbl: &MOCK_COMPONENT_VTBL,
+        vtbl: &raw const MOCK_COMPONENT_VTBL,
     });
     (surface, component)
 }
 
 // ── Retry driver ──────────────────────────────────────────────
 
-/// An AMF_INPUT_FULL return from SubmitInput must NOT release the surface
+/// An `AMF_INPUT_FULL` return from `SubmitInput` must NOT release the surface
 /// before the retry: the retry must pass the SAME pointer, the refcount must
 /// stay ≥1 across it, and reach exactly 0 after the success path releases.
 #[test]
@@ -318,8 +318,8 @@ fn test_amf_input_full_does_not_release_surface_before_retry() {
     set_query_sequence(&[AMF_REPEAT]);
 
     let (mut surface, mut component) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
 
     let mut guard = SurfaceGuard::new(surface_ptr);
     let mut packets = Vec::new();
@@ -352,13 +352,13 @@ fn test_amf_input_full_does_not_release_surface_before_retry() {
     assert_eq!(surface_refcount(), 0, "Drop after transfer must be a no-op");
 }
 
-/// AMF_NEED_MORE_INPUT on QueryOutput is "no packet yet", not an error.
+/// `AMF_NEED_MORE_INPUT` on `QueryOutput` is "no packet yet", not an error.
 #[test]
 fn test_amf_need_more_input_returns_no_packet() {
     mock_reset();
     set_query_sequence(&[AMF_NEED_MORE_INPUT]);
     let (_, mut component) = make_mock_pair();
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut packets = Vec::new();
     let result = unsafe { drain_until_hungry_raw(&mut packets, component_ptr, &AVC_PLAN, 333_333) };
     assert_eq!(result.unwrap(), super::DrainEnd::NeedMoreInput);
@@ -366,13 +366,13 @@ fn test_amf_need_more_input_returns_no_packet() {
     assert_eq!(query_call_count(), 1);
 }
 
-/// AMF_EOF after Drain() ends the flush loop cleanly.
+/// `AMF_EOF` after `Drain()` ends the flush loop cleanly.
 #[test]
 fn test_amf_eof_ends_drain_cleanly() {
     mock_reset();
     set_query_sequence(&[AMF_EOF]);
     let (_, mut component) = make_mock_pair();
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut packets = Vec::new();
     let result =
         unsafe { drain_until_hungry_raw(&mut packets, component_ptr, &HEVC_PLAN, 333_333) };
@@ -385,14 +385,14 @@ fn test_amf_eof_ends_drain_cleanly() {
     assert_eq!(query_call_count(), 1);
 }
 
-/// AMF_OK with a null buffer is "nothing yet": the drain returns Repeat
+/// `AMF_OK` with a null buffer is "nothing yet": the drain returns Repeat
 /// rather than asking again (a loop on it spins a core — measured).
 #[test]
 fn test_amf_ok_null_data_returns_repeat() {
     mock_reset();
     set_query_sequence(&[AMF_OK, AMF_OK, AMF_REPEAT]);
     let (_, mut component) = make_mock_pair();
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut packets = Vec::new();
     let end =
         unsafe { drain_until_hungry_raw(&mut packets, component_ptr, &AV1_PLAN, 333_333) }.unwrap();
@@ -424,15 +424,15 @@ fn test_amf_ring_size_is_four() {
     );
 }
 
-/// AMF_REPEAT on SubmitInput has the same "retry same surface" semantics.
+/// `AMF_REPEAT` on `SubmitInput` has the same "retry same surface" semantics.
 #[test]
 fn test_amf_repeat_on_submit_retries_same_surface() {
     mock_reset();
     set_submit_sequence(&[AMF_REPEAT, AMF_OK]);
     set_query_sequence(&[AMF_REPEAT]);
     let (mut surface, mut component) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut guard = SurfaceGuard::new(surface_ptr);
     let mut packets = Vec::new();
     let result = unsafe {
@@ -445,7 +445,7 @@ fn test_amf_repeat_on_submit_retries_same_surface() {
     drop(guard);
 }
 
-/// A hard SubmitInput error surfaces as Err and the guard releases the
+/// A hard `SubmitInput` error surfaces as Err and the guard releases the
 /// caller-held ref exactly once.
 #[test]
 fn test_amf_submit_hard_error_releases_through_guard() {
@@ -453,8 +453,8 @@ fn test_amf_submit_hard_error_releases_through_guard() {
     set_submit_sequence(&[AMF_FAIL]);
     set_query_sequence(&[AMF_REPEAT]);
     let (mut surface, mut component) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut packets = Vec::new();
     {
         let mut guard = SurfaceGuard::new(surface_ptr);
@@ -475,7 +475,7 @@ fn test_amf_submit_hard_error_releases_through_guard() {
     );
 }
 
-/// Saturated forever → bail after INPUT_FULL_MAX_RETRIES + 1 attempts.
+/// Saturated forever → bail after `INPUT_FULL_MAX_RETRIES` + 1 attempts.
 #[test]
 fn test_amf_submit_bounded_retry_budget() {
     mock_reset();
@@ -483,8 +483,8 @@ fn test_amf_submit_bounded_retry_budget() {
     set_submit_sequence(&vec![AMF_INPUT_FULL; n]);
     set_query_sequence(&vec![AMF_REPEAT; n]);
     let (mut surface, mut component) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
-    let component_ptr: *mut c_void = component.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
+    let component_ptr: *mut c_void = std::ptr::from_mut(component.as_mut()).cast::<c_void>();
     let mut packets = Vec::new();
     {
         let mut guard = SurfaceGuard::new(surface_ptr);
@@ -622,8 +622,8 @@ fn test_amf_transfer_to_h273_codes() {
     assert_eq!(transfer_to_h273(TransferFn::Unspecified), 1);
 }
 
-/// Colour profile enum (ColorSpace.h:46-57): 709 = 1, 2020 = 2, FULL_709 =
-/// 7, FULL_2020 = 8; BT.2020 is H.273 matrix 9 or 10.
+/// Colour profile enum (ColorSpace.h:46-57): 709 = 1, 2020 = 2, `FULL_709` =
+/// 7, `FULL_2020` = 8; BT.2020 is H.273 matrix 9 or 10.
 #[test]
 fn test_amf_color_profile_mapping() {
     assert_eq!(amf_color_profile_for(1, false), 1);
@@ -657,7 +657,7 @@ fn test_amf_frame_rate_rational() {
 fn test_amf_set_int_property_reaches_surface_slot() {
     mock_reset();
     let (mut surface, _) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
     unsafe { set_int_property(surface_ptr, "ForcePictureType", 2) }.unwrap();
     let rec = recorded();
     assert_eq!(rec.len(), 1);
@@ -719,7 +719,7 @@ fn test_codec_plans_match_headers() {
         AV1_PLAN.force_key.1, 1,
         "AMF_VIDEO_ENCODER_AV1_FORCE_FRAME_TYPE_KEY"
     );
-    assert!(AV1_PLAN.key_extras.is_empty());
+    assert_eq!(AV1_PLAN.key_extras.len(), 0);
     assert!((AV1_PLAN.is_keyframe)(0) && !(AV1_PLAN.is_keyframe)(1) && !(AV1_PLAN.is_keyframe)(2));
 }
 
@@ -729,7 +729,7 @@ fn test_codec_plans_match_headers() {
 fn test_mark_key_frame_sets_plan_properties() {
     mock_reset();
     let (mut surface, _) = make_mock_pair();
-    let surface_ptr: *mut c_void = surface.as_mut() as *mut _ as *mut c_void;
+    let surface_ptr: *mut c_void = std::ptr::from_mut(surface.as_mut()).cast::<c_void>();
     unsafe { super::mark_key_frame(surface_ptr, &AVC_PLAN) }.unwrap();
     let rec = recorded();
     let names: Vec<&str> = rec.iter().map(|(n, _)| n.as_str()).collect();
@@ -783,19 +783,19 @@ fn test_amf_runtime_property_storage_abi() {
         let amf_init: libloading::Symbol<super::FnAmfInit> =
             lib.get(b"AMFInit").expect("AMFInit export");
         let mut factory: *mut c_void = ptr::null_mut();
-        let rc = amf_init(super::AMF_VERSION, &mut factory);
+        let rc = amf_init(super::AMF_VERSION, &raw mut factory);
         assert_eq!(rc, AMF_OK, "AMFInit(1.4.30)");
         assert!(!factory.is_null());
-        let factory_vt = &*(*(factory as *mut super::AmfFactoryObj)).vtbl;
+        let factory_vt = &*(*factory.cast::<super::AmfFactoryObj>()).vtbl;
 
         let mut ctx: *mut c_void = ptr::null_mut();
         assert_eq!(
-            (factory_vt.create_context)(factory, &mut ctx),
+            (factory_vt.create_context)(factory, &raw mut ctx),
             AMF_OK,
             "CreateContext"
         );
         assert!(!ctx.is_null());
-        let ctx_vt = &*(*(ctx as *mut super::AmfContextObj)).vtbl;
+        let ctx_vt = &*(*ctx.cast::<super::AmfContextObj>()).vtbl;
         let ps = &ctx_vt.ps;
 
         // SetProperty / GetProperty round trip through the by-value variant.
@@ -822,26 +822,26 @@ fn test_amf_runtime_property_storage_abi() {
         // the old decoder misread as "not AMF-capable".
         let mut var = AmfVariant::empty();
         assert_eq!(
-            (ps.get_property)(ctx, missing.as_ptr(), &mut var),
+            (ps.get_property)(ctx, missing.as_ptr(), &raw mut var),
             AMF_NOT_FOUND
         );
         // A bool round-trips as a bool.
         super::set_bool_property(ctx, "RivetAbiBool", true).unwrap();
         let bname = wide("RivetAbiBool");
         let mut var = AmfVariant::empty();
-        assert_eq!((ps.get_property)(ctx, bname.as_ptr(), &mut var), AMF_OK);
+        assert_eq!((ps.get_property)(ctx, bname.as_ptr(), &raw mut var), AMF_OK);
         assert_eq!(var.as_bool(), Some(true));
         // And an AMFRate.
         super::set_rate_property(ctx, "RivetAbiRate", 30000, 1001).unwrap();
         let rname = wide("RivetAbiRate");
         let mut var = AmfVariant::empty();
-        assert_eq!((ps.get_property)(ctx, rname.as_ptr(), &mut var), AMF_OK);
+        assert_eq!((ps.get_property)(ctx, rname.as_ptr(), &raw mut var), AMF_OK);
         assert_eq!(var.as_rate(), Some((30000, 1001)));
 
         // QueryInterface(IID_AMFContext1): the IID bytes and slot 2.
         let mut ctx1: *mut c_void = ptr::null_mut();
         assert_eq!(
-            (ps.query_interface)(ctx, &AMF_IID_CONTEXT1, &mut ctx1),
+            (ps.query_interface)(ctx, &AMF_IID_CONTEXT1, &raw mut ctx1),
             AMF_OK,
             "QI(AMFContext1)"
         );
@@ -854,7 +854,7 @@ fn test_amf_runtime_property_storage_abi() {
             after_release,
             "Acquire then Release nets to zero"
         );
-        let ctx1_vt = &*(*(ctx1 as *mut super::AmfContext1Obj)).vtbl;
+        let ctx1_vt = &*(*ctx1.cast::<super::AmfContext1Obj>()).vtbl;
         let _ = (ctx1_vt.base.ps.release)(ctx1);
 
         // Teardown through slots 13 and 1.

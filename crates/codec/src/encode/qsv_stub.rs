@@ -14,6 +14,11 @@ use crate::frame::VideoFrame;
 pub struct QsvEncoder;
 
 impl QsvEncoder {
+    /// Never an encoder: this build has no QSV.
+    ///
+    /// # Errors
+    ///
+    /// Always, naming the `qsv` feature.
     pub fn new(_config: EncoderConfig, _gpu_index: u32) -> Result<Self> {
         bail!(
             "QSV (Intel oneVPL) encode support was not compiled in; \
@@ -28,8 +33,12 @@ impl QsvEncoder {
     /// calls. When `new_unpinned` was added to the real encoder it was not
     /// added here, and `--no-default-features` stopped compiling — silently,
     /// because every build that mattered enabled `qsv`.
-    pub fn new_unpinned(_config: EncoderConfig) -> Result<Self> {
-        Self::new(_config, 0)
+    ///
+    /// # Errors
+    ///
+    /// Always, as [`Self::new`].
+    pub fn new_unpinned(config: EncoderConfig) -> Result<Self> {
+        Self::new(config, 0)
     }
 }
 

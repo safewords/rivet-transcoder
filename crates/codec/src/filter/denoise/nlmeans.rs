@@ -476,13 +476,14 @@ mod tests {
             return src.to_vec();
         };
         let pr = k.pr as isize;
-        let at = |x: isize, y: isize| k.pad[(y + pr) as usize * k.pw + (x + pr) as usize] as i32;
+        let at =
+            |x: isize, y: isize| i32::from(k.pad[(y + pr) as usize * k.pw + (x + pr) as usize]);
         let mut out = vec![0u8; w * h];
         for y in 0..h as isize {
             for x in 0..w as isize {
                 // Same accumulation order as the kernel: centre, then for
                 // each half-plane offset +o then −o.
-                let mut sum = src[y as usize * w + x as usize] as f32;
+                let mut sum = f32::from(src[y as usize * w + x as usize]);
                 let mut wsum = 1.0f32;
                 for dy in 0..=k.sry as isize {
                     for dx in -(k.srx as isize)..=k.srx as isize {
@@ -502,7 +503,7 @@ mod tests {
                                 }
                             }
                             let wt = k.weights.of(ssd);
-                            sum += wt * src[qy as usize * w + qx as usize] as f32;
+                            sum += wt * f32::from(src[qy as usize * w + qx as usize]);
                             wsum += wt;
                         }
                     }

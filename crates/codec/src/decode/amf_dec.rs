@@ -229,6 +229,11 @@ unsafe impl Send for AmfDecoder {}
 impl AmfDecoder {
     /// Build a decoder for `info` on the `vendor_index`-th AMD adapter
     /// (`GpuDevice::vendor_index`).
+    ///
+    /// # Errors
+    ///
+    /// When AMF has no decoder for the codec, the runtime cannot be opened, or
+    /// the card refuses the stream.
     pub fn new(info: StreamInfo, vendor_index: u32) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         let decoder_id = amf_decoder_id(&codec)

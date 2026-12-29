@@ -328,6 +328,11 @@ impl NvdecStreamingDecoder {
     /// `push_sample` when the caller has the real demuxer timestamp;
     /// the fabricated counter the trait shape forces is wrong for
     /// B-frame-heavy streams (codec-review-2 HIGH-3).
+    ///
+    /// # Errors
+    ///
+    /// After `finish`, when the CUDA context cannot be made current, or when
+    /// the card refuses the stream before its first frame.
     pub fn push_sample_with_pts(&mut self, data: &[u8], pts: u64) -> Result<()> {
         if self.finished {
             anyhow::bail!("NvdecStreamingDecoder: push_sample after finish");

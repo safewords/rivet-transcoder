@@ -22,6 +22,11 @@ pub struct ProbeResult {
     pub metadata: std::collections::HashMap<String, String>,
 }
 
+/// What an MP4's header says of its first video track.
+///
+/// # Errors
+///
+/// When the MP4 header does not parse, or there is no video track.
 pub fn probe_mp4(data: &[u8]) -> Result<ProbeResult> {
     let size = data.len() as u64;
     let cursor = Cursor::new(data);
@@ -160,7 +165,7 @@ fn probe_mp4_visual_color_metadata(data: &[u8]) -> ProbeMp4VisualColorMetadata {
         }
         let children = &stsd_body[child_start..end];
         let mut out = ProbeMp4VisualColorMetadata::default();
-        if let Some(mdcv) = find_direct_child(children, b"mdcv")
+        if let Some(mdcv) = find_direct_child(children, *b"mdcv")
             && mdcv.len() >= 24
         {
             let u16be = |o: usize| u16::from_be_bytes([mdcv[o], mdcv[o + 1]]);
@@ -179,7 +184,7 @@ fn probe_mp4_visual_color_metadata(data: &[u8]) -> ProbeMp4VisualColorMetadata {
                 min_luminance: u32be(20),
             });
         }
-        if let Some(clli) = find_direct_child(children, b"clli")
+        if let Some(clli) = find_direct_child(children, *b"clli")
             && clli.len() >= 4
         {
             out.content_light_level = Some(ContentLightLevel {
@@ -199,7 +204,7 @@ fn probe_mp4_visual_color_metadata(data: &[u8]) -> ProbeMp4VisualColorMetadata {
 fn find_box_body<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
     let mut slice = data;
     for (i, target) in path.iter().enumerate() {
-        let found = find_direct_child(slice, target)?;
+        let found = find_direct_child(slice, **target)?;
         if i + 1 == path.len() {
             return Some(found);
         }
@@ -208,7 +213,7 @@ fn find_box_body<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
     None
 }
 
-fn find_direct_child<'a>(data: &'a [u8], target: &[u8; 4]) -> Option<&'a [u8]> {
+fn find_direct_child(data: &[u8], target: [u8; 4]) -> Option<&[u8]> {
     let mut pos = 0;
     while pos + 8 <= data.len() {
         let size =

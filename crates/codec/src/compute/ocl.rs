@@ -1204,7 +1204,7 @@ mod tests {
         assert_eq!(result(-4), OUT_OF_MEMORY);
         assert_eq!(result(NOT_READY), NOT_READY);
         let mut name = null();
-        unsafe { error_name(result(-11), &mut name) };
+        unsafe { error_name(result(-11), &raw mut name) };
         assert_eq!(unsafe { CStr::from_ptr(name) }, c"CL_BUILD_PROGRAM_FAILURE");
     }
 }

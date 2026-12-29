@@ -128,11 +128,25 @@ fn encode_error(e: aac::Error) -> AudioError {
 
 impl AacEncoder {
     /// An AAC-LC encoder.
+    ///
+    /// # Errors
+    ///
+    /// When the sample rate is 0, or the AAC encoder refuses the channel count
+    /// or bit rate.
     pub fn new(config: AacConfig) -> Result<Self, AudioError> {
         Self::with_profile(config, Profile::Lc)
     }
 
     /// An encoder of `profile`.
+    ///
+    /// # Errors
+    ///
+    /// When the sample rate is 0, or the AAC encoder refuses the channel count,
+    /// bit rate or profile.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one `new` has"
+    )]
     pub fn with_profile(config: AacConfig, profile: Profile) -> Result<Self, AudioError> {
         if config.sample_rate == 0 {
             return Err(AudioError::Encode("input sample_rate is 0".to_string()));
@@ -449,7 +463,7 @@ mod tests {
     }
 
     /// HE-AAC and HE-AAC v2: 2048 output samples per access unit at the
-    /// output rate, a hierarchical AudioSpecificConfig (object type 5 / 29
+    /// output rate, a hierarchical `AudioSpecificConfig` (object type 5 / 29
     /// first), and the decoder's full-rate output carries the input back
     /// `HE_AAC_DELAY` samples late, the length covering every input sample.
     #[test]

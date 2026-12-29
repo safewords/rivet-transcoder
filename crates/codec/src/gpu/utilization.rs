@@ -37,7 +37,7 @@ impl GpuUtilizationReader {
     pub fn read(&self, device: &GpuDevice) -> GpuUtilization {
         match device.vendor {
             GpuVendor::Nvidia => self.read_nvidia(device).unwrap_or_default(),
-            GpuVendor::Intel => self.read_intel(device).unwrap_or_default(),
+            GpuVendor::Intel => Self::read_intel(device),
             GpuVendor::Amd => GpuUtilization::default(),
         }
     }
@@ -77,7 +77,7 @@ impl GpuUtilizationReader {
     /// proxy; real fix is the perf event interface (`i915_pmu`)
     /// which deserves its own task.
     #[cfg(target_os = "linux")]
-    fn read_intel(&self, _device: &GpuDevice) -> Option<GpuUtilization> {
+    fn read_intel(device: &GpuDevice) -> GpuUtilization {
         // We don't have the bdf here, so walk /sys/class/drm/cardN
         // for an Intel card. Index 0 returns the first one that
         // matches; multi-Intel hosts (rare today) get the same
@@ -129,8 +129,8 @@ impl GpuUtilizationReader {
                 // device record when sysfs didn't expose it. The dev
                 // box's kernel doesn't have mem_info_vram_total, so
                 // without this Intel cards report 0 / 0 forever.
-                if out.mem_total_mib == 0 && _device.vram_mib > 0 {
-                    out.mem_total_mib = _device.vram_mib as u32;
+                if out.mem_total_mib == 0 && device.vram_mib > 0 {
+                    out.mem_total_mib = device.vram_mib as u32;
                 }
                 // Fall back to DRM fdinfo aggregation when sysfs didn't
                 // expose `mem_info_vram_used` (older kernels). Filtered
@@ -146,22 +146,22 @@ impl GpuUtilizationReader {
                         out.mem_used_mib = (bytes / 1024 / 1024) as u32;
                     }
                 }
-                return Some(out);
+                return out;
             }
         }
-        if out.mem_total_mib == 0 && _device.vram_mib > 0 {
-            out.mem_total_mib = _device.vram_mib as u32;
+        if out.mem_total_mib == 0 && device.vram_mib > 0 {
+            out.mem_total_mib = device.vram_mib as u32;
         }
-        Some(out)
+        out
     }
 
     #[cfg(not(target_os = "linux"))]
-    fn read_intel(&self, _device: &GpuDevice) -> Option<GpuUtilization> {
+    fn read_intel(_device: &GpuDevice) -> GpuUtilization {
         // Windows path for Intel hosts is performance-counter via
         // the WMI `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine`
         // surface — same fork-cost concern as `intel_gpu_top` on
         // Linux, deferred. Returns all zeroes.
-        Some(GpuUtilization::default())
+        GpuUtilization::default()
     }
 }
 

@@ -25,7 +25,7 @@ use bytes::Bytes;
 use codec::decode::Decoder;
 use codec::encode::tuning::{EncodeOverrides, RateMode};
 use codec::encode::{EncodedPacket, EncoderBackend, EncoderConfig, select_encoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 const W: u32 = 640;
 const H: u32 = 360;
@@ -131,7 +131,7 @@ fn info(ten_bit: bool) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 

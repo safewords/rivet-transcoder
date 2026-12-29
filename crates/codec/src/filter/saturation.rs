@@ -15,5 +15,5 @@ pub(super) fn apply(frame: &VideoFrame, factor: f32) -> Result<VideoFrame> {
             .round()
             .clamp(0.0, 255.0) as u8;
     }
-    Ok(assemble(frame, frame.width, frame.height, y, u, v))
+    Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
 }

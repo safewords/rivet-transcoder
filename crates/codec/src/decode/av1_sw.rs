@@ -185,17 +185,32 @@ impl Av1Decoder {
     /// dimensions and format are corrected from the first decoded picture,
     /// because a container header and a sequence header do disagree in the
     /// wild.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once ([`decode_threads_shared`]).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         Self::with_decoder(info, share, av1::Decoder::new(), 1, "software")
     }
 
     /// The same decoder with the reconstruction on `device`; what is left
     /// here is the entropy decoding (and film grain).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than AV1, or the decode thread cannot
+    /// start.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(
         info: StreamInfo,
@@ -478,7 +493,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

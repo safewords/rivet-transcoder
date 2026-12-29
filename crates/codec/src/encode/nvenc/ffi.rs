@@ -50,7 +50,7 @@ pub(super) struct NvEncOpenEncodeSessionExParams {
 /// The override block in `NvencEncoder::new` only sets `enable_encode_async = 0`
 /// and `enable_ptd = 1`, so the bitfield rewrite is a no-op for our caller
 /// (every other flag was already implicitly zero via `mem::zeroed`). New helpers
-/// `AV1_INIT_BIT`_* below are provided for completeness in case a future caller
+/// `AV1_INIT_BIT_*` below are provided for completeness in case a future caller
 /// wants to set splitEncodeMode etc.
 #[repr(C)]
 pub(super) struct NvEncInitializeParams {
@@ -65,7 +65,7 @@ pub(super) struct NvEncInitializeParams {
     pub(super) frame_rate_den: u32,
     pub(super) enable_encode_async: u32,
     pub(super) enable_ptd: u32,
-    /// Bitfield word collapsing 11 boolean / packed flags. See `INIT_BIT`_*
+    /// Bitfield word collapsing 11 boolean / packed flags. See `INIT_BIT_*`
     /// constants below for the layout.
     pub(super) flags: u32,
     pub(super) priv_data_size: u32,
@@ -250,7 +250,7 @@ pub(super) struct NvEncConfigAv1 {
     pub(super) tier: u32,
     pub(super) min_part_size: u32,
     pub(super) max_part_size: u32,
-    /// Bitfield word — see `::AV1_BIT`_* constants. The SDK declares
+    /// Bitfield word — see `AV1_BIT_*` constants. The SDK declares
     /// these as C bitfields; we mirror as a single u32 + helpers
     /// because Rust doesn't have C-style bitfield syntax. Bit
     /// layout (LSB first):

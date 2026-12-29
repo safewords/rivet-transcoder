@@ -36,6 +36,10 @@ pub struct Av1SwParams {
 /// ordinary H.26x 0..51 QP — the same currency as an x264 / x265 CRF and as
 /// the QSV H.26x table, so the anchors are shared with it rather than
 /// re-derived.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of the encoder, public by name"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct H26xSwParams {
     /// Constant quantiser, 0..=51, lower = higher quality.

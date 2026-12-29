@@ -13,5 +13,5 @@ pub(super) fn apply(frame: &VideoFrame, delta: i32) -> Result<VideoFrame> {
     for p in &mut y {
         *p = (i32::from(*p) + delta).clamp(0, 255) as u8;
     }
-    Ok(assemble(frame, frame.width, frame.height, y, u, v))
+    Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
 }

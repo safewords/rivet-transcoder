@@ -43,7 +43,7 @@ impl PcieLink {
 
     /// The nominal link a function behind an on-card switch reports.
     #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
-    fn is_nominal(&self) -> bool {
+    fn is_nominal(self) -> bool {
         self.gts <= 2.5 && self.width <= 1
     }
 
@@ -223,7 +223,7 @@ mod tests {
                 "0000:03:00.0"
             ]
         );
-        assert!(pci_path_components("/sys/devices/platform/foo").is_empty());
+        assert_eq!(pci_path_components("/sys/devices/platform/foo").len(), 0);
     }
 
     /// An Arc card on a chipset slot: the root port's link to the chipset

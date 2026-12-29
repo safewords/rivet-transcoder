@@ -58,7 +58,7 @@ fn pad(frame: &VideoFrame, pw: u32, ph: u32, x: u32, y: u32) -> Result<VideoFram
     );
     let u_new = pad_plane(up, ca.0, ca.1, ca.2, ca.3, ca.4, ca.5, bps, &chroma_fill);
     let v_new = pad_plane(vp, ca.0, ca.1, ca.2, ca.3, ca.4, ca.5, bps, &chroma_fill);
-    Ok(assemble(frame, pw, ph, y_new, u_new, v_new))
+    Ok(assemble(frame, pw, ph, &y_new, &u_new, &v_new))
 }
 
 /// Place an `sw×sh` plane at `(ox, oy)` inside a `dw×dh` canvas pre-filled with

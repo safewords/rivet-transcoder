@@ -52,6 +52,12 @@ impl VorbisEncoder {
         self.threads
     }
 
+    /// A Vorbis encoder at the config's quality, or the default one.
+    ///
+    /// # Errors
+    ///
+    /// When the channel count is not 1 to 8, or the sample rate or quality is
+    /// outside what the Vorbis encoder takes.
     pub fn new(config: &AudioEncoderConfig) -> Result<Self, AudioError> {
         if !(1..=8).contains(&config.channels) {
             return Err(AudioError::Unsupported(format!(

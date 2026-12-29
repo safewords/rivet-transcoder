@@ -528,12 +528,12 @@ pub(super) fn h26x_quant(config: &EncoderConfig) -> H26xQuant {
 /// name, before any AMF call is made.
 pub(super) fn check_h26x_format(codec: VideoCodec, fmt: PixelFormat) -> Result<()> {
     match (codec, fmt) {
-        (VideoCodec::H264, PixelFormat::Yuv420p) => Ok(()),
+        (VideoCodec::H264, PixelFormat::Yuv420p)
+        | (VideoCodec::H265, PixelFormat::Yuv420p | PixelFormat::Yuv420p10le) => Ok(()),
         (VideoCodec::H264, other) => bail!(
             "AMF H.264 (VCE_AVC) encodes 8-bit 4:2:0 only, got {other:?}; H.264 is 8-bit on \
              every backend — for 10-bit output use H.265 (Main 10) or AV1"
         ),
-        (VideoCodec::H265, PixelFormat::Yuv420p | PixelFormat::Yuv420p10le) => Ok(()),
         (VideoCodec::H265, other) => {
             bail!("AMF H.265 encodes Yuv420p (Main) or Yuv420p10le (Main 10), got {other:?}")
         }

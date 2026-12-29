@@ -98,7 +98,7 @@ fn the_pool_is_deeper_than_the_lookahead_it_allows() {
         assert!(
             RING_SIZE >= 8,
             "a pool this shallow cannot carry any lookahead"
-        )
+        );
     };
 
     let cap = RING_SIZE - 4;
@@ -111,7 +111,7 @@ fn the_pool_is_deeper_than_the_lookahead_it_allows() {
 
 // ── Squad-22: 10-bit dispatch + color signalling tests ───────
 
-/// `nvenc_buffer_format_for` must return the YUV420_10BIT constant
+/// `nvenc_buffer_format_for` must return the `YUV420_10BIT` constant
 /// for `Yuv420p10le` and IYUV for plain `Yuv420p`. Mismatched dispatch
 /// here would produce silently-wrong encodes (the IYUV path on a
 /// 10-bit surface would write the wide samples into the 8-bit slot
@@ -151,7 +151,7 @@ fn test_nvenc_buffer_format_dispatch_rejects_4_2_2_and_4_4_4() {
 }
 
 /// `pixel_bit_depth_minus_8` field controls the AV1 OBU sequence
-/// header `BitDepth` value: 0 → 8-bit, 2 → 10-bit. A const_assert!
+/// header `BitDepth` value: 0 → 8-bit, 2 → 10-bit. A `const_assert!`
 /// at the bottom of the file pins this; the test mirrors it for
 /// the test summary.
 #[test]
@@ -214,10 +214,10 @@ fn test_nvenc_av1_config_10bit_hdr_layout() {
         mastering_display: None,
         content_light_level: None,
     };
-    cfg.color_primaries = cm.colour_primaries as u32;
+    cfg.color_primaries = u32::from(cm.colour_primaries);
     cfg.transfer_characteristics = transfer_to_h273(cm.transfer);
-    cfg.matrix_coefficients = cm.matrix_coefficients as u32;
-    cfg.color_range = cm.full_range as u32;
+    cfg.matrix_coefficients = u32::from(cm.matrix_coefficients);
+    cfg.color_range = u32::from(cm.full_range);
 
     assert_eq!(cfg.output_bit_depth, 10, "NV_ENC_BIT_DEPTH_10");
     assert_eq!(cfg.input_bit_depth, 10, "NV_ENC_BIT_DEPTH_10 input");
@@ -235,7 +235,7 @@ fn test_nvenc_av1_config_10bit_hdr_layout() {
     // field reorder during a future SDK port surfaces as a diff here.
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &cfg as *const NvEncConfigAv1 as *const u8,
+            (&raw const cfg).cast::<u8>(),
             std::mem::size_of::<NvEncConfigAv1>(),
         )
     };
@@ -283,10 +283,10 @@ fn test_nvenc_av1_config_8bit_sdr_layout() {
     cfg.input_bit_depth = bit_depth_enum;
     cfg.flags |= AV1_CHROMA_FORMAT_IDC_420;
     let cm = ColorMetadata::default();
-    cfg.color_primaries = cm.colour_primaries as u32;
+    cfg.color_primaries = u32::from(cm.colour_primaries);
     cfg.transfer_characteristics = transfer_to_h273(cm.transfer);
-    cfg.matrix_coefficients = cm.matrix_coefficients as u32;
-    cfg.color_range = cm.full_range as u32;
+    cfg.matrix_coefficients = u32::from(cm.matrix_coefficients);
+    cfg.color_range = u32::from(cm.full_range);
 
     assert_eq!(cfg.output_bit_depth, 8, "NV_ENC_BIT_DEPTH_8");
     assert_eq!(cfg.color_primaries, 1, "BT.709 default");

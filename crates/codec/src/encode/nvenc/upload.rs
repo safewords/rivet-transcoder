@@ -149,17 +149,21 @@ pub(super) unsafe fn upload_frame_10bit(
 
         // Y plane: w samples per row, 2*w bytes per row, shift each
         // u16 left by 6 to satisfy the SDK's upper-10-bit
-        // convention.
+        // convention. The frame is a byte buffer, which may start at an
+        // odd address: read and written unaligned.
         for row in 0..h {
-            let src_row = src_ptr.add(row * w * 2).cast::<u16>();
-            let dst_row = dst.add(row * pitch_bytes).cast::<u16>();
+            let src_row = src_ptr.add(row * w * 2);
+            let dst_row = dst.add(row * pitch_bytes);
             for col in 0..w {
                 // `<<6` keeps the significant bits in the
                 // upper 10 of the 16-bit container; the bottom 6
                 // bits are zero (matches NVDEC P016 output
                 // emitted by Squad-6 before its `>>6` normalize).
-                let sample = (*src_row.add(col)) & 0x03FF;
-                *dst_row.add(col) = sample << 6;
+                let sample = src_row.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                dst_row
+                    .add(col * 2)
+                    .cast::<u16>()
+                    .write_unaligned(sample << 6);
             }
         }
 
@@ -172,17 +176,20 @@ pub(super) unsafe fn upload_frame_10bit(
         // garbage chroma (Y PSNR fine, U/V ~6 dB). Source is planar
         // Yuv420p10le, so interleave its separate U/V planes here.
         let uv_dst_base = dst.add(pitch_bytes * h);
-        let u_src_base = src_ptr.add(y_bytes).cast::<u16>();
-        let v_src_base = src_ptr.add(y_bytes + uv_bytes).cast::<u16>();
+        let u_src_base = src_ptr.add(y_bytes);
+        let v_src_base = src_ptr.add(y_bytes + uv_bytes);
         for row in 0..ch {
-            let u_src_row = u_src_base.add(row * cw);
-            let v_src_row = v_src_base.add(row * cw);
-            let dst_row = uv_dst_base.add(row * pitch_bytes).cast::<u16>();
+            let u_src_row = u_src_base.add(row * cw * 2);
+            let v_src_row = v_src_base.add(row * cw * 2);
+            let dst_row = uv_dst_base.add(row * pitch_bytes);
             for col in 0..cw {
-                let u = (*u_src_row.add(col)) & 0x03FF;
-                let v = (*v_src_row.add(col)) & 0x03FF;
-                *dst_row.add(col * 2) = u << 6;
-                *dst_row.add(col * 2 + 1) = v << 6;
+                let u = u_src_row.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                let v = v_src_row.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                dst_row.add(col * 4).cast::<u16>().write_unaligned(u << 6);
+                dst_row
+                    .add(col * 4 + 2)
+                    .cast::<u16>()
+                    .write_unaligned(v << 6);
             }
         }
 

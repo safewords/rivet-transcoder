@@ -36,12 +36,21 @@ pub struct Vp8Decoder {
 }
 
 impl Vp8Decoder {
+    /// A decoder that has the machine to itself.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than VP8.
     pub fn new(info: StreamInfo) -> Result<Self> {
         Self::new_shared(info, 1)
     }
 
     /// One of `share` decoders running at once: a `1/share` part of the
     /// machine's threads ([`sw_decode_threads`](super::sw_decode_threads)).
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than VP8.
     pub fn new_shared(info: StreamInfo, share: usize) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -110,7 +119,7 @@ mod tests {
             color_space: ColorSpace::Bt601,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

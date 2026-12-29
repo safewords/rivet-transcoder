@@ -236,7 +236,7 @@ pub struct CuVideoDispInfo {
 
 /// CUVIDH264DPBENTRY — one entry of the H.264 reference picture buffer.
 /// Six i32 fields (`PicIdx`, `FrameIdx`, `is_long_term`, `not_existing`,
-/// `used_for_reference`, `FieldOrderCnt`[2]) → 28 bytes on every target.
+/// `used_for_reference`, `FieldOrderCnt[2]`) → 28 bytes on every target.
 /// dpb[16] in CUVIDH264PICPARAMS → 448 bytes.
 #[repr(C)]
 #[allow(dead_code)]
@@ -275,7 +275,7 @@ struct CuVideoH264PicParamsShape {
 const _: () = assert!(std::mem::size_of::<CuVideoH264PicParamsShape>() <= 4096);
 
 /// Upper-bound shape of CUVIDHEVCPICPARAMS. SPS/PPS scalars + RPS arrays
-/// (`RefPicIdx`[16] / `PicOrderCntVal`[16] / `IsLongTerm`[16] etc.) + scaling
+/// (`RefPicIdx[16]` / `PicOrderCntVal[16]` / `IsLongTerm[16]` etc.) + scaling
 /// lists. Real SDK reports ~1.2 KiB; our witness sizes ~2.5 KiB.
 #[repr(C)]
 #[allow(dead_code)]

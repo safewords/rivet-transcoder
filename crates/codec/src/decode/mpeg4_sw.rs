@@ -38,6 +38,11 @@ pub struct Mpeg4Decoder {
 }
 
 impl Mpeg4Decoder {
+    /// A decoder for `info`.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than MPEG-4 Part 2.
     pub fn new(info: StreamInfo) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         if !supports(&codec) {
@@ -109,7 +114,7 @@ mod tests {
             color_space: ColorSpace::Bt601,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 

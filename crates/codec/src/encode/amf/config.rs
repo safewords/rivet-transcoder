@@ -50,12 +50,11 @@ const _: () = assert!(amf_color_bit_depth_for(PixelFormat::Yuv420p) == 8);
 /// across the container `colr nclx` and every encoder's bitstream.
 pub(super) fn transfer_to_h273(tf: TransferFn) -> i64 {
     match tf {
-        TransferFn::Bt709 => 1,
+        TransferFn::Bt709 | TransferFn::Unspecified => 1,
         TransferFn::Bt470Bg => 4,
         TransferFn::Linear => 8,
         TransferFn::St2084 => 16,
         TransferFn::AribStdB67 => 18,
-        TransferFn::Unspecified => 1,
     }
 }
 

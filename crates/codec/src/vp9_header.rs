@@ -31,6 +31,10 @@ pub enum FrameHeader {
 }
 
 /// The fields of a coded frame's header [`peek`] reads.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "the flags the frame header has"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CodedFrame {
     /// `Profile` (0..=3).

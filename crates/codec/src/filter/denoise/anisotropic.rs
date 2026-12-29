@@ -84,7 +84,7 @@ pub(super) fn plane(src: &[u8], w: usize, h: usize) -> Vec<u8> {
 #[cfg(test)]
 pub(super) fn plane_reference(src: &[u8], w: usize, h: usize) -> Vec<u8> {
     use super::clamp_idx;
-    let mut img: Vec<f32> = src.iter().map(|&v| v as f32).collect();
+    let mut img: Vec<f32> = src.iter().map(|&v| f32::from(v)).collect();
     let mut next = img.clone();
     for _ in 0..ITERS {
         for y in 0..h {

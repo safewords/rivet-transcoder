@@ -4,7 +4,7 @@
 //!
 //! This test intentionally calls `NvdecDecoder::new` directly rather
 //! than going through `create_decoder`, because `create_decoder` swallows
-//! NVDEC errors into a `tracing::warn`! and falls through to CPU. For
+//! NVDEC errors into a `tracing::warn!` and falls through to CPU. For
 //! diagnosis we want the raw NVDEC error.
 //!
 //! `codec::decode::nvdec` exists only with the `nvidia` feature, so without
@@ -48,8 +48,7 @@ fn try_decode_matrix(file: &str, label: &str) -> (bool, usize, Option<String>) {
         demuxed
             .samples
             .first()
-            .map(|s| &s[..s.len().min(32)])
-            .unwrap_or(&[]),
+            .map_or(&[][..], |s| &s[..s.len().min(32)]),
     );
     let mut decoder = codec::decode::nvdec::NvdecDecoder::new(demuxed.info.clone(), 0);
     for sample in &demuxed.samples {
@@ -925,7 +924,6 @@ fn nvdec_h264_real_sample_does_not_segfault() {
         for sample in &demuxed.samples {
             if let Err(e) = decoder.push_sample(sample) {
                 eprintln!("  {fname} push_sample error (no crash): {e:#}");
-                continue;
             }
         }
         match decoder.finish() {
@@ -977,6 +975,23 @@ fn nvdec_h264_real_sample_does_not_segfault() {
 /// set of known-bad inputs so refactors of the parser loop have a guard.
 #[test]
 fn nvdec_robust_against_garbage_input() {
+    // Helper: drive the streaming-shape NvdecDecoder push wrapper
+    // through a single sample buffer and report whether finish()
+    // returned Ok (with whatever frame count) or Err — process
+    // liveness is the assertion, not the result variant.
+    fn run_one(info: &codec::frame::StreamInfo, gpu: u32, samples: &[Vec<u8>]) -> Option<String> {
+        let mut dec = codec::decode::nvdec::NvdecDecoder::new(info.clone(), gpu);
+        for s in samples {
+            if let Err(e) = dec.push_sample(s) {
+                return Some(format!("push: {e}"));
+            }
+        }
+        if let Err(e) = dec.finish() {
+            return Some(format!("finish: {e}"));
+        }
+        None
+    }
+
     let gpus = codec::gpu::detect_gpus();
     let Some(dev) = gpus
         .iter()
@@ -1008,42 +1023,22 @@ fn nvdec_robust_against_garbage_input() {
         color_metadata: codec::frame::ColorMetadata::default(),
     };
 
-    // Helper: drive the streaming-shape NvdecDecoder push wrapper
-    // through a single sample buffer and report whether finish()
-    // returned Ok (with whatever frame count) or Err — process
-    // liveness is the assertion, not the result variant.
-    fn run_one(info: &codec::frame::StreamInfo, gpu: u32, samples: Vec<Vec<u8>>) -> Option<String> {
-        let mut dec = codec::decode::nvdec::NvdecDecoder::new(info.clone(), gpu);
-        for s in &samples {
-            if let Err(e) = dec.push_sample(s) {
-                return Some(format!("push: {e}"));
-            }
-        }
-        if let Err(e) = dec.finish() {
-            return Some(format!("finish: {e}"));
-        }
-        None
-    }
-
     // 1. Empty sample list — push loop runs zero iterations.
-    eprintln!(
-        "  empty-sample-list: {:?}",
-        run_one(&info, dev.index, Vec::new())
-    );
+    eprintln!("  empty-sample-list: {:?}", run_one(&info, dev.index, &[]));
 
     // 2. Single empty byte-slice sample — exercises the is_empty guard
     //    in the parse loop. The slice is length zero and should be
     //    skipped cleanly.
     eprintln!(
         "  one-empty-sample: {:?}",
-        run_one(&info, dev.index, vec![Vec::new()])
+        run_one(&info, dev.index, &[Vec::new()])
     );
 
     // 3. Single 1-byte sample — too small to contain any NAL or start
     //    code. The parser should either skip or error; no crash.
     eprintln!(
         "  one-byte-sample: {:?}",
-        run_one(&info, dev.index, vec![vec![0u8]])
+        run_one(&info, dev.index, &[vec![0u8]])
     );
 
     // 4. All-zero 1 KiB sample — resembles a malformed Annex B stream
@@ -1051,7 +1046,7 @@ fn nvdec_robust_against_garbage_input() {
     //    malformed input; no callbacks fire.
     eprintln!(
         "  all-zero-1KiB: {:?}",
-        run_one(&info, dev.index, vec![vec![0u8; 1024]])
+        run_one(&info, dev.index, &[vec![0u8; 1024]])
     );
 
     // 5. Random garbage 4 KiB — deterministically seeded from a
@@ -1066,7 +1061,7 @@ fn nvdec_robust_against_garbage_input() {
     }
     eprintln!(
         "  random-garbage-4KiB: {:?}",
-        run_one(&info, dev.index, vec![garbage])
+        run_one(&info, dev.index, &[garbage])
     );
 
     // 6. A synthetic Annex B sequence with valid start codes but no
@@ -1080,7 +1075,7 @@ fn nvdec_robust_against_garbage_input() {
     ];
     eprintln!(
         "  synthetic-annex-b: {:?}",
-        run_one(&info, dev.index, vec![fake_annex_b])
+        run_one(&info, dev.index, &[fake_annex_b])
     );
 
     // Reaching this line means we didn't crash on any of the six

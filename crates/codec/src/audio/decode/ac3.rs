@@ -24,9 +24,8 @@ pub use ac3::{Features, FrameDecoder, Header, Options as Ac3Options, frame_crc_o
 
 fn decode_error(e: ac3::Error) -> AudioError {
     match e {
-        ac3::Error::Decode(m) => AudioError::Decode(m),
+        ac3::Error::Decode(m) | ac3::Error::InvalidInput(m) => AudioError::Decode(m),
         ac3::Error::Unsupported(m) => AudioError::Unsupported(m),
-        ac3::Error::InvalidInput(m) => AudioError::Decode(m),
     }
 }
 
@@ -68,10 +67,20 @@ pub struct Ac3Decoder {
 }
 
 impl Ac3Decoder {
+    /// A decoder with the default options.
+    ///
+    /// # Errors
+    ///
+    /// When `channels` is above 8.
     pub fn new(sample_rate: u32, channels: u8) -> Result<Self, AudioError> {
         Self::with_options(sample_rate, channels, Ac3Options::default())
     }
 
+    /// A decoder with `opts`.
+    ///
+    /// # Errors
+    ///
+    /// When `channels` is above 8.
     pub fn with_options(
         sample_rate: u32,
         channels: u8,
@@ -141,6 +150,10 @@ impl AudioDecoder for Ac3Decoder {
     }
 }
 
+#[allow(
+    clippy::missing_fields_in_debug,
+    reason = "what tells one decoder from another; the rest is its running state"
+)]
 impl std::fmt::Debug for Ac3Decoder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Ac3Decoder")

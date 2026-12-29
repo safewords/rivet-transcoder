@@ -87,6 +87,15 @@ fn metadata(c: &ColorMetadata, frame_rate: f64) -> prores::Metadata {
 impl ProresEncoder {
     /// Build an encoder for `config` (codec `ProRes`, `yuv420p` or
     /// `yuv420p10le`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not `ProRes`, the format is neither `Yuv420p` nor
+    /// `Yuv420p10le`, or a crf or a rate is asked for.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         let VideoCodec::ProRes(p) = config.codec else {
             bail!(

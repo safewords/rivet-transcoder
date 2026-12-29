@@ -53,6 +53,10 @@ fn label(s: aac::decode::Speaker) -> ChannelLabel {
 impl AacDecoder {
     /// `asc` is the `AudioSpecificConfig` for raw access units; `None` (or
     /// empty) reads the packets as ADTS. HE-AAC decodes in full.
+    ///
+    /// # Errors
+    ///
+    /// When `asc` is not one the AAC decoder reads.
     pub fn new(asc: Option<&[u8]>) -> Result<Self, AudioError> {
         Self::build(asc, false)
     }
@@ -60,6 +64,10 @@ impl AacDecoder {
     /// As [`Self::new`], but an HE-AAC stream decodes as its AAC-LC core
     /// alone: half the rate, a quarter of the full rate's bandwidth, and
     /// HE-AAC v2's core mono.
+    ///
+    /// # Errors
+    ///
+    /// When `asc` is not one the AAC decoder reads.
     pub fn new_core_only(asc: Option<&[u8]>) -> Result<Self, AudioError> {
         Self::build(asc, true)
     }
@@ -119,6 +127,11 @@ impl AudioDecoder for AacDecoder {
 /// What the first access unit of an AAC track says: the rate and channels
 /// it decodes to (for HE-AAC the SBR rate, or the core's with `core_only`)
 /// and whether it is HE-AAC. `asc` empty means the packets are ADTS.
+///
+/// # Errors
+///
+/// When `asc` or the first packet does not parse, or the packet holds no
+/// complete access unit.
 pub fn probe(
     asc: &[u8],
     first: &[u8],

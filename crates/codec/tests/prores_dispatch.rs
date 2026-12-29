@@ -10,7 +10,7 @@
 //! The fourcc-to-label mapping for the six Apple `ProRes` fourccs is covered
 //! by the container demuxer's unit tests; this is the layer after it.
 
-use frame::{ColorSpace, PixelFormat, StreamInfo};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo};
 
 fn prores_info() -> StreamInfo {
     StreamInfo {
@@ -23,7 +23,7 @@ fn prores_info() -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 

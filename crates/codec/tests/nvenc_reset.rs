@@ -147,7 +147,7 @@ fn check(codec: VideoCodec) {
     assert_eq!(first_types[1], first_types[2]);
     // Byte-identical parameter sets: what a reset stream is given up front
     // is exactly what the driver wrote in-band for the fresh session.
-    assert_ne!(first_headers[0], [] as [u8; 0]);
+    assert_ne!(first_headers[0].len(), 0);
     assert_eq!(
         first_headers[0], first_headers[1],
         "reset stream's parameter sets differ from the session's"

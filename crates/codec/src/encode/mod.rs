@@ -65,8 +65,25 @@ fn pick_vendor_device(
 }
 
 pub trait Encoder: Send {
+    /// Gives the encoder the next frame.
+    ///
+    /// # Errors
+    ///
+    /// When the frame is not in the configured format, has too little data, or
+    /// the encoder fails on it.
     fn send_frame(&mut self, frame: &VideoFrame) -> Result<()>;
+    /// Tells the encoder no more frames come; the packets left are then
+    /// received.
+    ///
+    /// # Errors
+    ///
+    /// When the encoder fails on the frames it still holds.
     fn flush(&mut self) -> Result<()>;
+    /// The next coded packet, or `None` when there is none yet.
+    ///
+    /// # Errors
+    ///
+    /// When the encoder fails, or its output cannot be read.
     fn receive_packet(&mut self) -> Result<Option<EncodedPacket>>;
 
     /// Force the **next** frame to be an IDR — a self-contained random-access
@@ -81,6 +98,10 @@ pub trait Encoder: Send {
     /// Defaults to unsupported so a backend that hasn't implemented it says so
     /// rather than silently producing a chunk that can't stand alone; callers
     /// fall back to encoding without a lead-in.
+    ///
+    /// # Errors
+    ///
+    /// When the backend cannot do it.
     fn force_keyframe_next(&mut self) -> Result<()> {
         anyhow::bail!("this encoder backend cannot force a keyframe")
     }
@@ -107,6 +128,11 @@ pub trait Encoder: Send {
     /// Defaults to [`ResetUnsupported`] so a backend that hasn't implemented
     /// it says so by type, and the caller rebuilds instead — exactly the
     /// previous behaviour — rather than trusting a reset that did nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`ResetUnsupported`] when the backend cannot do it, and otherwise when
+    /// the session does not restart.
     fn reset(&mut self) -> Result<()> {
         Err(ResetUnsupported.into())
     }
@@ -415,11 +441,11 @@ pub fn backend_codes_constant_rate(backend: EncoderBackend) -> bool {
 /// worst quality this codec has" into "ignore the caller's CRF entirely".
 pub(crate) fn crf_scale_max(codec: VideoCodec) -> u8 {
     match codec {
-        VideoCodec::Av1 => 63,
         VideoCodec::H264 | VideoCodec::H265 => 51,
-        // VP8 / VP9 take libvpx's `cq-level` scale; MPEG-2 / MPEG-4 their own
-        // quantiser codes (`encode::native::quantizer`). ProRes takes none.
-        VideoCodec::Vp8 | VideoCodec::Vp9 | VideoCodec::ProRes(_) => 63,
+        // AV1 has 0..=63, and VP8 / VP9 take libvpx's `cq-level` scale, the
+        // same; MPEG-2 / MPEG-4 their own quantiser codes
+        // (`encode::native::quantizer`). ProRes takes none.
+        VideoCodec::Av1 | VideoCodec::Vp8 | VideoCodec::Vp9 | VideoCodec::ProRes(_) => 63,
         VideoCodec::Mpeg2 | VideoCodec::Mpeg4 => 31,
     }
 }
@@ -522,6 +548,10 @@ pub struct OutputCaps {
 /// `Yuv420_10bit`, AMF via `P010`, and QSV via the in-repo oneVPL P010 path
 /// ([`qsv`]).
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "what each backend can do has its own grounds, stated at its arm"
+)]
 pub fn backend_output_caps(backend: EncoderBackend) -> OutputCaps {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv => OutputCaps {
@@ -622,11 +652,9 @@ pub fn backend_output_caps_for(backend: EncoderBackend, codec: VideoCodec) -> Ou
         };
     }
     match (backend, codec) {
-        (EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv, VideoCodec::H264) => {
-            EIGHT_BIT_SDR
-        }
-        (EncoderBackend::H26x, VideoCodec::Av1) => EIGHT_BIT_SDR,
-        (EncoderBackend::Av1, VideoCodec::H264 | VideoCodec::H265) => EIGHT_BIT_SDR,
+        (EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv, VideoCodec::H264)
+        | (EncoderBackend::H26x, VideoCodec::Av1)
+        | (EncoderBackend::Av1, VideoCodec::H264 | VideoCodec::H265) => EIGHT_BIT_SDR,
         _ => backend_output_caps(backend),
     }
 }
@@ -839,7 +867,7 @@ pub fn compute_encoders_on() -> bool {
 
 /// Construct the encoder on `dev`'s general cores, by the first of the runtimes
 /// turned on for it that can.
-fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
+fn make_compute_encoder(config: &EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     {
         let mut refusals = Vec::new();
@@ -877,7 +905,7 @@ fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<B
 fn make_named_compute_encoder(
     backend: EncoderBackend,
     vendors: &[gpu::GpuVendor],
-    config: EncoderConfig,
+    config: &EncoderConfig,
     gpus: &[gpu::GpuDevice],
 ) -> Result<Box<dyn Encoder>> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
@@ -898,7 +926,7 @@ fn make_named_compute_encoder(
             });
         }
     }
-    let _ = (&config, gpus);
+    let _ = (config, gpus);
     anyhow::bail!(
         "the {backend:?} encoder was requested, but there is no card of {vendors:?} that this build runs it on"
     )
@@ -1086,6 +1114,13 @@ fn silicon_refuses(probe: &EncoderConfig, dev: &gpu::GpuDevice) -> bool {
     }
 }
 
+/// The encoder for `config`: `preferred` alone when it is given, else the first
+/// that starts of those this host has.
+///
+/// # Errors
+///
+/// When the backend or card asked for is not there, or no backend that may be
+/// used starts with `config`.
 pub fn select_encoder(
     config: EncoderConfig,
     preferred: Option<EncoderBackend>,
@@ -1172,7 +1207,7 @@ pub fn select_encoder(
         let refused = encodes_on_compute(candidates[0].index, config.codec, ten_bit);
         for (dev, tier) in pinned_attempts(&candidates, compute, refused) {
             if tier == PinnedTier::Compute {
-                match make_compute_encoder(config.clone(), dev) {
+                match make_compute_encoder(&config, dev) {
                     Ok(enc) => {
                         tracing::info!(
                             gpu_name = %dev.name,
@@ -1388,7 +1423,7 @@ pub fn select_encoder(
         let Some(dev) = pick_vendor_device(&gpus, vendor, config.gpu_index) else {
             continue;
         };
-        match make_compute_encoder(config.clone(), dev) {
+        match make_compute_encoder(&config, dev) {
             Ok(enc) => {
                 tracing::info!(
                     gpu_name = %dev.name,
@@ -1477,6 +1512,10 @@ pub fn encode_capable(dev: &gpu::GpuDevice, codec: VideoCodec) -> bool {
 /// whose encoder takes the codec only at 8 bits — NVENC, AMF and QSV for
 /// H.264, see [`backend_output_caps_for`] — answers no, and a pool of leases
 /// for a 10-bit output leaves it out. Cached per `(gpu_index, codec, ten_bit)`.
+///
+/// # Panics
+///
+/// When a thread panicked while it held the cache.
 pub fn encode_capable_at(dev: &gpu::GpuDevice, codec: VideoCodec, ten_bit: bool) -> bool {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
@@ -1513,7 +1552,7 @@ pub fn encode_capable_at(dev: &gpu::GpuDevice, codec: VideoCodec, ten_bit: bool)
     if compute_enabled(dev.vendor)
         && codec.is_web_set()
         && silicon_refuses(&probe, dev)
-        && make_compute_encoder(resolve_overrides(probe.clone()), dev).is_ok()
+        && make_compute_encoder(&resolve_overrides(probe.clone()), dev).is_ok()
     {
         tracing::info!(gpu_index = dev.index, gpu = %dev.name, ?codec, ten_bit, "the card's encode silicon does not take this codec; its general cores will");
         compute_served()
@@ -1589,14 +1628,14 @@ fn create_backend(
         }
         // By name, so whether or not `RIVET_CUDA_ENCODE` is set.
         EncoderBackend::Cuda => {
-            make_named_compute_encoder(backend, &[gpu::GpuVendor::Nvidia], config, gpus)
+            make_named_compute_encoder(backend, &[gpu::GpuVendor::Nvidia], &config, gpus)
         }
         EncoderBackend::Hip => {
-            make_named_compute_encoder(backend, &[gpu::GpuVendor::Amd], config, gpus)
+            make_named_compute_encoder(backend, &[gpu::GpuVendor::Amd], &config, gpus)
         }
         EncoderBackend::OpenCl => {
             let vendors = [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd];
-            make_named_compute_encoder(backend, &vendors, config, gpus)
+            make_named_compute_encoder(backend, &vendors, &config, gpus)
         }
         // The two software tiers, by name. No feature check: the features
         // gate falling back unasked, and this caller asked.

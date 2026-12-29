@@ -83,6 +83,18 @@ pub struct DtsEncoder {
 }
 
 impl DtsEncoder {
+    /// A DTS core encoder. A bit rate of 0 is the default for the rate, and no
+    /// layout the default one for the channel count.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not DTS, the sample rate is 0, the layout has another
+    /// channel count or is one the DTS encoder refuses, or the bit rate is not
+    /// one DTS has.
+    ///
+    /// # Panics
+    ///
+    /// When the DTS layout made of the speakers has one that is not among them.
     pub fn new(config: &AudioEncoderConfig) -> Result<Self, AudioError> {
         if config.codec != AudioCodec::Dts {
             return Err(AudioError::Encode(format!(

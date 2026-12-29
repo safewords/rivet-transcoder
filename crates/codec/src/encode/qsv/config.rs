@@ -89,12 +89,11 @@ const _: () = assert!(MFX_TARGET_CHROMAFORMAT_YUV420_PLUS1 == 2);
 /// backends and the container.
 pub(super) fn transfer_to_h273(tf: TransferFn) -> u16 {
     match tf {
-        TransferFn::Bt709 => 1,
+        TransferFn::Bt709 | TransferFn::Unspecified => 1,
         TransferFn::Bt470Bg => 4,
         TransferFn::Linear => 8,
         TransferFn::St2084 => 16,
         TransferFn::AribStdB67 => 18,
-        TransferFn::Unspecified => 1,
     }
 }
 

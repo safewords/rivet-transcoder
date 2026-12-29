@@ -519,7 +519,7 @@ fn frame10(w: usize, h: usize, f: impl Fn(usize, usize) -> u8) -> VideoFrame {
     let data: Vec<u8> = f8
         .data
         .iter()
-        .flat_map(|&v| ((v as u16) << 2).to_le_bytes())
+        .flat_map(|&v| (u16::from(v) << 2).to_le_bytes())
         .collect();
     VideoFrame::new(
         Bytes::from(data),
@@ -624,7 +624,7 @@ mod with_candle {
         for _ in 0..(36 + 36 + 36 + 32 + 144 + 144 + 128 + 576 + 576 + 512) {
             lcg_uniform(&mut s);
         }
-        let a = (6.0f64 / (16 * 9) as f64).sqrt();
+        let a = (6.0f64 / f64::from(16 * 9)).sqrt();
         let body = by_name("m_body.0.res.0.weight");
         assert_eq!(body.shape, vec![16, 16, 3, 3]);
         for (i, &v) in body.data.iter().enumerate() {
@@ -785,7 +785,7 @@ mod with_candle {
             luma(a)
                 .iter()
                 .zip(luma(b))
-                .map(|(p, q)| (*p as i32 - *q as i32).abs())
+                .map(|(p, q)| (i32::from(*p) - i32::from(*q)).abs())
                 .max()
                 .unwrap()
         };
@@ -818,7 +818,7 @@ mod with_candle {
         let y10: Vec<f32> = plane_to_f32(&o10.data[..32 * 16 * 2], 2);
         for (i, (&v8, v10)) in luma(&o8).iter().zip(&y10).enumerate() {
             assert!(
-                (v8 as f32 - v10 / 4.0).abs() <= 1.0,
+                (f32::from(v8) - v10 / 4.0).abs() <= 1.0,
                 "sample {i}: 8-bit {v8} vs 10-bit {v10}"
             );
         }
@@ -904,7 +904,7 @@ mod with_candle {
     /// FNV-1a over the luma plane.
     fn fnv(bytes: &[u8]) -> u64 {
         bytes.iter().fold(0xcbf29ce484222325u64, |h, &b| {
-            (h ^ b as u64).wrapping_mul(0x100000001b3)
+            (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
         })
     }
 
@@ -961,7 +961,7 @@ mod with_candle {
         let mse = |p: &[u8]| {
             p.iter()
                 .enumerate()
-                .map(|(i, &v)| (v as i32 - clean(i % 96, i / 96)).pow(2) as f64)
+                .map(|(i, &v)| f64::from((i32::from(v) - clean(i % 96, i / 96)).pow(2)))
                 .sum::<f64>()
                 / p.len() as f64
         };
@@ -1013,7 +1013,7 @@ mod with_candle {
         let mut compare = |cpu: &PreparedDpir, cuda: &PreparedDpir, f: &VideoFrame| {
             let (a, b) = (cpu.apply(f).unwrap(), cuda.apply(f).unwrap());
             for (p, q) in luma(&a).iter().zip(luma(&b)) {
-                let d = (*p as i32 - *q as i32).abs();
+                let d = (i32::from(*p) - i32::from(*q)).abs();
                 worst = worst.max(d);
                 hist[(d as usize).min(7)] += 1;
                 total += 1;

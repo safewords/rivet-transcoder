@@ -85,6 +85,7 @@ pub(super) fn detect_intel() -> Vec<GpuDevice> {
 /// Intel generation lookup. Mirrors `intel_label_from_device_id` —
 /// stays in lockstep so the inventory page's manufacturer / generation
 /// rollup agrees with the per-row name shown elsewhere.
+#[cfg(any(windows, target_os = "linux"))]
 pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
     let id_u16 = device_id
         .strip_prefix("0x")
@@ -134,6 +135,7 @@ pub(super) fn intel_generation_from_device_id(device_id: &str) -> String {
 /// Linux only: its one caller is the sysfs walk; Windows names Intel devices
 /// through WMI instead.
 #[cfg(target_os = "linux")]
+#[allow(clippy::match_same_arms, reason = "a table: one row for each card")]
 fn intel_vram_mib_from_device_id(device_id: &str) -> Option<u32> {
     let id_u16 = device_id
         .strip_prefix("0x")

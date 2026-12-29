@@ -12,6 +12,7 @@
 use codec::decode::Decoder;
 use codec::decode::av1_sw::Av1Decoder;
 use codec::encode::av1_sw::Av1Encoder;
+use codec::encode::tuning::EncodeOverrides;
 use codec::encode::{Encoder, EncoderConfig, QualityTarget, SpeedTier};
 use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
@@ -77,7 +78,7 @@ fn encoder_config() -> EncoderConfig {
         gpu_vendor: None,
         codec: VideoCodec::Av1,
         constant_qp: false,
-        overrides: Default::default(),
+        overrides: EncodeOverrides::default(),
     }
 }
 

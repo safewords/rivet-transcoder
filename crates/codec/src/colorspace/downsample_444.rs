@@ -66,6 +66,10 @@ impl ChromaDownsample {
     }
 
     /// Parse a settings-vocabulary word (`box` | `lanczos`).
+    ///
+    /// # Errors
+    ///
+    /// When the word is neither.
     pub fn parse(s: &str) -> Result<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "box" | "average" => Ok(ChromaDownsample::Box),
@@ -186,13 +190,21 @@ pub fn downsample_chroma_444_to_420_10bit(
 /// rationale. 8-bit equivalent (`Yuv444p` → `Yuv420p`) follows the
 /// same pattern, plumbed through `downsample_chroma_444_to_420`.
 ///
-/// Errors if the source format is not 4:4:4. Uses the default
+/// Uses the default
 /// [`ChromaDownsample::Box`]; see [`downsample_444_to_420_frame_with`].
+///
+/// # Errors
+///
+/// When the frame is not 4:4:4, has a dimension of 0, or has too little data.
 pub fn downsample_444_to_420_frame(frame: &VideoFrame) -> Result<VideoFrame> {
     downsample_444_to_420_frame_with(frame, ChromaDownsample::Box)
 }
 
 /// [`downsample_444_to_420_frame`] with an explicit chroma filter.
+///
+/// # Errors
+///
+/// When the frame is not 4:4:4, has a dimension of 0, or has too little data.
 pub fn downsample_444_to_420_frame_with(
     frame: &VideoFrame,
     filter: ChromaDownsample,

@@ -64,7 +64,7 @@ impl Arch {
             bail!("m_head/m_tail weights are not 4-D conv kernels");
         }
         let (nc0, in_nc, out_nc) = (head[0], head[1], tail[0]);
-        let nb = (0..)
+        let nb = (0..shapes.len())
             .take_while(|j| shapes.contains_key(&format!("m_down1.{j}.res.0.weight")))
             .count();
         if nb == 0 {
@@ -88,7 +88,7 @@ struct ResBlock {
 }
 
 impl ResBlock {
-    fn new(nc: usize, vb: VarBuilder) -> Result<Self> {
+    fn new(nc: usize, vb: &VarBuilder) -> Result<Self> {
         let cfg = Conv2dConfig {
             padding: 1,
             ..Default::default()
@@ -137,10 +137,10 @@ impl DrUnet {
             .collect();
         let arch = Arch::infer(&shapes)?;
         let vb = VarBuilder::from_tensors(tensors, DType::F32, device);
-        Self::new(arch, vb, device.clone()).context("building DRUNet from the state dict")
+        Self::new(arch, &vb, device.clone()).context("building DRUNet from the state dict")
     }
 
-    fn new(arch: Arch, vb: VarBuilder, device: Device) -> Result<Self> {
+    fn new(arch: Arch, vb: &VarBuilder, device: Device) -> Result<Self> {
         let Arch {
             in_nc,
             out_nc,
@@ -156,7 +156,7 @@ impl DrUnet {
         for (i, name) in ["m_down1", "m_down2", "m_down3"].iter().enumerate() {
             let v = vb.pp(name);
             let blocks = (0..nb)
-                .map(|j| ResBlock::new(nc[i], v.pp(j.to_string())))
+                .map(|j| ResBlock::new(nc[i], &v.pp(j.to_string())))
                 .collect::<Result<Vec<_>>>()?;
             let cfg = Conv2dConfig {
                 stride: 2,
@@ -166,7 +166,7 @@ impl DrUnet {
             down.push(Down { blocks, down: d });
         }
         let body = (0..nb)
-            .map(|j| ResBlock::new(nc[3], vb.pp("m_body").pp(j.to_string())))
+            .map(|j| ResBlock::new(nc[3], &vb.pp("m_body").pp(j.to_string())))
             .collect::<Result<Vec<_>>>()?;
         let mut up = Vec::with_capacity(3);
         for (k, name) in ["m_up3", "m_up2", "m_up1"].iter().enumerate() {
@@ -178,7 +178,7 @@ impl DrUnet {
             };
             let u = candle_nn::conv_transpose2d_no_bias(nc[i], nc[i - 1], 2, cfg, v.pp("0"))?;
             let blocks = (1..=nb)
-                .map(|j| ResBlock::new(nc[i - 1], v.pp(j.to_string())))
+                .map(|j| ResBlock::new(nc[i - 1], &v.pp(j.to_string())))
                 .collect::<Result<Vec<_>>>()?;
             up.push(Up { up: u, blocks });
         }

@@ -141,13 +141,11 @@ struct NvmlLookup {
 /// `libnvidia-ml.so.1` on Linux and `nvml.dll` on Windows, same shape
 /// as our existing `libcuda` libloading path.
 fn nvidia_nvml_lookup(ordinal: u32) -> NvmlLookup {
-    let nvml = match init_nvml_with_fallback() {
-        Ok(n) => n,
-        Err(_) => return NvmlLookup::default(),
+    let Ok(nvml) = init_nvml_with_fallback() else {
+        return NvmlLookup::default();
     };
-    let device = match nvml.device_by_index(ordinal) {
-        Ok(d) => d,
-        Err(_) => return NvmlLookup::default(),
+    let Ok(device) = nvml.device_by_index(ordinal) else {
+        return NvmlLookup::default();
     };
     let (pci_id, host_pci_address) = match device.pci_info() {
         Ok(p) => {

@@ -58,6 +58,10 @@ impl NvdecPushDecoder {
     /// `push_sample` when the caller has the real demuxer timestamp,
     /// because the trait signature (no PTS) forces us to fabricate a
     /// counter that is wrong for B-frame-heavy streams.
+    ///
+    /// # Errors
+    ///
+    /// After `finish`.
     pub fn push_sample_with_pts(&mut self, data: &[u8], pts: u64) -> Result<()> {
         if self.finished {
             anyhow::bail!("NvdecPushDecoder: push_sample after finish");

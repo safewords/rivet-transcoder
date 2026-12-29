@@ -92,7 +92,7 @@ fn noise_scores_worse_than_a_small_offset() {
     );
 }
 
-/// A frame whose luma plane is built by `f`, 64x64, YUV420p.
+/// A frame whose luma plane is built by `f`, 64x64, `YUV420p`.
 fn frame_of(f: impl Fn(usize, usize) -> u8) -> crate::frame::VideoFrame {
     use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
 

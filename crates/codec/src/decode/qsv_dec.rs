@@ -339,6 +339,11 @@ unsafe impl Send for QsvDecoder {}
 impl QsvDecoder {
     /// `vendor_index`: which Intel adapter (the vendor-local ordinal,
     /// `GpuDevice::vendor_index`), honoured through the dispatcher.
+    ///
+    /// # Errors
+    ///
+    /// When QSV has no decoder for the codec, or oneVPL cannot be loaded or
+    /// gives no session on that card.
     pub fn new(info: StreamInfo, vendor_index: u32) -> Result<Self> {
         let codec = info.codec.to_ascii_lowercase();
         let codec_id =

@@ -85,6 +85,12 @@ pub struct PcmDecoder {
 }
 
 impl PcmDecoder {
+    /// A decoder of the PCM format `codec` names (`pcm_s16le`, …).
+    ///
+    /// # Errors
+    ///
+    /// When `codec` is not a PCM format this reads, or the rate or channel
+    /// count is 0.
     pub fn new(codec: &str, sample_rate: u32, channels: u8) -> Result<Self, AudioError> {
         let format = PcmFormat::from_codec(codec)
             .ok_or_else(|| AudioError::Unsupported(format!("PCM sample format {codec}")))?;

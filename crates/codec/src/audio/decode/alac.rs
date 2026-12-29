@@ -22,6 +22,10 @@ pub struct AlacDecoder {
 impl AlacDecoder {
     /// `extra_data` is the magic cookie, in any of the wrappings
     /// [`AlacConfig::parse`] takes; it is required.
+    ///
+    /// # Errors
+    ///
+    /// When the cookie is missing or does not parse.
     pub fn new(extra_data: Option<&[u8]>) -> Result<Self, AudioError> {
         Ok(Self {
             inner: lossless::alac::Decoder::new(extra_data)?,
@@ -36,6 +40,10 @@ impl AlacDecoder {
 
     /// Decode one packet to interleaved integer samples in the pipeline's
     /// channel order, at the cookie's bit depth.
+    ///
+    /// # Errors
+    ///
+    /// When the packet does not decode.
     pub fn decode_int(&mut self, packet: &[u8]) -> Result<Vec<i32>, AudioError> {
         Ok(self.inner.decode_int(packet)?)
     }

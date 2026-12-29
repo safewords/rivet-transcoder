@@ -192,9 +192,17 @@ pub trait AudioDecoder: Send {
     /// Decode one input packet at the given PTS (microseconds). May
     /// return zero or more output frames (zero is normal — some
     /// decoders need to see two frames before emitting one).
+    ///
+    /// # Errors
+    ///
+    /// When the packet does not decode.
     fn decode(&mut self, packet: &[u8], pts: i64) -> Result<Vec<AudioFrame>, AudioError>;
 
     /// Drain any frames buffered inside the decoder. Call once at EOS.
+    ///
+    /// # Errors
+    ///
+    /// When what is held back does not decode.
     fn flush(&mut self) -> Result<Vec<AudioFrame>, AudioError>;
 
     /// The speakers the frames last returned carry, in slot order, when the
@@ -211,9 +219,18 @@ pub trait AudioEncoder: Send {
     /// Encode one input frame. The encoder buffers up to one output
     /// frame's worth of samples internally — Opus's smallest frame is
     /// 2.5 ms, default 20 ms — so this returns 0..N packets.
+    ///
+    /// # Errors
+    ///
+    /// When the frame does not match the encoder's configuration, or the
+    /// encoder fails on it.
     fn encode(&mut self, frame: &AudioFrame) -> Result<Vec<EncodedAudioPacket>, AudioError>;
 
     /// Drain any buffered samples. May produce a final partial packet.
+    ///
+    /// # Errors
+    ///
+    /// When the encoder fails on what is left.
     fn flush(&mut self) -> Result<Vec<EncodedAudioPacket>, AudioError>;
 
     /// Samples, at [`Self::sample_rate`], the decoded stream starts with that
@@ -301,6 +318,11 @@ pub fn rfc7845_family1_order(channels: u8) -> Option<&'static [usize]> {
 /// `extra_data`, `sample_rate`, and `channels` come from the demux
 /// side's container metadata. For codecs that carry full setup in the
 /// stream (MP3) `extra_data` may be `None`.
+///
+/// # Errors
+///
+/// When there is no decoder for `codec`, or it refuses `extra_data` or the
+/// channel count.
 pub fn create_decoder(
     codec: &str,
     extra_data: Option<&[u8]>,
@@ -361,6 +383,11 @@ pub fn create_decoder(
 }
 
 /// Construct an audio encoder.
+///
+/// # Errors
+///
+/// When the encoder for `config.codec` refuses the rate, channels, layout or
+/// bit rate.
 pub fn create_encoder(config: AudioEncoderConfig) -> Result<Box<dyn AudioEncoder>, AudioError> {
     use encode::aac::{AacConfig, AacEncoder, Profile};
     let aac_config = AacConfig {

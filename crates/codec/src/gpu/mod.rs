@@ -141,6 +141,10 @@ pub fn has_nvidia() -> bool {
 }
 
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each vendor's answer has its own grounds, stated at its arm"
+)]
 pub fn supports_av1_encode(device: &GpuDevice) -> bool {
     match device.vendor {
         // NVIDIA: defer to the **real driver capability query**, not a

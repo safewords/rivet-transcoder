@@ -134,6 +134,10 @@ impl Runtime {
     }
 
     /// The driver's number for a card.
+    ///
+    /// # Errors
+    ///
+    /// When the driver does not know the card.
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
         self.ordinals(card).map(|all| all[0])
     }
@@ -149,8 +153,16 @@ impl Runtime {
         }
     }
 
-    /// Starts something on a card, with the first of its drivers that can. The
-    /// error is the last one's.
+    /// Starts something on a card, with the first of its drivers that can.
+    ///
+    /// # Errors
+    ///
+    /// The last driver's, when none could start it; or that no driver knows the
+    /// card.
+    ///
+    /// # Panics
+    ///
+    /// Never: a card has at least one number, or the error says why not.
     pub fn start<T>(self, card: &GpuDevice, make: impl Fn(u32) -> Result<T>) -> Result<T> {
         let mut last = None;
         for ordinal in self.ordinals(card)? {
@@ -195,8 +207,12 @@ pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<Kernels> {
 
 /// A decoder of `codec_lower` on card `ordinal` (the driver's number): one of
 /// `share` running at once, as for the software decoders, since the entropy
-/// decoding is on the CPU. Fails when the card or its driver cannot be used; a
-/// stream it does not take is refused by the decoder, before its first frame.
+/// decoding is on the CPU.
+///
+/// # Errors
+///
+/// When the card or its driver cannot be used, or no kernels decode the codec.
+/// A stream it does not take is refused by the decoder, before its first frame.
 pub fn decoder(
     runtime: Runtime,
     codec_lower: &str,
@@ -217,9 +233,12 @@ pub fn decoder(
     })
 }
 
-/// An encoder for `config` on card `ordinal` (the driver's number). Fails when
-/// the card or its driver cannot be used, and for what the encoder does not
-/// take.
+/// An encoder for `config` on card `ordinal` (the driver's number).
+///
+/// # Errors
+///
+/// When no kernels encode the codec, the card or its driver cannot be used, or
+/// the encoder does not take `config`.
 pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<Box<dyn Encoder>> {
     let Some(kernels) = encode_kernels(runtime, config.codec) else {
         bail!(

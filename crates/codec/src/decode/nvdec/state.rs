@@ -133,12 +133,13 @@ impl CallbackState {
     /// match on the cause. If a typed error was already latched,
     /// subsequent calls are ignored (first-wins).
     pub fn set_typed_error(&mut self, err: NvdecError) {
+        let text = err.to_string();
         if self.typed_error.is_none() {
-            self.typed_error = Some(err.clone());
+            self.typed_error = Some(err);
         }
         // Keep the string channel in sync so log lines / generic
         // "NVDEC produced no frames: <err>" messages stay populated.
-        self.set_error(err.to_string());
+        self.set_error(text);
     }
 }
 

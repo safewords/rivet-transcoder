@@ -41,8 +41,11 @@ pub(crate) fn wide(s: &str) -> Vec<AmfWchar> {
 
 /// Decode a null-terminated `wchar_t` string back to UTF-8 (tests and logs).
 #[cfg(test)]
-// `AmfWchar` is u16 on Windows and u32 elsewhere: the cast is a no-op only on the latter.
-#[allow(clippy::unnecessary_cast)]
+#[allow(
+    clippy::unnecessary_cast,
+    clippy::cast_lossless,
+    reason = "`AmfWchar` is u16 on Windows and u32 elsewhere, where `u32::from` is a no-op"
+)]
 pub(crate) unsafe fn from_wide(p: *const AmfWchar) -> String {
     unsafe {
         let mut len = 0usize;

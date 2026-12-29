@@ -99,7 +99,17 @@ impl NvdecDecoder {
     /// accumulated sample run. External callers should construct the
     /// push wrapper via `NvdecDecoder::new(info, gpu_index)` and feed
     /// samples through the `Decoder` trait.
+    ///
+    /// # Errors
+    ///
+    /// When the NVIDIA libraries cannot be loaded, the card has no such
+    /// decoder, or the samples do not decode.
+    ///
+    /// # Panics
+    ///
+    /// When a parser callback panicked while it held the frames.
     #[allow(clippy::new_ret_no_self)]
+    #[allow(clippy::needless_pass_by_value, reason = "a public signature")]
     pub fn new_with_pts(
         samples_with_pts: Vec<(Vec<u8>, u64)>,
         info: StreamInfo,

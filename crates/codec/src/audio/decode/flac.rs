@@ -26,6 +26,10 @@ impl FlacDecoder {
     /// `extra_data` is the codec configuration: an MP4 `dfLa` body or a
     /// Matroska `CodecPrivate` (`fLaC` + metadata blocks). Without it, every
     /// frame header has to be self-describing.
+    ///
+    /// # Errors
+    ///
+    /// When the FLAC decoder refuses the codec configuration.
     pub fn new(
         extra_data: Option<&[u8]>,
         sample_rate: u32,
@@ -45,6 +49,10 @@ impl FlacDecoder {
 
     /// Decode every frame in `packet` to interleaved integer samples, with
     /// the channel count and bit depth they are at.
+    ///
+    /// # Errors
+    ///
+    /// When a frame in the packet does not decode.
     pub fn decode_int(&mut self, packet: &[u8]) -> Result<(Vec<i32>, u8, u32), AudioError> {
         Ok(self.inner.decode_int(packet)?)
     }

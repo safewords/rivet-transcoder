@@ -17,6 +17,7 @@
 use codec::decode::Decoder;
 use codec::decode::av1_sw::Av1Decoder;
 use codec::encode::av1_sw::Av1Encoder;
+use codec::encode::tuning::EncodeOverrides;
 use codec::encode::{Encoder, EncoderConfig, QualityTarget, SpeedTier};
 use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
@@ -74,7 +75,7 @@ fn encoder_config() -> EncoderConfig {
         constant_qp: false,
         // No per-rung policy: this test is about plumbing, and an empty
         // override is required to be inert anyway.
-        overrides: Default::default(),
+        overrides: EncodeOverrides::default(),
     }
 }
 
@@ -95,11 +96,11 @@ fn stream_info() -> StreamInfo {
 
 #[test]
 fn the_software_encoder_encodes_and_the_software_decoder_decodes_it_back() {
+    const FRAMES: u64 = 5;
     let mut enc = Av1Encoder::new(encoder_config()).expect("the AV1 encoder should construct");
 
     // A handful of frames: one is enough to exercise the plumbing, several
     // confirm the pts queue stays in step rather than drifting by one.
-    const FRAMES: u64 = 5;
     for pts in 0..FRAMES {
         enc.send_frame(&split_frame(pts))
             .expect("the encoder accepts a frame");

@@ -17,6 +17,8 @@
 //!
 //! Emits AV1, H.264 (`avc1`/`avc3`), H.265 (`hvc1`/`hev1`), and AAC strings.
 
+use std::fmt::Write;
+
 use crate::pixel_format::{Av1SequenceHeader, H264SpsInfo, HevcSpsInfo};
 
 /// AV1 codec string — `av01.P.LLT.DD.M.CCC.TTT.MMM.F`.
@@ -130,7 +132,8 @@ pub fn hevc_codec_string(fourcc: &str, sps: &HevcSpsInfo) -> String {
     let mut cons = String::new();
     if let Some(end) = bytes.iter().rposition(|&b| b != 0) {
         for b in &bytes[..=end] {
-            cons.push_str(&format!(".{b:02X}"));
+            // Writing to a `String` cannot fail.
+            let _ = write!(cons, ".{b:02X}");
         }
     }
     format!(

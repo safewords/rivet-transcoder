@@ -99,6 +99,8 @@ fn luma_spread(frame: &VideoFrame) -> u32 {
 /// Demux `data` and decode it through the GPU at `gpu_index`. Returns
 /// `(decoded_frame_count, max_luma_spread)` or an error string.
 fn decode_on_gpu(data: &[u8], gpu_index: u32) -> Result<(String, usize, u32), String> {
+    // Cap work — we only need to prove non-black decode, not the whole clip.
+    const MAX_SAMPLES: usize = 120;
     let demuxed = container::demux::demux(data).map_err(|e| format!("demux: {e}"))?;
     let codec = demuxed.codec.clone();
     let mut decoder =
@@ -107,8 +109,6 @@ fn decode_on_gpu(data: &[u8], gpu_index: u32) -> Result<(String, usize, u32), St
 
     let mut frames = 0usize;
     let mut max_spread = 0u32;
-    // Cap work — we only need to prove non-black decode, not the whole clip.
-    const MAX_SAMPLES: usize = 120;
     for sample in demuxed.samples.iter().take(MAX_SAMPLES) {
         decoder
             .push_sample(sample)

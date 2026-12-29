@@ -134,6 +134,6 @@ impl PreparedOverlay {
                     / 255) as u8;
             }
         }
-        Ok(assemble(frame, frame.width, frame.height, y, u, v))
+        Ok(assemble(frame, frame.width, frame.height, &y, &u, &v))
     }
 }

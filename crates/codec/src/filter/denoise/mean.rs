@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn the_multiply_high_divides_by_nine_exactly_over_the_whole_range() {
         for n in 0..=(3 * 3 * 255 + 4) as u32 {
-            assert_eq!((n * DIV9_MUL as u32) >> 16, n / 9, "n = {n}");
+            assert_eq!((n * u32::from(DIV9_MUL)) >> 16, n / 9, "n = {n}");
         }
     }
 

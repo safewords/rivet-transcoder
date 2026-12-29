@@ -163,8 +163,7 @@ impl Drop for EncodeSession {
             // Push context so NvEncDestroy* calls run in the right
             // CUDA context (teardown on a different thread would
             // otherwise fail). Scope guard pops on exit.
-            let _scope =
-                CtxScope::push(self.cuda_ctx, self.fn_cu_ctx_push, self.fn_cu_ctx_pop).ok();
+            let scope = CtxScope::push(self.cuda_ctx, self.fn_cu_ctx_push, self.fn_cu_ctx_pop).ok();
 
             // Teardown ring in REVERSE allocation order so the last
             // slot to be created is the first to go — matches the
@@ -183,7 +182,7 @@ impl Drop for EncodeSession {
             }
             // Drop the scope guard BEFORE destroying the context it
             // references — explicit drop makes the ordering obvious.
-            drop(_scope);
+            drop(scope);
             if !self.cuda_ctx.is_null() {
                 (self.fn_cu_ctx_destroy)(self.cuda_ctx);
             }

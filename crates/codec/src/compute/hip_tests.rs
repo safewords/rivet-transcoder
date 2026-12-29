@@ -1,4 +1,4 @@
-//! Decoding and encoding on AMD's cards through HIP and through OpenCL, with
+//! Decoding and encoding on AMD's cards through HIP and through `OpenCL`, with
 //! `hip_standin.rs` and `ocl_standin.rs` for the drivers.
 //!
 //! All but AMD's own parts is as on a card: the library is found and loaded by
@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
+#[cfg(unix)]
 use std::process::Command;
 use std::sync::Mutex;
 
@@ -95,7 +96,7 @@ fn hip_decodes_and_encodes_through_a_stand_in() {
     );
 }
 
-/// ROCm's OpenCL and Mesa's, on the chips they are for.
+/// ROCm's `OpenCL` and Mesa's, on the chips they are for.
 #[test]
 #[cfg(unix)]
 fn opencl_decodes_and_encodes_on_amd_through_a_stand_in() {
@@ -114,7 +115,7 @@ fn opencl_decodes_and_encodes_on_amd_through_a_stand_in() {
                         ("STANDIN_CHIP", chip),
                         ("RIVET_OPENCL_DECODE", "1"),
                     ],
-                )
+                );
             });
         }
     });
@@ -160,7 +161,7 @@ pub(crate) fn clip(n: usize, w: usize, h: usize, format: PixelFormat) -> Vec<Vid
                 // A slope that moves, and a block that moves over it.
                 let (bx, by) = ((t * 5 + 9) % w, (t * 3 + 7) % h);
                 let inside = (bx..bx + w / 4).contains(&x) && (by..by + h / 4).contains(&y);
-                let v = (x * 2 + y + t * 3 + p * 40) % 160 + 40 + 50 * inside as usize;
+                let v = (x * 2 + y + t * 3 + p * 40) % 160 + 40 + 50 * usize::from(inside);
                 if deep {
                     out.extend_from_slice(&((v * 4 + (x ^ y) % 4) as u16).to_le_bytes());
                 } else {
@@ -366,7 +367,7 @@ fn every_codec(runtime: Runtime, ordinal: u32, launches: extern "C" fn() -> i64)
                 color_space: ColorSpace::Bt709,
                 total_frames: 0,
                 bitrate: 0,
-                color_metadata: Default::default(),
+                color_metadata: crate::frame::ColorMetadata::default(),
             };
             let software: Box<dyn Decoder> = match codec {
                 VideoCodec::Av1 => Box::new(decode::av1_sw::Av1Decoder::new(info.clone()).unwrap()),

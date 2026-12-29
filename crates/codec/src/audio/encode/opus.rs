@@ -83,6 +83,13 @@ pub struct OpusEncoder {
 }
 
 impl OpusEncoder {
+    /// An Opus encoder. A bit rate of 0 is the default for the channel count.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not Opus, the channel count is not 1 to 8, the sample
+    /// rate is 0, or the bit rate is outside the range for that many channels.
+    #[allow(clippy::needless_pass_by_value, reason = "a public signature")]
     pub fn new(config: AudioEncoderConfig) -> Result<Self, AudioError> {
         if config.codec != AudioCodec::Opus {
             return Err(AudioError::Encode(format!(
@@ -299,7 +306,7 @@ mod tests {
         for ch in 1..=8u8 {
             let enc = OpusEncoder::new(config(44_100, ch, 0)).unwrap();
             let d = enc.extra_data();
-            let family = if ch <= 2 { 0 } else { 1 };
+            let family = u8::from(ch > 2);
             assert_eq!(
                 d.len(),
                 if ch <= 2 { 11 } else { 13 + usize::from(ch) },

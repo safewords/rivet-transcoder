@@ -183,27 +183,6 @@ pub(super) fn yuv422p10le_to_yuv420p10le(frame: &VideoFrame) -> Result<VideoFram
 /// averaging the four RGB pixels per chroma site (matches the BT.709
 /// Annex A box-average prescription used in our 4:4:4 → 4:2:0 path).
 pub(super) fn rgb_to_yuv420p_bt709(frame: &VideoFrame, has_alpha: bool) -> Result<VideoFrame> {
-    let w = frame.width as usize;
-    let h = frame.height as usize;
-    let stride = if has_alpha { 4 } else { 3 };
-    let need = w * h * stride;
-    if frame.data.len() < need {
-        bail!(
-            "{} frame too small for {}x{}: need {} bytes got {}",
-            if has_alpha { "Rgba32" } else { "Rgb24" },
-            w,
-            h,
-            need,
-            frame.data.len()
-        );
-    }
-    let cw = w.div_ceil(2);
-    let ch = h.div_ceil(2);
-    let y_size = w * h;
-    let chroma_size = cw * ch;
-    let mut out = BytesMut::with_capacity(y_size + 2 * chroma_size);
-    out.resize(y_size + 2 * chroma_size, 0);
-
     // BT.709 limited-range Q15 fixed-point coefficients.
     // Y  =  ((kr·R + kg·G + kb·B) · 219 / 255) + 16
     // We pre-scale into Q15 so integer math gives ≈Y_studio:
@@ -229,6 +208,27 @@ pub(super) fn rgb_to_yuv420p_bt709(frame: &VideoFrame, has_alpha: bool) -> Resul
     const CR_R: i32 = 14385;
     const CR_G: i32 = -13066;
     const CR_B: i32 = -1319;
+
+    let w = frame.width as usize;
+    let h = frame.height as usize;
+    let stride = if has_alpha { 4 } else { 3 };
+    let need = w * h * stride;
+    if frame.data.len() < need {
+        bail!(
+            "{} frame too small for {}x{}: need {} bytes got {}",
+            if has_alpha { "Rgba32" } else { "Rgb24" },
+            w,
+            h,
+            need,
+            frame.data.len()
+        );
+    }
+    let cw = w.div_ceil(2);
+    let ch = h.div_ceil(2);
+    let y_size = w * h;
+    let chroma_size = cw * ch;
+    let mut out = BytesMut::with_capacity(y_size + 2 * chroma_size);
+    out.resize(y_size + 2 * chroma_size, 0);
 
     // Y plane: per-pixel scalar pass.
     for y in 0..h {

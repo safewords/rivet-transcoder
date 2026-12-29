@@ -236,8 +236,11 @@ pub fn narrow_u16_to_u8(src: &[u8], shift: u32, out: &mut Vec<u8>) {
 /// rounding; 8 → 10 and 8 → 12 widen exactly; 10 → 12 widens exactly. A
 /// frame already at `target_bits` is returned as a cheap clone.
 ///
-/// Errors for formats without a planar bit depth (`Nv12`, RGB,
-/// `Yuva444p10le`) and for a `target_bits` the layout has no format for.
+/// # Errors
+///
+/// For formats without a planar bit depth (`Nv12`, RGB, `Yuva444p10le`), for a
+/// `target_bits` the layout has no format for, and for a frame with too little
+/// data.
 pub fn convert_bit_depth_frame(frame: &VideoFrame, target_bits: u8) -> Result<VideoFrame> {
     let Some(src_bits) = planar_bit_depth(frame.format) else {
         bail!(

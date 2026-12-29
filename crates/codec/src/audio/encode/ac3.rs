@@ -90,7 +90,7 @@ fn encode_error(e: ::ac3::Error) -> AudioError {
         ::ac3::Error::InvalidInput(m) | ::ac3::Error::Unsupported(m) => {
             AudioError::Unsupported(format!("ac3: {m}"))
         }
-        other => AudioError::Encode(format!("ac3: {other}")),
+        other @ ::ac3::Error::Decode(_) => AudioError::Encode(format!("ac3: {other}")),
     }
 }
 
@@ -144,6 +144,18 @@ pub struct Ac3Encoder {
 }
 
 impl Ac3Encoder {
+    /// An AC-3 or E-AC-3 encoder. A bit rate of 0 is the default for the
+    /// channel count, and no layout the default one.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not AC-3 or E-AC-3, the sample rate is 0, the layout
+    /// is not one of its arrangements or has another channel count, or the bit
+    /// rate is not one it has.
+    ///
+    /// # Panics
+    ///
+    /// Never: the arrangement was matched on the speakers it looks up.
     pub fn new(config: &AudioEncoderConfig) -> Result<Self, AudioError> {
         let codec = config.codec;
         let format = match codec {

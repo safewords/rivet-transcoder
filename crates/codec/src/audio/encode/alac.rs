@@ -21,6 +21,11 @@ pub struct AlacAudioEncoder {
 }
 
 impl AlacAudioEncoder {
+    /// An ALAC encoder at the config's rate and channel count.
+    ///
+    /// # Errors
+    ///
+    /// When the ALAC encoder refuses the rate, channel count or bit depth.
     pub fn new(config: &AudioEncoderConfig, bits_per_sample: u8) -> Result<Self, AudioError> {
         let mut inner = AlacEncoder::new(config.sample_rate, config.channels, bits_per_sample)?;
         inner.set_threads(config.threads);

@@ -23,7 +23,7 @@ use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{
     EncodedPacket, Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder,
 };
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 /// Sample `(x, y)` of plane `p` of frame `t`: texture that moves, over a
 /// gradient, with a block that moves the other way.
@@ -103,7 +103,7 @@ fn decode(codec: VideoCodec, format: PixelFormat, packets: &[EncodedPacket]) -> 
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     };
     let mut d: Box<dyn Decoder> = match codec {
         VideoCodec::Av1 => Box::new(Av1Decoder::new(info).unwrap()),

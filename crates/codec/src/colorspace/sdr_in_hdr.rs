@@ -5,7 +5,7 @@
 //!
 //! Display-referred, per pixel:
 //!
-//! 1. Y'`CbCr` (the source's matrix and range) → R'G'B', clipped to [0, 1].
+//! 1. `Y'CbCr` (the source's matrix and range) → R'G'B', clipped to [0, 1].
 //! 2. BT.1886 EOTF with a zero black level, `L = V^2.4`: linear display
 //!    light, SDR reference white at 1.
 //! 3. Linear source primaries → linear BT.2020 (for BT.709 this is the
@@ -15,7 +15,7 @@
 //!    - PQ: the ST 2084 inverse EOTF of `L · 203 / 10000`;
 //!    - HLG: the BT.2100 inverse EOTF of the 1000 cd/m² reference display —
 //!      the inverse OOTF (system γ 1.2, on BT.2020 luminance), then the OETF.
-//! 5. R'G'B' → BT.2020 non-constant-luminance Y'`CbCr`, 10-bit limited range.
+//! 5. R'G'B' → BT.2020 non-constant-luminance `Y'CbCr`, 10-bit limited range.
 //!
 //! SDR white lands at PQ 58 % and HLG 75 % (10-bit codes 573 and 721),
 //! BT.2408's figures. The patch values the tests hold come from an
@@ -190,10 +190,12 @@ pub struct SdrToHdr {
 impl SdrToHdr {
     /// A converter from `source` into `target` (`St2084` or `AribStdB67`).
     ///
-    /// Refused by name, before any frame: a source that is not SDR (PQ, HLG,
-    /// or linear light, which has no display EOTF to map from), and a matrix
-    /// or primaries code outside those this maps (matrix 1, 2, 5, 6, 7, 9;
-    /// primaries 1, 2, 5, 6, 7, 9, 12).
+    /// # Errors
+    ///
+    /// By name, before any frame: a target that is neither PQ nor HLG; a source
+    /// that is not SDR (PQ, HLG, or linear light, which has no display EOTF to
+    /// map from); and a matrix or primaries code outside those this maps
+    /// (matrix 1, 2, 5, 6, 7, 9; primaries 1, 2, 5, 6, 7, 9, 12).
     pub fn new(source: &ColorMetadata, target: TransferFn) -> Result<Self> {
         let refuse = |what: String| -> Result<Self> {
             bail!(
@@ -290,6 +292,10 @@ impl SdrToHdr {
 
     /// Convert a `Yuv420p` or `Yuv420p10le` frame into `Yuv420p10le` BT.2020
     /// in the target transfer, limited range.
+    ///
+    /// # Errors
+    ///
+    /// When the frame is in another format, or has too little data.
     pub fn convert(&self, frame: &VideoFrame) -> Result<VideoFrame> {
         self.convert_at(frame, crate::simd::Level::get())
     }
@@ -464,15 +470,15 @@ impl SdrToHdr {
         cr_sum: &mut [f32],
     ) -> usize {
         use std::arch::x86_64::{
-            __m128i, __m256, _CMP_GE_OQ, _MM_FROUND_NO_EXC, _MM_FROUND_TO_ZERO, _mm_add_ps,
-            _mm_cvtepi32_ps, _mm_cvtepu8_epi32, _mm_cvtepu16_epi32, _mm_cvtsi32_si128,
-            _mm_loadl_epi64, _mm_loadu_ps, _mm_loadu_si128, _mm_packus_epi32, _mm_storeu_ps,
-            _mm_storeu_si128, _mm256_add_ps, _mm256_and_ps, _mm256_andnot_ps,
-            _mm256_castps128_ps256, _mm256_castps256_ps128, _mm256_castsi256_si128, _mm256_cmp_ps,
-            _mm256_cvtepi32_ps, _mm256_cvtepu8_epi32, _mm256_cvtepu16_epi32, _mm256_cvttps_epi32,
-            _mm256_div_ps, _mm256_extracti128_si256, _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps,
-            _mm256_or_ps, _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_ps,
-            _mm256_setr_epi32, _mm256_setzero_ps, _mm256_sqrt_ps, _mm256_sub_ps,
+            __m256, _CMP_GE_OQ, _MM_FROUND_NO_EXC, _MM_FROUND_TO_ZERO, _mm_add_ps, _mm_cvtepi32_ps,
+            _mm_cvtepu8_epi32, _mm_cvtepu16_epi32, _mm_cvtsi32_si128, _mm_loadl_epi64,
+            _mm_loadu_ps, _mm_loadu_si128, _mm_packus_epi32, _mm_storeu_ps, _mm_storeu_si128,
+            _mm256_add_ps, _mm256_and_ps, _mm256_andnot_ps, _mm256_castps128_ps256,
+            _mm256_castps256_ps128, _mm256_castsi256_si128, _mm256_cmp_ps, _mm256_cvtepi32_ps,
+            _mm256_cvtepu8_epi32, _mm256_cvtepu16_epi32, _mm256_cvttps_epi32, _mm256_div_ps,
+            _mm256_extracti128_si256, _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps,
+            _mm256_permutevar8x32_ps, _mm256_round_ps, _mm256_set1_ps, _mm256_setr_epi32,
+            _mm256_setzero_ps, _mm256_sqrt_ps, _mm256_sub_ps,
         };
         unsafe {
             let w = rows.w;
@@ -481,13 +487,9 @@ impl SdrToHdr {
             // Eight samples at index `at` of a plane, as f32 (exact).
             let load8 = |at: usize| -> __m256 {
                 let v = if rows.bytes == 1 {
-                    _mm256_cvtepu8_epi32(_mm_loadl_epi64(
-                        rows.data.as_ptr().add(at).cast::<__m128i>(),
-                    ))
+                    _mm256_cvtepu8_epi32(_mm_loadl_epi64(rows.data.as_ptr().add(at).cast()))
                 } else {
-                    _mm256_cvtepu16_epi32(_mm_loadu_si128(
-                        rows.data.as_ptr().add(2 * at).cast::<__m128i>(),
-                    ))
+                    _mm256_cvtepu16_epi32(_mm_loadu_si128(rows.data.as_ptr().add(2 * at).cast()))
                 };
                 _mm256_cvtepi32_ps(v)
             };
@@ -498,9 +500,7 @@ impl SdrToHdr {
                         rows.data.as_ptr().add(at).cast::<i32>().read_unaligned(),
                     ))
                 } else {
-                    _mm_cvtepu16_epi32(_mm_loadl_epi64(
-                        rows.data.as_ptr().add(2 * at).cast::<__m128i>(),
-                    ))
+                    _mm_cvtepu16_epi32(_mm_loadl_epi64(rows.data.as_ptr().add(2 * at).cast()))
                 };
                 let f = _mm256_castps128_ps256(_mm_cvtepi32_ps(v));
                 _mm256_permutevar8x32_ps(f, _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3))
@@ -574,7 +574,7 @@ impl SdrToHdr {
                 let q = _mm256_cvttps_epi32(q);
                 let q =
                     _mm_packus_epi32(_mm256_castsi256_si128(q), _mm256_extracti128_si256::<1>(q));
-                _mm_storeu_si128(y_code.as_mut_ptr().add(x).cast::<__m128i>(), q);
+                _mm_storeu_si128(y_code.as_mut_ptr().add(x).cast(), q);
                 // Chroma: the even pixel's value first, then the odd one's.
                 let (even, odd) = (
                     _mm256_setr_epi32(0, 2, 4, 6, 0, 0, 0, 0),
@@ -984,16 +984,17 @@ mod tests {
         let c = SdrToHdr::new(&sdr(1, 1, false), TransferFn::St2084).unwrap();
         let mut worst_pq = 0f64;
         for i in 0..=100_000 {
-            let x = i as f64 / 100_000.0;
+            let x = f64::from(i) / 100_000.0;
             let pq_exact = pq_inverse_eotf(x * HDR_REFERENCE_WHITE_NITS / 10_000.0);
             worst_pq = worst_pq
-                .max((lerp_table(&c.pq, (x as f32).sqrt()) as f64 - pq_exact).abs() * 876.0);
+                .max((f64::from(lerp_table(&c.pq, (x as f32).sqrt())) - pq_exact).abs() * 876.0);
         }
         assert!(worst_pq < 0.5, "PQ table off by {worst_pq} codes");
         let mut worst_eotf = 0f64;
         for i in 0..=100_000 {
-            let v = i as f64 / 100_000.0;
-            worst_eotf = worst_eotf.max((lerp_table(&c.eotf, v as f32) as f64 - v.powf(2.4)).abs());
+            let v = f64::from(i) / 100_000.0;
+            worst_eotf =
+                worst_eotf.max((f64::from(lerp_table(&c.eotf, v as f32)) - v.powf(2.4)).abs());
         }
         assert!(worst_eotf < 1e-5, "EOTF table off by {worst_eotf}");
     }

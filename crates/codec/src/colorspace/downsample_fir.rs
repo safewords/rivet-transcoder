@@ -77,6 +77,10 @@ fn v_rows(cy: usize, height: usize) -> [usize; 6] {
 /// Scalar reference. One full-resolution `u16` chroma plane of
 /// `width`×`height` → its 4:2:0 plane (`⌈w/2⌉`×`⌈h/2⌉`), samples in
 /// `0..=max`.
+///
+/// # Panics
+///
+/// When `width` or `height` is 0, or `plane` has fewer samples than they say.
 #[must_use]
 pub fn downsample_plane_lanczos_scalar(
     plane: &[u16],

@@ -341,6 +341,10 @@ unsafe fn dot_neon(x: &[f32], t: &[f32]) -> f32 {
 
 impl AlignedResampler {
     /// From `in_rate` to `out_rate`, `channels` interleaved (1 to 8).
+    ///
+    /// # Errors
+    ///
+    /// When a rate is 0, or `channels` is not 1 to 8.
     pub fn new(in_rate: u32, out_rate: u32, channels: u8) -> Result<Self, AudioError> {
         if in_rate == 0 || out_rate == 0 {
             return Err(AudioError::Resample(format!(
@@ -394,6 +398,11 @@ impl AlignedResampler {
     }
 
     /// Resample `frame` (interleaved, at the input rate), appending to `out`.
+    ///
+    /// # Errors
+    ///
+    /// When the frame's rate or channel count is not the one given to
+    /// [`Self::new`].
     pub fn process(&mut self, frame: &AudioFrame, out: &mut Vec<f32>) -> Result<(), AudioError> {
         if frame.channels != self.channels {
             return Err(AudioError::Resample(format!(
@@ -423,6 +432,10 @@ impl AlignedResampler {
 
     /// The end of the input: the outputs whose taps read past it (as
     /// silence), up to [`Self::target_len`].
+    ///
+    /// # Errors
+    ///
+    /// Never: a `Result` as [`Self::process`] has.
     pub fn flush(&mut self, out: &mut Vec<f32>) -> Result<(), AudioError> {
         let Some(k) = self.kernel.as_ref() else {
             return Ok(());

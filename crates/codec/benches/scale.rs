@@ -42,7 +42,7 @@ fn bench_scale_bilinear(c: &mut Criterion) {
                 b.iter(|| {
                     let out = colorspace::scale_frame(black_box(&src), dw, dh).expect("scale");
                     black_box(out);
-                })
+                });
             },
         );
     }
@@ -61,7 +61,7 @@ fn bench_scale_bilinear(c: &mut Criterion) {
                 b.iter(|| {
                     let out = colorspace::scale_frame(black_box(&src720), dw, dh).expect("scale");
                     black_box(out);
-                })
+                });
             },
         );
     }

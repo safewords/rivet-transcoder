@@ -53,7 +53,7 @@ fn tool(name: &str) -> Option<PathBuf> {
             .is_ok_and(|o| o.status.success()),
     };
     assert!(
-        !(!found && std::env::var_os("RIVET_REQUIRE_LOSSLESS_ORACLES").is_some()),
+        found || std::env::var_os("RIVET_REQUIRE_LOSSLESS_ORACLES").is_none(),
         "RIVET_REQUIRE_LOSSLESS_ORACLES is set, and `{name}` does not run (set {var} or put it on PATH)"
     );
     found.then_some(path)
@@ -498,7 +498,8 @@ fn rivet_flac_decodes_bit_exact_in_flac() {
         let mp4 = scratch(&format!("e{i}.mp4"));
         std::fs::write(
             &mp4,
-            container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap(),
+            container::mux::write_audio_mp4(&info, &frames, container::edit::TrackEdit::default())
+                .unwrap(),
         )
         .unwrap();
         let extracted =
@@ -536,7 +537,8 @@ fn rivet_alac_decodes_bit_exact_in_apple_alac() {
         let m4a = scratch(&format!("r{i}.m4a"));
         std::fs::write(
             &m4a,
-            container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap(),
+            container::mux::write_audio_mp4(&info, &frames, container::edit::TrackEdit::default())
+                .unwrap(),
         )
         .unwrap();
         let mkv = mkvmerge(&mkvmerge_bin, &m4a, &format!("r{i}"));
@@ -625,7 +627,12 @@ fn high_rate_mp4_reads_right_in_mkvmerge_and_mediainfo() {
                 n += 1;
                 std::fs::write(
                     &mp4,
-                    container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap(),
+                    container::mux::write_audio_mp4(
+                        &info,
+                        &frames,
+                        container::edit::TrackEdit::default(),
+                    )
+                    .unwrap(),
                 )
                 .unwrap();
                 let out = Command::new(&mkvmerge_bin)
@@ -770,7 +777,7 @@ const CAF_ALAC: u32 = u32::from_be_bytes(*b"alac");
 /// `kCAFLinearPCMFormatFlagIsLittleEndian`.
 const CAF_LITTLE_ENDIAN: u32 = 2;
 
-fn caf_chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn caf_chunk(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = kind.to_vec();
     out.extend_from_slice(&(body.len() as i64).to_be_bytes());
     out.extend_from_slice(body);
@@ -797,13 +804,13 @@ fn caf_desc(
     ] {
         d.extend_from_slice(&v.to_be_bytes());
     }
-    caf_chunk(b"desc", &d)
+    caf_chunk(*b"desc", &d)
 }
 
 fn caf_data(audio: &[u8]) -> Vec<u8> {
     let mut body = 0u32.to_be_bytes().to_vec();
     body.extend_from_slice(audio);
-    caf_chunk(b"data", &body)
+    caf_chunk(*b"data", &body)
 }
 
 /// Little-endian signed integer PCM, `bits` in whole bytes.
@@ -863,8 +870,8 @@ fn caf_alac(
     out.extend(caf_desc(
         rate, CAF_ALAC, depth_flag, 0, per_packet, channels, 0,
     ));
-    out.extend(caf_chunk(b"kuki", cookie));
-    out.extend(caf_chunk(b"pakt", &pakt));
+    out.extend(caf_chunk(*b"kuki", cookie));
+    out.extend(caf_chunk(*b"pakt", &pakt));
     out.extend(caf_data(&audio));
     out
 }

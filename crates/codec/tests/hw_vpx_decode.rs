@@ -39,7 +39,7 @@ use bytes::Bytes;
 use codec::decode::Decoder;
 use codec::decode::vp9_hw_guard::{self, Vp9HwPolicy};
 use codec::encode::{EncoderBackend, EncoderConfig, select_encoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 const W: u32 = 352;
 const H: u32 = 288;
@@ -80,7 +80,7 @@ fn info(codec: &str, w: u32, h: u32, format: PixelFormat) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -182,7 +182,7 @@ fn hardware_shaped(name: &str) -> bool {
 fn vector(path: &Path) -> Option<Stream> {
     let name = path.file_name()?.to_str()?.to_string();
     let data = std::fs::read(path).ok()?;
-    if name.ends_with(".ivf") {
+    if path.extension().is_some_and(|e| e == "ivf") {
         let reader = vp9::ivf::IvfReader::new(&data).ok()?;
         let (w, h) = (
             u32::from(reader.header().width),
@@ -213,7 +213,7 @@ fn vector(path: &Path) -> Option<Stream> {
     Some(Stream {
         name,
         info,
-        samples: demuxed.samples.iter().cloned().collect(),
+        samples: demuxed.samples.clone(),
     })
 }
 
@@ -235,7 +235,7 @@ fn vectors() -> Vec<Stream> {
             let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            if !(name.ends_with(".webm") || name.ends_with(".ivf")) || !hardware_shaped(name) {
+            if !p.extension().is_some_and(|e| e == "webm" || e == "ivf") || !hardware_shaped(name) {
                 continue;
             }
             if out.iter().any(|s| s.name == name) {
@@ -629,6 +629,7 @@ fn guarded_pass(
 
 /// The RFC 6386 test vectors committed in `crates/vp8/tests/data`
 /// (`vp80-00-comprehensive-*.ivf`).
+#[cfg(feature = "nvidia")]
 fn vp8_vectors() -> Vec<Stream> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../vp8/tests/data");
     let Ok(entries) = std::fs::read_dir(&dir) else {

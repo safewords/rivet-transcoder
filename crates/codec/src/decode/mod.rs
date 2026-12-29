@@ -222,12 +222,27 @@ pub trait Decoder: Send {
     /// into the decoder. Implementations may buffer internally until
     /// `finish` is called or may decode eagerly and buffer produced
     /// frames. Pull frames via `decode_next` at any point.
+    ///
+    /// # Errors
+    ///
+    /// When the sample does not decode, the stream is one the decoder does not
+    /// take, or `finish` was called before.
     fn push_sample(&mut self, data: &[u8]) -> Result<()>;
 
     /// Signal end-of-stream. After this, no more `push_sample` calls;
     /// `decode_next` drains remaining frames.
+    ///
+    /// # Errors
+    ///
+    /// When what is still held does not decode.
     fn finish(&mut self) -> Result<()>;
 
+    /// The next decoded frame in display order, or `None` when there is none
+    /// yet.
+    ///
+    /// # Errors
+    ///
+    /// When the next frame could not be decoded or read back.
     fn decode_next(&mut self) -> Result<Option<VideoFrame>>;
 }
 
@@ -459,6 +474,11 @@ pub(crate) fn shared_decode_threads(
         .unwrap_or_else(|| crate::threads::cap((machine / share.max(1)).max(1)))
 }
 
+/// The best decoder this host has for `codec`, on any card.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder(codec: &str, info: StreamInfo) -> Result<Box<dyn Decoder>> {
     create_decoder_on(codec, info, None)
 }
@@ -473,6 +493,10 @@ pub fn create_decoder(codec: &str, info: StreamInfo) -> Result<Box<dyn Decoder>>
 /// this, every QSV session piles onto the first physical Intel card
 /// regardless of what the GPU pool's lease said. See the project memo
 /// on QSV multi-adapter session pinning.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder_on(
     codec: &str,
     info: StreamInfo,
@@ -486,6 +510,10 @@ pub fn create_decoder_on(
 /// A software decoder that spreads over the machine's threads takes a
 /// `1/share` part of them instead, so the decoders together use the machine
 /// once rather than `share` times over. Hardware decoders ignore it.
+///
+/// # Errors
+///
+/// When no tier decodes the codec, or the one that takes it cannot start.
 pub fn create_decoder_shared(
     codec: &str,
     info: StreamInfo,
@@ -557,7 +585,7 @@ pub fn create_decoder_shared(
             decoder,
             Box::new(move || match other {
                 Some(_) => create_decoder_shared(&codec, info, other, share),
-                None => create_compute_decoder(&codec, info, share, card),
+                None => create_compute_decoder(&codec, info, share, &card),
             }),
         )));
     }
@@ -569,23 +597,21 @@ pub fn create_decoder_shared(
         && other_silicon(&gpus, gpu_index, &codec_lower).is_none()
         && compute_takes(dev.vendor, &codec_lower)
     {
-        return create_compute_decoder(&codec_lower, info, share, dev.clone());
+        return create_compute_decoder(&codec_lower, info, share, dev);
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
     #[cfg(feature = "amd")]
     {
-        let amd = match gpu_index {
-            Some(idx) => gpus
-                .iter()
-                .find(|g| matches!(g.vendor, gpu::GpuVendor::Amd) && g.index == idx),
+        let amd = if let Some(idx) = gpu_index {
+            gpus.iter()
+                .find(|g| matches!(g.vendor, gpu::GpuVendor::Amd) && g.index == idx)
+        } else {
             // The first whose decode block takes it, else the first.
-            None => {
-                let mut amd = gpus.iter().filter(|g| g.vendor == gpu::GpuVendor::Amd);
-                let first = amd.clone().next();
-                amd.find(|g| amf_dec::card_supports(&codec_lower, g.vendor_index))
-                    .or(first)
-            }
+            let mut amd = gpus.iter().filter(|g| g.vendor == gpu::GpuVendor::Amd);
+            let first = amd.clone().next();
+            amd.find(|g| amf_dec::card_supports(&codec_lower, g.vendor_index))
+                .or(first)
         };
         // What AMF refuses, or does not decode on this card, goes to the
         // card's compute units when that tier is on.
@@ -618,7 +644,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -681,7 +707,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -776,9 +802,9 @@ fn create_compute_decoder(
     codec_lower: &str,
     info: StreamInfo,
     share: usize,
-    card: gpu::GpuDevice,
+    card: &gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
-    match try_compute_decoder(codec_lower, &info, share, &card) {
+    match try_compute_decoder(codec_lower, &info, share, card) {
         Some(decoder) => Ok(decoder),
         None => create_software_decoder(codec_lower, info, share),
     }
@@ -1241,7 +1267,7 @@ mod rotating_decoder_tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         };
         assert!(nvdec_takes_vp8("vp8", &info));
         (info.width, info.height) = (175, 143);
@@ -1484,14 +1510,14 @@ mod fallback_guard_tests {
         let hw = Box::new(Hardware {
             script,
             pushed: 0,
-            ready: Default::default(),
+            ready: std::collections::VecDeque::new(),
             info: info(),
         });
         let fallback: FallbackBuilder = if software {
             Box::new(move || {
                 Ok(Box::new(Software {
                     seen: seen2,
-                    ready: Default::default(),
+                    ready: std::collections::VecDeque::new(),
                     info: info(),
                 }) as Box<dyn Decoder>)
             })

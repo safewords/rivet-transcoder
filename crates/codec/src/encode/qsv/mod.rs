@@ -141,6 +141,12 @@ fn first_query_rejection(codec: u32, rate_control: u16, low_power: u16) -> bool 
 
 impl QsvEncoder {
     /// Build on a specific card, through the oneVPL 2.x dispatcher.
+    ///
+    /// # Errors
+    ///
+    /// When QSV does not encode the codec, the format or the rate is one it
+    /// does not take, its library cannot be loaded, or the card refuses the
+    /// session.
     pub fn new(config: EncoderConfig, gpu_index: u32) -> Result<Self> {
         Self::build(config, Some(gpu_index))
     }
@@ -165,6 +171,12 @@ impl QsvEncoder {
     /// collapse this encoder deliberately stopped doing silently. So this is
     /// reached only after every card of the vendor has refused the dispatcher,
     /// and the caller says so in the log rather than letting it pass as normal.
+    ///
+    /// # Errors
+    ///
+    /// When QSV does not encode the codec, the format or the rate is one it
+    /// does not take, its library cannot be loaded, or the card refuses the
+    /// session.
     pub fn new_unpinned(config: EncoderConfig) -> Result<Self> {
         Self::build(config, None)
     }
@@ -259,35 +271,32 @@ impl QsvEncoder {
             // would overshoot on a host with a non-Intel card ahead of the Arcs.
             let mut session: MfxSession = ptr::null_mut();
 
-            let rc = match gpu_index {
-                Some(gpu_index) => {
-                    let adapter = crate::gpu::vendor_index_of(gpu_index).unwrap_or(gpu_index);
-                    fn_create_session(loader, adapter, &raw mut session)
-                }
+            let rc = if let Some(gpu_index) = gpu_index {
+                let adapter = crate::gpu::vendor_index_of(gpu_index).unwrap_or(gpu_index);
+                fn_create_session(loader, adapter, &raw mut session)
+            } else {
                 // Legacy path. The dispatcher is still loaded — it owns the
                 // library handle and the unload below — but the session comes
                 // from `MFXInit`, which is what some hosts answer to.
-                None => {
-                    let mfx_init: libloading::Symbol<FnMfxInit> =
-                        runtime_lib.get(b"MFXInit").context("MFXInit symbol")?;
-                    // API 2.0, not 1.0.
-                    //
-                    // `MFXInit` is the 1.x-era entry point, so requesting 1.0
-                    // here looks like the natural thing to write. It is not:
-                    // AV1 does not exist in the 1.x API surface, so a 1.0
-                    // session refuses `MFXVideoENCODE_Init` with
-                    // `MFX_ERR_INVALID_VIDEO_PARAM` on hardware that is
-                    // perfectly capable — a host-shaped failure with a purely
-                    // local cause, which reads as "this machine's media stack
-                    // is too old" and gets a working three-GPU box taken out
-                    // of the pool.
-                    //
-                    // The decoder has always asked for 2.0 through this same
-                    // entry point (`decode/qsv_dec.rs`), and it is the reason
-                    // decode works on hosts where encode appeared not to.
-                    let mut version = crate::qsv_ffi::MfxVersion { minor: 0, major: 2 };
-                    mfx_init(MFX_IMPL_HARDWARE_ANY, &raw mut version, &raw mut session)
-                }
+                let mfx_init: libloading::Symbol<FnMfxInit> =
+                    runtime_lib.get(b"MFXInit").context("MFXInit symbol")?;
+                // API 2.0, not 1.0.
+                //
+                // `MFXInit` is the 1.x-era entry point, so requesting 1.0
+                // here looks like the natural thing to write. It is not:
+                // AV1 does not exist in the 1.x API surface, so a 1.0
+                // session refuses `MFXVideoENCODE_Init` with
+                // `MFX_ERR_INVALID_VIDEO_PARAM` on hardware that is
+                // perfectly capable — a host-shaped failure with a purely
+                // local cause, which reads as "this machine's media stack
+                // is too old" and gets a working three-GPU box taken out
+                // of the pool.
+                //
+                // The decoder has always asked for 2.0 through this same
+                // entry point (`decode/qsv_dec.rs`), and it is the reason
+                // decode works on hosts where encode appeared not to.
+                let mut version = crate::qsv_ffi::MfxVersion { minor: 0, major: 2 };
+                mfx_init(MFX_IMPL_HARDWARE_ANY, &raw mut version, &raw mut session)
             };
 
             // No quiet retry on adapter 0.
@@ -1111,16 +1120,21 @@ impl QsvEncoder {
                 // lower 10 of each u16 LE word.
                 // Destination: P010 — planar Y + interleaved UV, valid
                 // 10 bits in **upper 10** of each u16 LE word
-                // (`sample << 6`). pitch is in bytes.
+                // (`sample << 6`). pitch is in bytes. The source is a byte
+                // buffer, which may start at an odd address: read and
+                // written unaligned.
                 let src_ptr = frame.data.as_ptr();
 
                 // Y plane.
                 for row in 0..h {
-                    let src_row = src_ptr.add(row * w * 2).cast::<u16>();
-                    let dst_row = y_dst.add(row * pitch).cast::<u16>();
+                    let src_row = src_ptr.add(row * w * 2);
+                    let dst_row = y_dst.add(row * pitch);
                     for col in 0..w {
-                        let sample = (*src_row.add(col)) & 0x03FF;
-                        *dst_row.add(col) = sample << 6;
+                        let sample = src_row.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                        dst_row
+                            .add(col * 2)
+                            .cast::<u16>()
+                            .write_unaligned(sample << 6);
                     }
                 }
 
@@ -1130,14 +1144,17 @@ impl QsvEncoder {
                 let u_src_base = src_ptr.add(y_size_bytes);
                 let v_src_base = u_src_base.add(uv_size_bytes);
                 for row in 0..ch {
-                    let u_src = u_src_base.add(row * cw * 2).cast::<u16>();
-                    let v_src = v_src_base.add(row * cw * 2).cast::<u16>();
-                    let dst_row = uv_dst.add(row * pitch).cast::<u16>();
+                    let u_src = u_src_base.add(row * cw * 2);
+                    let v_src = v_src_base.add(row * cw * 2);
+                    let dst_row = uv_dst.add(row * pitch);
                     for col in 0..cw {
-                        let u = (*u_src.add(col)) & 0x03FF;
-                        let v = (*v_src.add(col)) & 0x03FF;
-                        *dst_row.add(col * 2) = u << 6;
-                        *dst_row.add(col * 2 + 1) = v << 6;
+                        let u = u_src.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                        let v = v_src.add(col * 2).cast::<u16>().read_unaligned() & 0x03FF;
+                        dst_row.add(col * 4).cast::<u16>().write_unaligned(u << 6);
+                        dst_row
+                            .add(col * 4 + 2)
+                            .cast::<u16>()
+                            .write_unaligned(v << 6);
                     }
                 }
             } else {
@@ -1507,13 +1524,13 @@ unsafe fn sync_and_drain_bs(
     pts_timescale: u64,
     packets: &mut Vec<EncodedPacket>,
 ) -> Result<()> {
+    struct Bs<'a> {
+        bitstream: &'a mut MfxBitstream,
+    }
     // Aliased so the body below reads the same as before the split.
     let session = Bs {
         bitstream: session_bs,
     };
-    struct Bs<'a> {
-        bitstream: &'a mut MfxBitstream,
-    }
     unsafe {
         let rc = fn_sync(sess, sync, 60_000);
         if rc != MFX_ERR_NONE {
@@ -1663,9 +1680,8 @@ impl Encoder for QsvEncoder {
             if self.config.codec != crate::frame::VideoCodec::Vp9 {
                 return Ok(Some(pkt));
             }
-            match vp9_packet(&mut self.vp9_hidden, pkt) {
-                Some(pkt) => return Ok(Some(pkt)),
-                None => continue,
+            if let Some(pkt) = vp9_packet(&mut self.vp9_hidden, pkt) {
+                return Ok(Some(pkt));
             }
         }
         if self.flushed && !self.vp9_hidden.is_empty() {

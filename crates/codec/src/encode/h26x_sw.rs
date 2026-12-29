@@ -127,7 +127,7 @@ fn mastering_display(m: &MasteringDisplay) -> h26x::encode::MasteringDisplay {
 }
 
 /// The pipeline's content light level as the encoder's: two cd/m² values.
-fn content_light(c: &ContentLightLevel) -> h26x::encode::ContentLightLevel {
+fn content_light(c: ContentLightLevel) -> h26x::encode::ContentLightLevel {
     h26x::encode::ContentLightLevel {
         max_cll: c.max_cll,
         max_fall: c.max_fall,
@@ -144,12 +144,11 @@ fn content_light(c: &ContentLightLevel) -> h26x::encode::ContentLightLevel {
 /// the same way.
 fn transfer_to_h273(tf: TransferFn) -> u8 {
     match tf {
-        TransferFn::Bt709 => 1,
+        TransferFn::Bt709 | TransferFn::Unspecified => 1,
         TransferFn::Bt470Bg => 4,
         TransferFn::Linear => 8,
         TransferFn::St2084 => 16,
         TransferFn::AribStdB67 => 18,
-        TransferFn::Unspecified => 1,
     }
 }
 
@@ -386,11 +385,10 @@ pub(crate) fn preset_structure(
     };
     let h265 = codec == VideoCodec::H265;
     let max_refs = match (h265, preset) {
-        (true, Preset::Veryfast) => 1,
         (true, Preset::Medium) => 2,
         (true, Preset::Slow) => 4,
         (false, Preset::Slow) => 5,
-        (false, _) => 1,
+        (true, Preset::Veryfast) | (false, _) => 1,
     };
     let tree = match (h265, preset) {
         (true, _) => 16,
@@ -499,17 +497,33 @@ impl H26xEncoder {
     /// exhausted the hardware tiers by this point, so a clear error is more
     /// useful than a picture with the planes misread — or a 10-bit request
     /// shipped at 8.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is neither H.264 nor H.265, the format is neither
+    /// `yuv420p` nor `yuv420p10le`, or the rate or a tuning override is one the
+    /// encoder does not take.
     pub fn new(config: EncoderConfig) -> Result<Self> {
         Self::build(config, None)
     }
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
+    ///
+    /// # Errors
+    ///
+    /// When the codec is neither H.264 nor H.265, the format is neither
+    /// `yuv420p` nor `yuv420p10le`, or the rate or a tuning override is one the
+    /// encoder does not take, or the device does not start.
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "what the public constructors take, handed on"
+    )]
     fn build(config: EncoderConfig, device: Option<MakeDevice>) -> Result<Self> {
         if !Self::supports(config.codec) {
             bail!(
@@ -670,11 +684,7 @@ impl H26xEncoder {
                 .mastering_display
                 .as_ref()
                 .map(mastering_display),
-            content_light: config
-                .color_metadata
-                .content_light_level
-                .as_ref()
-                .map(content_light),
+            content_light: config.color_metadata.content_light_level.map(content_light),
             // Always a number from the tuning table, never `None`: `None` is
             // "whatever the h26x crate's default is this release", and a
             // submodule bump that moves that default would silently change
@@ -802,13 +812,12 @@ impl H26xEncoder {
             // wrong with them — a drift that plays fine, so it is exactly the
             // thing to get from the encoder rather than infer.
             let idx = usize::try_from(a.display).context("display index overflow")?;
-            let pts = match self.pts.get(idx) {
-                Some(&pts) => pts,
-                None => bail!(
+            let Some(&pts) = self.pts.get(idx) else {
+                bail!(
                     "h26x coded picture claims display index {} but only {} frames were pushed",
                     a.display,
                     self.pts.len()
-                ),
+                );
             };
             self.ready.push_back(EncodedPacket {
                 data: Bytes::from(a.data),
@@ -917,7 +926,7 @@ impl Encoder for H26xEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::encode::tuning::{QualityTarget, SpeedTier};
+    use crate::encode::tuning::{EncodeOverrides, QualityTarget, SpeedTier};
 
     /// The levels an Arc A310 wrote, where they are more than the size and rate
     /// need.
@@ -1078,7 +1087,7 @@ mod tests {
             gpu_vendor: None,
             codec: VideoCodec::H264,
             constant_qp: false,
-            overrides: Default::default(),
+            overrides: EncodeOverrides::default(),
         };
         let mut enc = H26xEncoder::new(cfg).expect("encoder");
         let frame = VideoFrame::new(
@@ -1508,7 +1517,7 @@ mod tests {
     fn a_bitrate_reaches_the_encoder_and_none_stays_constant_qp() {
         use crate::encode::tuning::h26x_sw_params;
         for codec in [VideoCodec::H264, VideoCodec::H265] {
-            let (cqp, _) = encode_at(codec, SpeedTier::Draft, Default::default());
+            let (cqp, _) = encode_at(codec, SpeedTier::Draft, EncodeOverrides::default());
             let qp = h26x_sw_params(codec, QualityTarget::Standard, SpeedTier::Draft).qp;
             assert_eq!(
                 (cqp.rate, cqp.cpb_ms, cqp.lookahead),
@@ -1961,7 +1970,10 @@ mod tests {
         let au = first_access_unit(cm);
         let seis: Vec<String> = nals_of_type(&au, 6)
             .iter()
-            .map(|n| n.iter().map(|b| format!("{b:02x}")).collect())
+            .map(|n| {
+                let hex: Vec<String> = n.iter().map(|b| format!("{b:02x}")).collect();
+                hex.concat()
+            })
             .collect();
         // payloadType 137, 24 bytes (G B R WP, max, min), trailing bits;
         // emulation prevention already removed by `nals_of_type`.

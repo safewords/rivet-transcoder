@@ -282,11 +282,14 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
         // (the frame buffer is a byte slice), so read them as bytes.
         for row in 0..h {
             let src_row = src_ptr.add(row * w * 2);
-            let dst_row = y_dst.add(row * y_pitch_bytes).cast::<u16>();
+            let dst_row = y_dst.add(row * y_pitch_bytes);
             for col in 0..w {
                 let sample =
                     u16::from_le_bytes([*src_row.add(col * 2), *src_row.add(col * 2 + 1)]) & 0x03FF;
-                dst_row.add(col).write_unaligned(sample << 6);
+                dst_row
+                    .add(col * 2)
+                    .cast::<u16>()
+                    .write_unaligned(sample << 6);
             }
         }
 
@@ -305,12 +308,15 @@ unsafe fn copy_yuv420p10le_to_p010_surface(
         for row in 0..ch {
             let u_src = u_src_base.add(row * cw * 2);
             let v_src = v_src_base.add(row * cw * 2);
-            let dst_row = uv_dst.add(row * uv_pitch_bytes).cast::<u16>();
+            let dst_row = uv_dst.add(row * uv_pitch_bytes);
             for col in 0..cw {
                 let u = u16::from_le_bytes([*u_src.add(col * 2), *u_src.add(col * 2 + 1)]) & 0x03FF;
                 let v = u16::from_le_bytes([*v_src.add(col * 2), *v_src.add(col * 2 + 1)]) & 0x03FF;
-                dst_row.add(col * 2).write_unaligned(u << 6);
-                dst_row.add(col * 2 + 1).write_unaligned(v << 6);
+                dst_row.add(col * 4).cast::<u16>().write_unaligned(u << 6);
+                dst_row
+                    .add(col * 4 + 2)
+                    .cast::<u16>()
+                    .write_unaligned(v << 6);
             }
         }
         Ok(())

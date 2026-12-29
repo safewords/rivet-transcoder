@@ -54,6 +54,15 @@ pub struct Vp8Encoder {
 
 impl Vp8Encoder {
     /// Build an encoder for `config` (codec VP8, `yuv420p`).
+    ///
+    /// # Errors
+    ///
+    /// When the codec is not VP8, the format is not `Yuv420p`, a rate is asked
+    /// for, or the encoder refuses the configuration.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "a public signature, the one every encoder here has"
+    )]
     pub fn new(config: EncoderConfig) -> Result<Self> {
         if config.codec != VideoCodec::Vp8 {
             bail!("the VP8 encoder encodes VP8, not {}", config.codec.label());

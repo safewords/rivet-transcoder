@@ -47,6 +47,10 @@ use crate::vp9_header::{self, CodedFrame, FrameHeader, RefSizes};
 
 /// What a hardware VP9 decoder has been shown to decode bit-exactly, beyond
 /// streams of one frame size coded without any of these.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent features of the stream, public by name"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Vp9HwPolicy {
     /// `show_existing_frame` packets produce their picture.
@@ -697,7 +701,7 @@ mod tests {
             color_space: ColorSpace::Bt709,
             total_frames: 0,
             bitrate: 0,
-            color_metadata: Default::default(),
+            color_metadata: crate::frame::ColorMetadata::default(),
         }
     }
 
@@ -757,7 +761,7 @@ mod tests {
             return;
         };
         let demuxed = container::demux::demux(&data).expect("demux");
-        let packets: Vec<Vec<u8>> = demuxed.samples.iter().map(|s| s.to_vec()).collect();
+        let packets: Vec<Vec<u8>> = demuxed.samples.clone();
         let want = all(
             Box::new(crate::decode::vp9_sw::Vp9Decoder::new(info()).unwrap()),
             &packets,
@@ -967,19 +971,6 @@ mod tests {
     /// hardware: the guard switches at it, and the pictures are rivet's.
     #[test]
     fn a_big_superframe_goes_to_software() {
-        let (w, h) = (64u32, 48u32);
-        let mut enc = vp9::Encoder::new(vp9::Config::new(w, h));
-        let frame = vp9::Frame::new(w, h, 8, vp9::ChromaFormat::Yuv420);
-        let key = enc.encode(&frame).unwrap();
-        let inter: Vec<Vec<u8>> = (0..3).map(|_| enc.encode(&frame).unwrap()).collect();
-        // Three shown frames in one packet: not a stream a decoder shows
-        // correctly, but enough to count frames — the guard must not hand
-        // it to the hardware, whatever is in it.
-        let big = vp9::superframe::join(&[&inter[0], &inter[1], &inter[2]]);
-        let trusting = Vp9HwPolicy {
-            error_resilient: true,
-            ..Vp9HwPolicy::BASELINE
-        };
         struct Refuses;
         impl Decoder for Refuses {
             fn stream_info(&self) -> &StreamInfo {
@@ -999,6 +990,20 @@ mod tests {
                 Ok(None)
             }
         }
+
+        let (w, h) = (64u32, 48u32);
+        let mut enc = vp9::Encoder::new(vp9::Config::new(w, h));
+        let frame = vp9::Frame::new(w, h, 8, vp9::ChromaFormat::Yuv420);
+        let key = enc.encode(&frame).unwrap();
+        let inter: Vec<Vec<u8>> = (0..3).map(|_| enc.encode(&frame).unwrap()).collect();
+        // Three shown frames in one packet: not a stream a decoder shows
+        // correctly, but enough to count frames — the guard must not hand
+        // it to the hardware, whatever is in it.
+        let big = vp9::superframe::join(&[&inter[0], &inter[1], &inter[2]]);
+        let trusting = Vp9HwPolicy {
+            error_resilient: true,
+            ..Vp9HwPolicy::BASELINE
+        };
         let mut guard = Vp9HardwareGuard::new("test", Box::new(Refuses), info(), trusting);
         guard.push_sample(&key).unwrap();
         assert!(!guard.switched());

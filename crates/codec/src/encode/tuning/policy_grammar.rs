@@ -159,8 +159,10 @@ impl RungPolicy {
 
     /// Parse the rule grammar documented at the top of `encode/tuning/policy_grammar.rs`.
     ///
-    /// Errors name the offending fragment: "invalid policy" would not help
-    /// anybody find the missing colon.
+    /// # Errors
+    ///
+    /// Names the offending fragment: "invalid policy" would not help anybody
+    /// find the missing colon.
     pub fn parse(spec: &str) -> Result<Self, String> {
         let mut policy = RungPolicy::new();
 
@@ -303,6 +305,11 @@ fn parse_cu_depth(value: &str) -> Option<u8> {
 /// Positive, and at most `u32::MAX` bits per second. The one reader of the
 /// spelling: the policy grammar's `bitrate=` and every front end's
 /// `--video-bitrate` / `--audio-bitrate` / `--rung WxH@RATE` call it.
+///
+/// # Errors
+///
+/// When the value is not a number with an optional suffix, or is out of that
+/// range.
 pub fn parse_bitrate(value: &str) -> Result<u32, String> {
     let t = value.trim();
     let (num, scale) = match t.chars().last() {
@@ -327,6 +334,10 @@ pub fn parse_bitrate(value: &str) -> Result<u32, String> {
 /// none. The unit is required on anything but zero — a bare `1000` could be
 /// milliseconds or bits, and the one that was not meant is a buffer a
 /// thousand times off. Whole milliseconds only.
+///
+/// # Errors
+///
+/// When the value is none of these, or more than `u32::MAX` milliseconds.
 pub fn parse_buffer_ms(value: &str) -> Result<u32, String> {
     let t = value.trim().to_ascii_lowercase();
     if t == "0" {
@@ -718,7 +729,7 @@ mod tests {
         // The control arm of any benchmark. It has to be reachable and it has
         // to be genuinely empty.
         let policy = RungPolicy::parse("").expect("empty spec");
-        assert!(policy.rules.is_empty());
+        assert_eq!(policy.rules.len(), 0);
         assert!(policy.global.is_empty());
         assert!(policy.resolve(&rung(3, 360, 5)).is_empty());
     }

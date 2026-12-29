@@ -20,7 +20,7 @@ use bytes::Bytes;
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::tuning::{QualityTarget, SpeedTier};
 use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
-use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use codec::frame::{ColorMetadata, ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 fn var(name: &str, or: u64) -> u64 {
     std::env::var(name).map_or(or, |v| v.parse().expect(name))
@@ -111,7 +111,7 @@ fn info(codec: &str) -> StreamInfo {
         color_space: ColorSpace::Bt709,
         total_frames: 0,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: ColorMetadata::default(),
     }
 }
 
@@ -335,10 +335,11 @@ fn streams_of_noise() {
 
 #[test]
 fn av1_streams() {
+    use ::av1::ChromaFormat::*;
+
     if !card::wanted("av1") {
         return;
     }
-    use ::av1::ChromaFormat::*;
     for case in cases() {
         let mut r = Random::new(case);
         let size = (
