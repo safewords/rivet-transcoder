@@ -34,8 +34,8 @@ flowchart TD
     K --> F
     C --> H["rivet-h26x"]
     C --> V["rivet-av1<br/>rivet-vp8<br/>rivet-vp9<br/>rivet-mpeg2<br/>rivet-mpeg4<br/>rivet-prores"]
-    C --> A["rivet-aac<br/>rivet-ac3<br/>rivet-dts<br/>rivet-opus<br/>rivet-mp3<br/>rivet-lossless"]
-    C --> VO["rivet-vorbis"]
+    C --> A["rivet-audio<br/>rivet-color<br/>rivet-filter"]
+    A -- "rivet-audio" --> VO["rivet-vorbis"]
     C --> P["rivet-png"]
     K -- "SPS parser only" --> H
     K -- "Ogg pages, packet durations" --> VO
@@ -88,9 +88,9 @@ Two more that skip `rivet-codec`, or seem to:
 
 - `rivet-ndi` is not a codec. It receives and sends live pictures over a
   network, so it stands beside `rivet-container`.
-- `rivet-codec` depends on `rivet-png` for two small things: the logo of the
-  `overlay` filter, and unpacking the compiled kernels, which are stored with
-  the same compression PNG uses.
+- `rivet-png` also serves two small things: `rivet-filter` reads the logo of
+  the `overlay` filter with it, and `rivet-codec` unpacks the compiled kernels,
+  which are stored with the same compression PNG uses.
 
 ### Why some crates need `rivet-frame` and others do not
 
@@ -105,6 +105,8 @@ speaks its own format does not.**
 |---|:---:|---|
 | `rivet-codec` | yes | Its traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
+| `rivet-color`, `rivet-filter`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
+| `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
 | `rivet-transcoder` | through `rivet-codec` | `codec::frame` is `rivet-frame`, re-exported |
 
@@ -121,6 +123,51 @@ It is a crate, rather than a module of `rivet-codec`, because of
 `rivet-container`. A browser can use the container code, but `rivet-codec`
 loads graphics drivers and does not build for WebAssembly. With the types
 outside it, `rivet-container` does not need `rivet-codec`.
+
+### What came out of the three big crates
+
+Work that needs no knowledge of the rest is a crate of its own. The crate it
+came from re-exports it, so the old paths still work, and turns on its
+features.
+
+| Crate | Holds | Still found at |
+|---|---|---|
+| `rivet-cpu` | The SIMD level and the thread budget | `codec::simd`, `codec::threads` |
+| `rivet-color` | Scaling, colour conversion, bit depth, tone mapping | `codec::colorspace`, `codec::tonemap` |
+| `rivet-filter` | The video filters and denoisers | `codec::filter` |
+| `rivet-audio` | One interface over the audio codecs; resampling, remixing | `codec::audio` |
+| `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
+| `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
+
+```mermaid
+flowchart TD
+    T["rivet-transcoder"] --> C["rivet-codec"]
+    T --> K["rivet-container"]
+    T --> HO["rivet-hooks"]
+    HO --> A
+    HO --> F
+    C --> CO["rivet-color"]
+    C --> FI["rivet-filter"]
+    C --> A["rivet-audio"]
+    K --> M["rivet-metadata"]
+    CO --> CPU["rivet-cpu"]
+    FI --> CPU
+    A --> CPU
+    C --> CPU
+    CO --> F["rivet-frame"]
+    FI --> F
+    FI -- "logos" --> P["rivet-png"]
+    A --> AC["rivet-aac, rivet-ac3<br/>rivet-dts, rivet-opus<br/>rivet-mp3, rivet-vorbis<br/>rivet-lossless"]
+```
+
+Two things that look odd:
+
+- **The MP3 frame header is in `rivet-metadata`.** Encoders leave their name
+  between MP3 frames, so finding it means reading the headers.
+  `rivet-container`, which reads and writes the files, takes it from there.
+- **`rivet-hooks` does not know a file format.** Its set of hooks is
+  `Hooks<S>`, and `S` says what a file's first bytes look like.
+  `rivet::hooks::Hooks` is that set with rivet's own formats.
 
 ### Two ways to use a card
 
@@ -218,7 +265,12 @@ or there would be two copies.
 | How NVENC, AMF or QSV is called | `crates/codec/src/encode/{nvenc,amf,qsv}`, `src/decode` |
 | How CUDA, HIP or OpenCL is called | `crates/codec/src/compute` |
 | What runs on a card's general cores | `src/gpu` in `crates/av1` or `crates/h26x`, then rebuild |
+| Colour, scaling, tone mapping | `crates/color` |
+| A video filter | `crates/filter` |
+| How an audio codec is called, resampling | `crates/audio` |
 | A file format | `crates/container` |
+| Tags, EXIF, dates | `crates/metadata` |
+| What a hook is given or may answer | `crates/hooks` |
 | A still-image format | Its crate, then `crates/rivet/src/image` |
 | How work is shared between cards | `crates/rivet/src/multigpu` |
 
