@@ -712,7 +712,7 @@ before commit. The 2k–4.6k-line monoliths are gone (largest remaining is a
 cohesive parser / encoder core or a test file).
 
 - [x] **codec**: `filter` (per-filter + `denoise/` per-algorithm), `colorspace`,
-      `gpu`, `encode/tuning`, `pixel_format` (bitreader/h264/hevc/av1/mpeg2),
+      `gpu`, `rivet-backend`'s `tuning`, `pixel_format` (bitreader/h264/hevc/av1/mpeg2),
       `encode/{nvenc,amf,qsv}`, `decode/nvdec`, `audio/encode/opus`.
 - [x] **container**: `mux`, `demux`, `ts`, `cmaf`, `avi`.
 - [x] **rivet**: `job`, `multigpu`, `server`, `spec` (policy/rung), `encoder_worker`,

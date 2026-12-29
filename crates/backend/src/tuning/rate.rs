@@ -25,7 +25,7 @@
 use std::str::FromStr;
 
 use super::EncodeOverrides;
-use crate::frame::VideoCodec;
+use frame::VideoCodec;
 
 /// How a bitrate rung ([`EncodeOverrides::bitrate`]) spends its rate.
 ///

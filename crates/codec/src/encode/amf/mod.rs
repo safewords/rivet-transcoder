@@ -227,8 +227,8 @@ impl AmfEncoder {
         // A constant rate (`rate=cbr`) is coded as the component's CBR method
         // (`h26x::cbr_properties`); an average rate is refused by name
         // (software tier only).
-        super::refuse_unencoded_codec(super::EncoderBackend::Amf, config.codec)?;
-        super::constant_rate_request("AMF", &config)?;
+        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Amf, config.codec)?;
+        backend::encode::constant_rate_request("AMF", &config)?;
         let plan = plan_for(config.codec);
         // Refuse the (codec, format) pairs no component takes before any
         // runtime call — a clear error beats a driver's generic

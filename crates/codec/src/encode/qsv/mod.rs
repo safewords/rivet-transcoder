@@ -184,8 +184,8 @@ impl QsvEncoder {
     fn build(config: EncoderConfig, gpu_index: Option<u32>) -> Result<Self> {
         // A constant rate (`rate=cbr`) is coded as `MFX_RATECONTROL_CBR`; an
         // average rate is refused by name (software tier only).
-        super::refuse_unencoded_codec(super::EncoderBackend::Qsv, config.codec)?;
-        let cbr = super::constant_rate_request("QSV", &config)?;
+        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Qsv, config.codec)?;
+        let cbr = backend::encode::constant_rate_request("QSV", &config)?;
         // The input format is refused here, before the driver is touched: a
         // 4:4:4 or 12-bit VP9 rung (rivet's own VP9 encoder takes those)
         // used to be refused only after a session was open.

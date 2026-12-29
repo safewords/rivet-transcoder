@@ -240,12 +240,12 @@ fn vmaf_to_qvbr_quality(vmaf: u8) -> u8 {
 /// conventions the other H.26x tables share.
 #[must_use]
 pub fn amf_h26x_params(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
 ) -> AmfH26xParams {
     debug_assert!(
-        codec != crate::frame::VideoCodec::Av1,
+        codec != frame::VideoCodec::Av1,
         "AV1 has its own AMF adapter"
     );
     let _ = codec; // the two codecs share every knob this struct carries
@@ -303,15 +303,15 @@ pub fn amf_h26x_params(
 /// point given the same VMAF sweep hasn't been run for them. See TODO.md.
 #[must_use]
 pub fn qsv_params(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
     width: u32,
     height: u32,
 ) -> QsvAv1Params {
     match codec {
-        crate::frame::VideoCodec::Av1 => qsv_av1_params(target, tier, width, height),
-        crate::frame::VideoCodec::Vp9 => qsv_vp9_params(target, tier, &EncodeOverrides::default()),
+        frame::VideoCodec::Av1 => qsv_av1_params(target, tier, width, height),
+        frame::VideoCodec::Vp9 => qsv_vp9_params(target, tier, &EncodeOverrides::default()),
         // QSV encodes H.264 / H.265 / AV1 / VP9 only; the software-only
         // codecs never reach it (`select_encoder` builds their own encoder),
         // and take the H.26x table if a caller asks anyway.
@@ -336,7 +336,7 @@ pub(super) fn qsv_vp9_params(
     overrides: &EncodeOverrides,
 ) -> QsvAv1Params {
     let q = u16::from(native_sw_quantizer(
-        crate::frame::VideoCodec::Vp9,
+        frame::VideoCodec::Vp9,
         target,
         overrides,
     ))
@@ -444,11 +444,11 @@ fn h26x_qp_for_target(target: QualityTarget) -> u16 {
 /// profile's.
 #[must_use]
 pub fn native_sw_quantizer(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     overrides: &EncodeOverrides,
 ) -> u8 {
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     let target = overrides.quality_target.unwrap_or(target);
     let qp = shift_libaom(
         h26x_qp_for_target(target).clamp(0, 51) as u8,
@@ -480,12 +480,12 @@ pub fn native_sw_quantizer(
 /// `Standard` up, one at `Draft`.
 #[must_use]
 pub fn h26x_sw_params(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
 ) -> H26xSwParams {
     let qp = h26x_qp_for_target(target).clamp(0, 51) as u8;
-    let is_h264 = codec == crate::frame::VideoCodec::H264;
+    let is_h264 = codec == frame::VideoCodec::H264;
     H26xSwParams {
         qp,
         tier,
@@ -716,7 +716,7 @@ pub fn amf_av1_params_with(
 /// [`qsv_params`], with caller overrides applied.
 #[must_use]
 pub fn qsv_params_with(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
     rung: &RungContext,
@@ -724,7 +724,7 @@ pub fn qsv_params_with(
 ) -> QsvAv1Params {
     let target = overrides.quality_target.unwrap_or(target);
     let tier = overrides.speed_tier.unwrap_or(tier);
-    if codec == crate::frame::VideoCodec::Vp9 {
+    if codec == frame::VideoCodec::Vp9 {
         // The quality delta lands in the quantiser (no ICQ for VP9); the
         // lookahead warning still applies.
         let mut params = qsv_vp9_params(target, tier, overrides);
@@ -745,7 +745,7 @@ pub fn qsv_params_with(
 /// [`h26x_sw_params`], with caller overrides applied.
 #[must_use]
 pub fn h26x_sw_params_with(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
     overrides: &EncodeOverrides,
@@ -797,7 +797,7 @@ pub fn qvbr_level_for_qp(qp: u8) -> u8 {
 /// [`amf_h26x_params`], with caller overrides applied.
 #[must_use]
 pub fn amf_h26x_params_with(
-    codec: crate::frame::VideoCodec,
+    codec: frame::VideoCodec,
     target: QualityTarget,
     tier: SpeedTier,
     overrides: &EncodeOverrides,

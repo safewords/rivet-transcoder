@@ -1437,7 +1437,7 @@ not two.
 **Where.** [`decode/av1_sw.rs`](../crates/codec/src/decode/av1_sw.rs),
 [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs),
 [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs),
-[`encode/tuning/`](../crates/codec/src/encode/tuning/mod.rs);
+[`encode/tuning/`](../crates/backend/src/tuning/mod.rs);
 [`rivet/src/avif.rs`](../crates/rivet/src/avif.rs),
 [`rivet/src/image/`](../crates/rivet/src/image/mod.rs) (`webp.rs` for
 WebP, `raster.rs` for the resampler); `crates/{av1,png,jpeg,webp,imagecodecs}`;
@@ -1564,7 +1564,7 @@ conversion (`width / 2` where the pipeline takes `ceil`).
 **Where.** [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs),
 [`encode/mod.rs`](../crates/codec/src/encode/mod.rs),
 [`decode/vp9_hw_guard.rs`](../crates/codec/src/decode/vp9_hw_guard.rs),
-[`vp9_header.rs`](../crates/codec/src/vp9_header.rs),
+[`vp9_header.rs`](../crates/backend/src/vp9_header.rs),
 [`decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs),
 [`decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs),
 [codec-decode.md](codec-decode.md), [codec-encode.md](codec-encode.md).

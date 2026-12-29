@@ -40,7 +40,7 @@ pub mod quality;
 pub mod simd;
 pub mod threads;
 pub mod tonemap;
-pub mod vp9_header;
+pub use ::backend::vp9_header;
 
 pub use frame::{ColorSpace, PixelFormat, VideoFrame};
 pub use gpu::{GpuDevice, GpuVendor};

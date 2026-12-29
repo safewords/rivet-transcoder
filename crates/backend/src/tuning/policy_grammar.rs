@@ -432,7 +432,7 @@ pub fn parse_bool(raw: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::encode::tuning::RungContext;
+    use crate::tuning::RungContext;
 
     fn rung(index: usize, short: u32, count: usize) -> RungContext {
         RungContext {
@@ -548,10 +548,7 @@ mod tests {
         assert_eq!(top.aq_strength_tenths, Some(15));
         assert_eq!(top.weighted_pred, Some(true));
         assert_eq!(top.cu_depth, Some(2), "the later rule should win");
-        assert_eq!(
-            top.rate_mode,
-            Some(crate::encode::tuning::RateMode::Constant)
-        );
+        assert_eq!(top.rate_mode, Some(crate::tuning::RateMode::Constant));
 
         let third = policy.resolve(&rung(2, 480, 5));
         assert_eq!(third.keyframe_interval, Some(120));
@@ -697,7 +694,7 @@ mod tests {
 
     #[test]
     fn a_rate_mode_resolves_per_rung() {
-        use crate::encode::tuning::RateMode;
+        use crate::tuning::RateMode;
         let policy =
             RungPolicy::parse("any:rate=cbr;short<=360:rate=abr;top:bitrate=6M").expect("valid");
         let at = |index, short| policy.resolve(&rung(index, short, 3));

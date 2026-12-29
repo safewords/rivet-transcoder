@@ -394,14 +394,14 @@ fn test_rate_request_gate() {
         bitrate: Some(1_000_000),
         ..Default::default()
     };
-    assert!(crate::encode::constant_rate_request("NVENC", &cfg(average)).is_err());
+    assert!(backend::encode::constant_rate_request("NVENC", &cfg(average)).is_err());
     let cbr = EncodeOverrides {
         rate_mode: Some(RateMode::Constant),
         bitrate: Some(1_000_000),
         ..Default::default()
     };
     assert!(
-        crate::encode::constant_rate_request("NVENC", &cfg(cbr))
+        backend::encode::constant_rate_request("NVENC", &cfg(cbr))
             .unwrap()
             .is_some()
     );
@@ -409,7 +409,7 @@ fn test_rate_request_gate() {
         constant_qp: true,
         ..cfg(cbr)
     };
-    let err = crate::encode::constant_rate_request("NVENC", &cqp)
+    let err = backend::encode::constant_rate_request("NVENC", &cqp)
         .unwrap_err()
         .to_string();
     assert!(err.contains("NVENC") && err.contains("constqp"), "{err}");

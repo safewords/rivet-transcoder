@@ -134,6 +134,8 @@ dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 frame.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
 gpu = { workspace = true, features = ["cards"] }
+# What an encoder and a decoder are, and how they are configured.
+backend.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

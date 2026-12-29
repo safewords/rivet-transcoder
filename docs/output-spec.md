@@ -220,7 +220,7 @@ A ladder wants different knobs at different positions: softer going down (the
 same quantizer at a quarter of the resolution is a far finer quantizer in
 terms of what an eye can resolve), one tile below 4K, more reference frames.
 Rather than hand-setting `overrides` on every rung, give the spec a
-[`RungPolicy`](../crates/codec/src/encode/tuning/overrides.rs) and the engine
+[`RungPolicy`](../crates/backend/src/tuning/overrides.rs) and the engine
 resolves it against each rung's position before encoding, layering the rung's
 own `overrides` on top (the rung-specific knob wins; quality deltas
 accumulate). `spec.with_rung_policy_resolved()` is that spec, with the
@@ -252,7 +252,7 @@ encoder codes in alt-ref groups of 16 frames (its own B-frame pyramid, with
 hidden frames shown later, so no reorder reaches the container) unless the
 rung says `bframes=0`, which codes each frame as it comes for about 16 % more
 bits; live jobs set that on AV1 rungs that do not name `bframes`.
-[`LadderPolicy`](../crates/codec/src/encode/tuning/policy_grammar.rs) is the
+[`LadderPolicy`](../crates/backend/src/tuning/policy_grammar.rs) is the
 recommendation as numbers, for tuning one of them.
 
 - **`QualityTarget`** (re-exported as `PerceptualTarget`): `VisuallyLossless`,

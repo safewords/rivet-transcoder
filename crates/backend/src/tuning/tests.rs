@@ -571,90 +571,6 @@ fn a_policy_makes_the_ladder_cheaper_going_down() {
     }
 }
 
-// ─── the CRF escape hatch ────────────────────────────────────────────────
-//
-// These live here rather than beside the backends because the property under
-// test is about the *delta*, not about any one encoder: whichever way a caller
-// expresses quality, one step means one step.
-
-#[test]
-fn a_delta_shifts_an_explicit_crf_the_same_way_it_shifts_a_target() {
-    use crate::encode::{EncoderConfig, select_encoder_config_for_test};
-    use crate::frame::VideoCodec;
-
-    // A caller passing a real CRF skips the whole tuning path inside every
-    // backend, so a policy applied only there is silently inert for it — which
-    // is exactly what happened to a ladder that passed CRF 32 per rung.
-    let base = EncoderConfig {
-        codec: VideoCodec::Av1,
-        quality: 32,
-        overrides: EncodeOverrides {
-            quality_delta: 6,
-            ..Default::default()
-        },
-        ..EncoderConfig::default()
-    };
-
-    assert_eq!(select_encoder_config_for_test(base).quality, 38);
-}
-
-#[test]
-fn a_shifted_crf_cannot_reach_the_sentinel() {
-    use crate::encode::{AUTO_FROM_TARGET, EncoderConfig, select_encoder_config_for_test};
-    use crate::frame::VideoCodec;
-
-    // 255 does not mean "as bad as possible", it means "ignore my CRF". A
-    // clamp that let a delta walk onto it would turn a very soft rung into one
-    // encoded at whatever the target says — the opposite of what was asked.
-    let softest = EncoderConfig {
-        codec: VideoCodec::Av1,
-        quality: 60,
-        overrides: EncodeOverrides {
-            quality_delta: 200,
-            ..Default::default()
-        },
-        ..EncoderConfig::default()
-    };
-    let resolved = select_encoder_config_for_test(softest);
-
-    assert_eq!(resolved.quality, 63);
-    assert_ne!(resolved.quality, AUTO_FROM_TARGET);
-
-    // And the other end stays on the scale.
-    let sharpest = EncoderConfig {
-        codec: VideoCodec::Av1,
-        quality: 4,
-        overrides: EncodeOverrides {
-            quality_delta: -50,
-            ..Default::default()
-        },
-        ..EncoderConfig::default()
-    };
-    assert_eq!(select_encoder_config_for_test(sharpest).quality, 0);
-}
-
-#[test]
-fn a_caller_deriving_from_a_target_keeps_the_sentinel() {
-    use crate::encode::{AUTO_FROM_TARGET, EncoderConfig, select_encoder_config_for_test};
-
-    // The two paths are mutually exclusive: a sentinel means the adapters were
-    // consulted and already applied the delta in their own units. Shifting the
-    // sentinel here would apply it twice and destroy its meaning besides.
-    let derived = EncoderConfig {
-        quality: AUTO_FROM_TARGET,
-        overrides: EncodeOverrides {
-            quality_delta: 6,
-            ..Default::default()
-        },
-        ..EncoderConfig::default()
-    };
-
-    assert_eq!(
-        select_encoder_config_for_test(derived).quality,
-        AUTO_FROM_TARGET
-    );
-}
-
 // ─── AMF H.264 / H.265 adapter ──────────────────────────────────
 
 /// The AMF H.26x adapter shares the H.26x QP anchors with QSV and the software
@@ -664,7 +580,7 @@ fn amf_h26x_params_share_qp_anchors_and_invert_qvbr() {
     use super::{
         AmfQualityPreset, AmfRateControl, amf_h26x_params, h26x_sw_params, qvbr_level_for_qp,
     };
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     for target in [
         QualityTarget::VisuallyLossless,
         QualityTarget::High,
@@ -705,7 +621,7 @@ fn amf_h26x_params_share_qp_anchors_and_invert_qvbr() {
 #[test]
 fn amf_h26x_params_with_applies_delta_to_both_scales() {
     use super::{EncodeOverrides, amf_h26x_params_with};
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     let mut o = EncodeOverrides {
         quality_delta: 3,
         ..Default::default()
@@ -744,7 +660,7 @@ fn amf_h26x_params_with_applies_delta_to_both_scales() {
 #[test]
 fn h26x_sw_cu_depth_is_per_tier_and_h265_only() {
     use super::{EncodeOverrides, h26x_sw_params, h26x_sw_params_with};
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     let named = EncodeOverrides {
         quality_delta: 3,
         aq_strength_tenths: Some(10),
@@ -782,7 +698,7 @@ fn h26x_sw_cu_depth_is_per_tier_and_h265_only() {
 #[test]
 fn h26x_sw_cu_depth_override_replaces_the_tier_row() {
     use super::{EncodeOverrides, h26x_sw_params_with};
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     for depth in 0..=2u8 {
         let o = EncodeOverrides {
             cu_depth: Some(depth),
@@ -808,7 +724,7 @@ fn h26x_sw_cu_depth_override_replaces_the_tier_row() {
 #[test]
 fn h26x_sw_aq_is_off_and_wp_is_on_unless_named() {
     use super::{EncodeOverrides, h26x_sw_params, h26x_sw_params_with};
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     let nothing = EncodeOverrides::default();
     for codec in [VideoCodec::H264, VideoCodec::H265] {
         for target in TARGETS {
@@ -860,7 +776,7 @@ fn h26x_sw_aq_is_off_and_wp_is_on_unless_named() {
 #[test]
 fn h26x_sw_bitrate_rungs_default_to_a_one_second_buffer_and_no_lookahead() {
     use super::{EncodeOverrides, H26X_SW_BITRATE_BUFFER_MS, h26x_sw_params, h26x_sw_params_with};
-    use crate::frame::VideoCodec;
+    use frame::VideoCodec;
     assert_eq!(H26X_SW_BITRATE_BUFFER_MS, 1000);
     for codec in [VideoCodec::H264, VideoCodec::H265] {
         for target in TARGETS {

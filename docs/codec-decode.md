@@ -60,7 +60,8 @@ produced the pixels.
 |------|---------|
 | [`src/lib.rs`](../crates/codec/src/lib.rs) | Crate root: module declarations + the `ColorSpace` / `PixelFormat` / `VideoFrame` / `GpuDevice` / `GpuVendor` re-exports, and `pixel_format` re-exported from `rivet-frame`. |
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
-| [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | The `Decoder` trait + `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, shared NV12/P010 deinterleave helpers, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
+| [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
+| [`src/decode.rs`](../crates/backend/src/decode.rs) in `rivet-backend` | The `Decoder` trait and the shared NV12/P010 deinterleave helpers. Re-exported from `codec::decode`. |
 | [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
 | [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
@@ -150,15 +151,15 @@ verbatim, so renaming them silently breaks HDR round-trip.
 
 ## The decode dispatch & tiers
 
-**What.** [`decode/mod.rs`](../crates/codec/src/decode/mod.rs) defines the
-[`Decoder`](#the-decoder-trait) trait and the
+**What.** [`decode/mod.rs`](../crates/codec/src/decode/mod.rs) holds, for the
+[`Decoder`](#the-decoder-trait) trait, the
 [`create_decoder`](../crates/codec/src/decode/mod.rs#L396) /
 [`create_decoder_on`](../crates/codec/src/decode/mod.rs#L410) factory that picks a
 decoder for a `(codec, StreamInfo)` and an optional GPU index.
 
 ### The `Decoder` trait
 
-[`Decoder`](../crates/codec/src/decode/mod.rs#L205) is three methods plus
+[`Decoder`](../crates/backend/src/decode.rs) is three methods plus
 `stream_info()`:
 
 ```rust
@@ -295,12 +296,12 @@ decode on the caller's thread rather than its own worker (see
 
 ### Shared deinterleave helpers
 
-Two `pub(crate)` helpers convert vendor surface layouts into the crate's packed
+Two helpers of `rivet-backend` convert vendor surface layouts into the crate's packed
 planar convention, shared so the GPU backends can't drift (NVDEC's 10-bit P016
 path has its own, below):
-- [`nv12_planes_to_yuv420p`](../crates/codec/src/decode/mod.rs#L62) — NV12
+- [`nv12_planes_to_yuv420p`](../crates/backend/src/decode.rs) — NV12
   (Y plane + interleaved UV, each with its own stride) → packed `[Y | U | V]`.
-- [`p010_planes_to_yuv420p10le`](../crates/codec/src/decode/mod.rs#L98) — host
+- [`p010_planes_to_yuv420p10le`](../crates/backend/src/decode.rs) — host
   P010 (10-bit in the **high** bits of each u16) → `Yuv420p10le` (10-bit in the
   **low** bits via `>> 6`).
 
@@ -824,7 +825,7 @@ pictures come out at the surface's plane size, cropped to the header's.
 
 **What.** Every hardware VP9 decoder (NVDEC, AMF, QSV) is built behind a
 [`Vp9HardwareGuard`](../crates/codec/src/decode/vp9_hw_guard.rs). It reads
-each packet's uncompressed headers ([`vp9_header`](../crates/codec/src/vp9_header.rs),
+each packet's uncompressed headers ([`vp9_header`](../crates/backend/src/vp9_header.rs),
 written from the VP9 spec §6.2 as far as `segmentation_enabled`, following
 `frame_size_with_refs` through the reference slots) *before* the decoder sees
 the packet, and keeps the packets since the last key frame. A packet the

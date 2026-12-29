@@ -236,7 +236,7 @@ pub struct EncodeOverrides {
     /// constant-rate rung with no rate of its own is given.
     pub rate_mode: Option<super::RateMode>,
     /// Set by the scheduler, not by a rung: the encoder runs on a card's general
-    /// cores ([`compute`](crate::compute)) and codes chunks of rungs that another
+    /// cores (`rivet-codec`'s `compute`) and codes chunks of rungs that another
     /// card's silicon also codes chunks of. It then writes what NVENC and QSV do
     /// by default, so that the chunks make one stream: no B pictures for H.264
     /// and H.265 unless the rung names some, and QSV's levels.

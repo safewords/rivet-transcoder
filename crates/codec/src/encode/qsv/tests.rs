@@ -899,21 +899,21 @@ fn test_qsv_rate_request() {
         ..Default::default()
     };
     assert_eq!(
-        crate::encode::constant_rate_request("QSV", &cfg(cbr)).unwrap(),
+        backend::encode::constant_rate_request("QSV", &cfg(cbr)).unwrap(),
         Some(ConstantRate {
             bps: 2_000_000,
             buffer_ms: 1000
         })
     );
     assert_eq!(
-        crate::encode::constant_rate_request("QSV", &cfg(EncodeOverrides::default())).unwrap(),
+        backend::encode::constant_rate_request("QSV", &cfg(EncodeOverrides::default())).unwrap(),
         None
     );
     let average = EncodeOverrides {
         bitrate: Some(2_000_000),
         ..Default::default()
     };
-    let err = crate::encode::constant_rate_request("QSV", &cfg(average))
+    let err = backend::encode::constant_rate_request("QSV", &cfg(average))
         .unwrap_err()
         .to_string();
     assert!(err.contains("QSV") && err.contains("h26x"), "{err}");
@@ -921,7 +921,7 @@ fn test_qsv_rate_request() {
         quality: 30,
         ..cfg(cbr)
     };
-    let err = crate::encode::constant_rate_request("QSV", &crf)
+    let err = backend::encode::constant_rate_request("QSV", &crf)
         .unwrap_err()
         .to_string();
     assert!(err.contains("crf=30") && err.contains("rate=cbr"), "{err}");

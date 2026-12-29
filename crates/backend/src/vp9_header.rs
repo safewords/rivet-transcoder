@@ -19,8 +19,10 @@
 //! to see `show_existing_frame` and frame-size changes before a decoder
 //! does.
 
+use crate::vp9_superframe;
+
 /// What [`peek`] read from one frame (not a superframe: split those first,
-/// `vp9::superframe::split`).
+/// [`vp9_superframe::split`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameHeader {
     /// `show_existing_frame = 1`: the frame shows reference slot `slot`
@@ -276,7 +278,7 @@ fn render_size(b: &mut Bits) -> Option<()> {
 /// random-access point (§B.3: the frames of a superframe decode in order).
 #[must_use]
 pub fn packet_is_keyframe(packet: &[u8]) -> bool {
-    let frames = vp9::superframe::split(packet);
+    let frames = vp9_superframe::split(packet);
     matches!(
         frames.first().and_then(|f| peek(f)),
         Some(FrameHeader::Coded(CodedFrame { key: true, .. }))
@@ -287,13 +289,11 @@ pub fn packet_is_keyframe(packet: &[u8]) -> bool {
 /// or is a `show_existing_frame`.
 #[must_use]
 pub fn packet_shows(packet: &[u8]) -> bool {
-    vp9::superframe::split(packet)
-        .iter()
-        .any(|f| match peek(f) {
-            Some(FrameHeader::ShowExisting { .. }) => true,
-            Some(FrameHeader::Coded(c)) => c.show,
-            None => false,
-        })
+    vp9_superframe::split(packet).iter().any(|f| match peek(f) {
+        Some(FrameHeader::ShowExisting { .. }) => true,
+        Some(FrameHeader::Coded(c)) => c.show,
+        None => false,
+    })
 }
 
 /// The sizes of the eight reference slots, followed frame by frame, so an

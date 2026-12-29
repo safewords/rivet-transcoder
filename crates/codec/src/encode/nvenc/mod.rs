@@ -159,8 +159,8 @@ impl NvencEncoder {
         // A constant rate (`rate=cbr`) is coded as `NV_ENC_PARAMS_RC_CBR`
         // (`helpers::apply_constant_rate`); an average rate is refused by
         // name (software tier only).
-        super::refuse_unencoded_codec(super::EncoderBackend::Nvenc, config.codec)?;
-        let cbr = super::constant_rate_request("NVENC", &config)?;
+        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Nvenc, config.codec)?;
+        let cbr = backend::encode::constant_rate_request("NVENC", &config)?;
         // The codec GUID drives capability validation, preset selection, and
         // session init. AV1 (Ada+ / Ampere datacenter), H.264 (Kepler+), and
         // H.265 (Maxwell+) all dispatch through the same path; codec-specific
