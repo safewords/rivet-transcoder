@@ -112,6 +112,8 @@ pub fn encode_backend_feature(backend: EncoderBackend) -> &'static str {
     match backend {
         EncoderBackend::Nvenc | EncoderBackend::Cuda => "nvidia",
         EncoderBackend::Amf | EncoderBackend::Hip => "amd",
+        // Intel's cards and AMD's have it.
+        EncoderBackend::OpenCl if cfg!(feature = "amd") && !cfg!(feature = "qsv") => "amd",
         EncoderBackend::Qsv | EncoderBackend::OpenCl => "qsv",
         EncoderBackend::H26x => "h26x-fallback",
         EncoderBackend::Av1 => "av1-sw-fallback",

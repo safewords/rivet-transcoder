@@ -216,9 +216,10 @@ pub unsafe extern "C" fn clGetDeviceInfo(
     let chip = setting("STANDIN_CHIP");
     unsafe {
         match what {
-            // Vendor, and what single precision can do: divide exactly.
+            // Vendor, and what single precision can do: Mesa's does not promise
+            // to divide exactly.
             0x1001 => give(&[0x1002 as c_uint], size, out, needs),
-            0x101B => give(&[0xBFu64], size, out, needs),
+            0x101B => give(&[if rocm { 0xBFu64 } else { 0x3F }], size, out, needs),
             0x102B if rocm => text(format!("{chip}:xnack-")),
             0x102B => text(format!("AMD Radeon RX 550 (radeonsi, {chip}, ACO)")),
             0x1030 if rocm => text("cl_khr_fp64 cl_amd_device_attribute_query ".into()),
@@ -386,10 +387,20 @@ pub unsafe extern "C" fn clBuildProgram(
     p: *mut c_void,
     _: c_uint,
     _: *const *const Device,
-    _: *const c_char,
+    options: *const c_char,
     _: *const c_void,
     _: *mut c_void,
 ) -> c_int {
+    check(
+        unsafe { *options } == 0,
+        "an option that this card does not have",
+    );
+    // A driver too old for the code, among several.
+    if std::env::var("STANDIN_BUILD").is_ok_and(|v| v == "fails-on-rocm")
+        && unsafe { &*p.cast::<Program>() }.native
+    {
+        return -11;
+    }
     unsafe { &*p.cast::<Program>() }
         .built
         .store(true, Ordering::SeqCst);
@@ -519,7 +530,10 @@ pub unsafe extern "C" fn clEnqueueNDRangeKernel(
     event: *mut *mut c_void,
 ) -> c_int {
     let (q, k) = unsafe { (queue(q), &*k.cast::<Kernel>()) };
-    check(q.context == k.context, "a kernel on another context's queue");
+    check(
+        q.context == k.context,
+        "a kernel on another context's queue",
+    );
     check(
         dims == 1 && offset.is_null() && waits == 0 && event.is_null(),
         "a launch of another shape",

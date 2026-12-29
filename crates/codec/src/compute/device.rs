@@ -505,9 +505,8 @@ impl ComputeDevice {
         // the memory in the pool.
         unsafe {
             api.check("cuStreamSynchronize", (api.stream_sync)(self.stream))?;
-            for ptr in self.pool.drain().flat_map(|(_, v)| v) {
-                (api.mem_free)(ptr);
-            }
+            let pooled: Vec<_> = self.pool.drain().flat_map(|(_, v)| v).collect();
+            api.free_all(&pooled);
         }
         self.pooled = 0;
         Ok(())
@@ -801,9 +800,8 @@ impl Drop for ComputeDevice {
         unsafe {
             let died = (ctx.api.stream_sync)(self.stream) != 0;
             let pooled = self.pool.drain().flat_map(|(_, v)| v);
-            for ptr in pooled.chain(self.live.drain().map(|(p, _)| p)) {
-                (ctx.api.mem_free)(ptr);
-            }
+            let all: Vec<_> = pooled.chain(self.live.drain().map(|(p, _)| p)).collect();
+            ctx.api.free_all(&all);
             let staging = std::mem::take(&mut self.staging);
             let blocks = staging.in_flight.into_iter().chain(staging.filling);
             let reads = std::mem::take(&mut self.reads).into_values();

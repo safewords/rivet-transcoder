@@ -1,6 +1,6 @@
 //! H.264, HEVC and AV1 decode and encode on a graphics card's general cores:
-//! an NVIDIA card's through CUDA, an AMD card's through HIP, an Intel card's
-//! through OpenCL.
+//! an NVIDIA card's through CUDA, an AMD card's through HIP or OpenCL, an Intel
+//! card's through OpenCL.
 //!
 //! A card's fixed-function decoder and encoder take what its generation takes:
 //! no AV1 encode before Ada or RDNA 3, no 10-bit H.264 on most. This is for
@@ -26,16 +26,16 @@
 //! the same with `HIP` and with `OPENCL`, put it behind the vendor's fixed
 //! function and ahead of the software codecs; `TRANSCODE_ENCODER_BACKEND`
 //! `cuda`, `hip` or `opencl` asks for the encoder by name. `docs/codec-decode.md` and
-//! `docs/codec-encode.md` have what it is worth on real cards. **HIP and
-//! OpenCL have not run on a card yet.** `tests/cuda_*.rs` are the checks to run on a card
-//! after a kernel changes (`RIVET_COMPUTE=hip` for an AMD one, `opencl` for an Intel one): the CPU cannot
-//! show what the vendor's compiler makes of it.
+//! `docs/codec-encode.md` have what it is worth on real cards. **None of
+//! it has run on an AMD card yet.** `tests/cuda_*.rs` are the checks to run on a
+//! card after a kernel changes (`RIVET_COMPUTE=hip` or `opencl` for one that is
+//! not NVIDIA's): the CPU cannot show what the vendor's compiler makes of it.
 
 mod api;
 mod device;
 mod hip;
 #[cfg(all(test, feature = "amd"))]
-mod hip_tests;
+pub(crate) mod hip_tests;
 mod ocl;
 #[cfg(test)]
 mod tests;
@@ -131,12 +131,39 @@ impl Runtime {
 
     /// The driver's number for a card.
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
+        self.ordinals(card).map(|all| all[0])
+    }
+
+    /// Its numbers, best first and never none: OpenCL has one for each driver
+    /// that runs the card.
+    fn ordinals(self, card: &GpuDevice) -> Result<Vec<u32>> {
         match self {
-            Runtime::Cuda => Ok(card.vendor_index),
-            Runtime::Hip if card.host_pci_address.is_empty() => Ok(card.vendor_index),
-            Runtime::Hip => hip::ordinal(&card.host_pci_address),
-            Runtime::OpenCl => ocl::ordinal(card),
+            Runtime::Cuda => Ok(vec![card.vendor_index]),
+            Runtime::Hip if card.host_pci_address.is_empty() => Ok(vec![card.vendor_index]),
+            Runtime::Hip => Ok(vec![hip::ordinal(&card.host_pci_address)?]),
+            Runtime::OpenCl => ocl::ordinals(card),
         }
+    }
+
+    /// Starts something on a card, with the first of its drivers that can. The
+    /// error is the last one's.
+    pub fn start<T>(self, card: &GpuDevice, make: impl Fn(u32) -> Result<T>) -> Result<T> {
+        let mut last = None;
+        for ordinal in self.ordinals(card)? {
+            match make(ordinal) {
+                Ok(made) => return Ok(made),
+                Err(e) => {
+                    tracing::debug!(
+                        runtime = self.name(),
+                        ordinal,
+                        error = %format!("{e:#}"),
+                        "a driver could not start on the card"
+                    );
+                    last = Some(e);
+                }
+            }
+        }
+        Err(last.expect("a card has a number, or an error"))
     }
 }
 

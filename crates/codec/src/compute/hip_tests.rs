@@ -79,7 +79,8 @@ pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&st
     let err = String::from_utf8_lossy(&ran.stderr);
     assert!(
         ran.status.success() && out.contains("1 passed"),
-        "{name} {env:?}\n{out}\n{err}"
+        "{name} {env:?}: {}\n{out}\n{err}",
+        ran.status
     );
 }
 
@@ -131,7 +132,23 @@ fn opencl_uses_the_driver_that_can_run_the_card() {
     );
 }
 
-fn clip(n: usize, w: usize, h: usize, format: PixelFormat) -> Vec<VideoFrame> {
+/// The same with a ROCm that knows the chip and refuses the code: Mesa's
+/// driver does the work.
+#[test]
+#[cfg(unix)]
+fn opencl_goes_on_to_the_next_driver() {
+    with_stand_ins(
+        &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+        "compute::hip_tests::opencl_starts_on_the_second_driver",
+        &[
+            ("STANDIN_OPENCL", "both"),
+            ("STANDIN_CHIP", "gfx1100"),
+            ("STANDIN_BUILD", "fails-on-rocm"),
+        ],
+    );
+}
+
+pub(crate) fn clip(n: usize, w: usize, h: usize, format: PixelFormat) -> Vec<VideoFrame> {
     let deep = format == PixelFormat::Yuv420p10le;
     let frame = |t: usize| {
         let mut out = Vec::new();
@@ -205,7 +222,7 @@ fn card(pci: &str) -> GpuDevice {
 
 /// Hands the stand-in what runs a kernel, and takes its counters: launches so
 /// far, and what was not given back. The library stays loaded.
-fn hook(library: &str) -> (extern "C" fn() -> i64, extern "C" fn() -> usize) {
+pub(crate) fn hook(library: &str) -> (extern "C" fn() -> i64, extern "C" fn() -> usize) {
     // SAFETY: the stand-in's own functions, with these signatures.
     unsafe {
         type Launch = unsafe extern "C" fn(*const c_char, usize, u32, u32);
@@ -275,6 +292,26 @@ fn opencl_picks_a_driver() {
     unsafe { std::env::set_var("STANDIN_OPENCL", "nosvm") };
     let e = Runtime::OpenCl.ordinal(&card("04:00.0")).unwrap_err();
     assert!(e.to_string().contains("shared virtual memory"), "{e:#}");
+}
+
+#[test]
+#[ignore = "run by opencl_goes_on_to_the_next_driver"]
+fn opencl_starts_on_the_second_driver() {
+    let (_, kept) = hook("libOpenCL.so.1");
+    let card = card("04:00.0");
+    assert_eq!(Runtime::OpenCl.ordinal(&card).unwrap(), 1);
+    let config = EncoderConfig {
+        width: 176,
+        height: 144,
+        pixel_format: PixelFormat::Yuv420p,
+        codec: VideoCodec::H264,
+        ..Default::default()
+    };
+    let start = |at| Ok((at, encoder(Runtime::OpenCl, config.clone(), at)?));
+    let (at, encoder) = Runtime::OpenCl.start(&card, start).unwrap();
+    assert_eq!(at, 3);
+    drop(encoder);
+    assert_eq!(kept(), 0, "left on the card");
 }
 
 /// Every codec at both depths on a card against the same on the CPU: packets

@@ -224,6 +224,13 @@ impl AmfRuntime {
                 };
                 let device = match device {
                     Ok(device) => device,
+                    Err(e) if vendor_index == 0 => {
+                        tracing::warn!(
+                            error = %format!("{e:#}"),
+                            "could not open the first AMD card for AMF; leaving the choice to it"
+                        );
+                        None
+                    }
                     Err(e) => {
                         let _ = (context1_vt.base.ps.release)(context1);
                         release_context(context);

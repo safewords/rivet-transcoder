@@ -835,9 +835,9 @@ fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<B
             if !runtime.encodes() {
                 continue;
             }
-            let made = runtime
-                .ordinal(dev)
-                .and_then(|at| crate::compute::encoder(*runtime, config.clone(), at));
+            let made = runtime.start(dev, |at| {
+                crate::compute::encoder(*runtime, config.clone(), at)
+            });
             match made {
                 Ok(encoder) => return Ok(encoder),
                 Err(e) => refusals.push(e.context(runtime.name())),
@@ -881,7 +881,9 @@ fn make_named_compute_encoder(
             .filter(|&&v| Runtime::of(v).contains(&runtime))
             .find_map(|&v| pick_vendor_device(gpus, v, config.gpu_index));
         if let Some(dev) = card {
-            return crate::compute::encoder(runtime, config, runtime.ordinal(dev)?);
+            return runtime.start(dev, |at| {
+                crate::compute::encoder(runtime, config.clone(), at)
+            });
         }
     }
     let _ = (&config, gpus);
@@ -1026,7 +1028,7 @@ pub fn encodes_on_compute(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> b
 /// encoders for as long as it lives.
 pub struct ComputeOpen {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
-    _context: std::sync::Arc<crate::compute::Context>,
+    _contexts: Vec<std::sync::Arc<crate::compute::Context>>,
 }
 
 /// Holds the compute context of the card with global index `gpu_index` open,
@@ -1039,9 +1041,15 @@ pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
             .iter()
             .find(|d| d.index == gpu_index)?;
         let runtimes = crate::compute::Runtime::of(dev.vendor);
-        let mut on = runtimes.iter().filter(|r| r.encodes());
-        let context = on.find_map(|&r| crate::compute::Context::on(r, r.ordinal(dev).ok()?).ok())?;
-        Some(ComputeOpen { _context: context })
+        // Each that is on, since one that opens may still not take the codec.
+        let on = runtimes.iter().filter(|r| r.encodes());
+        let open = |&r: &crate::compute::Runtime| {
+            r.start(dev, |at| crate::compute::Context::on(r, at)).ok()
+        };
+        let contexts: Vec<_> = on.filter_map(open).collect();
+        (!contexts.is_empty()).then_some(ComputeOpen {
+            _contexts: contexts,
+        })
     }
     #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
@@ -1357,8 +1365,8 @@ pub fn select_encoder(
     // A card's general cores, once no card's encode silicon took it.
     for vendor in [
         gpu::GpuVendor::Nvidia,
-        gpu::GpuVendor::Amd,
         gpu::GpuVendor::Intel,
+        gpu::GpuVendor::Amd,
     ] {
         if !compute_enabled(vendor) || !config.codec.is_web_set() {
             continue;

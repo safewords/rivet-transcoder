@@ -105,7 +105,7 @@ every target after it goes unreported.
 | `nvidia`, `--test cuda_encode` | The CUDA encoders through rivet, their kernels run on the CPU and the packets read back by the software decoders; on a card too when there is one, where the packets must be the same bytes (`RIVET_REQUIRE_CUDA=1` insists). |
 | `nvidia`, `--test cuda_many` | Random sizes, formats, depths and settings through the CUDA decoders and encoders, each case drawn from its number: `RIVET_CUDA_CASES` of them from `RIVET_CUDA_FROM`. `RIVET_CUDA_NOISE=dir` adds rivet-h26x's streams of random bits. `RIVET_CUDA_CARD` picks the card. |
 | `nvidia`, `--test cuda_cards` | Needs a card. Every NVIDIA card at once, each with a decoder and an encoder of every codec, against the CPU's bytes; prints how the cards scale. |
-| `amd`, `--lib hip` | The decoders and encoders through HIP against a stand-in for `libamdhip64`, which the test compiles with `rustc` (Unix). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`. |
+| `amd`, `--lib -- compute:: gpu:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl`. |
 | `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1`: the decoders and encoders through OpenCL on whatever device there is; in CI Intel's OpenCL for CPUs. On an Intel card, leave out `RIVET_OPENCL_ANY`. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
@@ -122,6 +122,27 @@ every target after it goes unreported.
 | *(none)*: `audio_codecs_e2e` (rivet-transcoder) | **Every audio output**: each codec (Opus, MP3, AAC-LC, HE-AAC, HE-AAC v2, Vorbis, AC-3, E-AC-3, DTS) in each file it goes in — a single-file MP4, a QuickTime movie, a WebM, an HLS package (the audio rendition's init and segments joined), an audio-only `.m4a`, `.ogg` / `.opus` and `.mp3` — through `run_job_blocking`, read back with rivet's demuxers and decoded with rivet's decoders: the codec, the channels and rate, the presented length against the source's (exact wherever the file has an end trim), each channel's level and SNR against the source as rivet decodes it; stereo, 5.1 (every speaker in its place) and a passthrough of each of rivet's own outputs. No other implementation is run. |
 | *(none)*, both crates: `native_codec_containers` (rivet-codec), `new_codecs_e2e` (rivet-transcoder) | **The output path of VP9, VP8, MPEG-2, MPEG-4 Part 2 and ProRes**, with no feature (their encoders are in every build). `native_codec_containers` encodes a synthetic clip with each codec's adapter, muxes it into each file it goes in (WebM, MP4, QuickTime), demuxes it with the streaming demuxer and decodes it with the decoder `create_decoder` picks — codec label, size, frame count, presentation timestamps one frame apart, luma PSNR per frame against the source — and builds the files the demux mappings need (MPEG-4 with its VOL only in the `esds` / Matroska `CodecPrivate` / a `V_MS/VFW/FOURCC` header, `V_MPEG1` / `V_MPEG2`, `V_PRORES` without its frame header, MPEG-1 video in a TS, an MPEG-2 + AC-3 program stream). `new_codecs_e2e` does the same through `run_job_blocking`: a synthetic H.264 clip, the committed H.264 + AAC / MPEG-2 / VP9 fixtures and `test_media/bbb_h264_360p_short.mp4` (skipped when absent) to every codec × file, VP9 as HLS (the joined init + segments decode to every frame; `CODECS="vp09…"`), an `.mpg` source, and the audio each file carries; VP9 10-bit (`vp9_ten_bit_profile_2`: profile 2 in WebM and MP4, decoded back at 10 bits, worst luma PSNR 41.38 dB on the 128x96 synthetic clip), a VP9 bitrate rung (`vp9_bitrate_rung`: 400 kb/s asked, 394 kb/s in the file), and, with `av1-sw-fallback` (it skips without), the software AV1 encoder through rivet's MP4 muxer, demuxer and AV1 decoder (`av1_in_software_8_and_10_bit`: worst luma PSNR 35.15 dB at 8 bits, 36.33 dB at 10). No other implementation is run: the oracle is the source. About a minute in a debug build (VP9 is the slow one). |
 | `rivet-yolo-example` with `cuda,directml,openvino,image-jobs` | Compiles every inference backend of the YOLO hooks example and its image-job path. |
+
+### AMD's stand-ins
+
+No AMD card is in CI, so rivet-codec has stand-ins for AMD's drivers: small
+libraries that the tests compile with `rustc` and load by the drivers' names, in
+a process of their own.
+
+```sh
+cargo test -p rivet-codec --features amd --lib -- compute:: gpu:: amf
+```
+
+In `crates/codec/src/compute/`, `hip_standin.rs` is `libamdhip64` and
+`ocl_standin.rs` is OpenCL as ROCm and as Mesa have it; `hip_tests.rs` runs the
+three codecs through both, the kernels' bodies on the CPU. In
+`crates/codec/src/`, `amf_standin.rs` is the AMF runtime and `vulkan_standin.rs`
+the Vulkan loader, for the tests in `amf_standin_tests.rs`.
+
+They prove rivet's side of the calls: that the right card is opened, in the right
+order, with the right arguments. They do not prove the drivers, or the machine
+code. HIP, OpenCL and the Vulkan device for one of several AMD cards have not run
+on an AMD card.
 
 ### Tests that skip, and why the software set is not optional
 

@@ -410,41 +410,37 @@ fn object_in<'a>(bundle: &'a [u8], chip: &str) -> Option<&'a [u8]> {
     None
 }
 
-/// OpenCL's number for a card: by its slot, or for want of one by its place
-/// among its vendor's.
-pub(super) fn ordinal(gpu: &GpuDevice) -> Result<u32> {
+/// OpenCL's numbers for a card, one for each driver that can run it: by its
+/// slot, or for want of one by its place among its vendor's in a driver's list.
+pub(super) fn ordinals(gpu: &GpuDevice) -> Result<Vec<u32>> {
     let cl = cl()?;
     let cards = cards(cl);
     let pci = &gpu.host_pci_address;
     let intel = gpu.vendor == GpuVendor::Intel;
     if intel && pci.is_empty() {
-        return Ok(gpu.vendor_index);
+        return Ok(vec![gpu.vendor_index]);
     }
     let any = super::env_is_on("RIVET_OPENCL_ANY");
     let ours = |c: Card| any || vendor(cl, c) == if intel { INTEL } else { AMD };
     let mut refusals = Vec::new();
-    let mut nth = 0;
+    let mut found = Vec::new();
     for (i, &card) in cards.iter().enumerate() {
-        if !ours(card) {
-            continue;
-        }
         let here = if pci.is_empty() {
-            true
+            let before = cards[..i].iter().filter(|c| c.platform == card.platform);
+            before.filter(|&&c| ours(c)).count() == gpu.vendor_index as usize
         } else {
             slot(cl, card).is_some_and(|at| super::same_slot(&at, pci))
         };
-        if !here {
+        if !ours(card) || !here {
             continue;
         }
-        // Two drivers may run one AMD card.
-        if let Some(why) = (!intel).then(|| refusal(cl, card)).flatten() {
-            refusals.push(why);
-            continue;
+        match (!intel).then(|| refusal(cl, card)).flatten() {
+            Some(why) => refusals.push(why),
+            None => found.push(i as u32),
         }
-        if !pci.is_empty() || nth == gpu.vendor_index {
-            return Ok(i as u32);
-        }
-        nth += 1;
+    }
+    if !found.is_empty() {
+        return Ok(found);
     }
     let (vendor, driver) = if intel {
         ("Intel", "intel-opencl-icd")
@@ -529,6 +525,10 @@ unsafe fn memory_of(cl: &OpenCl, card: Card) -> Option<Memory> {
     let unified = vendor(cl, card) != AMD || has_unified(cl, card);
     if unified && let Some(calls) = unsafe { unified_calls(cl, card) } {
         return Some(Memory::Unified(calls));
+    }
+    // Intel's drivers that are too old for it are too old for the kernels.
+    if vendor(cl, card) == INTEL {
+        return None;
     }
     let has = svm(cl, card);
     (has & SVM_COARSE_GRAIN_BUFFER != 0).then(|| {
@@ -669,7 +669,9 @@ unsafe extern "C" fn module_load(
         } else if floats & FP_CORRECTLY_ROUNDED_DIVIDE_SQRT != 0 {
             c"-cl-fp32-correctly-rounded-divide-sqrt"
         } else {
-            tracing::debug!("this card does not round division exactly");
+            tracing::warn!(
+                "this card does not round division exactly: its packets may differ from another's"
+            );
             c""
         };
         let rc = on_a_deep_stack(|| {
@@ -886,21 +888,38 @@ unsafe extern "C" fn mem_alloc(p: *mut CUdeviceptr, len: usize) -> CUresult {
 }
 
 unsafe extern "C" fn mem_free(p: CUdeviceptr) -> CUresult {
+    unsafe { free_all(&[p]) }
+}
+
+/// Frees buffers of the current context at once: for virtual memory each time
+/// holds up every stream on the card.
+pub(super) unsafe fn free_all(all: &[CUdeviceptr]) -> CUresult {
+    if all.is_empty() {
+        return 0;
+    }
     with(|cl, ctx| unsafe {
+        let mut failed = 0;
+        let mut keep = |rc| failed = if failed == 0 { rc } else { failed };
         let v = match &ctx.memory {
-            Memory::Unified(m) => return (m.free)(ctx.raw, p as *mut c_void),
+            Memory::Unified(m) => {
+                for &p in all {
+                    keep((m.free)(ctx.raw, p as *mut c_void));
+                }
+                return failed;
+            }
             Memory::Virtual(v) => v,
         };
-        // No launch until it is gone, and none left that names it.
+        // No launch until they are gone, and none left that names them.
         let mut live = v.live.write().unwrap_or_else(PoisonError::into_inner);
-        let mut failed = 0;
         for &q in locked(&v.queues).iter() {
-            let rc = (cl.finish)(q as Cl);
-            failed = if failed == 0 { rc } else { failed };
+            keep((cl.finish)(q as Cl));
         }
-        live.buffers.retain(|&b| b != p as usize);
+        live.buffers
+            .retain(|&b| !all.iter().any(|&p| p as usize == b));
         live.version += 1;
-        (cl.svm_free)(ctx.raw, p as *mut c_void);
+        for &p in all {
+            (cl.svm_free)(ctx.raw, p as *mut c_void);
+        }
         failed
     })
 }

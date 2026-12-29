@@ -626,11 +626,6 @@ pub fn create_decoder_shared(
                 ),
             }
         }
-        if let Some(dev) = amd
-            && compute_takes(dev.vendor, &codec_lower)
-        {
-            return create_compute_decoder(&codec_lower, info, share, dev.clone());
-        }
     }
 
     // Intel / QSV hardware decode — hand-rolled oneVPL FFI (`qsv` feature).
@@ -694,10 +689,17 @@ pub fn create_decoder_shared(
                 ),
             }
         }
-        if let Some(dev) = intel
-            && compute_takes(dev.vendor, &codec_lower)
-        {
-            return create_compute_decoder(&codec_lower, info, share, dev.clone());
+    }
+
+    // The general cores of a card, where they are turned on, once no card's
+    // decode block has taken it.
+    #[cfg(any(feature = "amd", feature = "qsv"))]
+    for vendor in [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd] {
+        let asked = |g: &&gpu::GpuDevice| gpu_index.is_none_or(|index| g.index == index);
+        for card in gpus.iter().filter(|g| g.vendor == vendor).filter(asked) {
+            if let Some(d) = try_compute_decoder(&codec_lower, &info, share, card) {
+                return Ok(d);
+            }
         }
     }
 
@@ -731,6 +733,7 @@ fn other_silicon(
 }
 
 /// Whether decoding on the general cores of a vendor's cards is turned on.
+#[cfg(feature = "nvidia")]
 fn compute_decodes(vendor: gpu::GpuVendor) -> bool {
     !compute_tiers(vendor).is_empty()
 }
@@ -764,8 +767,7 @@ fn compute_takes(vendor: gpu::GpuVendor, codec_lower: &str) -> bool {
 }
 
 /// The tiers behind NVDEC, AMF and QSV: the card's general cores when they are
-/// turned on and take the codec, guarded like any hardware tier, else the
-/// software decoders.
+/// turned on and take the codec, else the software decoders.
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 fn create_compute_decoder(
     codec_lower: &str,
@@ -773,11 +775,26 @@ fn create_compute_decoder(
     share: usize,
     card: gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
+    match try_compute_decoder(codec_lower, &info, share, &card) {
+        Some(decoder) => Ok(decoder),
+        None => create_software_decoder(codec_lower, info, share),
+    }
+}
+
+/// A decoder on the card's general cores, guarded like any hardware tier, if
+/// they are turned on, take the codec, and start.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn try_compute_decoder(
+    codec_lower: &str,
+    info: &StreamInfo,
+    share: usize,
+    card: &gpu::GpuDevice,
+) -> Option<Box<dyn Decoder>> {
     for &runtime in crate::compute::Runtime::of(card.vendor) {
         if !runtime.decodes() || crate::compute::decode_kernels(runtime, codec_lower).is_none() {
             continue;
         }
-        let made = runtime.ordinal(&card).and_then(|ordinal| {
+        let made = runtime.start(card, |ordinal| {
             crate::compute::decoder(runtime, codec_lower, info.clone(), share, ordinal)
         });
         match made {
@@ -789,8 +806,8 @@ fn create_compute_decoder(
                     vendor_index = card.vendor_index,
                     "decoding on the card's general cores (entropy decoding on the CPU)"
                 );
-                let codec = codec_lower.to_string();
-                return Ok(Box::new(HardwareThenSoftware::new(
+                let (codec, info) = (codec_lower.to_string(), info.clone());
+                return Some(Box::new(HardwareThenSoftware::new(
                     runtime.name(),
                     decoder,
                     Box::new(move || create_software_decoder(&codec, info, share)),
@@ -804,7 +821,7 @@ fn create_compute_decoder(
             ),
         }
     }
-    create_software_decoder(codec_lower, info, share)
+    None
 }
 
 /// The tiers that need no hardware.
@@ -1138,7 +1155,7 @@ pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
         .iter()
         .filter(|g| match g.vendor {
             gpu::GpuVendor::Nvidia => nvidia_can_decode(&codec_lower),
-            gpu::GpuVendor::Amd => amd_can_decode(&codec_lower, g.vendor_index),
+            gpu::GpuVendor::Amd => amd_can_decode(&codec_lower, g),
             gpu::GpuVendor::Intel => intel_can_decode(&codec_lower),
         })
         .map(|g| g.index)
@@ -1155,11 +1172,16 @@ fn nvidia_can_decode(_c: &str) -> bool {
 }
 
 #[cfg(feature = "amd")]
-fn amd_can_decode(c: &str, vendor_index: u32) -> bool {
-    (amf_dec::card_supports(c, vendor_index) && amf_takes(c)) || compute_takes(gpu::GpuVendor::Amd, c)
+fn amd_can_decode(c: &str, card: &gpu::GpuDevice) -> bool {
+    // On its general cores only if a driver is there that runs it.
+    let runs = |r: &crate::compute::Runtime| {
+        r.decodes() && crate::compute::decode_kernels(*r, c).is_some() && r.ordinal(card).is_ok()
+    };
+    (amf_dec::card_supports(c, card.vendor_index) && amf_takes(c))
+        || crate::compute::Runtime::of(card.vendor).iter().any(runs)
 }
 #[cfg(not(feature = "amd"))]
-fn amd_can_decode(_c: &str, _vendor_index: u32) -> bool {
+fn amd_can_decode(_c: &str, _card: &gpu::GpuDevice) -> bool {
     false
 }
 

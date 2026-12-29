@@ -248,7 +248,7 @@ impl AmfEncoder {
                             tracing::warn!(
                                 codec = ?config.codec,
                                 error = %format!("{e:#}"),
-                                "this AMD chip refused quality VBR; encoding at a constant QP"
+                                "this AMD chip did not start with quality VBR; encoding at a constant QP"
                             );
                             encoder
                         }

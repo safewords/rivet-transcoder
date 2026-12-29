@@ -62,11 +62,12 @@ produced the pixels.
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
 | [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | The `Decoder` trait + `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, shared NV12/P010 deinterleave helpers, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
 | [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
-| [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`), Intel through OpenCL (`RIVET_OPENCL_DECODE=1`). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (AMD's runtime and Intel's in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
+| [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
 | [`src/amf_ffi.rs`](../crates/codec/src/amf_ffi.rs), [`src/amf_runtime.rs`](../crates/codec/src/amf_runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
 | [`src/amf_device.rs`](../crates/codec/src/amf_device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
+| [`src/amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) | Everywhere but Windows: a Vulkan device on the AMD card in a given PCI slot, for AMF's `InitVulkan` on a host with several AMD cards (`amd` feature). |
 | [`src/decode/h26x_sw.rs`](../crates/codec/src/decode/h26x_sw.rs) | **Native H.264 / HEVC decode** on this workspace's own [`h26x`](../crates/h26x/README.md) crate — pure Rust, always compiled, frame + wavefront threaded, SIMD kernels chosen at run time, bit-exact against the JVT / JCT-VC conformance suites. The software tier for the two codecs it serves; refuses (`Unsupported`) up front what it does not do, so the guard rebuilds the next tier. |
 | [`src/decode/prores_sw.rs`](../crates/codec/src/decode/prores_sw.rs) | **ProRes decode** on the workspace's own [`prores`](../crates/prores/README.md) crate (a git submodule, the rivet-prores repository), written from SMPTE RDD 36. All six profiles; the only decoder in the chain that takes ProRes. See [ProRes](#prores--decodeprores_swrs). |
 | [`src/decode/vp8_sw.rs`](../crates/codec/src/decode/vp8_sw.rs) | **VP8 decode** on the workspace's own [`vp8`](../crates/vp8/README.md) crate (a git submodule, the rivet-vp8 repository), written from RFC 6386. The software tier behind NVDEC. See [VP8](#vp8--decodevp8_swrs). |
@@ -191,11 +192,13 @@ tries, in order:
    disabled for) go to the same card's CUDA cores next
    ([`create_compute_decoder`](../crates/codec/src/decode/mod.rs)), and to the
    software decoders only if those cannot take it either.
-2. **AMF** (`amd` feature) — first AMD device (or the requested one) +
-   [`amf_dec::host_supports`](../crates/codec/src/decode/amf_dec.rs#L142), a
-   per-process probe of which decoder components this host's AMD GPU actually
-   has. With `RIVET_HIP_DECODE=1`, the H.264, HEVC and AV1 it refuses go to the
-   same card's compute units next.
+2. **AMF** (`amd` feature) — the requested AMD device, or the first one whose
+   decode block takes the codec, by
+   [`amf_dec::card_supports`](../crates/codec/src/decode/amf_dec.rs#L177): each
+   card is asked once per process which decoder components it has. The H.264,
+   HEVC and AV1 it refuses go to the same card's compute units next, through
+   HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
+   `RIVET_OPENCL_DECODE=1`.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
    [`qsv_dec::supports`](../crates/codec/src/decode/qsv_dec.rs#L118).
 
@@ -302,7 +305,8 @@ path has its own, below):
 [`decode_backends()`](../crates/codec/src/decode/mod.rs#L285) (the compiled
 backends in dispatch order: `nvdec`, `amf`, `qsv`, `h26x`, `prores`, `vp8`,
 `vp9`, `mpeg2`, `mpeg4`, `av1`, `openh264`, filtered by feature — the seven
-native ones are in every build) and
+native ones are in every build; `cuda`, `hip` and `opencl` are listed behind
+their vendor's own when they are turned on) and
 [`decode_capabilities()`](../crates/codec/src/decode/mod.rs#L323) (which of them
 decodes each of H.264, HEVC, VP8, VP9, AV1, MPEG-2, MPEG-4 and ProRes; every
 row lists a software backend in every build, and ProRes lists only
@@ -310,8 +314,8 @@ row lists a software backend in every build, and ProRes lists only
 `rivet capabilities` CLI command, not the runtime dispatch. The software rows
 are listed only for the codecs each tier serves. The AMF and QSV rows are not
 static guesses: they come from **runtime hardware probes** —
-[`amf_dec::probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L110)
-(one `CreateComponent` per decoder id) and
+[`amf_dec::probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158)
+(one `CreateComponent` per decoder id on each AMD card) and
 [`qsv_dec::probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152) (a
 oneVPL HW session and `MFXVideoDECODE_Query` per codec) — so the report shows
 AMF or QSV decode only on a host where that runtime + adapter actually
@@ -471,7 +475,8 @@ surface is used and a warning logged.
 Ampere, no 10-bit or 4:2:2 H.264 before Blackwell. Every one of those cards
 still has CUDA cores. This tier decodes H.264, HEVC and AV1 with them. It is on
 only with `RIVET_CUDA_DECODE=1`. AMD cards have the same tier behind AMF, with
-`RIVET_HIP_DECODE=1`, and Intel cards behind QSV, with `RIVET_OPENCL_DECODE=1`:
+`RIVET_HIP_DECODE=1` for HIP and `RIVET_OPENCL_DECODE=1` for OpenCL, and Intel
+cards behind QSV, with `RIVET_OPENCL_DECODE=1`:
 see [AMD cards](#amd-cards) and [Intel cards](#intel-cards) below for what is
 different, and for what has not been tried.
 
@@ -559,42 +564,65 @@ kernels avoid both, and say where.
 #### AMD cards
 
 **The same codecs and the same device.** Nothing in the kernels or in what
-drives them is NVIDIA's. AMD's runtime, HIP, is CUDA's twin call for call, so
-[`hip.rs`](../crates/codec/src/compute/hip.rs) fills the table that
-`ComputeDevice` calls, and everything above it is shared.
+drives them is NVIDIA's. An AMD card's compute units are reached in two ways,
+each filling the table that `ComputeDevice` calls:
+[`hip.rs`](../crates/codec/src/compute/hip.rs) through HIP, AMD's own runtime and
+CUDA's twin call for call, and [`ocl.rs`](../crates/codec/src/compute/ocl.rs)
+through OpenCL, which runs on more cards. The order for an AMD card is AMF, HIP,
+OpenCL, then the software decoders. HIP and OpenCL are each off until their
+switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
 
-**What is different:**
+**HIP:**
 
 - The kernels are machine code. AMD has no text its driver compiles, so
   [`build-amd.sh`](../crates/cuda-kernels/build-amd.sh) makes an object for each
-  family of chips, by LLVM's generic targets: Vega, MI200, MI300, and RX 5000,
-  6000, 7000 and 9000. They are one compressed file for each codec under
+  family of chips: Polaris (RX 400 and 500, `gfx803`), Vega, MI200, MI300, and
+  RX 5000, 6000, 7000 and 9000. They are one compressed file for each codec under
   `compute/hip/`, from which HIP picks the card's. **Run it with `build.sh`
   whenever a kernel changes**; a test fails until both are done.
 - It needs `libamdhip64` (ROCm on Linux, the Adrenalin driver on Windows) beside
-  the AMF runtime. Generic targets are recent: a ROCm that does not know them
-  refuses the kernels, and the software decoders take over.
+  the AMF runtime. Most of the objects are for LLVM's generic targets, which are
+  recent: a ROCm that does not know them refuses the kernels, and the next tier
+  takes over.
 - ROCm runs fewer cards than AMF does. The card is looked up in HIP by its PCI
   address, so a card ROCm leaves out does not shift the others.
 
-**It has not run on an AMD card.** No test here can show that the machine code
-does what the CPU does. What has been checked is all around it:
-`compute/hip_tests.rs` compiles a stand-in for `libamdhip64` that keeps HIP's
-rules (a current card for each thread, streams that do nothing until waited for,
-kernels looked up in the committed objects) and runs their bodies on the CPU.
-All three codecs, at 8 and 10 bits, decode and encode through it to the bytes
-they should. On a card, run the same tests as for NVIDIA before turning it on:
+**OpenCL:**
+
+- There are two drivers, and either will do. ROCm's (`rocm-opencl-runtime`)
+  takes no SPIR-V, so it gets the machine code for the card's chip out of the
+  same file that HIP reads. Mesa's rusticl (`mesa-opencl-icd`) takes the SPIR-V
+  that [Intel's cards](#intel-cards) get, and shows AMD cards only with
+  `RUSTICL_ENABLE=radeonsi` in the environment.
+- Memory is the shared virtual memory of OpenCL 2.0. Intel's extension, which
+  the Intel path uses, is not in AMD's drivers.
+- The card is found by its PCI address. One that both drivers show is used
+  through the first that can run it: ROCm's, say, may have no machine code here
+  for a chip that Mesa's compiles for. If none can, the error says why for each.
+
+**Neither has run on an AMD card.** What has been checked is rivet's side of the
+calls. `compute/hip_tests.rs` compiles stand-ins for `libamdhip64`
+(`hip_standin.rs`) and for the OpenCL of ROCm and of Mesa (`ocl_standin.rs`).
+They keep the drivers' rules (streams that do nothing until waited for, kernels
+looked up in the committed objects, only the memory a kernel was told of) and run
+the kernels' bodies on the CPU. All three codecs, at 8 and 10 bits, decode and
+encode through them to the bytes they should. That says nothing of the drivers
+themselves, or of whether the machine code does what the CPU does. On a card, run
+the same tests as for NVIDIA before turning either on:
 
 ```bash
 RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
     --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
 ```
 
+and again with `RIVET_COMPUTE=opencl`.
+
 #### Intel cards
 
-**The same again, through OpenCL.** [`ocl.rs`](../crates/codec/src/compute/ocl.rs)
-fills the table with OpenCL calls. The kernels' parameter blocks hold plain
-addresses, so memory is Intel's unified shared memory extension. An Arc's
+**The same again, through OpenCL**, by the same
+[`ocl.rs`](../crates/codec/src/compute/ocl.rs) as for AMD's cards. The kernels'
+parameter blocks hold plain addresses, so memory is Intel's unified shared memory
+extension. An Arc's
 fixed function already decodes and encodes all three codecs, so this is for what
 QSV refuses: 4:2:2 H.264, for one.
 
@@ -724,12 +752,13 @@ needs to Drain/Terminate/Init") and any other failure end the decoder:
 nothing more is submitted to it. The fix applies to every codec AMF decodes
 (an H.264 / HEVC / AV1 buffer holding more than one frame too).
 
-**What this host decodes is asked, not assumed.**
-[`probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L110) opens one
-context on the first AMD GPU and tries `CreateComponent` for each decoder id
-once per process; [`host_supports`](../crates/codec/src/decode/amf_dec.rs#L142)
-answers from that, for the dispatch and for `rivet capabilities`. A VCN
-without an AV1 block is not offered AV1.
+**What each card decodes is asked, not assumed.** One context is opened on each
+AMD GPU, once per process, and `CreateComponent` tried for each decoder id.
+[`card_supports`](../crates/codec/src/decode/amf_dec.rs#L177) answers from that
+for the dispatch, and
+[`probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158), what any of
+the cards decodes, for `rivet capabilities`. A card without an AV1 block is not
+offered AV1, whatever the card beside it has.
 
 **Multi-adapter routing (Windows).** AMF's `InitDX11(null)` lets the runtime
 create its device on **DXGI adapter 0** — which on a mixed host (an NVIDIA card in
@@ -739,10 +768,20 @@ on Windows we build the D3D11 device ourselves on the chosen AMD adapter:
 enumerates adapters via DXGI, finds the `vendor_index`-th `0x1002` one, and
 `D3D11CreateDevice`s it with `D3D11_CREATE_DEVICE_VIDEO_SUPPORT` — then hands that
 device to `InitDX11(dev, AMF_DX11_1)` (`AmfRuntime` keeps it alive for the
-context's lifetime). On Linux the context is `QueryInterface(AMFContext1)` →
-`InitVulkan(null)`, which picks the first AMD GPU (a non-zero `vendor_index` is
-logged as a warning). See [GPU detection](#gpu-detection) for how a global
+context's lifetime). See [GPU detection](#gpu-detection) for how a global
 index maps to a vendor-local adapter.
+
+**Several AMD cards (Linux).** The context is `QueryInterface(AMFContext1)` →
+`InitVulkan`. With one AMD card that gets `null`, and AMF opens the card itself.
+AMF's own choice is always the first AMD card, so with several
+[`amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) finds the one asked for by
+its PCI slot, makes the Vulkan device on it, with the extensions AMF names as far
+as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`.
+**This has not run on a host with several AMD cards.**
+
+**Older cards on Linux.** Whether AMF drives a Polaris card there, such as the
+RX 550, is not confirmed: the cards AMD lists for it start later. One it does not
+drive is left to the next tier.
 
 **`QueryOutput` is read by its data pointer, not its result code.** After
 `Drain`, the UVD decoder on this driver hands back the frames still in flight
@@ -769,8 +808,8 @@ guard (see [The VP9 guard](#the-vp9-guard--decodevp9_hw_guardrs)); the
 pictures come out at the surface's plane size, cropped to the header's.
 
 **Notes / gotchas.**
-- `gpu_index` selects the AMD adapter on Windows (via the D3D11 routing
-  above), **not** "adapter 0 unconditionally" as older comments claimed.
+- `gpu_index` selects the AMD card, through D3D11 on Windows and Vulkan on
+  Linux, as above.
 - A failed `InitDX11` / `InitVulkan` releases the context and returns an error
   naming the adapter ("… this GPU is not one the AMF runtime drives"); the
   dispatch logs it and tries the next tier, and `--decode fastest` skips that
@@ -1358,7 +1397,10 @@ are not filtered this way; on Windows nothing is filtered.
 - **AMD / Intel** via, on **Linux**, a sysfs PCI scan
   ([`amd.rs`](../crates/codec/src/gpu/amd.rs#L5),
   [`intel.rs`](../crates/codec/src/gpu/intel.rs#L5): `/sys/bus/pci/devices`,
-  matching vendor `0x1002` / `0x8086` + a display class);
+  matching vendor `0x1002` / `0x8086` + the device's class). For AMD that is a VGA
+  controller (`0300`, which a desktop Radeon is), a 3D controller (`0302`), a
+  display controller (`0380`) or a processing accelerator (`1200`, Instinct).
+  Only `0302` used to be taken, so no desktop Radeon was found on Linux;
   on **Windows**, a WMI query (`Get-CimInstance Win32_VideoController`, cached for
   the process) parsing the `PNPDeviceID` `VEN_`/`DEV_` fields. Both feed the same
   device-id → generation/label tables. This is what makes an AMD GPU visible to
@@ -1368,7 +1410,11 @@ are not filtered this way; on Windows nothing is filtered.
 
 The generation/label tables ([`nvidia_generation_from_name`](../crates/codec/src/gpu/nvidia.rs#L220),
 [`intel_label_from_device_id`](../crates/codec/src/gpu/intel.rs#L163), …) are mostly
-cosmetic (the admin inventory page). The Intel labeller was added because,
+cosmetic (the admin inventory page). AMD's
+([`amd_generation_from_device_id`](../crates/codec/src/gpu/amd.rs#L73)) are
+`GCN3`, `Polaris`, `Vega`, `RDNA1` to `RDNA4`, `CDNA`, `CDNA2`, `CDNA3`, or
+`Unknown`; on Linux the card's name is made from it (`AMD Polaris GPU 0x699f`).
+The Intel labeller was added because,
 without it, every Intel device was tagged "Integrated GPU" and the AV1
 dispatch's old `contains("arc")` name check missed discrete Arc cards; that
 check is gone (see `supports_av1_encode` below).

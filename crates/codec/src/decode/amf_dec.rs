@@ -119,7 +119,10 @@ fn card_caps(vendor_index: u32) -> &'static [&'static str] {
     known.entry(vendor_index).or_insert_with(|| {
         let gpus = crate::gpu::detect_gpus();
         let amd = |g: &&crate::gpu::GpuDevice| g.vendor == crate::gpu::GpuVendor::Amd;
-        let card = gpus.iter().filter(amd).find(|g| g.vendor_index == vendor_index);
+        let card = gpus
+            .iter()
+            .filter(amd)
+            .find(|g| g.vendor_index == vendor_index);
         match card {
             // Kept for the life of the process, once per card.
             Some(dev) => Box::leak(probe(dev).into_boxed_slice()),
