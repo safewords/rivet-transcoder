@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use anyhow::Result;
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 use simd::{Simd, Tier, round_clamp_u8, tiered};
 
 mod anisotropic;
@@ -259,7 +259,7 @@ pub(super) fn for_row_bands<T: Send>(
     f: impl Fn(usize, &mut [T]) + Sync,
 ) {
     let h = out.len().checked_div(w).unwrap_or(0);
-    let threads = crate::threads::cap(max_threads());
+    let threads = cpu::threads::cap(max_threads());
     let bands = threads.min(h / min_band_rows.max(1)).max(1);
     if bands == 1 {
         return f(0, out);
@@ -292,7 +292,7 @@ mod tests {
         let bands = |budget: usize| {
             let calls = std::sync::atomic::AtomicUsize::new(0);
             let mut out = vec![0u8; w * h];
-            crate::filter::with_thread_budget(budget, || {
+            crate::with_thread_budget(budget, || {
                 for_row_bands(&mut out, w, 1, |y0, rows| {
                     calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     for (i, row) in rows.chunks_mut(w).enumerate() {
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(one, 1);
         assert!(two <= 2);
         assert_eq!(a, b);
-        assert_eq!(crate::threads::budget(), 0, "the budget is put back");
+        assert_eq!(cpu::threads::budget(), 0, "the budget is put back");
         let (any, c) = bands(0);
         assert!((1..=max_threads()).contains(&any));
         assert_eq!(a, c);

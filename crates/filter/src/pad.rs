@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 
 use super::{assemble, bps, even, planes};
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// Pad into a `pw×ph` canvas. `x`/`y` give the source's top-left position; when
 /// either is `None` the source is centred. `pw`/`ph` are clamped to be at least

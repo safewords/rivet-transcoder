@@ -4,9 +4,9 @@
 //! `dpir` feature; the `#[ignore]`d tests need the 130 MB release model.
 
 use super::*;
-use crate::filter::{FilterChain, apply, chain_to_string, parse_chain};
-use crate::frame::{PixelFormat, VideoFrame};
+use crate::{FilterChain, apply, chain_to_string, parse_chain};
 use bytes::Bytes;
+use frame::{PixelFormat, VideoFrame};
 use std::path::PathBuf;
 
 // ── grammar ──────────────────────────────────────────────────────────────────
@@ -548,13 +548,12 @@ fn noise(seed: u64, amp: i32) -> impl FnMut() -> i32 {
 #[cfg(feature = "dpir")]
 mod with_candle {
     use super::*;
-    use crate::filter::dpir::pth::{PthTensor, read_legacy_pth};
+    use crate::dpir::pth::{PthTensor, read_legacy_pth};
     use candle_core::{Device, Tensor};
     use std::collections::HashMap;
 
-    const TINY_GRAY: &[u8] = include_bytes!("../../../../codec/tests/fixtures/dpir_tiny_gray.pth");
-    const TINY_COLOR: &[u8] =
-        include_bytes!("../../../../codec/tests/fixtures/dpir_tiny_color.pth");
+    const TINY_GRAY: &[u8] = include_bytes!("../../tests/fixtures/dpir_tiny_gray.pth");
+    const TINY_COLOR: &[u8] = include_bytes!("../../tests/fixtures/dpir_tiny_color.pth");
 
     fn tensors(pth: &[u8]) -> HashMap<String, Tensor> {
         read_legacy_pth(pth)

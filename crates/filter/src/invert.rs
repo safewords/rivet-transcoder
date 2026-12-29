@@ -3,7 +3,7 @@
 use anyhow::Result;
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Negate every sample (`out = 255 − in`) on luma **and** chroma. Requires
 /// 8-bit SDR output — `planes_8bit` errors on a 10-bit frame.

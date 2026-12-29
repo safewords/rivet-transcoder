@@ -3,7 +3,7 @@
 use anyhow::Result;
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Scale each luma sample away from / toward mid-grey (128) by `factor`
 /// (`1.0` = unchanged, `>1` = more contrast, `<1` = flatter): `out = (in − 128)

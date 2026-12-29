@@ -3,7 +3,7 @@
     python dpir_tiny_pth.py            # writes dpir_tiny_gray.pth and dpir_tiny_color.pth beside itself
 
 The container mimics torch/serialization.py `_legacy_save` byte for byte in the parts the
-reader in crates/codec/src/filter/dpir/pth.rs cares about: the magic-number / protocol /
+reader in src/dpir/pth.rs cares about: the magic-number / protocol /
 sys_info pickles, tensors as `torch._utils._rebuild_tensor_v2(<persistent storage id>, ...)`,
 an `OrderedDict` state dict carrying `_metadata` in its BUILD state, storage keys in the
 lexicographic order torch writes them ('0', '1', '10', ..., '2'), then each storage as

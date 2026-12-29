@@ -3,7 +3,7 @@
 use anyhow::Result;
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Scale both chroma planes away from / toward neutral (128) by `factor`
 /// (`0` = grayscale, `1.0` = unchanged, `>1` = more saturated): `out = (in −

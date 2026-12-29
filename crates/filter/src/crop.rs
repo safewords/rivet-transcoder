@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 
 use super::{assemble, bps, even, planes};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Crop to `cw×ch`. `x`/`y` give the top-left offset; when either is `None` the
 /// crop is centred and the size is clamped to the frame.

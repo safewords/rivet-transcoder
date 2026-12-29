@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 
 use super::{assemble, bps, hflip, planes, vflip};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Rotate clockwise by `deg` (must be 90 / 180 / 270).
 pub(super) fn apply(frame: &VideoFrame, deg: u32) -> Result<VideoFrame> {

@@ -4,8 +4,8 @@
 
 use super::overlay::PreparedOverlay;
 use super::*;
-use crate::frame::ColorSpace;
 use bytes::Bytes;
+use frame::ColorSpace;
 
 /// A `w×h` frame whose luma ramps `0,1,2,…` and chroma is flat 100/200.
 fn frame(w: u32, h: u32) -> VideoFrame {

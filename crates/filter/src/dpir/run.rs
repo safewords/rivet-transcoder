@@ -16,11 +16,11 @@ use super::{
     align_up, f32_to_plane, model_path, plane_to_f32, pth, rgb_to_yuv420, sigma_channel, tiles,
     validate_sigma, yuv420_to_rgb,
 };
-use crate::filter::{assemble, bps, planes};
-use crate::frame::VideoFrame;
+use crate::{assemble, bps, planes};
+use frame::VideoFrame;
 
 /// A loaded `DRUNet` with its σ, device and tiling, applied per frame by
-/// [`FilterChain::apply`](crate::filter::FilterChain::apply).
+/// [`FilterChain::apply`](crate::FilterChain::apply).
 pub struct PreparedDpir {
     sigma: f32,
     model: DpirModel,
@@ -212,7 +212,7 @@ impl PreparedDpir {
     pub fn apply(&self, frame: &VideoFrame) -> Result<VideoFrame> {
         let t0 = Instant::now();
         let out = self.apply_inner(frame)?;
-        // `RUST_LOG=codec::filter::dpir=debug` gives the per-frame cost of
+        // `RUST_LOG=filter::dpir=debug` gives the per-frame cost of
         // the network as the pipeline actually pays it.
         tracing::debug!(
             width = frame.width,

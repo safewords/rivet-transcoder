@@ -31,7 +31,7 @@ default = []
 # sense to (de)serialize — currently `filter::VideoFilter` + `FilterSpec`, so a
 # YAML/JSON DSL can express a filter chain as structured objects. Off by
 # default (keeps the low-level crate lean); rivet's `batch`/`server` enable it.
-serde = ["dep:serde"]
+serde = ["dep:serde", "filter/serde"]
 
 # PLATFORM NOTE for the three GPU features below (`nvidia`, `amd`, `qsv`):
 # they are this crate's own FFI, dlopening the vendor runtime at load time — no
@@ -110,7 +110,7 @@ h26x-fallback = []
 
 # `dpir`: the DEEP denoiser — `denoise=dpir[:SIGMA]` runs cszn/DPIR's DRUNet
 # CNN on `candle` (pure Rust; the model weights are read straight from the
-# upstream `.pth` release file, see `filter/dpir/`). Off by default because it
+# upstream `.pth` release file, see rivet-filter's `src/dpir`). Off by default because it
 # adds a tensor library and a 130 MB model file that is downloaded once, and
 # because a U-Net per frame is not a real-time filter on a CPU.
 #
@@ -126,9 +126,9 @@ h26x-fallback = []
 #   cargo build --features dpir              (CPU)
 #   cargo build --features dpir-cuda         (GPU)
 #   cargo build --features dpir-cudnn        (GPU, cuDNN convolutions)
-dpir = ["dep:candle-core", "dep:candle-nn"]
-dpir-cuda = ["dpir", "candle-core/cuda", "candle-nn/cuda"]
-dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
+dpir = ["filter/dpir"]
+dpir-cuda = ["dpir", "filter/dpir-cuda"]
+dpir-cudnn = ["dpir-cuda", "filter/dpir-cudnn"]
 
 [dependencies]
 frame.workspace = true
@@ -137,6 +137,8 @@ cpu.workspace = true
 # Scaling, colour conversion and tone mapping; re-exported as `colorspace` and
 # `tonemap`.
 color.workspace = true
+# The video filters, re-exported as `filter`.
+filter.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
 gpu = { workspace = true, features = ["cards"] }
 anyhow.workspace = true
@@ -145,8 +147,8 @@ tracing.workspace = true
 bytes.workspace = true
 serde = { version = "1", features = ["derive"], optional = true }
 libloading.workspace = true
-# PNG decode for the `overlay` video filter (logo / watermark with alpha):
-# this workspace's own PNG codec (`crates/png`, the rivet-png repository).
+# Unpacks the compiled kernels of `compute`, which are stored deflated: this
+# workspace's own codec (`crates/png`, the rivet-png repository).
 rpng.workspace = true
 
 # mp4 crate is still needed by the container demuxer side.
@@ -247,11 +249,6 @@ mpeg2.workspace = true
 # (`crates/mpeg4`, the rivet-mpeg4 repository), written clean-room from
 # ISO/IEC 14496-2. Pure Rust.
 mpeg4.workspace = true
-
-# Tensor library for the `dpir` deep denoiser (see the `dpir*` features).
-# Pure Rust on the CPU path; the `cuda` feature compiles CUDA kernels with nvcc.
-candle-core = { version = "0.11", optional = true, default-features = false }
-candle-nn = { version = "0.11", optional = true, default-features = false }
 
 # NVML (NVIDIA Management Library) wrapper. Used by the Phase 2
 # (2026-05-07) richer worker_load surface to read per-GPU utilisation,

@@ -1159,8 +1159,8 @@ Gaussian noise across noise levels and strengths, edge sharpness (10–90 %
 rise of a step), temporal convergence and flicker on a static scene, motion
 pass-through, odd sizes and determinism; the fast `nlmeans` kernel is held bit
 for bit to a direct evaluation of its formula
-(`crates/codec/src/filter/denoise_quality_tests.rs`,
-`crates/codec/src/filter/denoise/{nlmeans,hqdn3d}.rs`).
+(`crates/filter/src/denoise_quality_tests.rs`,
+`crates/filter/src/denoise/{nlmeans,hqdn3d}.rs`).
 
 **Where.** [filters/nlmeans.md](filters/nlmeans.md),
 [filters/hqdn3d.md](filters/hqdn3d.md) (each with a Provenance section and

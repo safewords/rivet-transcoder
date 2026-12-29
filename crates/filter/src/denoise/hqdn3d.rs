@@ -38,7 +38,7 @@ use anyhow::Result;
 use super::super::{assemble, planes_8bit};
 use super::for_row_bands;
 use super::simd::{Simd, Tier, round_clamp_u8, tiered};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// The documented defaults: `luma_spatial = 4`; the rest derive from it.
 const LUMA_SPATIAL_DEFAULT: f32 = 4.0;
@@ -585,7 +585,7 @@ mod stage_bench {
     use super::*;
 
     /// ms per 1080p luma plane for each stage at each tier.
-    /// `cargo test --release -p rivet-codec hqdn3d_stage_bench -- --ignored --nocapture`
+    /// `cargo test --release -p rivet-filter hqdn3d_stage_bench -- --ignored --nocapture`
     #[test]
     #[ignore = "timing, not a check"]
     fn hqdn3d_stage_bench() {

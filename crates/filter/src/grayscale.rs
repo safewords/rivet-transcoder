@@ -4,7 +4,7 @@
 use anyhow::Result;
 
 use super::{assemble, bps, planes};
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// Set U and V to their neutral value (mid-range), leaving luma intact.
 pub(super) fn apply(frame: &VideoFrame) -> Result<VideoFrame> {

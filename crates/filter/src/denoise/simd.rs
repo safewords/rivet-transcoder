@@ -212,24 +212,24 @@ pub(crate) unsafe fn round_clamp_u8<S: Simd>(x: S::F) -> S::F {
 /// parameter list.
 macro_rules! tiered {
     (fn $name:ident($($arg:ident : $ty:ty),* $(,)?) => $body:ident, scalar $scalar:path) => {
-        fn $name(tier: $crate::filter::denoise::simd::Tier, $($arg: $ty),*) {
+        fn $name(tier: $crate::denoise::simd::Tier, $($arg: $ty),*) {
             #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
             {
                 #[target_feature(enable = "avx2")]
                 unsafe fn avx2($($arg: $ty),*) {
-                    unsafe { $body::<$crate::filter::denoise::simd::Avx2>($($arg),*) }
+                    unsafe { $body::<$crate::denoise::simd::Avx2>($($arg),*) }
                 }
                 #[target_feature(enable = "sse4.1")]
                 unsafe fn sse41($($arg: $ty),*) {
-                    unsafe { $body::<$crate::filter::denoise::simd::Sse41>($($arg),*) }
+                    unsafe { $body::<$crate::denoise::simd::Sse41>($($arg),*) }
                 }
                 // SAFETY: `tier` came from `Tier::detect` (or a test's
                 // `Tier::available`), so the host has the feature; a cap only
                 // ever lowers it.
                 match tier {
-                    $crate::filter::denoise::simd::Tier::Avx2 => return unsafe { avx2($($arg),*) },
-                    $crate::filter::denoise::simd::Tier::Sse41 => return unsafe { sse41($($arg),*) },
-                    $crate::filter::denoise::simd::Tier::Scalar => {}
+                    $crate::denoise::simd::Tier::Avx2 => return unsafe { avx2($($arg),*) },
+                    $crate::denoise::simd::Tier::Sse41 => return unsafe { sse41($($arg),*) },
+                    $crate::denoise::simd::Tier::Scalar => {}
                 }
             }
             let _ = tier;

@@ -2289,8 +2289,6 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
- "candle-core",
- "candle-nn",
  "criterion",
  "libloading 0.8.9",
  "mp4",
@@ -2302,6 +2300,7 @@ dependencies = [
  "rivet-container",
  "rivet-cpu",
  "rivet-dts",
+ "rivet-filter",
  "rivet-frame",
  "rivet-gpu",
  "rivet-h26x",
@@ -2364,6 +2363,22 @@ name = "rivet-dts"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-filter"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "candle-core",
+ "candle-nn",
+ "rivet-cpu",
+ "rivet-frame",
+ "rivet-png",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

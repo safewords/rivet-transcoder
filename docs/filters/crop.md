@@ -56,4 +56,4 @@ picture's shape inside it), so the rungs need no change to match.
   cheap and bit-depth-agnostic.
 - To go the other way (add borders instead of removing them), see [pad](pad.md).
 
-Source: [`crates/codec/src/filter/crop.rs`](../../crates/codec/src/filter/crop.rs).
+Source: [`crates/filter/src/crop.rs`](../../crates/filter/src/crop.rs).

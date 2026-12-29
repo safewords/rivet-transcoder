@@ -3,7 +3,7 @@
 use anyhow::Result;
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Add `delta` (`-255..=255`) to every luma sample, clamped to `0..=255`.
 /// Chroma is untouched, so only perceived brightness changes, not hue. Requires

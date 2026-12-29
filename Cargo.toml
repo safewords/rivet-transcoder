@@ -5,6 +5,7 @@ members = [
     "crates/gpu",
     "crates/cpu",
     "crates/color",
+    "crates/filter",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -98,6 +99,7 @@ tokio              = { version = "1", features = ["rt-multi-thread", "sync", "ma
 gpu       = { path = "crates/gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
 cpu       = { path = "crates/cpu", version = "0.1.0", package = "rivet-cpu" }
 color     = { path = "crates/color", version = "0.1.0", package = "rivet-color" }
+filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
 aac       = { path = "crates/aac", version = "0.1.0", package = "rivet-aac" }

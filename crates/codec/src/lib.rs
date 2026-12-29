@@ -26,13 +26,13 @@ pub mod compute;
 // CUDA init serialization — used by the hand-rolled NVENC/NVDEC FFI and `compute`.
 pub mod decode;
 pub mod encode;
-pub mod filter;
 pub mod frame;
 pub mod gpu;
 pub mod hevc_sei;
 /// Parts that are crates of their own, at the paths they have always had here.
 pub use ::color::{colorspace, tonemap};
 pub use ::cpu::{simd, threads};
+pub use ::filter;
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
 pub use ::frame::pixel_format;
 pub mod probe;

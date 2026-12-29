@@ -4,7 +4,7 @@
 //! sharpness after filtering, and (for the temporal filter) convergence and
 //! flicker on a static scene. Everything runs through the public filter API.
 //!
-//! `cargo test -p rivet-codec --lib denoise_quality -- --ignored --nocapture`
+//! `cargo test -p rivet-filter --lib denoise_quality -- --ignored --nocapture`
 //! prints the full figure table (`print_figures`).
 
 use std::fmt::Write;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 
 use super::*;
-use crate::frame::ColorSpace;
+use frame::ColorSpace;
 
 const W: usize = 128;
 const H: usize = 96;

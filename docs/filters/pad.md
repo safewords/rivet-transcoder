@@ -53,4 +53,4 @@ pad=1280:720:160:0             # pillarbox a 960-wide source, flush top
   [fitting the source into a rung](../output-spec.md#fitting-the-source-into-a-rung)).
   To *remove* borders instead, see [crop](crop.md).
 
-Source: [`crates/codec/src/filter/pad.rs`](../../crates/codec/src/filter/pad.rs).
+Source: [`crates/filter/src/pad.rs`](../../crates/filter/src/pad.rs).

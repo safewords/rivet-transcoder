@@ -4,7 +4,7 @@
 //! ## Layout
 //!
 //! The canonical representation is a list of [`VideoFilter`] **values**. This
-//! `mod.rs` owns the cross-cutting pieces — the enum, the textual / structured
+//! `lib.rs` owns the cross-cutting pieces — the enum, the textual / structured
 //! parsers, the [`apply`] dispatch, the [`FilterChain`], and the shared plane
 //! helpers — while **each filter's implementation lives in its own file**:
 //! `crop`, `pad`, `hflip`, `vflip`, `rotate`, `grayscale`,
@@ -39,6 +39,10 @@
 //!   a list of objects: `[{crop: {w,h}}, hflip, {overlay: {image: "logo.png"}}]`.
 //! - **Textual** ffmpeg-`-vf` style — [`parse_chain`] / [`Display`](std::fmt::Display):
 //!   `crop=1280:720,hflip,overlay=logo.png:24:24`.
+//!
+//! Pictures are `rivet-frame`'s [`VideoFrame`]. `rivet-codec` re-exports this
+//! crate as `codec::filter`. Scaling and colour conversion are not filters
+//! here: they are `rivet-color`'s.
 
 use std::fmt;
 use std::sync::Arc;
@@ -46,13 +50,13 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use bytes::BytesMut;
 
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// Run `f` with the filters it applies on this thread splitting their work
 /// over at most `threads` threads (0: no limit beyond the host's): the
-/// crate-wide [`crate::threads::with_budget`], which the filters honour.
+/// budget of `rivet-cpu`, [`cpu::threads::with_budget`], which the filters honour.
 pub fn with_thread_budget<R>(threads: usize, f: impl FnOnce() -> R) -> R {
-    crate::threads::with_budget(threads, f)
+    cpu::threads::with_budget(threads, f)
 }
 
 mod brightness;

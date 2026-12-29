@@ -21,8 +21,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bytes::Bytes;
-use codec::filter::{DenoiseMethod, FilterChain, VideoFilter, parse_chain};
-use codec::{ColorSpace, PixelFormat, VideoFrame};
+use filter::{DenoiseMethod, FilterChain, VideoFilter, parse_chain};
+use frame::{ColorSpace, PixelFormat, VideoFrame};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

@@ -6,7 +6,7 @@
 use anyhow::{Result, bail};
 
 use super::{assemble, planes_8bit};
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// A loaded overlay image, pre-converted to 8-bit YUV 4:2:0 + per-sample alpha,
 /// ready to alpha-composite onto frames.

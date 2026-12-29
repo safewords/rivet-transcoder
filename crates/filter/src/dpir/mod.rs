@@ -52,7 +52,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, bail};
 
 use super::VideoFilter;
-use crate::frame::ColorSpace;
+use frame::ColorSpace;
 
 #[cfg(feature = "dpir")]
 mod net;
@@ -504,7 +504,7 @@ impl PreparedDpir {
     /// # Errors
     ///
     /// Never, for the same reason.
-    pub fn apply(&self, _frame: &crate::frame::VideoFrame) -> Result<crate::frame::VideoFrame> {
+    pub fn apply(&self, _frame: &frame::VideoFrame) -> Result<frame::VideoFrame> {
         match self.never {}
     }
 }
