@@ -12,7 +12,6 @@ pub mod edit;
 pub mod es;
 pub mod hls;
 pub mod language;
-pub mod metadata;
 pub mod mp3;
 pub mod mp4_sanitize;
 pub mod mpeg_es;
@@ -30,6 +29,8 @@ pub mod vpx;
 pub mod webm;
 pub mod webvtt;
 
+/// Identifying metadata; a crate of its own, at the path it has always had.
+pub use ::metadata;
 pub use sniff::{ContainerKind, sniff_container};
 
 /// Parameters required to bolt an audio track onto `Av1Mp4Muxer`.

@@ -7,7 +7,7 @@
 //!
 //! [`encoder_idents`] finds such names, for a check that a file carries none.
 
-use crate::mp3::{FrameHeader, Version};
+use crate::mpeg_audio::{FrameHeader, Version};
 
 /// The first bit of `buf` at bit position `at` onward, `n` bits (at most 32).
 fn bits(buf: &[u8], at: usize, n: usize) -> Option<u32> {

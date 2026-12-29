@@ -1,8 +1,9 @@
 //! Real-world shapes, built byte by byte: an iPhone-style MOV (`QuickTime`
 //! keys with an ISO 6709 location, make and model, and an `mebx` location
 //! track), an Android MP4 (`udta` `©xyz`, `com.android.version`), a JPEG
-//! with EXIF GPS, a Matroska file with tags, FLAC and MP3 tags — and this
-//! crate's own MP4 output, before and after writing kept metadata into it.
+//! with EXIF GPS, a Matroska file with tags, FLAC and MP3 tags — and an MP4
+//! that `rivet-container` wrote, before and after writing kept metadata into
+//! it.
 
 use super::*;
 
@@ -204,42 +205,10 @@ fn jpeg_with_exif() -> Vec<u8> {
     j
 }
 
-/// This crate's own MP4: an H.264 track of filler slices.
+/// An MP4 as `rivet-container` writes it: an H.264 track of filler slices.
+/// Its own tests (`tests/metadata.rs`) make the same file afresh.
 fn rivet_mp4() -> Vec<u8> {
-    use frame::{EncodedPacket, VideoCodec};
-    let unhex = |s: &str| {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect::<Vec<u8>>()
-    };
-    let sps = unhex("676e001ea6cd940a02ff970110000003001000000303c0f162d960");
-    let pps = unhex("68ebe1b2c8b0");
-    let au = |nals: &[&[u8]]| -> bytes::Bytes {
-        nals.iter()
-            .flat_map(|n| [&[0u8, 0, 0, 1][..], n].concat())
-            .collect::<Vec<u8>>()
-            .into()
-    };
-    let mut muxer =
-        crate::mux::Av1Mp4Muxer::new_with_codec(640, 360, 30.0, VideoCodec::H264).unwrap();
-    muxer
-        .add_packet(EncodedPacket {
-            data: au(&[&sps, &pps, &[0x65, 0x88, 0x84, 0x00]]),
-            pts: 0,
-            is_keyframe: true,
-        })
-        .unwrap();
-    for i in 1..4u64 {
-        muxer
-            .add_packet(EncodedPacket {
-                data: au(&[&[0x41, 0x9a, 0x02, 0x03]]),
-                pts: i,
-                is_keyframe: false,
-            })
-            .unwrap();
-    }
-    muxer.finalize().unwrap().to_vec()
+    include_bytes!("../tests/data/rivet_h264.mp4").to_vec()
 }
 
 #[test]
@@ -275,7 +244,7 @@ fn an_android_mp4_shows_its_xyz_location_and_version() {
     );
     assert_eq!(m.device.software.as_deref(), Some("14"));
     assert_eq!(m.capture_time.as_deref(), Some("2024-05-01T10:34:56Z"));
-    assert_eq!(m.timed_tracks, [] as [crate::metadata::TimedTrack; 0]);
+    assert_eq!(m.timed_tracks, [] as [crate::TimedTrack; 0]);
     assert!(m.unclassified.is_empty(), "{:?}", m.unclassified);
 }
 
@@ -487,7 +456,7 @@ fn flac_and_mp3_tags_round_trip_through_the_writers() {
 }
 
 #[test]
-fn this_crates_mp4_output_carries_nothing() {
+fn rivets_mp4_output_carries_nothing() {
     let m = read(&rivet_mp4());
     assert!(m.is_empty(), "{m:?}");
 }
@@ -504,8 +473,6 @@ fn keeping_nothing_writes_nothing() {
 fn each_kept_category_is_written_alone_and_the_media_still_lines_up() {
     let out = rivet_mp4();
     let source = read(&iphone_mov());
-    let before = crate::streaming::demux_streaming_shared(bytes::Bytes::from(out.clone())).unwrap();
-    let before_first = before.header().clone();
     for policy in ["location", "device", "capture_time", "all"] {
         let policy = Keep::parse(policy).unwrap();
         let keep = policy.categories();
@@ -529,9 +496,6 @@ fn each_kept_category_is_written_alone_and_the_media_still_lines_up() {
             );
         }
         // The samples are where the moved chunk offsets say.
-        let demuxed =
-            crate::streaming::demux_streaming_shared(bytes::Bytes::from(written.clone())).unwrap();
-        assert_eq!(demuxed.header().info.width, before_first.info.width);
         let a = sample_bytes(&out);
         let b = sample_bytes(&written);
         assert_eq!(a, b, "keep {keep}: samples moved without their offsets");

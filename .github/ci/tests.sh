@@ -82,7 +82,7 @@ group_codec_lib() {
   # this runs everything that dispatches on the scalar paths too.
   RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
     t -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
-  t -p rivet-container --locked
+  t -p rivet-metadata -p rivet-container --locked
 }
 
 # rivet-codec's integration tests: the software encoders and decoders end to

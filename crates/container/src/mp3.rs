@@ -11,178 +11,50 @@
 //! which players skip): frame and byte counts, a 100-entry seek table, and
 //! LAME's extension carrying the encoder delay and end padding.
 
+use ::metadata::mpeg_audio::bitrates;
 use anyhow::{Result, bail};
 
 use crate::demux::AudioTrack;
 use crate::edit::AudioEdit;
 
-/// MPEG audio version, from the header's two version bits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Version {
-    /// ISO/IEC 11172-3: 32 / 44.1 / 48 kHz.
-    Mpeg1,
-    /// ISO/IEC 13818-3 low sampling frequencies: 16 / 22.05 / 24 kHz.
-    Mpeg2,
-    /// The unofficial 8 / 11.025 / 12 kHz extension.
-    Mpeg25,
+/// The frame headers are `rivet-metadata`'s, which looks between the frames
+/// for the names encoders leave.
+pub use ::metadata::mpeg_audio::{FrameHeader, Version, sniff};
+
+/// Layer III side information's length, which is where a Xing / Info tag
+/// starts after the header (and CRC).
+fn side_info_len(h: &FrameHeader) -> usize {
+    match (h.version, h.mode == 3) {
+        (Version::Mpeg1, true) => 17,
+        (Version::Mpeg1, false) => 32,
+        (_, true) => 9,
+        (_, false) => 17,
+    }
 }
 
-/// One frame header (§2.4.1.3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FrameHeader {
-    pub version: Version,
-    /// 1, 2 or 3.
-    pub layer: u8,
-    /// Whether a 16-bit CRC follows the header.
-    pub protected: bool,
-    pub bitrate_kbps: u32,
-    pub sample_rate: u32,
-    pub padding: bool,
-    /// 0 stereo, 1 joint stereo, 2 dual channel, 3 mono.
-    pub mode: u8,
+/// Offset of a Xing / Info tag in a frame with this header.
+fn tag_offset(h: &FrameHeader) -> usize {
+    4 + if h.protected { 2 } else { 0 } + side_info_len(h)
 }
 
-const BITRATES_V1: [[u32; 15]; 3] = [
+/// The 4 bytes of the header `h`.
+fn header_bytes(h: FrameHeader, bitrate_index: u8, padding: bool) -> [u8; 4] {
+    let v = match h.version {
+        Version::Mpeg1 => 3,
+        Version::Mpeg2 => 2,
+        Version::Mpeg25 => 0,
+    };
+    let sr = match h.sample_rate {
+        44_100 | 22_050 | 11_025 => 0,
+        48_000 | 24_000 | 12_000 => 1,
+        _ => 2,
+    };
     [
-        0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448,
-    ],
-    [
-        0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384,
-    ],
-    [
-        0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320,
-    ],
-];
-const BITRATES_V2: [[u32; 15]; 3] = [
-    [
-        0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256,
-    ],
-    [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
-    [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
-];
-
-impl FrameHeader {
-    /// The header at the start of `b`, or `None` when `b` does not open with
-    /// a valid one (a reserved version, layer, rate or bitrate index, or free
-    /// format, whose frame length the header does not give).
-    #[must_use]
-    pub fn parse(b: &[u8]) -> Option<Self> {
-        if b.len() < 4 || b[0] != 0xFF || b[1] & 0xE0 != 0xE0 {
-            return None;
-        }
-        let version = match (b[1] >> 3) & 3 {
-            3 => Version::Mpeg1,
-            2 => Version::Mpeg2,
-            0 => Version::Mpeg25,
-            _ => return None,
-        };
-        let layer = match (b[1] >> 1) & 3 {
-            3 => 1,
-            2 => 2,
-            1 => 3,
-            _ => return None,
-        };
-        let index = usize::from(b[2] >> 4);
-        if index == 0 || index == 15 {
-            return None;
-        }
-        let table = if version == Version::Mpeg1 {
-            &BITRATES_V1
-        } else {
-            &BITRATES_V2
-        };
-        let base = [44_100, 48_000, 32_000, 0][usize::from((b[2] >> 2) & 3)];
-        if base == 0 {
-            return None;
-        }
-        let sample_rate = match version {
-            Version::Mpeg1 => base,
-            Version::Mpeg2 => base / 2,
-            Version::Mpeg25 => base / 4,
-        };
-        Some(Self {
-            version,
-            layer,
-            protected: b[1] & 1 == 0,
-            bitrate_kbps: table[usize::from(layer - 1)][index],
-            sample_rate,
-            padding: (b[2] >> 1) & 1 == 1,
-            mode: b[3] >> 6,
-        })
-    }
-
-    /// Bytes in the frame, header included (§2.4.3.1).
-    #[must_use]
-    pub fn frame_len(&self) -> usize {
-        let (br, sr, pad) = (
-            self.bitrate_kbps as usize * 1000,
-            self.sample_rate as usize,
-            usize::from(self.padding),
-        );
-        match (self.layer, self.version) {
-            (1, _) => (12 * br / sr + pad) * 4,
-            (3, Version::Mpeg2 | Version::Mpeg25) => 72 * br / sr + pad,
-            _ => 144 * br / sr + pad,
-        }
-    }
-
-    /// PCM samples per channel the frame decodes to.
-    #[must_use]
-    pub fn samples(&self) -> u32 {
-        match (self.layer, self.version) {
-            (1, _) => 384,
-            (3, Version::Mpeg2 | Version::Mpeg25) => 576,
-            _ => 1152,
-        }
-    }
-
-    #[must_use]
-    pub fn channels(&self) -> u16 {
-        if self.mode == 3 { 1 } else { 2 }
-    }
-
-    /// Layer III side information's length, which is where a Xing / Info tag
-    /// starts after the header (and CRC).
-    fn side_info_len(&self) -> usize {
-        match (self.version, self.mode == 3) {
-            (Version::Mpeg1, true) => 17,
-            (Version::Mpeg1, false) => 32,
-            (_, true) => 9,
-            (_, false) => 17,
-        }
-    }
-
-    /// Offset of a Xing / Info tag in a frame with this header.
-    fn tag_offset(&self) -> usize {
-        4 + if self.protected { 2 } else { 0 } + self.side_info_len()
-    }
-
-    /// The pipeline's codec label: `mp3` for Layer III, `mp2` for I and II
-    /// (which the same decoder reads, and which no browser plays).
-    #[must_use]
-    pub fn codec(&self) -> &'static str {
-        if self.layer == 3 { "mp3" } else { "mp2" }
-    }
-
-    /// The 4 header bytes.
-    fn to_bytes(self, bitrate_index: u8, padding: bool) -> [u8; 4] {
-        let v = match self.version {
-            Version::Mpeg1 => 3,
-            Version::Mpeg2 => 2,
-            Version::Mpeg25 => 0,
-        };
-        let sr = match self.sample_rate {
-            44_100 | 22_050 | 11_025 => 0,
-            48_000 | 24_000 | 12_000 => 1,
-            _ => 2,
-        };
-        [
-            0xFF,
-            0xE0 | (v << 3) | ((4 - self.layer) << 1) | 1,
-            (bitrate_index << 4) | (sr << 2) | (u8::from(padding) << 1),
-            self.mode << 6,
-        ]
-    }
+        0xFF,
+        0xE0 | (v << 3) | ((4 - h.layer) << 1) | 1,
+        (bitrate_index << 4) | (sr << 2) | (u8::from(padding) << 1),
+        h.mode << 6,
+    ]
 }
 
 /// Where each whole frame of `es` starts and how long it is, resynchronising
@@ -248,7 +120,7 @@ impl XingTag {
     #[must_use]
     pub fn parse(frame: &[u8]) -> Option<Self> {
         let h = FrameHeader::parse(frame)?;
-        let mut at = h.tag_offset();
+        let mut at = tag_offset(&h);
         let magic = frame.get(at..at + 4)?;
         if magic != b"Xing" && magic != b"Info" {
             return None;
@@ -350,15 +222,10 @@ pub fn write_file(
         _ => None,
     };
     // Xing: magic, flags, frames, bytes, TOC, quality. LAME's extension: 36.
-    let needed = h.tag_offset() - if h.protected { 2 } else { 0 }
+    let needed = tag_offset(&h) - if h.protected { 2 } else { 0 }
         + 120
         + if lame.is_some() { 36 } else { 0 };
-    let table = if h.version == Version::Mpeg1 {
-        &BITRATES_V1
-    } else {
-        &BITRATES_V2
-    };
-    let ladder = &table[usize::from(h.layer - 1)];
+    let ladder = bitrates(h.version, h.layer);
     // The stream's own bitrate when the tag fits in one of its frames (a CBR
     // stream stays uniform), else the smallest one it fits in.
     let own = ladder
@@ -390,11 +257,11 @@ pub fn write_file(
     };
     let tag_len = tag_h.frame_len();
     let mut tag = vec![0u8; tag_len];
-    tag[..4].copy_from_slice(&tag_h.to_bytes(index as u8, false));
+    tag[..4].copy_from_slice(&header_bytes(tag_h, index as u8, false));
     let cbr = frames
         .iter()
         .all(|f| f.get(2).map(|b| b >> 4) == first.get(2).map(|b| b >> 4));
-    let mut at = tag_h.tag_offset();
+    let mut at = tag_offset(&tag_h);
     tag[at..at + 4].copy_from_slice(if cbr { b"Info" } else { b"Xing" });
     tag[at + 4..at + 8].copy_from_slice(&0x0Fu32.to_be_bytes());
     tag[at + 8..at + 12].copy_from_slice(&(frames.len() as u32).to_be_bytes());
@@ -454,21 +321,6 @@ fn crc16_lame(bytes: &[u8]) -> u16 {
         }
     }
     crc
-}
-
-/// Whether `data` looks like a bare MPEG audio file: an `ID3v2` tag, or two
-/// frame headers that agree where the first says the second is.
-#[must_use]
-pub fn sniff(data: &[u8]) -> bool {
-    if data.len() >= 10 && &data[..3] == b"ID3" {
-        return true;
-    }
-    FrameHeader::parse(data).is_some_and(|h| {
-        let next = h.frame_len();
-        data.len() > next + 4
-            && FrameHeader::parse(&data[next..])
-                .is_some_and(|n| n.sample_rate == h.sample_rate && n.layer == h.layer)
-    })
 }
 
 /// A bare `.mp3` / `.mp2` file as a track: its frames, one packet each, and
@@ -557,82 +409,6 @@ mod tests {
         let mut f = vec![0u8; len];
         f[..4].copy_from_slice(&h);
         f
-    }
-
-    #[test]
-    fn headers_parse_every_version_and_layer() {
-        // MPEG-1 Layer III, 128 kbps, 44.1 kHz, joint stereo, no CRC.
-        let h = FrameHeader::parse(&[0xFF, 0xFB, 0x90, 0x44]).unwrap();
-        assert_eq!(
-            (
-                h.version,
-                h.layer,
-                h.bitrate_kbps,
-                h.sample_rate,
-                h.channels()
-            ),
-            (Version::Mpeg1, 3, 128, 44_100, 2)
-        );
-        assert_eq!(
-            (h.frame_len(), h.samples(), h.protected, h.codec()),
-            (417, 1152, false, "mp3")
-        );
-        // Padded: one byte more.
-        assert_eq!(
-            FrameHeader::parse(&[0xFF, 0xFB, 0x92, 0x44])
-                .unwrap()
-                .frame_len(),
-            418
-        );
-        // MPEG-2 Layer III, 64 kbps, 22.05 kHz, mono: 576 samples, 72·br/sr.
-        let h = FrameHeader::parse(&[0xFF, 0xF3, 0x80, 0xC0]).unwrap();
-        assert_eq!(
-            (
-                h.version,
-                h.sample_rate,
-                h.channels(),
-                h.samples(),
-                h.frame_len()
-            ),
-            (Version::Mpeg2, 22_050, 1, 576, 208)
-        );
-        // MPEG-2.5 Layer III at 8 kHz.
-        assert_eq!(
-            FrameHeader::parse(&[0xFF, 0xE3, 0x88, 0xC0])
-                .unwrap()
-                .sample_rate,
-            8_000
-        );
-        // MPEG-1 Layer II, 192 kbps, 48 kHz: 576 bytes, codec mp2.
-        let h = FrameHeader::parse(&[0xFF, 0xFD, 0xA4, 0x00]).unwrap();
-        assert_eq!(
-            (
-                h.layer,
-                h.bitrate_kbps,
-                h.frame_len(),
-                h.samples(),
-                h.codec()
-            ),
-            (2, 192, 576, 1152, "mp2")
-        );
-        // Layer I frames are 4-byte slots.
-        assert_eq!(
-            FrameHeader::parse(&[0xFF, 0xFF, 0x10, 0x00])
-                .unwrap()
-                .frame_len(),
-            32 * 12 * 1000 / 44_100 * 4
-        );
-        // Reserved version / layer / rate, free format, bad index.
-        for bad in [
-            [0xFF, 0xEB, 0x90, 0],
-            [0xFF, 0xF9, 0x90, 0],
-            [0xFF, 0xFB, 0x9C, 0],
-            [0xFF, 0xFB, 0x00, 0],
-            [0xFF, 0xFB, 0xF0, 0],
-            [0xFE, 0xFB, 0x90, 0],
-        ] {
-            assert_eq!(FrameHeader::parse(&bad), None, "{bad:02X?}");
-        }
     }
 
     #[test]

@@ -995,7 +995,7 @@ with the device not kept a copied AAC or MP3 stream's encoder name is
 cleared too (an AAC fill element's payload, MP3's ancillary bytes; the tag
 frame keeps its delay and padding under rivet's own name, `rivetmp3`),
 without changing the audio. `OutputSpec::metadata_keep` (a
-[`container::metadata::Keep`](../crates/container/src/metadata/mod.rs); there
+[`container::metadata::Keep`](../crates/metadata/src/lib.rs); there
 is no builder, set the field or use `Keep::parse`) names what to carry, per
 category; settings key `metadata-keep` (`--metadata-keep`, manifest and HTTP
 `metadata_keep`):

@@ -869,7 +869,7 @@ splice refuses because its clips can each say something different.
 `Metadata::violations` checks an output against a policy, refusing what it
 cannot classify, so the tests can show an output carries nothing beyond it.
 
-**Where.** [`container/src/metadata/`](../crates/container/src/metadata/mod.rs)
+**Where.** [`rivet-metadata`](../crates/metadata/src/lib.rs)
 (`read`, `Keep`, `write`, `scrub`), `keep_metadata` in
 [`job/mod.rs`](../crates/rivet/src/job/mod.rs), the encoder-name clearing
 (`metadata::scrub`, asked for from [`job/audio.rs`](../crates/rivet/src/job/audio.rs)),

@@ -2353,6 +2353,7 @@ dependencies = [
  "rivet-codec",
  "rivet-frame",
  "rivet-h26x",
+ "rivet-metadata",
  "rivet-mpeg4",
  "rivet-vorbis",
  "tempfile",
@@ -2439,6 +2440,13 @@ name = "rivet-lossless"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-metadata"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
 ]
 
 [[package]]

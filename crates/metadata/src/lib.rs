@@ -15,7 +15,9 @@
 //! `udta`, FLAC Vorbis comments, an `ID3v2` tag, or an EXIF block for a still.
 //!
 //! Orientation, colour and the codec's own headers are not metadata here:
-//! they describe how to show the picture, not who took it or where.
+//! they describe how to show the picture, not who took it or where. Nor does
+//! this crate take the media apart: that is `rivet-container`, which re-exports
+//! it as `container::metadata`.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -26,9 +28,12 @@ mod image;
 pub mod iso6709;
 mod isobmff;
 mod matroska;
+pub mod mpeg_audio;
 pub mod scrub;
 pub mod write;
 mod xmp;
+
+pub use audio::native_flac_offset;
 
 #[cfg(test)]
 mod tests;
@@ -732,15 +737,13 @@ pub fn read(data: &[u8]) -> Metadata {
         matroska::read(data, &mut m);
     } else if isobmff::looks_like(data) {
         isobmff::read(data, &mut m);
-    } else if data.starts_with(b"fLaC") || data.starts_with(b"ID3") || crate::mp3::sniff(data) {
+    } else if data.starts_with(b"fLaC") || data.starts_with(b"ID3") || mpeg_audio::sniff(data) {
         audio::read_id3(data, &mut m);
-        if let Some(at) = crate::demux::audio::lossless::native_flac_offset(data) {
+        if let Some(at) = audio::native_flac_offset(data) {
             audio::read_flac(&data[at..], &mut m);
         }
         audio::read_id3v1(data, &mut m);
-        if !data.starts_with(b"fLaC")
-            && crate::demux::audio::lossless::native_flac_offset(data).is_none()
-        {
+        if !data.starts_with(b"fLaC") && audio::native_flac_offset(data).is_none() {
             audio::read_mp3_idents(data, &mut m);
         }
     }

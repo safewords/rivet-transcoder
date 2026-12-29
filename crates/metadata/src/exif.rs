@@ -605,7 +605,7 @@ mod tests {
         read_tiff(&tiff, &mut back);
         assert_eq!(
             back.categories(),
-            crate::metadata::Categories::NONE.with(Category::Device)
+            crate::Categories::NONE.with(Category::Device)
         );
     }
 
