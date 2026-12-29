@@ -100,15 +100,15 @@ workspace crate, so there is no C library to build and nothing to install:
 - **Rust 1.99** or newer (the workspace's `rust-version`, which CI's MSRV job
   holds).
 - No feature needs a C compiler or an assembler.
-- The submodules: `git submodule update --init` (`crates/h26x`, `crates/av1`,
-  `crates/aac`, `crates/ac3`, `crates/dts`, `crates/opus`, `crates/mp3`,
-  `crates/vorbis`, `crates/lossless`, `crates/prores`, `crates/vp8`,
-  `crates/vp9`, `crates/mpeg2`, `crates/mpeg4`, `crates/png`, `crates/jpeg`,
-  `crates/webp`, `crates/imagecodecs`). Each is a repository of its own: change it there
-  (commit and push inside the submodule, after `git pull --rebase` on its
-  `develop`), then commit the new pointer here. `crates/imagecodecs` (GIF,
-  BMP, TIFF) is a cargo workspace of its own, not a member of rivet's: test it
-  with `cargo test --manifest-path crates/imagecodecs/Cargo.toml --workspace
+- The submodules: `git submodule update --init`. Every crate except
+  `rivet-transcoder`, `rivet-codec` and `rivet-transcribe` is a repository of
+  its own; [`.gitmodules`](.gitmodules) lists them, including
+  `crates/container`, `crates/cmaf`, `crates/quality`, `crates/bitstream` and
+  the GPU driver crates. Change a submodule in its repository (commit and
+  push inside the submodule, after `git pull --rebase` on its `develop`),
+  then commit the new pointer here. `crates/imagecodecs` (GIF, BMP, TIFF) is
+  a cargo workspace of its own, not a member of rivet's: test it with
+  `cargo test --manifest-path crates/imagecodecs/Cargo.toml --workspace
   --release`.
 
 The GPU features (`nvidia`, `amd`, `qsv`) `dlopen` the vendor runtime, so they

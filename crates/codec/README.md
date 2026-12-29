@@ -3,7 +3,9 @@
 The codec layer of the **[rivet](https://crates.io/crates/rivet-transcoder)**
 GPU video transcoder: GPU detection (including whether a discrete card's PCI BAR
 covers its VRAM, `gpu::bar_report`), decode/encode dispatch (NVDEC/NVENC, AMF,
-QSV, then software: `rivet-h26x` for H.264 / HEVC, and `rivet-av1` for AV1;
+QSV, then a card's general cores when asked — `RIVET_CUDA_DECODE=1` /
+`RIVET_CUDA_ENCODE=1` and the HIP / OpenCL switches, off by default — then
+software: `rivet-h26x` for H.264 / HEVC, and `rivet-av1` for AV1;
 no FFmpeg), software decode and encode of ProRes,
 VP8, VP9, MPEG-1 / MPEG-2 and MPEG-4 Part 2 through `rivet-prores`,
 `rivet-vp8`, `rivet-vp9`, `rivet-mpeg2` and `rivet-mpeg4` (always compiled),
@@ -21,7 +23,7 @@ at their old paths (`codec::frame::*`).
 Published as `rivet-codec`; **imported as `codec`** (`use codec::…`). This is an
 internal crate of the rivet project — see the
 **[rivet-transcoder](https://crates.io/crates/rivet-transcoder)** crate and the
-[repository](https://github.com/safewords/rivet) for the full architecture and
+[repository](https://github.com/safewords/rivet-transcoder) for the full architecture and
 documentation.
 
 ## License

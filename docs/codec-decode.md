@@ -16,7 +16,8 @@ decode-side modules the pump calls.
 rivet has no FFmpeg, in any build (see
 [No FFmpeg](../README.md#no-ffmpeg)). That means decode cannot lean on an
 FFmpeg wrapper crate for the hardware paths — so every GPU vendor's decoder is
-**hand-rolled `dlopen` FFI in-tree**: NVIDIA via libcuda + libnvcuvid (CUVID),
+**hand-rolled `dlopen` FFI** in the driver submodules (`rivet-nvenc`,
+`rivet-qsv`, `rivet-amf`): NVIDIA via libcuda + libnvcuvid (CUVID),
 Intel via libvpl (oneVPL), AMD via the AMF runtime. No external wrapper crate, no
 `bindgen`, no build-time SDK link. The payoff is that `cargo build --features
 nvidia|amd|qsv` compiles on **both Windows MSVC and Linux** with nothing but a C
@@ -63,7 +64,7 @@ produced the pixels.
 | [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
 | [`src/decode.rs`](../crates/backend/src/decode.rs) in `rivet-backend` | The `Decoder` trait and the shared NV12/P010 deinterleave helpers. Re-exported from `codec::decode`. |
 | [`src/decode/nvdec/`](../crates/nvenc/src/decode/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
-| [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
+| [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). Off unless that switch is on. `compute/mod.rs` puts a codec and a driver together. The driver tables live in [`rivet-cuda`](../crates/cuda/), [`rivet-hip`](../crates/hip/) and [`rivet-opencl`](../crates/opencl/); memory, copies and launches on one stream are [`ComputeDevice`](../crates/gpu/src/driver/device.rs) in `rivet-gpu`; the compiled kernels are in [`rivet-kernels`](../crates/kernels/) (`src/ptx`, `src/amd`, `src/spirv`). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
 | [`decode.rs`](../crates/qsv/src/decode.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`decode.rs`](../crates/amf/src/decode.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
 | [`ffi.rs`](../crates/amf/src/ffi.rs), [`runtime.rs`](../crates/amf/src/runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
@@ -607,7 +608,9 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
 
 **Neither has run on an AMD card.** What has been checked is rivet's side of the
 calls. `compute/hip_tests.rs` compiles stand-ins for `libamdhip64`
-(`hip_standin.rs`) and for the OpenCL of ROCm and of Mesa (`ocl_standin.rs`).
+([`crates/hip/src/standin.rs`](../crates/hip/src/standin.rs)) and for the
+OpenCL of ROCm and of Mesa
+([`crates/opencl/src/standin.rs`](../crates/opencl/src/standin.rs)).
 They keep the drivers' rules (streams that do nothing until waited for, kernels
 looked up in the committed objects, only the memory a kernel was told of) and run
 the kernels' bodies on the CPU. All three codecs, at 8 and 10 bits, decode and

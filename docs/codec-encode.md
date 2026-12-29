@@ -22,7 +22,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
    ProRes, by the workspace's own clean-room encoders, in software, in every
    build: see [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores).
 2. **Hardware encoders are layered, not consolidated.** Each vendor gets a
-   hand-rolled, in-tree `dlopen` FFI encoder (NVENC / AMF / QSV). They *stack*;
+   hand-rolled `dlopen` FFI encoder in its own crate (NVENC / AMF / QSV). They *stack*;
    software — the workspace's own `av1` encoder for AV1 (`av1-sw-fallback`),
    its own `h26x` encoders for H.264 / H.265 (`h26x-fallback`) — is the last
    resort, and it is
@@ -75,8 +75,8 @@ CMAF/HLS, and the multi-GPU chunk-stitch path. Per-backend status:
 | **QSV** (Intel Arc+) | ✅ | ✅ **validated** — `codec_id` = AVC/HEVC, AV1 tile ext buffer skipped; emits Annex-B NAL |
 | **NVENC** (NVIDIA) | ✅ (Ada+) | ✅ **validated** — codec GUID dispatch (H.264 Kepler+, H.265 Maxwell+); preset-seeded config + 1-in-1-out drain |
 | **AMF** (AMD) | ⚠ by-review (RDNA3+ only; the dev box's iGPU has no AV1 block) | ✅ **validated on a Ryzen 9 9950X iGPU** — `AMFVideoEncoderVCE_AVC` / `AMFVideoEncoderHW_HEVC`, Annex-B frame output with in-band SPS/PPS(/VPS) on every IDR, H.265 Main 10 via P010; 1080p H.264 41 dB, 720p H.265 43 dB, Main 10 53 dB luma PSNR vs source, HLS segments decode |
-| **av1** (software, in-tree) | ✅ 8- and 10-bit, SDR and HDR10 / HLG (profile 0) | ❌ rejected — an AV1 encoder |
-| **h26x** (software, in-tree) | ❌ rejected — H.264 / H.265 only | ✅ 8- and 10-bit — H.265 Main / Main 10, H.264 High / High 10 (the only 10-bit H.264 here); the crate's own encoders, every stream gated SELF (our decoder reproduces the encoder's reconstruction) + CROSS (libavcodec agrees) |
+| **av1** (software, `rivet-av1` submodule) | ✅ 8- and 10-bit, SDR and HDR10 / HLG (profile 0) | ❌ rejected — an AV1 encoder |
+| **h26x** (software, `rivet-h26x` submodule) | ❌ rejected — H.264 / H.265 only | ✅ 8- and 10-bit — H.265 Main / Main 10, H.264 High / High 10 (the only 10-bit H.264 here); the crate's own encoders, every stream gated SELF (our decoder reproduces the encoder's reconstruction) + CROSS (libavcodec agrees) |
 
 H.264/H.265 encoders emit **Annex-B** NAL; the muxer's
 [`nal_mux`](../crates/bitstream/src/nal_mux.rs) splits each packet into per-frame
@@ -2325,9 +2325,13 @@ Encoders:
   also has QSV (Arc A-series, Meteor Lake), tried first in a `qsv` build; its
   own encoder stays in every build as the codec's default — no fallback
   feature. NVENC and AMF have no VP8 / VP9 encoder (decision 41).
-- **Layered vendor encoders, stubbed when off.** Each is hand-rolled in-tree FFI
-  that builds cross-platform; a stub type keeps the dispatcher `#[cfg]`-free and
-  turns "feature not compiled" into a clear error instead of a link failure.
+- **Layered vendor encoders, stubbed when off.** Each is hand-rolled FFI in
+  `rivet-nvenc`, `rivet-amf` or `rivet-qsv` that builds cross-platform; a stub
+  type in `rivet-codec` keeps the dispatcher `#[cfg]`-free and turns "feature
+  not compiled" into a clear error instead of a link failure. General-core
+  encode (`RIVET_CUDA_ENCODE=1` and the HIP / OpenCL switches, or the encoder
+  named `cuda` / `hip` / `opencl`) sits behind the fixed-function encoder and
+  is off by default.
 - **Perceptual targets, not raw CRF.** `QualityTarget`/`SpeedTier` map to native
   knobs via libaom-referenced, per-vendor-calibrated tables, so the same job
   looks the same across NVENC/AMF/QSV. HW tile grids cap at 2×2; no

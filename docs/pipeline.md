@@ -10,18 +10,23 @@ hook points, and where each piece lives. For the user-facing knobs see the
 
 ## Crate map
 
-rivet is three transcoder crates over eleven shared ones, ten of them git
-submodules. The generic
-transcoding crates were extracted so they can be reused (and a standalone
-`rivet` CLI/server built on top); [architecture.md](architecture.md#the-crates)
-has the dependency graph.
+`rivet-transcoder`, `rivet-codec` and `rivet-transcribe` live in this
+repository. Every other crate is a git submodule, including
+`rivet-container`, `rivet-cmaf`, `rivet-quality` and `rivet-bitstream`.
+The generic transcoding crates were extracted so they can be reused (and a
+standalone `rivet` CLI/server built on top);
+[architecture.md](architecture.md#the-crates) has the dependency graph and
+[crates.md](crates.md) says why the lines run where they do.
 
 | Crate | Role | Key modules |
 |-------|------|-------------|
-| **`container`** | Demux (in) + mux (out). Clean-room, no FFmpeg. | `streaming` (MP4/MKV/TS/AVI streaming demuxers, `demux_audio` for audio-only inputs), `mux` (faststart MP4), `cmaf` (fragmented-MP4 segments), `hls` (playlists), `annexb` (AVCC→Annex-B), `mp3` (bare `.mp3`), `metadata` (source metadata read / kept-subset write) |
-| **`codec`** | Frame types, GPU decode/encode dispatch, colorspace, audio, probe. | `decode` (NVDEC/AMF/QSV, then the native software decoders — `h26x`, `av1`, `prores`, `vp8`, `vp9`, `mpeg2`, `mpeg4`), `encode` (NVENC/AMF/QSV + optional software `av1` / `h26x`; the native VP9 / VP8 / MPEG-2 / MPEG-4 / ProRes encoders always), `colorspace` (incl. `scale`) + `tonemap`, `filter`, `audio`, `gpu` (detection, PCI BAR report), `frame` (re-export of the `frame` crate) |
+| **`container`** (submodule) | Demux (in) + mux (out). Clean-room, no FFmpeg. | `streaming` (MP4/MKV/TS/AVI streaming demuxers, `demux_audio` for audio-only inputs), `mux` (faststart MP4), `mp3` (bare `.mp3`); re-exports `cmaf`, `hls`, `annexb` and `metadata` from their own crates |
+| **`codec`** | GPU decode/encode dispatch and probe; re-exports sibling crates. | `decode` (NVDEC/AMF/QSV, then general cores when `RIVET_*_DECODE=1`, then the native software decoders — `h26x`, `av1`, `prores`, `vp8`, `vp9`, `mpeg2`, `mpeg4`), `encode` (NVENC/AMF/QSV, then general cores when `RIVET_*_ENCODE=1` or named, + optional software `av1` / `h26x`; the native VP9 / VP8 / MPEG-2 / MPEG-4 / ProRes encoders always), `gpu` (detection, PCI BAR report), `frame` (re-export of the `frame` crate) |
 | **`rivet`** | The job engine + the multi-GPU reactive scheduler + the CLI/server. | `job`, `decode_pump`, `multigpu`, `gpu_pool`, `fit`, `rung_scaler`, `frame_queue`, `encoder_worker`, `spec`, `settings`, `ladder`, `progress`, `hooks`, `image` (`image` feature), `transcode` |
-| `frame` | Value types `codec` and `container` share (`StreamInfo`, `VideoFrame`, `EncodedPacket`, colour metadata). | — |
+| `frame` (submodule) | Value types `codec` and `container` share (`StreamInfo`, `VideoFrame`, `EncodedPacket`, colour metadata). | — |
+| `cmaf`, `bitstream`, `quality`, `color`, `filter`, `audio`, `cpu`, `metadata`, `hooks` (submodules) | CMAF/HLS; parameter sets and sample entries; PSNR/SSIM; scaling and colour; video filters; audio; SIMD and threads; source metadata; job hooks. | — |
+| `nvenc`, `amf`, `qsv`, `backend` (submodules) | Fixed-function GPU encode/decode and the traits they implement. | — |
+| `gpu`, `kernels`, `cuda`, `hip`, `opencl` (submodules) | Card list and compute device; compiled kernels; general-core drivers. Off unless a `RIVET_*` switch asks. | — |
 | `h26x` (submodule) | Native H.264 / H.265 decoders and encoders. | — |
 | `aac` (submodule) | AAC-LC encoder and decoder. | — |
 | `ac3` (submodule) | AC-3 / E-AC-3 decoder. | — |
@@ -35,8 +40,9 @@ has the dependency graph.
 | `av1` (submodule) | AV1 decoder and encoder (the software AV1 tier both ways, and the AVIF encoder). | — |
 | `png`, `jpeg`, `imagecodecs` (submodules) | PNG / APNG, JPEG, and GIF / BMP / TIFF decoders and encoders (still images, `image` feature). | — |
 
-The hardware GPU paths in `codec` are all hand-rolled `dlopen` FFI in-tree (no
-external wrapper crate); they build on Windows + Linux. See the
+The hardware GPU paths are all hand-rolled `dlopen` FFI in the driver
+submodules (no external wrapper crate); they build on Windows + Linux.
+General-core decode and encode are off by default. See the
 [README's compatibility matrix](../README.md#compatibility-matrix).
 
 ---
@@ -514,5 +520,6 @@ in which case a fresh EXIF block holding only that is written. See
 | Output spec / presets | `crates/rivet/src/spec/` |
 | Hooks | `crates/hooks/src/` |
 | Still images | `crates/rivet/src/image/` |
-| Demuxers / muxers | `crates/container/src/` |
+| Demuxers / muxers | `crates/container/src/` (submodule); CMAF / HLS in `crates/cmaf/src/` |
 | Color / tonemap | `crates/color/src/colorspace/`, `crates/color/src/tonemap.rs` |
+| General-core decode / encode | `crates/codec/src/compute/mod.rs`; drivers in `crates/{cuda,hip,opencl}` |

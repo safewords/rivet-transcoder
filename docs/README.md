@@ -8,7 +8,7 @@ Reference pages. The top-level [README](../README.md) is the quick tour;
 | Page | What |
 |------|------|
 | [architecture.md](architecture.md) | **Start here** — the system map: the crates, the transcode lifecycle, the execution paths, where hooks fire, and how the front-ends fit. |
-| [crates.md](crates.md) | **The crates, for developers**: which depends on which and why, why some need `rivet-frame`, how the GPU kernels are built, where a change goes, and the planned split of the drivers. |
+| [crates.md](crates.md) | **The crates, for developers**: which depends on which and why, why some need `rivet-frame`, how the GPU kernels are built, where a change goes, and how the GPU drivers sit in repositories of their own. |
 | [decisions.md](decisions.md) | **The why** — the load-bearing design decisions (AV1-default output (+ H.264/H.265), no FFmpeg/hand-rolled FFI, GPU scheduling, streaming, HDR→SDR, web-ready defaults) and their rationale. |
 | [pipeline.md](pipeline.md) | The end-to-end data flow — demux → decode-once pump → per-rung scale → multi-GPU lease engine → mux, with diagrams + a code map. |
 
