@@ -1085,9 +1085,7 @@ pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
         let runtimes = crate::compute::Runtime::of(dev.vendor);
         // Each that is on, since one that opens may still not take the codec.
         let on = runtimes.iter().filter(|r| r.encodes());
-        let open = |&r: &crate::compute::Runtime| {
-            r.start(dev, |at| crate::compute::Context::on(r, at)).ok()
-        };
+        let open = |&r: &crate::compute::Runtime| r.start(dev, |at| r.context(at)).ok();
         let contexts: Vec<_> = on.filter_map(open).collect();
         (!contexts.is_empty()).then_some(ComputeOpen {
             _contexts: contexts,

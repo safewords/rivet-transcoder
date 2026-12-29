@@ -72,6 +72,8 @@ group_codec_lib() {
   # The GPU backends' pure unit tests (parameter layouts, property
   # sequences): dlopen FFI, so they build and run with no card.
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
+  # What runs kernels on a card, and the compiled kernels.
+  t -p rivet-gpu -p rivet-kernels -p rivet-cuda -p rivet-hip -p rivet-opencl --all-features --locked
   # The pipeline kernels (scaler, colour, tonemap, SDR->HDR, denoise,
   # resampler) once more with every SIMD switch off: the tests above
   # compare each vector level with the scalar reference explicitly;

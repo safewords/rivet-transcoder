@@ -2299,14 +2299,18 @@ dependencies = [
  "rivet-ac3",
  "rivet-av1",
  "rivet-container",
+ "rivet-cuda",
  "rivet-dts",
  "rivet-frame",
  "rivet-gpu",
  "rivet-h26x",
+ "rivet-hip",
+ "rivet-kernels",
  "rivet-lossless",
  "rivet-mp3",
  "rivet-mpeg2",
  "rivet-mpeg4",
+ "rivet-opencl",
  "rivet-opus",
  "rivet-png",
  "rivet-prores",
@@ -2339,6 +2343,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-cuda"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+]
+
+[[package]]
 name = "rivet-dts"
 version = "0.1.0"
 dependencies = [
@@ -2360,6 +2374,7 @@ version = "0.1.0"
 name = "rivet-gpu"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "libloading 0.8.9",
  "nvml-wrapper",
  "tracing",
@@ -2375,6 +2390,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-hip"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+]
+
+[[package]]
 name = "rivet-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -2387,6 +2412,14 @@ version = "0.1.0"
 dependencies = [
  "jxl",
  "jxl_transforms",
+]
+
+[[package]]
+name = "rivet-kernels"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-png",
 ]
 
 [[package]]
@@ -2425,6 +2458,17 @@ version = "0.1.0"
 dependencies = [
  "libloading 0.8.9",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-opencl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+ "tracing",
 ]
 
 [[package]]

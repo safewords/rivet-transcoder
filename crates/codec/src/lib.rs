@@ -21,10 +21,9 @@ pub mod audio;
 pub mod bench;
 pub mod codec_strings;
 pub mod colorspace;
-/// The codecs on a card's general cores.
+// The codecs on a card's general cores.
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub mod compute;
-// CUDA init serialization — used by the hand-rolled NVENC/NVDEC FFI and `compute`.
 pub mod decode;
 pub mod encode;
 pub mod filter;

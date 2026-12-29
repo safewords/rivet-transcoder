@@ -1,0 +1,15 @@
+rivet-opencl — rivet's kernels on Intel's and AMD's cards, through OpenCL
+Copyright 2026 Ely Erin Fox
+
+This product is licensed under the Open Encoding Attribution License,
+Version 1.0 (see LICENSE.md). It is source-available, not open source: the
+attribution duty in §5 applies to commercial use; §4 requires this NOTICE to
+be carried forward with any distribution.
+
+------------------------------------------------------------------------------
+Third-party components
+------------------------------------------------------------------------------
+
+OpenCL's interface is declared by hand here, from the Khronos headers
+(Apache-2.0) and the extensions' specifications, and the loader and drivers are
+loaded at run time (libloading, ISC). They are no part of this software.

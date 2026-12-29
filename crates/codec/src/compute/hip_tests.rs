@@ -1,5 +1,5 @@
 //! Decoding and encoding on AMD's cards through HIP and through `OpenCL`, with
-//! `hip_standin.rs` and `ocl_standin.rs` for the drivers.
+//! `rivet-hip`'s and `rivet-opencl`'s stand-ins for the drivers.
 //!
 //! All but AMD's own parts is as on a card: the library is found and loaded by
 //! name, the card by its PCI address, the kernels in what is committed. The
@@ -23,7 +23,7 @@ type Body = unsafe fn(*const u8, u32);
 static BODIES: Mutex<Option<HashMap<&'static str, Body>>> = Mutex::new(None);
 
 /// What the device was asked to run: the driver is only told the name.
-pub(super) fn launched(name: &'static str, body: Body) {
+fn launched(name: &'static str, body: Body) {
     let mut bodies = BODIES.lock().unwrap_or_else(|p| p.into_inner());
     bodies.get_or_insert_default().insert(name, body);
 }
@@ -37,7 +37,7 @@ unsafe extern "C" fn run(name: *const c_char, params: usize, first: u32, count: 
     }
 }
 
-/// Compiles the stand-ins (source under `src`, name of the library), and runs
+/// Compiles the stand-ins (their source, name of the library), and runs
 /// the ignored test `name` in a process whose loader finds them. Rivet's own
 /// switches and the cards of this machine are not the test's.
 #[cfg(unix)]
@@ -51,11 +51,13 @@ pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&st
         .filter(|r| r.exists())
         .unwrap_or_else(|| "rustc".into());
     for (source, library) in libraries {
+        let main = dir.join("standin.rs");
+        std::fs::write(&main, source).unwrap();
         let built = Command::new(&rustc)
             .args(["--edition", "2024", "--crate-type", "cdylib"])
             .args(["-Copt-level=2", "-A", "nonstandard_style", "-o"])
             .arg(dir.join(library))
-            .arg(format!("{}/src/{source}", env!("CARGO_MANIFEST_DIR")))
+            .arg(&main)
             .output()
             .expect("rustc");
         let err = String::from_utf8_lossy(&built.stderr);
@@ -90,7 +92,7 @@ pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&st
 #[cfg(unix)]
 fn hip_decodes_and_encodes_through_a_stand_in() {
     with_stand_ins(
-        &[("compute/hip_standin.rs", "libamdhip64.so.7")],
+        &[(hip::STAND_IN, "libamdhip64.so.7")],
         "compute::hip_tests::through_the_stand_in",
         &[("RIVET_HIP_DECODE", "1")],
     );
@@ -108,7 +110,7 @@ fn opencl_decodes_and_encodes_on_amd_through_a_stand_in() {
         ] {
             s.spawn(move || {
                 with_stand_ins(
-                    &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+                    &[(opencl::STAND_IN, "libOpenCL.so.1")],
                     "compute::hip_tests::opencl_through_the_stand_in",
                     &[
                         ("STANDIN_OPENCL", driver),
@@ -127,7 +129,7 @@ fn opencl_decodes_and_encodes_on_amd_through_a_stand_in() {
 #[cfg(unix)]
 fn opencl_uses_the_driver_that_can_run_the_card() {
     with_stand_ins(
-        &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+        &[(opencl::STAND_IN, "libOpenCL.so.1")],
         "compute::hip_tests::opencl_picks_a_driver",
         &[("STANDIN_OPENCL", "both"), ("STANDIN_CHIP", "gfx801")],
     );
@@ -139,7 +141,7 @@ fn opencl_uses_the_driver_that_can_run_the_card() {
 #[cfg(unix)]
 fn opencl_goes_on_to_the_next_driver() {
     with_stand_ins(
-        &[("compute/ocl_standin.rs", "libOpenCL.so.1")],
+        &[(opencl::STAND_IN, "libOpenCL.so.1")],
         "compute::hip_tests::opencl_starts_on_the_second_driver",
         &[
             ("STANDIN_OPENCL", "both"),
@@ -228,6 +230,7 @@ pub(crate) fn hook(library: &str) -> (extern "C" fn() -> i64, extern "C" fn() ->
     unsafe {
         type Launch = unsafe extern "C" fn(*const c_char, usize, u32, u32);
         let lib = libloading::Library::new(library).unwrap();
+        ::gpu::driver::LAUNCHED.get_or_init(|| launched);
         (*lib.get::<extern "C" fn(Launch)>(b"standin_launch").unwrap())(run);
         let launches = *lib.get(b"standin_launches").unwrap();
         let kept = *lib.get(b"standin_kept").unwrap();
@@ -247,7 +250,7 @@ fn through_the_stand_in() {
     assert_eq!(Runtime::Hip.ordinal(&card("43:00.0")).unwrap(), 0);
     let e = Runtime::Hip.ordinal(&card("05:00.0")).unwrap_err();
     assert!(e.to_string().contains("05:00.0"), "{e:#}");
-    let e = Context::on(Runtime::Hip, 7).err().unwrap();
+    let e = Runtime::Hip.context(7).err().unwrap();
     assert!(format!("{e:#}").contains("hipDeviceGet"), "{e:#}");
     assert!(format!("{e:#}").contains("hipErrorInvalidDevice"), "{e:#}");
 
@@ -339,14 +342,14 @@ fn every_codec(runtime: Runtime, ordinal: u32, launches: extern "C" fn() -> i64)
                 VideoCodec::Av1 => Box::new(
                     encode::av1_sw::Av1Encoder::on_device(
                         config.clone(),
-                        Arc::new(|| Ok(Box::new(av1::gpu::device::HostDevice::new(2)) as _)),
+                        Arc::new(|| Ok(Box::new(::gpu::HostDevice::new(2)) as _)),
                     )
                     .unwrap(),
                 ),
                 _ => Box::new(
                     encode::h26x_sw::H26xEncoder::on_device(
                         config.clone(),
-                        Arc::new(|| Ok(Box::new(h26x::gpu::device::HostDevice::new(2)) as _)),
+                        Arc::new(|| Ok(Box::new(::gpu::HostDevice::new(2)) as _)),
                     )
                     .unwrap(),
                 ),

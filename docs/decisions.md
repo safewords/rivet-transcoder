@@ -1801,7 +1801,7 @@ that building rivet needs neither. The driver compiles it: no toolkit, no NVRTC.
 falls through to them with the samples replayed, as from any hardware tier.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
-[`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs), `src/gpu` in
+[`rivet-kernels`](../crates/kernels/device/src/lib.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
 [codec-decode.md](codec-decode.md#general-cores-cuda-hip-and-opencl--compute).
 
@@ -1872,5 +1872,5 @@ own.
 the machine code has not run on a card. The SPIR-V has, on an Arc A310.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
-[`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs),
+[`rivet-kernels`](../crates/kernels/device/src/lib.rs),
 [codec-decode.md](codec-decode.md#amd-cards).

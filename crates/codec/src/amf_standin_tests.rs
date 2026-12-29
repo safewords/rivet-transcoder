@@ -305,9 +305,9 @@ fn round_trip(s: &StandIn, codec: VideoCodec, format: PixelFormat, (w, h): (u32,
     s.clean();
 }
 
-const AMF: (&str, &str) = ("amf_standin.rs", "libamfrt64.so.1");
-const VULKAN: (&str, &str) = ("vulkan_standin.rs", "libvulkan.so.1");
-const OPENCL: (&str, &str) = ("compute/ocl_standin.rs", "libOpenCL.so.1");
+const AMF: (&str, &str) = (include_str!("amf_standin.rs"), "libamfrt64.so.1");
+const VULKAN: (&str, &str) = (include_str!("vulkan_standin.rs"), "libvulkan.so.1");
+const OPENCL: (&str, &str) = (opencl::STAND_IN, "libOpenCL.so.1");
 
 #[test]
 fn a_new_card_does_every_codec_through_amf() {

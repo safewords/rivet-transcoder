@@ -49,7 +49,7 @@ serde = ["dep:serde"]
 # With it come the H.264, HEVC and AV1 decoders and encoders on the card's general
 # cores, through OpenCL (dlopened too). Off unless RIVET_OPENCL_DECODE=1 /
 # RIVET_OPENCL_ENCODE=1.
-qsv = ["h26x/gpu", "av1/gpu"]
+qsv = ["h26x/gpu", "av1/gpu", "dep:opencl"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
 # `nvEncodeAPI` / CUVID FFI (`encode/nvenc.rs`, `decode/nvdec.rs`). dlopens the
@@ -61,7 +61,7 @@ qsv = ["h26x/gpu", "av1/gpu"]
 # With it come the CUDA decoders and encoders (`compute`): H.264, HEVC and AV1
 # on the card's CUDA cores for what its fixed function refuses. Off unless
 # RIVET_CUDA_DECODE=1 / RIVET_CUDA_ENCODE=1.
-nvidia = ["h26x/gpu", "av1/gpu"]
+nvidia = ["h26x/gpu", "av1/gpu", "dep:cuda"]
 
 # `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`encode/amf.rs`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no
@@ -69,7 +69,7 @@ nvidia = ["h26x/gpu", "av1/gpu"]
 #   cargo build --features amd      (Windows or Linux)
 # With it come the same decoders and encoders on the card's compute units,
 # through HIP (dlopened too). Off unless RIVET_HIP_DECODE=1 / RIVET_HIP_ENCODE=1.
-amd = ["h26x/gpu", "av1/gpu"]
+amd = ["h26x/gpu", "av1/gpu", "dep:hip", "dep:opencl", "opencl/amd"]
 
 # `av1-sw-fallback`: software AV1 ENCODE, always COMPILED, gated for FALLBACK.
 #
@@ -133,7 +133,11 @@ dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 [dependencies]
 frame.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
-gpu = { workspace = true, features = ["cards"] }
+gpu = { workspace = true, features = ["driver"] }
+# What runs the kernels on a card, by whose it is.
+cuda = { workspace = true, optional = true }
+hip = { workspace = true, optional = true }
+opencl = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -260,6 +264,10 @@ nvml-wrapper = { workspace = true }
 
 [dev-dependencies]
 gpu = { workspace = true, features = ["stand-in"] }
+hip = { workspace = true, features = ["stand-in"] }
+opencl = { workspace = true, features = ["stand-in"] }
+# What the kernels were compiled from.
+kernels = { workspace = true, features = ["sources"] }
 container = { path = "../container", package = "rivet-container" }
 criterion = { workspace = true }
 tracing-subscriber = { workspace = true }

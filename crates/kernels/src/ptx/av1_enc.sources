@@ -1,0 +1,10 @@
+838218872 5043 kernels/device/src/lib.rs
+2000982123 83412 av1/src/gpu/kernels.rs
+1580840181 17257 av1/src/gpu/kernels/tables.rs
+308129752 21049 av1/src/gpu/enc/kernels.rs
+2173838797 17615 av1/src/gpu/enc/kernels/decide.rs
+113044081 16240 av1/src/gpu/enc/kernels/filter.rs
+3714125762 30641 av1/src/gpu/enc/kernels/intra.rs
+3582689356 37194 av1/src/gpu/enc/kernels/motion.rs
+4197912456 3947 av1/src/gpu/enc/kernels/pack.rs
+2626443367 31505 av1/src/gpu/enc/kernels/transform.rs

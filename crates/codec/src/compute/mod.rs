@@ -12,12 +12,11 @@
 //!
 //! - The kernels are the codec crates' own (`src/gpu` in each): plain Rust
 //!   with nothing of a vendor's in it, which also runs on the CPU, in tests.
-//!   `crates/cuda-kernels` compiles them: `build.sh` to PTX (`ptx/`), which
-//!   NVIDIA's driver compiles for the card, `build-amd.sh` to machine code
-//!   for each family of AMD chips (`hip/`), `build-intel.sh` to SPIR-V
-//!   (`spv/`), which Intel's driver compiles.
-//! - [`ComputeDevice`] is the `Device` the codecs work on. It calls the
-//!   driver through a table that each runtime fills ([`Runtime`]).
+//!   `rivet-kernels` has them compiled: PTX for NVIDIA's cards, machine code
+//!   for each family of AMD's, SPIR-V for Intel's.
+//! - [`ComputeDevice`], of `rivet-gpu`, is the `Device` the codecs work on. It
+//!   calls the card through a [`Driver`]: `rivet-cuda`'s, `rivet-hip`'s or
+//!   `rivet-opencl`'s. [`Runtime`] says which.
 //! - [`decoder`] and [`encoder`] put a codec and a device together.
 //!
 //! # When it is used
@@ -31,12 +30,8 @@
 //! card after a kernel changes (`RIVET_COMPUTE=hip` or `opencl` for one that is
 //! not NVIDIA's): the CPU cannot show what the vendor's compiler makes of it.
 
-mod api;
-mod device;
-mod hip;
 #[cfg(all(test, feature = "amd"))]
 pub(crate) mod hip_tests;
-mod ocl;
 #[cfg(test)]
 mod tests;
 
@@ -44,45 +39,23 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
 
-pub use api::Runtime;
-pub use device::{ComputeDevice, Context, Counts, Image, Kernels};
+use ::gpu::driver::env_is_on;
+pub use ::gpu::driver::{ComputeDevice, Context, Counts, Driver};
 
 use crate::decode::{self, Decoder};
 use crate::encode::{self, Encoder, EncoderConfig};
 use crate::frame::{StreamInfo, VideoCodec};
 use crate::gpu::{GpuDevice, GpuVendor};
 
-macro_rules! kernels {
-    ($runtime:expr, $name:literal) => {
-        Kernels {
-            name: $name,
-            image: match $runtime {
-                #[cfg(feature = "nvidia")]
-                Runtime::Cuda => Image::Ptx(include_str!(concat!("ptx/", $name, ".ptx"))),
-                #[cfg(feature = "amd")]
-                Runtime::Hip => Image::Bundle(include_bytes!(concat!("hip/", $name, ".bundle.z"))),
-                #[cfg(any(feature = "qsv", feature = "amd"))]
-                Runtime::OpenCl => Image::OpenCl {
-                    spirv: include_bytes!(concat!("spv/", $name, ".spv.z")),
-                    #[cfg(feature = "amd")]
-                    bundle: include_bytes!(concat!("hip/", $name, ".bundle.z")),
-                    #[cfg(not(feature = "amd"))]
-                    bundle: &[],
-                },
-                #[allow(unreachable_patterns)]
-                _ => return None,
-            },
-        }
-    };
-}
-
-fn env_is_on(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|v| {
-        matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "on" | "y" | "t"
-        )
-    })
+/// Whose driver: which cards it runs, and which kernels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Runtime {
+    /// NVIDIA's.
+    Cuda,
+    /// AMD's.
+    Hip,
+    /// Intel's, and AMD's.
+    OpenCl,
 }
 
 impl Runtime {
@@ -97,6 +70,26 @@ impl Runtime {
             GpuVendor::Intel if cfg!(feature = "qsv") => &[Runtime::OpenCl],
             _ => &[],
         }
+    }
+
+    /// What runs it, if this build has it.
+    #[must_use]
+    pub fn driver(self) -> Option<&'static Driver> {
+        match self {
+            #[cfg(feature = "nvidia")]
+            Runtime::Cuda => Some(&cuda::DRIVER),
+            #[cfg(feature = "amd")]
+            Runtime::Hip => Some(&hip::DRIVER),
+            #[cfg(any(feature = "qsv", feature = "amd"))]
+            Runtime::OpenCl => Some(&opencl::DRIVER),
+            #[allow(unreachable_patterns, reason = "a build with every driver")]
+            _ => None,
+        }
+    }
+
+    fn need(self) -> Result<&'static Driver> {
+        self.driver()
+            .with_context(|| format!("this build has no {} driver", self.name()))
     }
 
     /// Its name as a backend.
@@ -139,18 +132,26 @@ impl Runtime {
     ///
     /// When the driver does not know the card.
     pub fn ordinal(self, card: &GpuDevice) -> Result<u32> {
-        self.ordinals(card).map(|all| all[0])
+        (self.need()?.ordinals)(card).map(|all| all[0])
     }
 
-    /// Its numbers, best first and never none: `OpenCL` has one for each driver
-    /// that runs the card.
-    fn ordinals(self, card: &GpuDevice) -> Result<Vec<u32>> {
-        match self {
-            Runtime::Cuda => Ok(vec![card.vendor_index]),
-            Runtime::Hip if card.host_pci_address.is_empty() => Ok(vec![card.vendor_index]),
-            Runtime::Hip => Ok(vec![hip::ordinal(&card.host_pci_address)?]),
-            Runtime::OpenCl => ocl::ordinals(card),
-        }
+    /// The context for card `ordinal` (the driver's number).
+    ///
+    /// # Errors
+    ///
+    /// When the driver cannot be used, or has no such card.
+    pub fn context(self, ordinal: u32) -> Result<Arc<Context>> {
+        Context::on(self.need()?, ordinal)
+    }
+
+    /// The device a codec works on: card `ordinal` with `kernels`.
+    ///
+    /// # Errors
+    ///
+    /// When the card or its driver cannot be used, or does not load the
+    /// kernels.
+    pub fn device(self, ordinal: u32, kernels: &'static str) -> Result<ComputeDevice> {
+        ComputeDevice::new(self.need()?, ordinal, kernels)
     }
 
     /// Starts something on a card, with the first of its drivers that can.
@@ -159,48 +160,32 @@ impl Runtime {
     ///
     /// The last driver's, when none could start it; or that no driver knows the
     /// card.
-    ///
-    /// # Panics
-    ///
-    /// Never: a card has at least one number, or the error says why not.
     pub fn start<T>(self, card: &GpuDevice, make: impl Fn(u32) -> Result<T>) -> Result<T> {
-        let mut last = None;
-        for ordinal in self.ordinals(card)? {
-            match make(ordinal) {
-                Ok(made) => return Ok(made),
-                Err(e) => {
-                    tracing::debug!(
-                        runtime = self.name(),
-                        ordinal,
-                        error = %format!("{e:#}"),
-                        "a driver could not start on the card"
-                    );
-                    last = Some(e);
-                }
-            }
-        }
-        Err(last.expect("a card has a number, or an error"))
+        self.need()?.start(card, make)
     }
 }
 
-/// The kernels that decode a codec, by its label.
+/// The kernels that decode a codec, by its label: their name in
+/// `rivet-kernels`.
 #[must_use]
-pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<Kernels> {
+pub fn decode_kernels(runtime: Runtime, codec_lower: &str) -> Option<&'static str> {
+    runtime.driver()?;
     Some(match codec_lower {
-        "h264" | "avc1" | "avc" => kernels!(runtime, "h264"),
-        "h265" | "hevc" | "hvc1" | "hev1" | "hvc2" | "hev2" => kernels!(runtime, "hevc"),
-        "av1" | "av01" => kernels!(runtime, "av1"),
+        "h264" | "avc1" | "avc" => "h264",
+        "h265" | "hevc" | "hvc1" | "hev1" | "hvc2" | "hev2" => "hevc",
+        "av1" | "av01" => "av1",
         _ => return None,
     })
 }
 
-/// The kernels that encode a codec.
+/// The kernels that encode a codec: their name in `rivet-kernels`.
 #[must_use]
-pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<Kernels> {
+pub fn encode_kernels(runtime: Runtime, codec: VideoCodec) -> Option<&'static str> {
+    runtime.driver()?;
     Some(match codec {
-        VideoCodec::H264 => kernels!(runtime, "h264_enc"),
-        VideoCodec::H265 => kernels!(runtime, "hevc_enc"),
-        VideoCodec::Av1 => kernels!(runtime, "av1_enc"),
+        VideoCodec::H264 => "h264_enc",
+        VideoCodec::H265 => "hevc_enc",
+        VideoCodec::Av1 => "av1_enc",
         _ => return None,
     })
 }
@@ -223,7 +208,7 @@ pub fn decoder(
     let kernels = decode_kernels(runtime, codec_lower)
         .with_context(|| format!("no {} kernels decode '{codec_lower}'", runtime.name()))?;
     info.codec = codec_lower.to_string();
-    let device = Box::new(ComputeDevice::new(runtime, ordinal, kernels)?);
+    let device = Box::new(runtime.device(ordinal, kernels)?);
     Ok(if decode::av1_sw::supports(codec_lower) {
         Box::new(decode::av1_sw::Av1Decoder::on_device(info, share, device)?)
     } else {
@@ -250,12 +235,12 @@ pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<
     Ok(if config.codec == VideoCodec::Av1 {
         Box::new(encode::av1_sw::Av1Encoder::on_device(
             config,
-            Arc::new(move || Ok(Box::new(ComputeDevice::new(runtime, ordinal, kernels)?) as _)),
+            Arc::new(move || Ok(Box::new(runtime.device(ordinal, kernels)?) as _)),
         )?)
     } else {
         Box::new(encode::h26x_sw::H26xEncoder::on_device(
             config,
-            Arc::new(move || Ok(Box::new(ComputeDevice::new(runtime, ordinal, kernels)?) as _)),
+            Arc::new(move || Ok(Box::new(runtime.device(ordinal, kernels)?) as _)),
         )?)
     })
 }

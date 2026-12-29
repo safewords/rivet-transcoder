@@ -1,0 +1,15 @@
+rivet-kernels — rivet's compiled GPU kernels
+Copyright 2026 Ely Erin Fox
+
+This product is licensed under the Open Encoding Attribution License,
+Version 1.0 (see LICENSE.md). It is source-available, not open source: the
+attribution duty in §5 applies to commercial use; §4 requires this NOTICE to
+be carried forward with any distribution.
+
+------------------------------------------------------------------------------
+Third-party components
+------------------------------------------------------------------------------
+
+The kernels are compiled from rivet-h26x and rivet-av1, with rustc and LLVM and
+with Rust's core library (MIT/Apache-2.0). See the NOTICE of each of the two for
+where their algorithms come from.

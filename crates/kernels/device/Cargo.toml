@@ -1,0 +1,31 @@
+# The CUDA entry points of the GPU decoders and encoders, compiled by build.sh
+# (PTX, for NVIDIA), build-amd.sh and build-intel.sh.
+# A workspace of its own: it builds for GPU targets only, with
+# unstable features, and nothing depends on it. What rivet uses is what it
+# makes, committed under ../src.
+[package]
+name = "rivet-kernels-device"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../LICENSE.md"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+h264 = []
+hevc = []
+av1 = []
+h264_enc = []
+hevc_enc = ["hevc"]
+av1_enc = ["av1"]
+# The item's index is an import, for build-intel.sh to fill in.
+spirv = []
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+codegen-units = 1
+
+[workspace]

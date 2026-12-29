@@ -1,0 +1,8 @@
+838218872 5043 kernels/device/src/lib.rs
+29990942 58427 h26x/src/gpu/h264/kernels.rs
+4263104022 17014 h26x/src/gpu/h264/enc/kernels.rs
+3105430168 51027 h26x/src/gpu/h264/enc/kernels/intra.rs
+3562182667 48467 h26x/src/gpu/h264/enc/kernels/motion.rs
+2579609716 12754 h26x/src/gpu/h264/enc/kernels/output.rs
+1996686223 38147 h26x/src/gpu/h264/enc/kernels/residual.rs
+3211973265 11645 h26x/src/gpu/h264/enc/kernels/source.rs

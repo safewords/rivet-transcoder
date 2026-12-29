@@ -3,6 +3,10 @@ resolver = "2"
 members = [
     "crates/frame",
     "crates/gpu",
+    "crates/kernels",
+    "crates/cuda",
+    "crates/hip",
+    "crates/opencl",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -32,8 +36,8 @@ members = [
 # kit beside the three codecs: its crates are path dependencies here, built
 # and tested from its own root (`cargo test --manifest-path
 # crates/imagecodecs/Cargo.toml`), not members of this workspace.
-# rivet-cuda-kernels builds for nvptx64-nvidia-cuda only (see its build.sh).
-exclude = ["crates/imagecodecs", "crates/cuda-kernels"]
+# rivet-kernels-device builds for cards only (see its build.sh).
+exclude = ["crates/imagecodecs", "crates/kernels/device"]
 
 # GPU hardware codec FFI (NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL) is hand-rolled
 # in-tree (crates/codec/src/{encode,decode}/) — no external wrapper crates. The
@@ -94,6 +98,10 @@ tokio              = { version = "1", features = ["rt-multi-thread", "sync", "ma
 # Member crates. path = local build; version + package = crates.io publish
 # (published as rivet-codec / rivet-container; imported as codec / container).
 gpu       = { path = "crates/gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
+kernels   = { path = "crates/kernels", version = "0.1.0", package = "rivet-kernels", default-features = false }
+cuda      = { path = "crates/cuda", version = "0.1.0", package = "rivet-cuda" }
+hip       = { path = "crates/hip", version = "0.1.0", package = "rivet-hip" }
+opencl    = { path = "crates/opencl", version = "0.1.0", package = "rivet-opencl" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
 aac       = { path = "crates/aac", version = "0.1.0", package = "rivet-aac" }
@@ -177,3 +185,5 @@ opt-level = 2
 # they are the submodules.
 [patch."https://github.com/safewords/rivet-gpu"]
 rivet-gpu = { path = "crates/gpu" }
+[patch."https://github.com/safewords/rivet-kernels"]
+rivet-kernels = { path = "crates/kernels" }

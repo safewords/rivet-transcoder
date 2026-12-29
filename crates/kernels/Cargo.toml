@@ -1,0 +1,52 @@
+[package]
+name = "rivet-kernels"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license-file = "LICENSE.md"
+readme = "README.md"
+repository = "https://github.com/safewords/rivet-kernels"
+documentation = "https://docs.rs/rivet-kernels"
+authors = ["Ely Erin Fox"]
+description = "rivet's compiled GPU kernels for H.264, HEVC and AV1: PTX for NVIDIA's cards, machine code for AMD's, SPIR-V for Intel's; and the build that makes them. Imported as `kernels`."
+keywords = ["gpu", "video", "ptx", "spirv"]
+categories = ["multimedia::video", "hardware-support"]
+exclude = [".github/"]
+
+[lib]
+name = "kernels"
+
+[features]
+default = ["ptx", "amd", "spirv"]
+# PTX, for CUDA.
+ptx = []
+# Machine code for AMD's families of chips, for HIP and for OpenCL on ROCm.
+amd = ["dep:anyhow", "dep:rpng"]
+# SPIR-V, for OpenCL.
+spirv = ["dep:anyhow", "dep:rpng"]
+# What each was compiled from, for the test that they are up to date.
+sources = []
+
+[dependencies]
+anyhow = { version = "1", optional = true }
+rpng = { git = "https://github.com/safewords/rivet-png", branch = "develop", version = "0.1.0", package = "rivet-png", optional = true }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A codec narrows, wraps and changes sign on purpose, thousands of times, at
+# widths its specification gives; the tests compare the results bit for bit.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# The names, the tables and the length of a process are the specification's,
+# and are checked against it by eye.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+# The small steps of the inner loops are to be compiled into each of their
+# callers, which are built once for every instruction set.
+inline_always = "allow"
+# A closure is shorter to read than the full path of the method it calls.
+redundant_closure_for_method_calls = "allow"

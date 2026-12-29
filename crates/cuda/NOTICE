@@ -1,0 +1,15 @@
+rivet-cuda — rivet's kernels on NVIDIA's cards
+Copyright 2026 Ely Erin Fox
+
+This product is licensed under the Open Encoding Attribution License,
+Version 1.0 (see LICENSE.md). It is source-available, not open source: the
+attribution duty in §5 applies to commercial use; §4 requires this NOTICE to
+be carried forward with any distribution.
+
+------------------------------------------------------------------------------
+Third-party components
+------------------------------------------------------------------------------
+
+The CUDA driver's interface is declared by hand here, from NVIDIA's public
+documentation, and the driver is loaded at run time (libloading, ISC). It is
+proprietary and no part of this software.

@@ -79,8 +79,8 @@ produced the pixels.
 | [`src/audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs) | `Ac3Decoder`: the `AudioDecoder` adapter onto the workspace's own **AC-3 / E-AC-3 decoder**, [`crates/ac3`](../crates/ac3/README.md) (a git submodule, the rivet-ac3 repository) — pure Rust, written from ATSC A/52:2018, cross-checked against liba52 on aften's and Dolby's streams. The adapter resynchronises, buffers partial syncframes, stamps pts and maps errors; see [AC-3 / E-AC-3 decoder](#ac-3--e-ac-3-decoder). |
 | [`src/audio/decode/dts.rs`](../crates/codec/src/audio/decode/dts.rs) | `DtsDecoder`: the adapter onto the **DTS core decoder**, [`crates/dts`](../crates/dts/README.md) (a git submodule, the rivet-dts repository), written from ETSI TS 102 114. See [Other audio decoders](#other-audio-decoders). |
 | [`src/audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs), [`alac.rs`](../crates/codec/src/audio/decode/alac.rs) | `FlacDecoder` / `AlacDecoder`: adapters onto the **FLAC and ALAC decoders** of [`crates/lossless`](../crates/lossless/README.md) (a git submodule, the rivet-lossless repository). See [FLAC and ALAC](#flac-and-alac-decoders). |
-| [`src/gpu/`](../crates/codec/src/gpu/mod.rs) | GPU detection (`detect_gpus`, `detect_gpus_cached`, `vendor_index_of`), `GpuDevice`/`GpuVendor`, per-vendor scans (`nvidia.rs`, `amd.rs`, `intel.rs`) with NVML + sysfs (Linux) / WMI (Windows) enrichment, render-node filtering, the PCI BAR report (`bar.rs`), the live-utilisation reader, `supports_av1_encode`. |
-| [`src/cuda_lock.rs`](../crates/codec/src/cuda_lock.rs) | Process-wide CUDA-init mutex shared by NVENC + NVDEC (`nvidia` feature only). |
+| [`crates/gpu`](../crates/gpu/README.md): [`src/cards/`](../crates/gpu/src/cards/mod.rs) | GPU detection (`detect_gpus`, `detect_gpus_cached`, `vendor_index_of`), `GpuDevice`/`GpuVendor`, per-vendor scans (`nvidia.rs`, `amd.rs`, `intel.rs`) with NVML + sysfs (Linux) / WMI (Windows) enrichment, render-node filtering, the PCI BAR report (`bar.rs`), the live-utilisation reader, `supports_av1_encode`. |
+| [`src/cuda_lock.rs`](../crates/gpu/src/cuda_lock.rs) of `rivet-gpu` | Process-wide CUDA-init mutex shared by NVENC + NVDEC (`nvidia` feature only). |
 | [`src/probe.rs`](../crates/codec/src/probe.rs) | Media probing without a full decode (MP4 header walk + container sniff + HDR box extraction). |
 | [`crates/frame/src/pixel_format/`](../crates/frame/src/pixel_format/mod.rs) | Pure-Rust bitstream parsers: SPS/PPS/sequence-header walkers for H.264 / HEVC / AV1 / MPEG-2 (pixel format + dimensions), VP9 colour, keyframe detection. Lives in `rivet-frame`; reached here as `codec::pixel_format`. |
 | [`src/hevc_sei.rs`](../crates/codec/src/hevc_sei.rs) | Re-export of `frame::hdr_sei`: the H.264 / HEVC SEI 137/144 scanner → HDR10 mastering-display + content-light-level metadata. |
@@ -495,14 +495,14 @@ in its own repository (`docs/gpu*.md`).
 **One source, two builds.** A kernel is a Rust function of its parameters and
 one item's index. The codec crates run it on the CPU through `HostDevice`,
 which takes the items in a scrambled order so that a hidden dependence between
-them shows. [`crates/cuda-kernels`](../crates/cuda-kernels/build.sh) compiles
-the same files to PTX, committed under `ptx/`. **Run `build.sh` whenever a
+them shows. [`rivet-kernels`](../crates/kernels/device/build.sh) compiles
+the same files to PTX, committed in its `src/ptx`. **Run `build.sh` whenever a
 kernel changes**; the PTX does not follow by itself. It targets `sm_50`
 (Maxwell), which every later card runs. Building rivet needs no CUDA toolkit,
 and running it needs only the driver, which compiles the PTX for the card when
 a decoder first uses it.
 
-**The device.** [`ComputeDevice`](../crates/codec/src/compute/device.rs) puts
+**The device.** [`ComputeDevice`](../crates/gpu/src/driver/device.rs) puts
 everything on one stream of the driver's, which keeps it in order while the CPU parses the
 next picture. Uploads go through page-locked blocks, because a copy from
 ordinary memory would make the driver wait for the stream. A picture's copy back
@@ -570,8 +570,8 @@ kernels avoid both, and say where.
 **The same codecs and the same device.** Nothing in the kernels or in what
 drives them is NVIDIA's. An AMD card's compute units are reached in two ways,
 each filling the table that `ComputeDevice` calls:
-[`hip.rs`](../crates/codec/src/compute/hip.rs) through HIP, AMD's own runtime and
-CUDA's twin call for call, and [`ocl.rs`](../crates/codec/src/compute/ocl.rs)
+[`rivet-hip`](../crates/hip/src/lib.rs) through HIP, AMD's own runtime and
+CUDA's twin call for call, and [`rivet-opencl`](../crates/opencl/src/lib.rs)
 through OpenCL, which runs on more cards. The order for an AMD card is AMF, HIP,
 OpenCL, then the software decoders. HIP and OpenCL are each off until their
 switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
@@ -579,10 +579,10 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
 **HIP:**
 
 - The kernels are machine code. AMD has no text its driver compiles, so
-  [`build-amd.sh`](../crates/cuda-kernels/build-amd.sh) makes an object for each
+  [`build-amd.sh`](../crates/kernels/device/build-amd.sh) makes an object for each
   family of chips: Polaris (RX 400 and 500, `gfx803`), Vega, MI200, MI300, and
   RX 5000, 6000, 7000 and 9000. They are one compressed file for each codec under
-  `compute/hip/`, from which HIP picks the card's. **Run it with `build.sh`
+  `src/amd` of `rivet-kernels`, from which HIP picks the card's. **Run it with `build.sh`
   whenever a kernel changes**; a test fails until both are done.
 - It needs `libamdhip64` (ROCm on Linux, the Adrenalin driver on Windows) beside
   the AMF runtime. Most of the objects are for LLVM's generic targets, which are
@@ -624,7 +624,7 @@ and again with `RIVET_COMPUTE=opencl`.
 #### Intel cards
 
 **The same again, through OpenCL**, by the same
-[`ocl.rs`](../crates/codec/src/compute/ocl.rs) as for AMD's cards. The kernels'
+[`rivet-opencl`](../crates/opencl/src/lib.rs) as for AMD's cards. The kernels'
 parameter blocks hold plain addresses, so memory is Intel's unified shared memory
 extension. An Arc's
 fixed function already decodes and encodes all three codecs, so this is for what
@@ -632,10 +632,10 @@ QSV refuses: 4:2:2 H.264, for one.
 
 **What is different:**
 
-- The kernels are SPIR-V 1.2, in `compute/spv/`, which Intel's driver compiles
+- The kernels are SPIR-V 1.2, in `src/spirv` of `rivet-kernels`, which Intel's driver compiles
   for the card when a decoder first uses them.
-  [`build-intel.sh`](../crates/cuda-kernels/build-intel.sh) makes them. rustc has
-  no such target, so [`retarget.py`](../crates/cuda-kernels/retarget.py) rewrites
+  [`build-intel.sh`](../crates/kernels/device/build-intel.sh) makes them. rustc has
+  no such target, so [`retarget.py`](../crates/kernels/device/retarget.py) rewrites
   its IR for NVIDIA, and LLVM 22 compiles that. **Run it with the other two
   whenever a kernel changes.** LLVM's back end gets integers of odd widths wrong
   without a word; the script keeps it from making any, and stops if it does.
@@ -1358,14 +1358,14 @@ track is passed through or the job refused, never silently decoded) — see
 
 ## GPU detection
 
-**What.** [`gpu/`](../crates/codec/src/gpu/mod.rs) enumerates the host's GPUs and
-exposes live utilisation. [`detect_gpus()`](../crates/codec/src/gpu/mod.rs#L21)
+**What.** [`gpu/`](../crates/gpu/src/cards/mod.rs) enumerates the host's GPUs and
+exposes live utilisation. [`detect_gpus()`](../crates/gpu/src/cards/mod.rs#L21)
 concatenates per-vendor scans (NVIDIA, then AMD, then Intel) into
-`Vec<`[`GpuDevice`](../crates/codec/src/gpu/types.rs#L4)`>` (vendor, name,
+`Vec<`[`GpuDevice`](../crates/gpu/src/cards/types.rs#L4)`>` (vendor, name,
 index, vendor index, generation, PCI id, VRAM, serial, bus address).
-[`detect_gpus_cached()`](../crates/codec/src/gpu/mod.rs#L87) probes once per
+[`detect_gpus_cached()`](../crates/gpu/src/cards/mod.rs#L87) probes once per
 process for callers that would otherwise repeat the NVML / WMI / sysfs walk
-per encoder, and [`vendor_index_of(global)`](../crates/codec/src/gpu/mod.rs#L101)
+per encoder, and [`vendor_index_of(global)`](../crates/gpu/src/cards/mod.rs#L101)
 translates a global index to the vendor-local one.
 
 **Two indices, because a host can be mixed.** Each per-vendor scan numbers its own
@@ -1384,7 +1384,7 @@ DRM render node, and a container is usually handed just some of them (a
 Kubernetes device plugin passes through the allocated cards'
 `/dev/dri/renderD*`). oneVPL and AMF enumerate only the cards whose render node
 they can open, in render-node order. So
-[`usable_by_this_process`](../crates/codec/src/gpu/mod.rs#L50) keeps an AMD or
+[`usable_by_this_process`](../crates/gpu/src/cards/mod.rs#L50) keeps an AMD or
 Intel card only if its `renderD` node opens read-write, sorts the survivors by
 render node and renumbers `vendor_index` to match; a card whose render node
 sysfs does not reveal is kept, in its original order. Before this, the extra
@@ -1392,7 +1392,7 @@ cards gave `vendor_index` values naming the wrong adapter and every session on
 them failed (`MFXCreateSession -9`). NVIDIA devices are numbered by CUDA and
 are not filtered this way; on Windows nothing is filtered.
 
-- **NVIDIA** via [libcuda dlopen](../crates/codec/src/gpu/nvidia.rs#L17) (`cuInit` +
+- **NVIDIA** via [libcuda dlopen](../crates/gpu/src/cards/nvidia.rs#L17) (`cuInit` +
   `cuDeviceGetCount` + `cuDeviceGetName`), enriched by NVML for VRAM/PCI/serial.
   **Why dlopen, not `nvidia-smi`:** minimal container images often lack the
   `nvidia-smi` binary, but the NVIDIA Container Toolkit bind-mounts the driver's
@@ -1400,8 +1400,8 @@ are not filtered this way; on Windows nothing is filtered.
   wouldn't. (NVML init even retries the SONAME-versioned `libnvidia-ml.so.1`
   because the toolkit mounts only that, not the unsuffixed alias.)
 - **AMD / Intel** via, on **Linux**, a sysfs PCI scan
-  ([`amd.rs`](../crates/codec/src/gpu/amd.rs#L5),
-  [`intel.rs`](../crates/codec/src/gpu/intel.rs#L5): `/sys/bus/pci/devices`,
+  ([`amd.rs`](../crates/gpu/src/cards/amd.rs#L5),
+  [`intel.rs`](../crates/gpu/src/cards/intel.rs#L5): `/sys/bus/pci/devices`,
   matching vendor `0x1002` / `0x8086` + the device's class). For AMD that is a VGA
   controller (`0300`, which a desktop Radeon is), a 3D controller (`0302`), a
   display controller (`0380`) or a processing accelerator (`1200`, Instinct).
@@ -1413,10 +1413,10 @@ are not filtered this way; on Windows nothing is filtered.
   empty there, so only the NVML-detected NVIDIA card showed up). WMI reports
   no usable VRAM (`AdapterRAM` is u32-capped), so `vram_mib` is 0 there.
 
-The generation/label tables ([`nvidia_generation_from_name`](../crates/codec/src/gpu/nvidia.rs#L220),
-[`intel_label_from_device_id`](../crates/codec/src/gpu/intel.rs#L163), …) are mostly
+The generation/label tables ([`nvidia_generation_from_name`](../crates/gpu/src/cards/nvidia.rs#L220),
+[`intel_label_from_device_id`](../crates/gpu/src/cards/intel.rs#L163), …) are mostly
 cosmetic (the admin inventory page). AMD's
-([`amd_generation_from_device_id`](../crates/codec/src/gpu/amd.rs#L73)) are
+([`amd_generation_from_device_id`](../crates/gpu/src/cards/amd.rs#L73)) are
 `GCN3`, `Polaris`, `Vega`, `RDNA1` to `RDNA4`, `CDNA`, `CDNA2`, `CDNA3`, or
 `Unknown`; on Linux the card's name is made from it (`AMD Polaris GPU 0x699f`).
 The Intel labeller was added because,
@@ -1424,24 +1424,24 @@ without it, every Intel device was tagged "Integrated GPU" and the AV1
 dispatch's old `contains("arc")` name check missed discrete Arc cards; that
 check is gone (see `supports_av1_encode` below).
 
-[`GpuUtilizationReader`](../crates/codec/src/gpu/utilization.rs#L9) holds an NVML handle
-across reads and returns a per-device [`GpuUtilization`](../crates/codec/src/gpu/types.rs#L73)
+[`GpuUtilizationReader`](../crates/gpu/src/cards/utilization.rs#L9) holds an NVML handle
+across reads and returns a per-device [`GpuUtilization`](../crates/gpu/src/cards/types.rs#L73)
 snapshot (compute/encoder/decoder busy %, VRAM, temperature) on each load tick.
 NVIDIA reads come from NVML; Intel is a coarse sysfs freq-ratio + DRM-fdinfo VRAM
 proxy; AMD is a no-op stand-in (radeontop/amdsmi deferred).
 
 ### PCI BAR report
 
-[`bar_report(&GpuDevice)`](../crates/codec/src/gpu/bar.rs#L102) says whether a
+[`bar_report(&GpuDevice)`](../crates/gpu/src/cards/bar.rs#L102) says whether a
 discrete card's VRAM window — its largest memory BAR — covers its VRAM, i.e.
 whether Resizable BAR is in effect. Linux only, read from sysfs without
 privileges: the BAR's current size from `/sys/bus/pci/devices/<bdf>/resource`,
 whether the card can resize it and to what from `resourceN_resize` (Linux 6.1+;
 `resizable: None` on older kernels), and whether the host is a VM (the CPU's
 `hypervisor` flag). It returns `None` on other platforms, for an integrated GPU,
-or when sysfs does not say. [`BarReport`](../crates/codec/src/gpu/bar.rs#L22)
+or when sysfs does not say. [`BarReport`](../crates/gpu/src/cards/bar.rs#L22)
 carries the fields; `verdict()` gives a
-[`BarVerdict`](../crates/codec/src/gpu/bar.rs#L42) (`Full` when the window is at
+[`BarVerdict`](../crates/gpu/src/cards/bar.rs#L42) (`Full` when the window is at
 least half the VRAM, `Small`, or `Unknown` with no VRAM figure); `describe()` is
 the one-line text with the cause and the firmware fix (Above 4G Decoding +
 Resizable BAR, and passing the full BAR through on a VM); `consequence()` says
@@ -1456,7 +1456,7 @@ prints it as the `PCI BAR` line and `--json` carries it as `pci_bar` (see
 
 ### `supports_av1_encode` admits everything
 
-[`supports_av1_encode`](../crates/codec/src/gpu/mod.rs#L125) returns `true` for every
+[`supports_av1_encode`](../crates/gpu/src/cards/mod.rs#L125) returns `true` for every
 vendor on purpose. It used to carry a brittle board-name substring list, and a
 missed SKU (the RTX 5060, once) would *hard-fail* a job when no software
 fallback is built in. The decision was to defer to the **real driver capability query** in the
@@ -1464,7 +1464,7 @@ encoder constructor (`nvEncGetEncodeCaps` / AMF `CreateComponent` / oneVPL
 `MFXVideoENCODE_Query`), which authoritatively bails if AV1 silicon is absent — so
 detection admits the GPU and lets the real query be the gate.
 
-**Notes / gotchas.** [`manufacturer_label`](../crates/codec/src/gpu/mod.rs#L113)
+**Notes / gotchas.** [`manufacturer_label`](../crates/gpu/src/cards/mod.rs#L113)
 is the one vendor spelling (`NVIDIA` / `AMD` / `Intel`) that `rivet devices`,
 `rivet capabilities` and the GPU policy's messages print; its doc comment
 still asks that it stay in lockstep with a `vendor_label` in
