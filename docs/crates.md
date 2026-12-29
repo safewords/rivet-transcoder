@@ -28,19 +28,20 @@ flowchart TD
     T["rivet-transcoder<br/>jobs, scheduling, CLI, HTTP"]
     T --> C["rivet-codec<br/>picks a decoder or an encoder"]
     T --> K["rivet-container<br/>reads and writes files"]
-    T -. "image / thumbnail / ndi features" .-> S["still images and NDI<br/>(next graph)"]
+    T -. "image, thumbnail" .-> S["still images:<br/>next graph"]
+    T -. "ndi" .-> ND["rivet-ndi"]
     C --> F["rivet-frame<br/>shared types"]
     K --> F
-    C --> V["rivet-av1, rivet-h26x"]
-    C --> V2["rivet-vp8, rivet-vp9, rivet-mpeg2,<br/>rivet-mpeg4, rivet-prores"]
-    C --> A["rivet-aac, rivet-ac3, rivet-dts, rivet-opus,<br/>rivet-mp3, rivet-lossless"]
+    C --> H["rivet-h26x"]
+    C --> V["rivet-av1<br/>rivet-vp8<br/>rivet-vp9<br/>rivet-mpeg2<br/>rivet-mpeg4<br/>rivet-prores"]
+    C --> A["rivet-aac<br/>rivet-ac3<br/>rivet-dts<br/>rivet-opus<br/>rivet-mp3<br/>rivet-lossless"]
     C --> VO["rivet-vorbis"]
     C --> P["rivet-png"]
-    K -- "SPS parser only" --> V
+    K -- "SPS parser only" --> H
     K -- "Ogg pages, packet durations" --> VO
 ```
 
-(`rivet-container` uses `rivet-h26x` of that pair, not `rivet-av1`.)
+Dotted lines are optional, each behind the feature named on it.
 
 A video job goes: `rivet-container` takes the file apart, `rivet-codec`
 decodes, `rivet-transcoder` filters and shares out the work, `rivet-codec`
@@ -63,8 +64,8 @@ The crates are optional, behind the `image` feature.
 ```mermaid
 flowchart LR
     T["rivet-transcoder<br/>src/image, src/avif.rs"]
-    T -- "JPEG, PNG, WebP: in and out" --> I["rivet-jpeg, rivet-png, rivet-webp"]
-    T -- "GIF, BMP, TIFF, JPEG XL: in" --> J["rivet-gif, rivet-bmp,<br/>rivet-tiff, rivet-jpegxl"]
+    T -- "JPEG, PNG, WebP: in and out" --> I["rivet-jpeg<br/>rivet-png<br/>rivet-webp"]
+    T -- "GIF, BMP, TIFF, JPEG XL: in" --> J["rivet-gif<br/>rivet-bmp<br/>rivet-tiff<br/>rivet-jpegxl"]
     T -- "AVIF: out" --> AV["rivet-av1"]
     T -- "AVIF, HEIC: in" --> C["rivet-codec"]
     C --> AV
@@ -133,14 +134,14 @@ A graphics card offers two separate things, and rivet treats them separately:
 
 ```mermaid
 flowchart TD
-    C["rivet-codec: src/decode/mod.rs, src/encode/mod.rs"]
-    C -- "1. fixed function" --> N["encode/nvenc, decode/nvdec<br/>encode/amf, decode/amf_dec.rs<br/>encode/qsv, decode/qsv_dec.rs"]
+    C["rivet-codec<br/>decode/mod.rs<br/>encode/mod.rs"]
+    C -- "1. fixed function" --> N["encode/nvenc<br/>decode/nvdec<br/>encode/amf<br/>decode/amf_dec.rs<br/>encode/qsv<br/>decode/qsv_dec.rs"]
     N --> D1["the vendor's driver:<br/>the whole codec is in the card"]
-    C -- "2. general cores, if switched on" --> G["src/compute"]
-    G --> L["rivet-av1, rivet-h26x, feature gpu:<br/>headers and entropy coding, on the CPU"]
+    C -- "2. general cores, if switched on" --> G["compute"]
+    G --> L["rivet-av1<br/>rivet-h26x<br/>headers and entropy coding, on the CPU"]
     G --> D2["the vendor's driver:<br/>runs our kernels"]
     C -- "3. CPU" --> S["*_sw.rs"]
-    S --> L2["rivet-av1, rivet-h26x, all on the CPU"]
+    S --> L2["rivet-av1<br/>rivet-h26x<br/>all on the CPU"]
 ```
 
 That is the usual order. A job that names an encoder, or a spec that says how
@@ -173,7 +174,7 @@ the name, it does so for all three vendors:
 
 ```mermaid
 flowchart LR
-    SRC["kernel source<br/>rivet-av1, rivet-h26x: src/gpu"] --> B["crates/cuda-kernels"]
+    SRC["rivet-av1<br/>rivet-h26x<br/>kernel source, src/gpu"] --> B["crates/cuda-kernels"]
     B -- "build.sh" --> P["ptx/ for NVIDIA"]
     B -- "build-amd.sh" --> H["hip/ for AMD"]
     B -- "build-intel.sh" --> I["spv/ for Intel"]
@@ -234,7 +235,7 @@ flowchart TD
     C["rivet-codec"] --> CU["rivet-cuda"]
     C --> HI["rivet-hip"]
     C --> OC["rivet-opencl"]
-    C --> AV["rivet-av1, rivet-h26x"]
+    C --> AV["rivet-av1<br/>rivet-h26x"]
     CU --> KE["rivet-kernels"]
     HI --> KE
     OC --> KE
