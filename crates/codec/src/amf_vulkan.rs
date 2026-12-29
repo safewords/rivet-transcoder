@@ -317,7 +317,7 @@ impl VulkanDevice {
                     "{:04x}:{:02x}:{:02x}.{:x}",
                     at.domain, at.bus, at.device, at.function
                 );
-                if vendor == AMD && crate::compute::same_slot(&here, slot) {
+                if vendor == AMD && crate::gpu::same_slot(&here, slot) {
                     chosen = Some((card, has));
                     break;
                 }

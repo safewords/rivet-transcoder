@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 use bytes::Bytes;
 use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
 use codec::frame::{ColorSpace, PixelFormat, VideoCodec, VideoFrame};
+use gpu::{Buf, Device, DeviceResult, HostDevice, Kernel, Read};
 
 /// What one launch left: its kernel, and each buffer's hash by the number of
 /// its allocation.
@@ -39,86 +40,74 @@ struct Log {
     got: Vec<u8>,
 }
 
-macro_rules! traced {
-    ($name:ident, $m:path) => {
-        mod $name {
-            use super::*;
-            use device::{Buf, Device, DeviceResult, Kernel, Read};
-            use $m as device;
+struct Traced {
+    inner: Box<dyn Device>,
+    log: Arc<Mutex<Log>>,
+    live: BTreeMap<usize, Buf>,
+    next: usize,
+}
 
-            pub struct Traced {
-                pub inner: Box<dyn Device>,
-                pub log: Arc<Mutex<Log>>,
-                pub live: BTreeMap<usize, Buf>,
-                pub next: usize,
+impl Device for Traced {
+    fn alloc(&mut self, len: usize) -> DeviceResult<Buf> {
+        let b = self.inner.alloc(len)?;
+        self.inner.fill(b, 0, len, 0)?;
+        self.live.insert(self.next, b);
+        self.next += 1;
+        Ok(b)
+    }
+    fn free(&mut self, b: Buf) {
+        self.live.retain(|_, l| l.ptr != b.ptr);
+        self.inner.free(b);
+    }
+    fn upload(&mut self, d: Buf, o: usize, data: &[u8]) -> DeviceResult<()> {
+        self.inner.upload(d, o, data)
+    }
+    fn fill(&mut self, d: Buf, o: usize, l: usize, v: u8) -> DeviceResult<()> {
+        self.inner.fill(d, o, l, v)
+    }
+    fn download(&mut self, s: Buf, o: usize, out: &mut [u8]) -> DeviceResult<()> {
+        self.inner.download(s, o, out)
+    }
+    fn read(&mut self, s: Buf, o: usize, l: usize) -> DeviceResult<Read> {
+        self.inner.read(s, o, l)
+    }
+    fn take(&mut self, r: Read, out: &mut [u8]) -> DeviceResult<()> {
+        self.inner.take(r, out)
+    }
+    fn finish(&mut self) -> DeviceResult<()> {
+        self.inner.finish()
+    }
+    fn run(&mut self, k: &Kernel, p: Buf, first: u32, n: u32) -> DeviceResult<()> {
+        self.inner.run(k, p, first, n)?;
+        let mut log = self.log.lock().unwrap();
+        let mut bufs = BTreeMap::new();
+        for (&i, &b) in &self.live {
+            if (b.ptr..b.ptr + b.len as u64).contains(&p.ptr) {
+                log.params.insert(i);
             }
-
-            impl Device for Traced {
-                fn alloc(&mut self, len: usize) -> DeviceResult<Buf> {
-                    let b = self.inner.alloc(len)?;
-                    self.inner.fill(b, 0, len, 0)?;
-                    self.live.insert(self.next, b);
-                    self.next += 1;
-                    Ok(b)
-                }
-                fn free(&mut self, b: Buf) {
-                    self.live.retain(|_, l| l.ptr != b.ptr);
-                    self.inner.free(b)
-                }
-                fn upload(&mut self, d: Buf, o: usize, data: &[u8]) -> DeviceResult<()> {
-                    self.inner.upload(d, o, data)
-                }
-                fn fill(&mut self, d: Buf, o: usize, l: usize, v: u8) -> DeviceResult<()> {
-                    self.inner.fill(d, o, l, v)
-                }
-                fn download(&mut self, s: Buf, o: usize, out: &mut [u8]) -> DeviceResult<()> {
-                    self.inner.download(s, o, out)
-                }
-                fn read(&mut self, s: Buf, o: usize, l: usize) -> DeviceResult<Read> {
-                    self.inner.read(s, o, l)
-                }
-                fn take(&mut self, r: Read, out: &mut [u8]) -> DeviceResult<()> {
-                    self.inner.take(r, out)
-                }
-                fn finish(&mut self) -> DeviceResult<()> {
-                    self.inner.finish()
-                }
-                fn run(&mut self, k: &Kernel, p: Buf, first: u32, n: u32) -> DeviceResult<()> {
-                    self.inner.run(k, p, first, n)?;
-                    let mut log = self.log.lock().unwrap();
-                    let mut bufs = BTreeMap::new();
-                    for (&i, &b) in &self.live {
-                        if (b.ptr..b.ptr + b.len as u64).contains(&p.ptr) {
-                            log.params.insert(i);
-                        }
-                        let mut v = vec![0; b.len];
-                        self.inner.download(b, 0, &mut v)?;
-                        let mut h = DefaultHasher::new();
-                        v.hash(&mut h);
-                        bufs.insert(i, (b.len, h.finish()));
-                        if log.want == Some((log.steps.len(), i)) {
-                            log.got = v;
-                        }
-                    }
-                    let what = format!("{} items {first}+{n}", k.name);
-                    log.steps.push(Step { what, bufs });
-                    Ok(())
-                }
-            }
-
-            pub fn wrap(inner: Box<dyn Device>, log: &Arc<Mutex<Log>>) -> Box<dyn Device> {
-                Box::new(Traced {
-                    inner,
-                    log: log.clone(),
-                    live: BTreeMap::new(),
-                    next: 0,
-                })
+            let mut v = vec![0; b.len];
+            self.inner.download(b, 0, &mut v)?;
+            let mut h = DefaultHasher::new();
+            v.hash(&mut h);
+            bufs.insert(i, (b.len, h.finish()));
+            if log.want == Some((log.steps.len(), i)) {
+                log.got = v;
             }
         }
-    };
+        let what = format!("{} items {first}+{n}", k.name);
+        log.steps.push(Step { what, bufs });
+        Ok(())
+    }
 }
-traced!(h26x_device, h26x::gpu::device);
-traced!(av1_device, av1::gpu::device);
+
+fn wrap(inner: Box<dyn Device>, log: &Arc<Mutex<Log>>) -> Box<dyn Device> {
+    Box::new(Traced {
+        inner,
+        log: log.clone(),
+        live: BTreeMap::new(),
+        next: 0,
+    })
+}
 
 fn frames(n: usize, w: usize, h: usize, deep: bool) -> Vec<VideoFrame> {
     let format = if deep {
@@ -186,12 +175,12 @@ fn trace(codec: VideoCodec, on_card: bool, want: Option<(usize, usize)>) -> Arc<
         Av1Encoder::on_device(
             config,
             Arc::new(move || {
-                let d: Box<dyn av1::gpu::device::Device> = if on_card {
+                let d: Box<dyn Device> = if on_card {
                     Box::new(card::encode_device(0, codec)?)
                 } else {
-                    Box::new(av1::gpu::device::HostDevice::new(8))
+                    Box::new(HostDevice::new(8))
                 };
-                Ok(av1_device::wrap(d, &l))
+                Ok(wrap(d, &l))
             }),
         )
         .map(|e| Box::new(e) as _)
@@ -199,12 +188,12 @@ fn trace(codec: VideoCodec, on_card: bool, want: Option<(usize, usize)>) -> Arc<
         H26xEncoder::on_device(
             config,
             Arc::new(move || {
-                let d: Box<dyn h26x::gpu::device::Device> = if on_card {
+                let d: Box<dyn Device> = if on_card {
                     Box::new(card::encode_device(0, codec)?)
                 } else {
-                    Box::new(h26x::gpu::device::HostDevice::new(8))
+                    Box::new(HostDevice::new(8))
                 };
-                Ok(h26x_device::wrap(d, &l))
+                Ok(wrap(d, &l))
             }),
         )
         .map(|e| Box::new(e) as _)

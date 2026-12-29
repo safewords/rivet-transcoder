@@ -25,8 +25,6 @@ pub mod colorspace;
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub mod compute;
 // CUDA init serialization — used by the hand-rolled NVENC/NVDEC FFI and `compute`.
-#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
-pub(crate) mod cuda_lock;
 pub mod decode;
 pub mod encode;
 pub mod filter;

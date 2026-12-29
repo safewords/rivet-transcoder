@@ -164,7 +164,7 @@ pub(super) fn ordinal(pci: &str) -> Result<u32> {
             }
             CStr::from_ptr(at.as_ptr()).to_string_lossy()
         };
-        if super::same_slot(&at, pci) {
+        if crate::gpu::same_slot(&at, pci) {
             return Ok(card as u32);
         }
     }

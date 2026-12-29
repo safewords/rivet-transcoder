@@ -176,7 +176,7 @@ impl NvencEncoder {
         // segfault on Ada silicon even with 1-encoder parallelism.
         // See crates/codec/src/cuda_lock.rs for the full root-cause
         // narrative (prod 2026-05-01 PT 03:12:43 trace).
-        let _init_guard = crate::cuda_lock::lock_for_cuda_init();
+        let _init_guard = ::gpu::cuda_lock::lock_for_cuda_init();
 
         // Structured trace at entry — operators reading CloudWatch
         // can grep `event=nvenc.init.start` to find every encoder

@@ -22,6 +22,8 @@ use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::{Context as _, Result, bail};
 
+use ::gpu::{Buf, Device, DeviceError, DeviceResult, Kernel, Read};
+
 use super::api::*;
 
 /// Launches from one event to the next, and how many events may be queued
@@ -139,7 +141,7 @@ impl Context {
         lib: Option<libloading::Library>,
         ordinal: u32,
     ) -> Result<Arc<Self>> {
-        let _init = crate::cuda_lock::lock_for_cuda_init();
+        let _init = ::gpu::cuda_lock::lock_for_cuda_init();
         let mut raw = null_mut();
         // SAFETY: plain driver calls, their results written to locals.
         unsafe {
@@ -286,7 +288,7 @@ impl Drop for Context {
                 unsafe { (self.api.module_unload)(m.raw as CUmodule) };
             }
         }
-        let _init = crate::cuda_lock::lock_for_cuda_init();
+        let _init = ::gpu::cuda_lock::lock_for_cuda_init();
         // SAFETY: nothing else holds it.
         unsafe { (self.api.ctx_destroy)(self.raw) };
     }
@@ -899,53 +901,45 @@ impl Drop for ComputeDevice {
     }
 }
 
-/// The two codec crates each declare the trait (neither depends on the
-/// other, nor on this crate); the declarations are the same file.
-macro_rules! device_for {
-    ($($device:ident)::+) => {
-        impl $($device)::+::Device for ComputeDevice {
-            fn alloc(&mut self, len: usize) -> $($device)::+::DeviceResult<$($device)::+::Buf> {
-                let ptr = ComputeDevice::alloc(self, len).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
-                Ok($($device)::+::Buf { ptr, len })
-            }
-            fn free(&mut self, buf: $($device)::+::Buf) {
-                ComputeDevice::free(self, buf.ptr);
-            }
-            fn upload(&mut self, dst: $($device)::+::Buf, offset: usize, data: &[u8]) -> $($device)::+::DeviceResult<()> {
-                ComputeDevice::upload(self, dst.ptr, dst.len, offset, data)
-                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn fill(&mut self, dst: $($device)::+::Buf, offset: usize, len: usize, value: u8) -> $($device)::+::DeviceResult<()> {
-                ComputeDevice::fill(self, dst.ptr, dst.len, offset, len, value)
-                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn download(&mut self, src: $($device)::+::Buf, offset: usize, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
-                ComputeDevice::download(self, src.ptr, src.len, offset, out)
-                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn read(&mut self, src: $($device)::+::Buf, offset: usize, len: usize) -> $($device)::+::DeviceResult<$($device)::+::Read> {
-                let id = ComputeDevice::read(self, src.ptr, src.len, offset, len)
-                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
-                Ok($($device)::+::Read { id, len })
-            }
-            fn arrived(&mut self, read: &$($device)::+::Read) -> $($device)::+::DeviceResult<bool> {
-                ComputeDevice::arrived(self, read.id).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn take(&mut self, read: $($device)::+::Read, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
-                ComputeDevice::take(self, read.id, out).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn run(&mut self, kernel: &$($device)::+::Kernel, params: $($device)::+::Buf, first: u32, count: u32) -> $($device)::+::DeviceResult<()> {
-                #[cfg(all(test, feature = "amd"))]
-                super::hip_tests::launched(kernel.name, kernel.host);
-                ComputeDevice::run(self, kernel.name, params.ptr, first, count)
-                    .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-            fn finish(&mut self) -> $($device)::+::DeviceResult<()> {
-                ComputeDevice::finish(self).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
-            }
-        }
-    };
+/// A driver's error, as the codecs take it.
+#[allow(clippy::needless_pass_by_value, reason = "given to `map_err`")]
+fn failed(e: anyhow::Error) -> DeviceError {
+    DeviceError(format!("{e:#}"))
 }
 
-device_for!(h26x::gpu::device);
-device_for!(av1::gpu::device);
+impl Device for ComputeDevice {
+    fn alloc(&mut self, len: usize) -> DeviceResult<Buf> {
+        let ptr = ComputeDevice::alloc(self, len).map_err(failed)?;
+        Ok(Buf { ptr, len })
+    }
+    fn free(&mut self, buf: Buf) {
+        ComputeDevice::free(self, buf.ptr);
+    }
+    fn upload(&mut self, dst: Buf, offset: usize, data: &[u8]) -> DeviceResult<()> {
+        ComputeDevice::upload(self, dst.ptr, dst.len, offset, data).map_err(failed)
+    }
+    fn fill(&mut self, dst: Buf, offset: usize, len: usize, value: u8) -> DeviceResult<()> {
+        ComputeDevice::fill(self, dst.ptr, dst.len, offset, len, value).map_err(failed)
+    }
+    fn download(&mut self, src: Buf, offset: usize, out: &mut [u8]) -> DeviceResult<()> {
+        ComputeDevice::download(self, src.ptr, src.len, offset, out).map_err(failed)
+    }
+    fn read(&mut self, src: Buf, offset: usize, len: usize) -> DeviceResult<Read> {
+        let id = ComputeDevice::read(self, src.ptr, src.len, offset, len).map_err(failed)?;
+        Ok(Read { id, len })
+    }
+    fn arrived(&mut self, read: &Read) -> DeviceResult<bool> {
+        ComputeDevice::arrived(self, read.id).map_err(failed)
+    }
+    fn take(&mut self, read: Read, out: &mut [u8]) -> DeviceResult<()> {
+        ComputeDevice::take(self, read.id, out).map_err(failed)
+    }
+    fn run(&mut self, kernel: &Kernel, params: Buf, first: u32, count: u32) -> DeviceResult<()> {
+        #[cfg(all(test, feature = "amd"))]
+        super::hip_tests::launched(kernel.name, kernel.host);
+        ComputeDevice::run(self, kernel.name, params.ptr, first, count).map_err(failed)
+    }
+    fn finish(&mut self) -> DeviceResult<()> {
+        ComputeDevice::finish(self).map_err(failed)
+    }
+}

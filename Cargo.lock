@@ -2275,6 +2275,7 @@ version = "0.1.0"
 dependencies = [
  "md5",
  "proptest",
+ "rivet-gpu",
  "thiserror 2.0.18",
 ]
 
@@ -2300,6 +2301,7 @@ dependencies = [
  "rivet-container",
  "rivet-dts",
  "rivet-frame",
+ "rivet-gpu",
  "rivet-h26x",
  "rivet-lossless",
  "rivet-mp3",
@@ -2355,10 +2357,20 @@ name = "rivet-gif"
 version = "0.1.0"
 
 [[package]]
+name = "rivet-gpu"
+version = "0.1.0"
+dependencies = [
+ "libloading 0.8.9",
+ "nvml-wrapper",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-h26x"
 version = "0.2.0"
 dependencies = [
  "md5",
+ "rivet-gpu",
  "thiserror 2.0.18",
 ]
 

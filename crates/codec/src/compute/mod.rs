@@ -259,31 +259,3 @@ pub fn encoder(runtime: Runtime, config: EncoderConfig, ordinal: u32) -> Result<
         )?)
     })
 }
-
-/// Whether two PCI addresses are one slot. The drivers write the domain,
-/// and HIP has been known to leave the function out.
-pub(crate) fn same_slot(driver: &str, pci: &str) -> bool {
-    let slot = |s: &str| {
-        let s = s.trim().to_ascii_lowercase();
-        let s = s.split_once('.').map_or(s.clone(), |(slot, _)| slot.into());
-        match s.matches(':').count() {
-            2 => s,
-            _ => format!("0000:{s}"),
-        }
-    };
-    !pci.is_empty() && slot(driver) == slot(pci)
-}
-
-#[cfg(test)]
-mod slot_tests {
-    use super::same_slot;
-
-    #[test]
-    fn cards_are_matched_by_slot() {
-        assert!(same_slot("0000:04:00.0", "04:00.0"));
-        assert!(same_slot("0000:0A:00", "0a:00.0"));
-        assert!(!same_slot("0000:04:00.0", "05:00.0"));
-        assert!(!same_slot("0001:04:00.0", "04:00.0"));
-        assert!(!same_slot("0000:04:00.0", ""));
-    }
-}

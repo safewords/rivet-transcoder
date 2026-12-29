@@ -167,7 +167,7 @@ impl NvdecStreamingDecoder {
         // Released when the variable goes out of scope at function
         // exit; per-frame parse + decode work that follows runs
         // concurrently as before.
-        let _init_guard = crate::cuda_lock::lock_for_cuda_init();
+        let _init_guard = ::gpu::cuda_lock::lock_for_cuda_init();
 
         let cuda_lib = unsafe { libloading::Library::new("libcuda.so") }
             .or_else(|_| unsafe { libloading::Library::new("libcuda.so.1") })

@@ -434,7 +434,7 @@ pub(super) fn ordinals(gpu: &GpuDevice) -> Result<Vec<u32>> {
             let before = cards[..i].iter().filter(|c| c.platform == card.platform);
             before.filter(|&&c| ours(c)).count() == gpu.vendor_index as usize
         } else {
-            slot(cl, card).is_some_and(|at| super::same_slot(&at, pci))
+            slot(cl, card).is_some_and(|at| crate::gpu::same_slot(&at, pci))
         };
         if !ours(card) || !here {
             continue;
