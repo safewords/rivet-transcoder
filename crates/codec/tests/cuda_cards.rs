@@ -4,17 +4,18 @@
 //! What each gives must be what the kernels give on the CPU. `--nocapture`
 //! prints how much more the cards do together than the first alone. Without a
 //! card it says so and passes; `RIVET_REQUIRE_CUDA=1` makes that a failure.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::sync::{Arc, Barrier};
 use std::time::Instant;
 
 use bytes::Bytes;
-use codec::decode::{Decoder, av1_sw::Av1Decoder, cuda as decode, h26x_sw::H26xDecoder};
+use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{EncodedPacket, h26x_sw::H26xEncoder};
-use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, cuda as encode};
+use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder};
 use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
-use codec::gpu::GpuVendor;
 
 const CODECS: [VideoCodec; 3] = [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1];
 const SIZE: (usize, usize) = (640, 368);
@@ -157,7 +158,7 @@ fn all_at_once(cards: &[u32], rounds: usize, frames: &[VideoFrame], wants: &[Wan
                 s.spawn(move || {
                     ready.wait();
                     for _ in 0..rounds {
-                        let d = decode::decoder(label(w.codec), info(w.codec), share, card);
+                        let d = card::decoder(label(w.codec), info(w.codec), share, card);
                         let got = run_decoder(d.unwrap(), &w.packets);
                         assert!(got == w.pictures, "card {card}: {:?} decoded", w.codec);
                     }
@@ -165,7 +166,7 @@ fn all_at_once(cards: &[u32], rounds: usize, frames: &[VideoFrame], wants: &[Wan
                 s.spawn(move || {
                     ready.wait();
                     for _ in 0..rounds {
-                        let e = encode::encoder(config(w.codec), card).unwrap();
+                        let e = card::encoder(config(w.codec), card).unwrap();
                         let got = run_encoder(e, frames);
                         assert!(got == w.packets, "card {card}: {:?} encoded", w.codec);
                     }
@@ -183,15 +184,12 @@ fn all_at_once(cards: &[u32], rounds: usize, frames: &[VideoFrame], wants: &[Wan
 fn every_card_works_at_once() {
     let cards: Vec<u32> = codec::gpu::detect_gpus()
         .iter()
-        .filter(|g| g.vendor == GpuVendor::Nvidia)
-        .map(|g| g.vendor_index)
+        .filter(|g| codec::compute::Runtime::of(g.vendor) == Some(card::runtime()))
+        .map(|g| card::runtime().ordinal(g).expect("a card the driver runs"))
         .collect();
     if cards.is_empty() {
-        assert!(
-            std::env::var_os("RIVET_REQUIRE_CUDA").is_none(),
-            "no NVIDIA card"
-        );
-        eprintln!("no NVIDIA card: nothing was checked");
+        assert!(std::env::var_os("RIVET_REQUIRE_CUDA").is_none(), "no card");
+        eprintln!("no card: nothing was checked");
         return;
     }
     let frames = clip();

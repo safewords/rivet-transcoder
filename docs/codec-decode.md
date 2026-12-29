@@ -62,7 +62,7 @@ produced the pixels.
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
 | [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | The `Decoder` trait + `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, shared NV12/P010 deinterleave helpers, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
 | [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
-| [`src/decode/cuda/`](../crates/codec/src/decode/cuda/mod.rs) | H.264, HEVC and AV1 on an NVIDIA card's CUDA cores, for what its NVDEC refuses (`RIVET_CUDA_DECODE=1`). `api.rs` (the driver's entry points), `device.rs` (memory, copies and launches on one stream), `ptx/` (the kernels, generated). See [CUDA cores](#cuda-cores--decodecuda). |
+| [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`). `api.rs` (the driver's entry points, a table), `hip.rs` (AMD's runtime in that table), `device.rs` (memory, copies and launches on one stream), `ptx/` and `hip/` (the kernels, generated). See [General cores](#general-cores-cuda-and-hip--compute). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
 | [`src/amf_ffi.rs`](../crates/codec/src/amf_ffi.rs), [`src/amf_runtime.rs`](../crates/codec/src/amf_runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
@@ -189,12 +189,13 @@ tries, in order:
    `create_decoder`).
    With `RIVET_CUDA_DECODE=1`, the H.264, HEVC and AV1 it refuses (or is
    disabled for) go to the same card's CUDA cores next
-   ([`create_cuda_decoder`](../crates/codec/src/decode/mod.rs)), and to the
+   ([`create_compute_decoder`](../crates/codec/src/decode/mod.rs)), and to the
    software decoders only if those cannot take it either.
 2. **AMF** (`amd` feature) — first AMD device (or the requested one) +
    [`amf_dec::host_supports`](../crates/codec/src/decode/amf_dec.rs#L142), a
    per-process probe of which decoder components this host's AMD GPU actually
-   has.
+   has. With `RIVET_HIP_DECODE=1`, the H.264, HEVC and AV1 it refuses go to the
+   same card's compute units next.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
    [`qsv_dec::supports`](../crates/codec/src/decode/qsv_dec.rs#L118).
 
@@ -464,12 +465,14 @@ surface is used and a warning logged.
   fn pointers they reference.
 
 
-### CUDA cores — `decode/cuda/`
+### General cores (CUDA and HIP) — `compute/`
 
 **What.** NVDEC takes what its generation was built for: no AV1 before
 Ampere, no 10-bit or 4:2:2 H.264 before Blackwell. Every one of those cards
 still has CUDA cores. This tier decodes H.264, HEVC and AV1 with them. It is on
-only with `RIVET_CUDA_DECODE=1`.
+only with `RIVET_CUDA_DECODE=1`. AMD cards have the same tier behind AMF, with
+`RIVET_HIP_DECODE=1`: see [AMD cards](#amd-cards) below for what is different,
+and for what has not been tried.
 
 **How the work is split.** Entropy decoding is serial: each symbol's meaning
 depends on the ones before it. That stays on the CPU, in rivet-h26x and
@@ -489,8 +492,8 @@ kernel changes**; the PTX does not follow by itself. It targets `sm_50`
 and running it needs only the driver, which compiles the PTX for the card when
 a decoder first uses it.
 
-**The device.** [`CudaDevice`](../crates/codec/src/decode/cuda/device.rs) puts
-everything on one CUDA stream, which keeps it in order while the CPU parses the
+**The device.** [`ComputeDevice`](../crates/codec/src/compute/device.rs) puts
+everything on one stream of the driver's, which keeps it in order while the CPU parses the
 next picture. Uploads go through page-locked blocks, because a copy from
 ordinary memory would make the driver wait for the stream. A picture's copy back
 starts with its launches, and the decoder asks whether it has arrived rather
@@ -537,7 +540,7 @@ decoders':
 - `tests/cuda_cards.rs`: every card of the machine at once.
 - `tests/cuda_quality.rs` (ignored by default) times whole clips.
 
-Without a card they run the kernels on the CPU. `cuda/tests.rs` checks the
+Without a card they run the kernels on the CPU. `compute/tests.rs` checks the
 device against a stand-in driver that does no work until something waits.
 
 ```bash
@@ -545,11 +548,46 @@ RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia \
     --test cuda_decode --test cuda_many --test cuda_cards -- --nocapture
 ```
 
-The conformance suites have not been run through this tier. **Run these on a
+AV1: the 244 AOM vectors decode exactly through these kernels on the CPU, in CI.
+The H.264 and H.265 conformance suites have not been run through them. **Run these on a
 card after changing a kernel**: two faults of NVIDIA's compiler only
 showed there. One read back wrongly a byte that a 16-bit store had written to
 the stack; the other lost a value shared by all threads once they parted. The
 kernels avoid both, and say where.
+
+#### AMD cards
+
+**The same codecs and the same device.** Nothing in the kernels or in what
+drives them is NVIDIA's. AMD's runtime, HIP, is CUDA's twin call for call, so
+[`hip.rs`](../crates/codec/src/compute/hip.rs) fills the table that
+`ComputeDevice` calls, and everything above it is shared.
+
+**What is different:**
+
+- The kernels are machine code. AMD has no text its driver compiles, so
+  [`build-amd.sh`](../crates/cuda-kernels/build-amd.sh) makes an object for each
+  family of chips, by LLVM's generic targets: Vega, MI200, MI300, and RX 5000,
+  6000, 7000 and 9000. They are one compressed file for each codec under
+  `compute/hip/`, from which HIP picks the card's. **Run it with `build.sh`
+  whenever a kernel changes**; a test fails until both are done.
+- It needs `libamdhip64` (ROCm on Linux, the Adrenalin driver on Windows) beside
+  the AMF runtime. Generic targets are recent: a ROCm that does not know them
+  refuses the kernels, and the software decoders take over.
+- ROCm runs fewer cards than AMF does. The card is looked up in HIP by its PCI
+  address, so a card ROCm leaves out does not shift the others.
+
+**It has not run on an AMD card.** No test here can show that the machine code
+does what the CPU does. What has been checked is all around it:
+`compute/hip_tests.rs` compiles a stand-in for `libamdhip64` that keeps HIP's
+rules (a current card for each thread, streams that do nothing until waited for,
+kernels looked up in the committed objects) and runs their bodies on the CPU.
+All three codecs, at 8 and 10 bits, decode and encode through it to the bytes
+they should. On a card, run the same tests as for NVIDIA before turning it on:
+
+```bash
+RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
+    --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
+```
 
 ### QSV (Intel) — `decode/qsv_dec.rs`
 

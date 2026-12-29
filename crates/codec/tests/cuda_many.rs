@@ -10,14 +10,16 @@
 //!
 //! `RIVET_CUDA_NOISE=dir` adds streams of random bits, which reach what no
 //! encoder writes: the files that rivet-h26x's tests leave with `H26X_KEEP`.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::sync::Arc;
 
 use bytes::Bytes;
-use codec::decode::{Decoder, av1_sw::Av1Decoder, cuda as decode, h26x_sw::H26xDecoder};
+use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::tuning::{QualityTarget, SpeedTier};
-use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, cuda, h26x_sw::H26xEncoder};
+use codec::encode::{Encoder, EncoderConfig, av1_sw::Av1Encoder, h26x_sw::H26xEncoder};
 use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
 fn var(name: &str, or: u64) -> u64 {
@@ -144,9 +146,9 @@ fn software(codec: &str) -> Box<dyn Decoder> {
 /// The CUDA decoder on the card, or on the CPU where there is none.
 fn device(codec: &str) -> Box<dyn Decoder> {
     let card = var("RIVET_CUDA_CARD", 0) as u32;
-    match decode::decoder(codec, info(codec), 1, card) {
+    match card::decoder(codec, info(codec), 1, card) {
         Ok(d) => d,
-        Err(e) if std::env::var_os("RIVET_REQUIRE_CUDA").is_some() => panic!("no card: {e:#}"),
+        Err(e) if card::required() => panic!("no card: {e:#}"),
         Err(_) if codec == "av1" => {
             let dev = Box::new(av1::gpu::device::HostDevice::new(4));
             Box::new(Av1Decoder::on_device(info(codec), 1, dev).unwrap())
@@ -297,8 +299,7 @@ fn streams_of_noise() {
         }
         let hevc = path.extension().is_some_and(|e| e == "hevc");
         let codec = if hevc { "hevc" } else { "h264" };
-        let dev =
-            || Box::new(decode::CudaDevice::new(card, decode::kernels(codec).unwrap()).unwrap());
+        let dev = || Box::new(card::decode_device(card, codec).unwrap());
         let (want, got) = if hevc {
             use h26x::hevc::HevcDecoder;
             (
@@ -458,14 +459,14 @@ fn encodes(codec: VideoCodec) {
         };
         let shown = decoded(software(label), &want).unwrap_or_else(|e| panic!("{name}: {e:#}"));
         assert_eq!(shown.len(), count, "{name}: pictures read back");
-        match cuda::encoder(config, var("RIVET_CUDA_CARD", 0) as u32) {
+        match card::encoder(config, var("RIVET_CUDA_CARD", 0) as u32) {
             Ok(e) => {
                 let got = encoded(e, &frames).unwrap_or_else(|e| panic!("{name}, card: {e:#}"));
                 let differs = want.iter().zip(&got).position(|(a, b)| a != b);
                 assert_eq!((want.len(), None), (got.len(), differs), "{name}: packets");
                 println!("{name}: {count} packets alike");
             }
-            Err(e) if std::env::var_os("RIVET_REQUIRE_CUDA").is_some() => panic!("{name}: {e:#}"),
+            Err(e) if card::required() => panic!("{name}: {e:#}"),
             Err(_) => println!("{name}: {count} packets, on the CPU only"),
         }
     }

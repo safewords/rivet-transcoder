@@ -5,7 +5,7 @@
 //!
 //!   1. NVDEC (NVIDIA, hand-rolled CUVID FFI; `nvidia` feature)
 //!      then, with `RIVET_CUDA_DECODE=1`, the same card's CUDA cores for the
-//!      H.264, HEVC and AV1 that its NVDEC refuses ([`cuda`])
+//!      H.264, HEVC and AV1 that its NVDEC refuses ([`compute`](crate::compute))
 //!   2. AMF   (AMD, hand-rolled AMF FFI; `amd` feature)
 //!   3. QSV   (Intel, hand-rolled oneVPL FFI; `qsv` feature)
 //!   4. rivet's own pure-Rust decoders, always compiled: `h26x` for H.264 /
@@ -22,8 +22,6 @@
 
 #[cfg(feature = "amd")]
 pub mod amf_dec;
-#[cfg(feature = "nvidia")]
-pub mod cuda;
 #[cfg(feature = "nvidia")]
 pub mod nvdec;
 #[cfg(feature = "qsv")]
@@ -236,7 +234,7 @@ pub trait Decoder: Send {
 /// / `y` / `t` (case-insensitive) all resolve true; anything else is
 /// false. Mirrors the encode-side helper for symmetry.
 #[cfg(feature = "nvidia")]
-pub(crate) fn env_flag_truthy(name: &str) -> bool {
+fn env_flag_truthy(name: &str) -> bool {
     match std::env::var(name) {
         Ok(v) => {
             let v = v.to_ascii_lowercase();
@@ -311,12 +309,14 @@ pub fn decode_backends() -> Vec<&'static str> {
     if cfg!(feature = "nvidia") {
         v.push("nvdec");
     }
-    #[cfg(feature = "nvidia")]
-    if cuda::enabled() {
+    if compute_decodes(gpu::GpuVendor::Nvidia) {
         v.push("cuda");
     }
     if cfg!(feature = "amd") {
         v.push("amf");
+    }
+    if compute_decodes(gpu::GpuVendor::Amd) {
+        v.push("hip");
     }
     if cfg!(feature = "qsv") {
         v.push("qsv");
@@ -355,8 +355,7 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             if nvdec_supports(codec) {
                 backends.push("nvdec");
             }
-            #[cfg(feature = "nvidia")]
-            if cuda::enabled() && cuda::supports(codec) {
+            if compute_takes(gpu::GpuVendor::Nvidia, codec) {
                 backends.push("cuda");
             }
             // AMF: what this host's AMD GPU actually has a decoder component
@@ -366,6 +365,9 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             #[cfg(feature = "amd")]
             if amf_dec::host_supports(codec) && amf_takes(codec) {
                 backends.push("amf");
+            }
+            if compute_takes(gpu::GpuVendor::Amd, codec) {
+                backends.push("hip");
             }
             // QSV: ask the driver what this host's silicon can actually decode
             // (MFXVideoDECODE_Query), not just what the build handles — so the
@@ -537,20 +539,20 @@ pub fn create_decoder_shared(
         // What NVDEC refuses goes to the card's CUDA cores, when that tier is
         // on, before the CPU.
         let codec = codec_lower.clone();
+        let card = dev.clone();
         return Ok(Box::new(HardwareThenSoftware::new(
             "hardware",
             decoder,
-            Box::new(move || create_cuda_decoder(&codec, info, share, vendor_index)),
+            Box::new(move || create_compute_decoder(&codec, info, share, card)),
         )));
     }
 
     // NVDEC is kept from this codec (`DISABLE_NVDEC`): its CUDA cores.
     #[cfg(feature = "nvidia")]
     if let Some(dev) = nvidia
-        && cuda::enabled()
-        && cuda::supports(&codec_lower)
+        && compute_takes(dev.vendor, &codec_lower)
     {
-        return create_cuda_decoder(&codec_lower, info, share, dev.vendor_index);
+        return create_compute_decoder(&codec_lower, info, share, dev.clone());
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
@@ -564,6 +566,8 @@ pub fn create_decoder_shared(
                 .iter()
                 .find(|g| matches!(g.vendor, gpu::GpuVendor::Amd)),
         };
+        // What AMF refuses, or does not decode on this card, goes to the
+        // card's compute units when that tier is on.
         if let Some(dev) = amd
             && amf_dec::host_supports(&codec_lower)
             && amf_takes(&codec_lower)
@@ -589,7 +593,12 @@ pub fn create_decoder_shared(
                                 as Box<dyn Decoder>)
                         }),
                     );
-                    return Ok(guarded(decoder, &codec_lower, info, share));
+                    let (codec, card) = (codec_lower.clone(), dev.clone());
+                    return Ok(Box::new(HardwareThenSoftware::new(
+                        "hardware",
+                        decoder,
+                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                    )));
                 }
                 Err(e) => tracing::warn!(
                     error = %e,
@@ -598,6 +607,11 @@ pub fn create_decoder_shared(
                     "AMF decode could not start; trying the next tier"
                 ),
             }
+        }
+        if let Some(dev) = amd
+            && compute_takes(dev.vendor, &codec_lower)
+        {
+            return create_compute_decoder(&codec_lower, info, share, dev.clone());
         }
     }
 
@@ -660,36 +674,66 @@ pub fn create_decoder_shared(
     create_software_decoder(&codec_lower, info, share)
 }
 
-/// The tiers behind NVDEC: the card's CUDA cores when `RIVET_CUDA_DECODE` is
-/// on and they take the codec, guarded like any hardware tier, else the
+/// Whether decoding on the general cores of a vendor's cards is turned on.
+fn compute_decodes(vendor: gpu::GpuVendor) -> bool {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    return crate::compute::Runtime::of(vendor).is_some_and(|r| r.decodes());
+    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+    {
+        let _ = vendor;
+        false
+    }
+}
+
+/// Whether it is, and takes `codec_lower`.
+fn compute_takes(vendor: gpu::GpuVendor, codec_lower: &str) -> bool {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    return crate::compute::Runtime::of(vendor)
+        .is_some_and(|r| r.decodes() && crate::compute::decode_kernels(r, codec_lower).is_some());
+    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+    {
+        let _ = (vendor, codec_lower);
+        false
+    }
+}
+
+/// The tiers behind NVDEC and AMF: the card's general cores when they are
+/// turned on and take the codec, guarded like any hardware tier, else the
 /// software decoders.
-#[cfg(feature = "nvidia")]
-fn create_cuda_decoder(
+#[cfg(any(feature = "nvidia", feature = "amd"))]
+fn create_compute_decoder(
     codec_lower: &str,
     info: StreamInfo,
     share: usize,
-    vendor_index: u32,
+    card: gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
-    if cuda::enabled() && cuda::supports(codec_lower) {
-        match cuda::decoder(codec_lower, info.clone(), share, vendor_index) {
+    if compute_takes(card.vendor, codec_lower)
+        && let Some(runtime) = crate::compute::Runtime::of(card.vendor)
+    {
+        let made = runtime.ordinal(&card).and_then(|ordinal| {
+            crate::compute::decoder(runtime, codec_lower, info.clone(), share, ordinal)
+        });
+        match made {
             Ok(decoder) => {
                 tracing::info!(
-                    backend = "cuda",
+                    backend = runtime.name(),
                     codec = %codec_lower,
-                    vendor_index,
-                    "decoding on the CUDA cores (entropy decoding on the CPU)"
+                    gpu_index = card.index,
+                    vendor_index = card.vendor_index,
+                    "decoding on the card's general cores (entropy decoding on the CPU)"
                 );
                 let codec = codec_lower.to_string();
                 return Ok(Box::new(HardwareThenSoftware::new(
-                    "CUDA",
+                    runtime.name(),
                     decoder,
                     Box::new(move || create_software_decoder(&codec, info, share)),
                 )));
             }
             Err(e) => tracing::warn!(
+                backend = runtime.name(),
                 error = %format!("{e:#}"),
                 codec = %codec_lower,
-                "CUDA decode could not start; decoding in software"
+                "decoding on the card's general cores could not start; decoding in software"
             ),
         }
     }
@@ -875,7 +919,7 @@ fn vp9_guarded(
 /// and the fallback is dropped — a decoder that fails on sample nine thousand
 /// is a real failure, not a capability question, and pretending otherwise
 /// would silently re-decode a whole video.
-#[cfg(any(feature = "amd", feature = "qsv"))]
+#[cfg(feature = "qsv")]
 fn guarded(
     primary: Box<dyn Decoder>,
     codec_lower: &str,
@@ -1051,7 +1095,7 @@ pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
 
 #[cfg(feature = "nvidia")]
 fn nvidia_can_decode(c: &str) -> bool {
-    (nvdec_supports(c) && !nvdec_disabled_for(c)) || (cuda::enabled() && cuda::supports(c))
+    (nvdec_supports(c) && !nvdec_disabled_for(c)) || compute_takes(gpu::GpuVendor::Nvidia, c)
 }
 #[cfg(not(feature = "nvidia"))]
 fn nvidia_can_decode(_c: &str) -> bool {
@@ -1060,7 +1104,7 @@ fn nvidia_can_decode(_c: &str) -> bool {
 
 #[cfg(feature = "amd")]
 fn amd_can_decode(c: &str) -> bool {
-    amf_dec::host_supports(c) && amf_takes(c)
+    (amf_dec::host_supports(c) && amf_takes(c)) || compute_takes(gpu::GpuVendor::Amd, c)
 }
 #[cfg(not(feature = "amd"))]
 fn amd_can_decode(_c: &str) -> bool {

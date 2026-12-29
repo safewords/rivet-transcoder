@@ -89,7 +89,7 @@ group_codec_tests() {
   RIVET_REQUIRE_LOSSLESS_ORACLES=1 t -p rivet-codec --release --features serde --locked --tests
   # The CUDA decoders and encoders against the software decoders, their
   # kernels run on the CPU (no runner has an NVIDIA card).
-  t -p rivet-codec --release --features serde,nvidia --locked --test cuda_decode --test cuda_encode
+  t -p rivet-codec --release --features serde,nvidia,amd --locked --test cuda_decode --test cuda_encode
   # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
   # kernels, run on the CPU: decoded one by one, and with the device ahead.
   [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh

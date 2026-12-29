@@ -734,7 +734,8 @@ fn codec_output_caps_agree_with_the_codec_crate() {
     assert_eq!(
         names,
         [
-            "nvenc", "amf", "qsv", "cuda", "av1", "h26x", "prores", "vp8", "vp9", "mpeg2", "mpeg4"
+            "nvenc", "amf", "qsv", "cuda", "hip", "av1", "h26x", "prores", "vp8", "vp9", "mpeg2",
+            "mpeg4"
         ]
     );
     let compiled: Vec<&str> = compiled_encode_backends()

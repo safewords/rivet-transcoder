@@ -12,15 +12,16 @@
 //! `QUALITY_LEVELS=22,27,32,37` the qualities. One line of comma-separated
 //! values comes out for each encode. The time leaves out the driver compiling
 //! the kernels, which it does once for a process.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::encode::{
-    EncodedPacket, Encoder, EncoderConfig, SpeedTier, av1_sw::Av1Encoder, cuda,
-    h26x_sw::H26xEncoder,
+    EncodedPacket, Encoder, EncoderConfig, SpeedTier, av1_sw::Av1Encoder, h26x_sw::H26xEncoder,
 };
 use codec::frame::{PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 
@@ -116,7 +117,7 @@ fn luma(a: &[u8], b: &[u8], w: usize, h: usize) -> (f64, f64) {
 fn encoder(on: &str, config: EncoderConfig) -> Box<dyn Encoder> {
     let av1 = config.codec == VideoCodec::Av1;
     match (on, av1) {
-        ("card", _) => cuda::encoder(config, 0).expect("an encoder on card 0"),
+        ("card", _) => card::encoder(config, 0).expect("an encoder on card 0"),
         ("host", true) => {
             let host = || Ok(Box::new(av1::gpu::device::HostDevice::new(8)) as _);
             Box::new(Av1Encoder::on_device(config, Arc::new(host)).unwrap())
@@ -241,9 +242,9 @@ fn beside_the_software_decoders() {
         }
         out
     };
-    let mut warm = codec::decode::cuda::decoder(&info.codec, info.clone(), 1, 0).expect("card 0");
+    let mut warm = card::decoder(&info.codec, info.clone(), 1, 0).expect("card 0");
     run(warm.as_mut(), 9);
-    let mut card = codec::decode::cuda::decoder(&info.codec, info.clone(), 1, 0).expect("card 0");
+    let mut card = card::decoder(&info.codec, info.clone(), 1, 0).expect("card 0");
     let (start, cpu) = (Instant::now(), cpu_seconds());
     let got = run(card.as_mut(), count);
     let (time, cpu) = (start.elapsed().as_secs_f64(), cpu_seconds() - cpu);

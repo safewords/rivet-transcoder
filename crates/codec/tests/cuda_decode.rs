@@ -13,11 +13,13 @@
 //!
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
 //! cuda_decode -- --nocapture` also prints how fast each path was.
-#![cfg(feature = "nvidia")]
+#![cfg(any(feature = "nvidia", feature = "amd"))]
+
+mod card;
 
 use std::time::Instant;
 
-use codec::decode::{Decoder, av1_sw::Av1Decoder, cuda, h26x_sw::H26xDecoder};
+use codec::decode::{Decoder, av1_sw::Av1Decoder, h26x_sw::H26xDecoder};
 use codec::frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 struct Stream {
@@ -226,11 +228,11 @@ fn same(name: &str, on: &str, want: &[VideoFrame], got: &[VideoFrame]) {
 }
 
 fn check(streams: Vec<Stream>) {
-    let card = match cuda::CudaDevice::new(0, cuda::kernels("h264").unwrap()) {
+    let card = match card::decode_device(0, "h264") {
         Ok(_) => true,
-        Err(e) if std::env::var_os("RIVET_REQUIRE_CUDA").is_some() => panic!("no card: {e:#}"),
+        Err(e) if card::required() => panic!("no card: {e:#}"),
         Err(e) => {
-            eprintln!("no NVIDIA card, so nothing was run on one: {e:#}");
+            eprintln!("no card, so nothing was run on one: {e:#}");
             false
         }
     };
@@ -249,7 +251,7 @@ fn check(streams: Vec<Stream>) {
         if !card {
             continue;
         }
-        let d = cuda::decoder(s.codec, info(s.codec), 1, 0).unwrap();
+        let d = card::decoder(s.codec, info(s.codec), 1, 0).unwrap();
         let (got, gpu) = decode(d, &s).unwrap_or_else(|e| panic!("{} on the card: {e:#}", s.name));
         same(&s.name, "the card", &want, &got);
         let fps = |t: f64| want.len() as f64 / t;

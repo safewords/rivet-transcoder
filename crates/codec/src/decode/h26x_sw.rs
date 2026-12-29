@@ -135,7 +135,7 @@ impl H26xDecoder {
 
     /// The same decoders with the reconstruction on `device`; what is left
     /// here is the entropy decoding.
-    #[cfg(feature = "nvidia")]
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
     pub fn on_device(
         info: StreamInfo,
         share: usize,
@@ -286,7 +286,7 @@ impl Decoder for H26xDecoder {
                         .context("the native H.264/HEVC decoder does not support this stream");
                 }
                 // The card, not the stream: nothing after it decodes either.
-                #[cfg(feature = "nvidia")]
+                #[cfg(any(feature = "nvidia", feature = "amd"))]
                 Err(e @ h26x::Error::Device(_)) => {
                     return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
                 }
@@ -310,7 +310,7 @@ impl Decoder for H26xDecoder {
 
     fn finish(&mut self) -> Result<()> {
         if let Err(e) = self.inner.flush() {
-            #[cfg(feature = "nvidia")]
+            #[cfg(any(feature = "nvidia", feature = "amd"))]
             if matches!(e, h26x::Error::Device(_)) {
                 return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
             }

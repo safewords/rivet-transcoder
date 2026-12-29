@@ -1,22 +1,53 @@
-//! CUDA entry points for the kernels of rivet-h26x and rivet-av1.
+//! GPU entry points for the kernels of rivet-h26x and rivet-av1: CUDA's
+//! (`build.sh`), and AMD's (`build-amd.sh`).
 //!
 //! The kernels are those crates' own source files, included by path, so the
 //! card runs what the host tests ran. An entry point takes the address of
 //! its parameter block and a range of items, and thread `t` of the launch
 //! runs item `first + t`.
 #![no_std]
-#![feature(abi_ptx, stdarch_nvptx)]
+#![cfg_attr(target_arch = "nvptx64", feature(abi_ptx, stdarch_nvptx))]
+#![cfg_attr(
+    target_arch = "amdgpu",
+    feature(abi_gpu_kernel, stdarch_amdgpu, asm_experimental_arch)
+)]
 #![allow(dead_code)]
 
+#[cfg(target_arch = "nvptx64")]
 use core::arch::nvptx::*;
 
+#[cfg(target_arch = "nvptx64")]
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     // SAFETY: ends the launch; the driver reports it at the next wait.
     unsafe { trap() }
 }
 
+/// AMD's runtime ends the whole process when a kernel traps, so a thread that
+/// panics just ends: a wrong picture from a damaged stream, not a dead server.
+#[cfg(target_arch = "amdgpu")]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    // SAFETY: ends this wavefront.
+    unsafe { core::arch::asm!("s_endpgm", options(noreturn)) }
+}
+
+/// Threads in a block on an AMD card, which `compute::hip` launches with: a
+/// kernel has no cheap way to ask.
+#[cfg(target_arch = "amdgpu")]
+const BLOCK: u32 = 128;
+
+/// This thread's index in a one-dimensional launch. A launch of less than a
+/// block has just the first one.
+#[cfg(target_arch = "amdgpu")]
+#[inline(always)]
+fn thread() -> u32 {
+    use core::arch::amdgpu::{workgroup_id_x, workitem_id_x};
+    workgroup_id_x() as u32 * BLOCK + workitem_id_x() as u32
+}
+
 /// This thread's index in a one-dimensional launch.
+#[cfg(target_arch = "nvptx64")]
 #[inline(always)]
 fn thread() -> u32 {
     // SAFETY: special registers, always readable.
@@ -26,8 +57,23 @@ fn thread() -> u32 {
 macro_rules! entry_points {
     ($module:ident; $($name:ident($params:ident)),* $(,)?) => {
         $(
+            #[cfg(target_arch = "nvptx64")]
             #[unsafe(no_mangle)]
             pub unsafe extern "ptx-kernel" fn $name(
+                params: *const $module::$params,
+                first: u32,
+                count: u32,
+            ) {
+                let t = thread();
+                if t < count {
+                    // SAFETY: the launcher passes a parameter block whose
+                    // addresses are valid for the items it asks for.
+                    unsafe { $module::$name(&*params, first + t) }
+                }
+            }
+            #[cfg(target_arch = "amdgpu")]
+            #[unsafe(no_mangle)]
+            pub unsafe extern "gpu-kernel" fn $name(
                 params: *const $module::$params,
                 first: u32,
                 count: u32,

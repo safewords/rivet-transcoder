@@ -1,6 +1,6 @@
-//! An NVIDIA card as the `Device` rivet-h26x and rivet-av1 reconstruct on.
+//! An NVIDIA or AMD card as the `Device` rivet-h26x and rivet-av1 work on.
 //!
-//! Everything a decoder asks for goes to one CUDA stream, which runs it in
+//! Everything a decoder asks for goes to one stream of the driver's, which runs it in
 //! order while the CPU goes on to the next picture's entropy decoding. That
 //! order is what the rest relies on: a parameter block can be written again
 //! right after a launch that reads it, and a freed buffer can be handed out
@@ -20,7 +20,7 @@ use anyhow::{Context as _, Result, bail};
 use super::api::*;
 
 /// Launches from one event to the next, and how many events may be queued
-/// before a launch waits for the oldest (see [`CudaDevice::pace`]).
+/// before a launch waits for the oldest (see [`ComputeDevice::pace`]).
 const LAUNCHES_PER_MARK: u32 = 64;
 const MARKS_QUEUED: usize = 10;
 
@@ -36,11 +36,21 @@ const POOL_LIMIT: usize = 512 << 20;
 /// Page-locked memory a context keeps from closed streams for the next ones.
 const BLOCKS_LIMIT: usize = 512 << 20;
 
-/// A module's PTX, and the name it is known by.
+/// A codec's kernels, and the name they are known by.
 #[derive(Clone, Copy)]
-pub struct Ptx {
+pub struct Kernels {
     pub name: &'static str,
-    pub text: &'static str,
+    pub image: Image,
+}
+
+/// What a driver loads kernels from.
+#[derive(Clone, Copy)]
+pub enum Image {
+    /// PTX, which NVIDIA's driver compiles for the card.
+    Ptx(&'static str),
+    /// Machine code for each family of AMD chips: a clang offload bundle,
+    /// compressed with zlib. HIP picks the card's from it.
+    Bundle(&'static [u8]),
 }
 
 /// A context on one card and the modules loaded in it, shared by the
@@ -49,7 +59,7 @@ pub struct Ptx {
 pub struct Context {
     api: Api,
     raw: CUcontext,
-    modules: Mutex<HashMap<&'static str, usize>>,
+    modules: Mutex<HashMap<&'static str, Module>>,
     /// Page-locked blocks of streams that have closed. Page-locking memory
     /// takes the driver long enough that a job which opens an encoder for
     /// every chunk would spend more on it than on the chunk.
@@ -58,11 +68,18 @@ pub struct Context {
     _lib: Option<libloading::Library>,
 }
 
-// SAFETY: a CUDA context may be used from any thread that pushes it, which
+// SAFETY: a context may be used from any thread that makes it current, which
 // `Current` does; the driver synchronises calls on it.
 unsafe impl Send for Context {}
 // SAFETY: as above.
 unsafe impl Sync for Context {}
+
+/// A loaded module, and what it was loaded from: HIP may read the image again
+/// when a kernel is first asked for.
+struct Module {
+    raw: usize,
+    _image: Vec<u8>,
+}
 
 /// Makes a context current on this thread until dropped.
 struct Current<'a>(&'a Context);
@@ -77,8 +94,10 @@ impl Drop for Current<'_> {
 
 impl Context {
     /// The context for card `ordinal` (the driver's numbering).
-    pub fn on(ordinal: u32) -> Result<Arc<Self>> {
-        static OPEN: Mutex<Vec<(u32, Weak<Context>)>> = Mutex::new(Vec::new());
+    pub fn on(runtime: Runtime, ordinal: u32) -> Result<Arc<Self>> {
+        type Open = ((Runtime, u32), Weak<Context>);
+        static OPEN: Mutex<Vec<Open>> = Mutex::new(Vec::new());
+        let ordinal = (runtime, ordinal);
         let mut open = OPEN.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(ctx) = open
             .iter()
@@ -88,8 +107,11 @@ impl Context {
             return Ok(ctx);
         }
         open.retain(|(_, w)| w.strong_count() > 0);
-        let (api, lib) = Api::load()?;
-        let ctx = Self::create(api, Some(lib), ordinal)?;
+        let (api, lib) = match runtime {
+            Runtime::Cuda => Api::load().map(|(api, lib)| (api, Some(lib)))?,
+            Runtime::Hip => (super::hip::api()?, None),
+        };
+        let ctx = Self::create(api, lib, ordinal.1)?;
         open.push((ordinal, Arc::downgrade(&ctx)));
         Ok(ctx)
     }
@@ -106,7 +128,7 @@ impl Context {
             api.check("cuInit", (api.init)(0))?;
             let mut dev = 0;
             api.check("cuDeviceGet", (api.device_get)(&mut dev, ordinal as i32))
-                .with_context(|| format!("NVIDIA GPU {ordinal}"))?;
+                .with_context(|| format!("GPU {ordinal}"))?;
             let flags = CTX_SCHED_BLOCKING_SYNC | CTX_LMEM_RESIZE_TO_MAX;
             api.check("cuCtxCreate", (api.ctx_create)(&mut raw, flags, dev))?;
             // Creating it made it current on this thread; `Current` does that
@@ -161,14 +183,20 @@ impl Context {
         Ok(Current(self))
     }
 
-    /// The module of `ptx`, compiled for this card on its first use.
-    fn module(&self, ptx: Ptx) -> Result<CUmodule> {
+    /// The module of `kernels`, loaded for this card on its first use.
+    fn module(&self, kernels: Kernels) -> Result<CUmodule> {
         let mut modules = self.modules.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(&m) = modules.get(ptx.name) {
-            return Ok(m as CUmodule);
+        if let Some(m) = modules.get(kernels.name) {
+            return Ok(m.raw as CUmodule);
         }
         let _current = self.current()?;
-        let text = CString::new(ptx.text).context("PTX with a NUL in it")?;
+        let image = match kernels.image {
+            Image::Ptx(text) => CString::new(text)
+                .context("PTX with a NUL in it")?
+                .into_bytes_with_nul(),
+            Image::Bundle(z) => rpng::deflate::zlib_decompress(z)
+                .map_err(|e| anyhow::anyhow!("the {} kernels: {e}", kernels.name))?,
+        };
         let mut log = vec![0u8; 8192];
         let mut options = [JIT_ERROR_LOG_BUFFER, JIT_ERROR_LOG_BUFFER_SIZE];
         let mut values = [log.as_mut_ptr() as *mut c_void, log.len() as *mut c_void];
@@ -178,7 +206,7 @@ impl Context {
         let rc = unsafe {
             (self.api.module_load)(
                 &mut module,
-                text.as_ptr().cast(),
+                image.as_ptr().cast(),
                 options.len() as u32,
                 options.as_mut_ptr(),
                 values.as_mut_ptr(),
@@ -187,17 +215,22 @@ impl Context {
         self.api.check("cuModuleLoadDataEx", rc).with_context(|| {
             let end = log.iter().position(|&b| b == 0).unwrap_or(log.len());
             format!(
-                "compiling the {} kernels for this card: {}",
-                ptx.name,
+                "loading the {} kernels for this card: {}",
+                kernels.name,
                 String::from_utf8_lossy(&log[..end]).trim()
             )
         })?;
         tracing::debug!(
-            module = ptx.name,
+            module = kernels.name,
+            runtime = ?self.api.runtime,
             ms = start.elapsed().as_millis() as u64,
-            "CUDA decode kernels loaded"
+            "GPU kernels loaded"
         );
-        modules.insert(ptx.name, module as usize);
+        let loaded = Module {
+            raw: module as usize,
+            _image: image,
+        };
+        modules.insert(kernels.name, loaded);
         Ok(module)
     }
 }
@@ -205,14 +238,19 @@ impl Context {
 impl Drop for Context {
     fn drop(&mut self) {
         let blocks = std::mem::take(self.blocks.get_mut().unwrap_or_else(|p| p.into_inner()));
+        let modules = std::mem::take(self.modules.get_mut().unwrap_or_else(|p| p.into_inner()));
         if let Ok(_current) = self.current() {
             for b in blocks {
                 // SAFETY: the context is current, and no stream is left.
                 unsafe { self.drop_block(b) };
             }
+            for m in modules.into_values() {
+                // SAFETY: as above. (HIP has no context to take them along.)
+                unsafe { (self.api.module_unload)(m.raw as CUmodule) };
+            }
         }
         let _init = crate::cuda_lock::lock_for_cuda_init();
-        // SAFETY: nothing else holds it; its modules go with it.
+        // SAFETY: nothing else holds it.
         unsafe { (self.api.ctx_destroy)(self.raw) };
     }
 }
@@ -250,7 +288,7 @@ pub struct Counts {
 }
 
 /// One decoder's stream on a card.
-pub struct CudaDevice {
+pub struct ComputeDevice {
     ctx: Arc<Context>,
     module: CUmodule,
     stream: CUstream,
@@ -277,7 +315,7 @@ pub struct CudaDevice {
 
 // SAFETY: the raw handles belong to the context, which any thread may use
 // (see `Context`), and `&mut self` keeps this decoder's own to one at a time.
-unsafe impl Send for CudaDevice {}
+unsafe impl Send for ComputeDevice {}
 
 /// The size a request is allocated with: at least 4 KiB, and rounded up to
 /// an eighth of its power of two so that similar requests share the pool.
@@ -286,14 +324,14 @@ fn size_class(len: usize) -> usize {
     len.max(1).next_multiple_of(step)
 }
 
-impl CudaDevice {
-    /// A stream on card `ordinal` with the kernels of `ptx`.
-    pub fn new(ordinal: u32, ptx: Ptx) -> Result<Self> {
-        Self::in_context(Context::on(ordinal)?, ptx)
+impl ComputeDevice {
+    /// A stream on card `ordinal` with `kernels`.
+    pub fn new(runtime: Runtime, ordinal: u32, kernels: Kernels) -> Result<Self> {
+        Self::in_context(Context::on(runtime, ordinal)?, kernels)
     }
 
-    pub(super) fn in_context(ctx: Arc<Context>, ptx: Ptx) -> Result<Self> {
-        let module = ctx.module(ptx)?;
+    pub(super) fn in_context(ctx: Arc<Context>, kernels: Kernels) -> Result<Self> {
+        let module = ctx.module(kernels)?;
         let mut stream = null_mut();
         {
             let _current = ctx.current()?;
@@ -301,7 +339,7 @@ impl CudaDevice {
             let rc = unsafe { (ctx.api.stream_create)(&mut stream, 0) };
             ctx.api.check("cuStreamCreate", rc)?;
         }
-        Ok(CudaDevice {
+        Ok(ComputeDevice {
             ctx,
             module,
             stream,
@@ -635,6 +673,10 @@ impl CudaDevice {
             let rc = (api.func_attribute)(&mut max, FUNC_MAX_THREADS_PER_BLOCK, raw);
             api.check("cuFuncGetAttribute", rc)?;
         }
+        if self.ctx.api.runtime == Runtime::Hip && max < BLOCK as i32 {
+            // AMD's entry points have the size of a block built in.
+            bail!("kernel {name} takes blocks of {max}, not of {BLOCK}");
+        }
         let f = Function {
             raw,
             block: BLOCK.min(max.max(1) as u32),
@@ -728,7 +770,7 @@ impl CudaDevice {
     }
 }
 
-impl Drop for CudaDevice {
+impl Drop for ComputeDevice {
     fn drop(&mut self) {
         let ctx = self.ctx.clone();
         let Ok(_current) = ctx.current() else {
@@ -758,7 +800,7 @@ impl Drop for CudaDevice {
             }
             (ctx.api.stream_destroy)(self.stream);
         }
-        tracing::debug!(counts = ?self.counts, "CUDA stream closed");
+        tracing::debug!(counts = ?self.counts, "GPU stream closed");
     }
 }
 
@@ -766,43 +808,45 @@ impl Drop for CudaDevice {
 /// other, nor on this crate); the declarations are the same file.
 macro_rules! device_for {
     ($($device:ident)::+) => {
-        impl $($device)::+::Device for CudaDevice {
+        impl $($device)::+::Device for ComputeDevice {
             fn alloc(&mut self, len: usize) -> $($device)::+::DeviceResult<$($device)::+::Buf> {
-                let ptr = CudaDevice::alloc(self, len).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
+                let ptr = ComputeDevice::alloc(self, len).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
                 Ok($($device)::+::Buf { ptr, len })
             }
             fn free(&mut self, buf: $($device)::+::Buf) {
-                CudaDevice::free(self, buf.ptr);
+                ComputeDevice::free(self, buf.ptr);
             }
             fn upload(&mut self, dst: $($device)::+::Buf, offset: usize, data: &[u8]) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::upload(self, dst.ptr, dst.len, offset, data)
+                ComputeDevice::upload(self, dst.ptr, dst.len, offset, data)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn fill(&mut self, dst: $($device)::+::Buf, offset: usize, len: usize, value: u8) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::fill(self, dst.ptr, dst.len, offset, len, value)
+                ComputeDevice::fill(self, dst.ptr, dst.len, offset, len, value)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn download(&mut self, src: $($device)::+::Buf, offset: usize, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::download(self, src.ptr, src.len, offset, out)
+                ComputeDevice::download(self, src.ptr, src.len, offset, out)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn read(&mut self, src: $($device)::+::Buf, offset: usize, len: usize) -> $($device)::+::DeviceResult<$($device)::+::Read> {
-                let id = CudaDevice::read(self, src.ptr, src.len, offset, len)
+                let id = ComputeDevice::read(self, src.ptr, src.len, offset, len)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))?;
                 Ok($($device)::+::Read { id, len })
             }
             fn arrived(&mut self, read: &$($device)::+::Read) -> $($device)::+::DeviceResult<bool> {
-                CudaDevice::arrived(self, read.id).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
+                ComputeDevice::arrived(self, read.id).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn take(&mut self, read: $($device)::+::Read, out: &mut [u8]) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::take(self, read.id, out).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
+                ComputeDevice::take(self, read.id, out).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn run(&mut self, kernel: &$($device)::+::Kernel, params: $($device)::+::Buf, first: u32, count: u32) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::run(self, kernel.name, params.ptr, first, count)
+                #[cfg(all(test, feature = "amd"))]
+                super::hip_tests::launched(kernel.name, kernel.host);
+                ComputeDevice::run(self, kernel.name, params.ptr, first, count)
                     .map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
             fn finish(&mut self) -> $($device)::+::DeviceResult<()> {
-                CudaDevice::finish(self).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
+                ComputeDevice::finish(self).map_err(|e| $($device)::+::DeviceError(format!("{e:#}")))
             }
         }
     };

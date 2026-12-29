@@ -1781,7 +1781,7 @@ spreads over every card.
 
 ### 46. What NVDEC refuses can be decoded on the card's CUDA cores, with the CPU reading the symbols
 **Decision.** H.264, HEVC and AV1 have a tier between NVDEC and the software
-decoders (`decode/cuda`, `nvidia` builds): the codec crates decode the syntax on
+decoders (`compute`, `nvidia` builds): the codec crates decode the syntax on
 the CPU and record the reconstruction, which runs as kernels on the card. It is
 **off unless `RIVET_CUDA_DECODE=1`**: on real cards it saves CPU time for AV1
 and H.265 but none for H.264, and a strong CPU decodes H.264 faster by itself.
@@ -1800,14 +1800,14 @@ that building rivet needs neither. The driver compiles it: no toolkit, no NVRTC.
 **Why the software decoders stay behind it.** A failure before the first frame
 falls through to them with the samples replayed, as from any hardware tier.
 
-**Where.** [`decode/cuda`](../crates/codec/src/decode/cuda/mod.rs),
+**Where.** [`compute`](../crates/codec/src/compute/mod.rs),
 [`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
-[codec-decode.md](codec-decode.md#cuda-cores--decodecuda).
+[codec-decode.md](codec-decode.md#general-cores-cuda-and-hip--compute).
 
 ### 47. What NVENC refuses can be encoded on the card's CUDA cores, decisions and all
 **Decision.** H.264, H.265 and AV1 have a tier between NVENC and the software
-encoders (`encode/cuda.rs`, `nvidia` builds). The card searches, decides,
+encoders (`compute`, `nvidia` builds). The card searches, decides,
 reconstructs and filters; the CPU plans, controls the rate and writes the
 symbols. It is **off unless `RIVET_CUDA_ENCODE=1`** or asked for by name:
 it is several times as fast as the software encoders and its files are larger,
@@ -1837,6 +1837,31 @@ an HLS playlist declares. Holding to it means coding a picture again when it
 came out too big, and by then the card is pictures ahead. Dropping the bound
 silently would make the playlist wrong; the software tier keeps it.
 
-**Where.** [`encode/cuda.rs`](../crates/codec/src/encode/cuda.rs), `src/gpu` in
+**Where.** [`compute`](../crates/codec/src/compute/mod.rs), `src/gpu` in
 rivet-h26x and rivet-av1,
-[codec-encode.md](codec-encode.md#cuda-cores--encodecudars).
+[codec-encode.md](codec-encode.md#general-cores-cuda-and-hip).
+
+### 48. One driver for each vendor, and nothing of a vendor's above it
+**Decision.** Decoding and encoding on a card's general cores is in three layers.
+The codecs and their kernels are in rivet-h26x and rivet-av1 and name no vendor.
+They work on a `Device`, a trait of a dozen calls. A vendor is an implementation
+of that: CUDA and HIP share one (`compute`), since AMD made HIP to be CUDA's
+twin. AMD's is **off unless `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`** or
+asked for by name (`hip`), behind AMF.
+
+**Why not a kernel language that every vendor takes.** The kernels are the same
+Rust the CPU runs, which is what lets the conformance streams, thousands of
+random configurations and the sanitizers at them without a card. LLVM has a
+backend for each vendor, so one more vendor is one more build of the same source.
+
+**Why machine code for AMD, when NVIDIA gets PTX.** AMD's driver compiles
+nothing by itself. A compiler at run time would be a dependency of hundreds of
+megabytes; an object for each of seven families of chips is a few megabytes in
+the binary, compressed.
+
+**What is not proven.** HIP has only met a stand-in. The machine code has not
+run on a card.
+
+**Where.** [`compute`](../crates/codec/src/compute/mod.rs),
+[`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs),
+[codec-decode.md](codec-decode.md#amd-cards).

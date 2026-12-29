@@ -9,8 +9,6 @@ pub mod nvenc;
 #[path = "nvenc_stub.rs"]
 pub mod nvenc;
 // H.264 / H.265 / AV1 on a card's CUDA cores, for what its NVENC refuses.
-#[cfg(feature = "nvidia")]
-pub mod cuda;
 #[cfg(feature = "qsv")]
 pub mod qsv;
 #[cfg(not(feature = "qsv"))]
@@ -394,8 +392,9 @@ pub fn backend_codes_constant_rate(backend: EncoderBackend) -> bool {
         EncoderBackend::Qsv | EncoderBackend::Nvenc | EncoderBackend::Amf => true,
         EncoderBackend::H26x => h26x_sw::CODES_CONSTANT_RATE,
         // The software AV1, VP9, MPEG-2 and MPEG-4 encoders code an average
-        // rate, as does the CUDA tier; ProRes and VP8 code no rate at all.
+        // rate, as do the CUDA and HIP tiers; ProRes and VP8 code no rate at all.
         EncoderBackend::Cuda
+        | EncoderBackend::Hip
         | EncoderBackend::Av1
         | EncoderBackend::ProRes
         | EncoderBackend::Vp8
@@ -456,9 +455,12 @@ pub enum EncoderBackend {
     Amf,
     Qsv,
     /// The encoders of `h26x` and `av1` with their sample work on an NVIDIA
-    /// card's CUDA cores (`cuda`), in `nvidia` builds. By name, or behind
+    /// card's CUDA cores ([`compute`](crate::compute)), in `nvidia` builds. By name, or behind
     /// NVENC with `RIVET_CUDA_ENCODE=1`.
     Cuda,
+    /// The same on an AMD card's compute units, in `amd` builds. By name, or
+    /// behind AMF with `RIVET_HIP_ENCODE=1`.
+    Hip,
     /// The native software H.264 / H.265 encoders (`h26x_sw`). Asking for
     /// this by name works with or without the `h26x-fallback` feature — the
     /// feature gates only whether the chain reaches it unasked.
@@ -517,7 +519,7 @@ pub fn backend_output_caps(backend: EncoderBackend) -> OutputCaps {
             hdr: true,
         },
         // The h26x and av1 encoders, with their depths and colour signalling.
-        EncoderBackend::Cuda => OutputCaps {
+        EncoderBackend::Cuda | EncoderBackend::Hip => OutputCaps {
             max_bit_depth: 10,
             hdr: true,
         },
@@ -670,8 +672,11 @@ fn compiled_backends() -> Vec<EncoderBackend> {
     if cfg!(feature = "qsv") {
         compiled.push(EncoderBackend::Qsv);
     }
-    if cuda_enabled() {
+    if compute_enabled(gpu::GpuVendor::Nvidia) {
         compiled.push(EncoderBackend::Cuda);
+    }
+    if compute_enabled(gpu::GpuVendor::Amd) {
+        compiled.push(EncoderBackend::Hip);
     }
     if cfg!(feature = "av1-sw-fallback") {
         compiled.push(EncoderBackend::Av1);
@@ -706,8 +711,11 @@ pub fn encode_backends() -> Vec<&'static str> {
     if cfg!(feature = "qsv") {
         v.push("qsv");
     }
-    if cuda_enabled() {
+    if compute_enabled(gpu::GpuVendor::Nvidia) {
         v.push("cuda");
+    }
+    if compute_enabled(gpu::GpuVendor::Amd) {
+        v.push("hip");
     }
     if cfg!(feature = "av1-sw-fallback") {
         v.push("av1");
@@ -768,27 +776,30 @@ pub fn software_feature_for(codec: VideoCodec) -> &'static str {
     }
 }
 
-/// Whether the dispatch chain reaches the CUDA tier (`cuda::enabled`), which
-/// only an `nvidia` build has.
-fn cuda_enabled() -> bool {
-    #[cfg(feature = "nvidia")]
-    return cuda::enabled();
-    #[cfg(not(feature = "nvidia"))]
-    false
+/// Whether the dispatch chain reaches the general cores of a vendor's cards
+/// ([`compute`](crate::compute)): turned on, in a build that has them.
+fn compute_enabled(vendor: gpu::GpuVendor) -> bool {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    return crate::compute::Runtime::of(vendor).is_some_and(|r| r.encodes());
+    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+    {
+        let _ = vendor;
+        false
+    }
 }
 
-/// Construct the CUDA-core encoder on `dev`.
-fn make_cuda_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
-    #[cfg(feature = "nvidia")]
-    return cuda::encoder(config, dev.vendor_index);
-    #[cfg(not(feature = "nvidia"))]
-    {
-        let _ = config;
-        anyhow::bail!(
-            "{}: the CUDA encoder needs a build with `--features nvidia`",
-            dev.name
-        )
+/// Construct the encoder on `dev`'s general cores.
+fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    if let Some(runtime) = crate::compute::Runtime::of(dev.vendor) {
+        return crate::compute::encoder(runtime, config, runtime.ordinal(dev)?);
     }
+    let _ = config;
+    anyhow::bail!(
+        "{}: this build has no encoder for the general cores of {:?} cards",
+        dev.name,
+        dev.vendor
+    )
 }
 
 /// Construct the QSV encoder. The hand-rolled oneVPL encoder (`qsv.rs`) handles
@@ -872,39 +883,40 @@ fn resolve_overrides(config: EncoderConfig) -> EncoderConfig {
 enum PinnedTier {
     /// The vendor's encode block.
     Silicon,
-    /// An NVIDIA card's CUDA cores ([`cuda`]).
-    CudaCores,
+    /// The card's general cores ([`compute`](crate::compute)).
+    Compute,
 }
 
 /// The order a vendor-pinned dispatch tries `candidates` in, the leased card
-/// first. With `cuda` on, a leased NVIDIA card whose NVENC refuses the codec
-/// encodes on its own CUDA cores rather than on a sibling's NVENC: the
+/// first. With `compute` on for its vendor, a leased card whose fixed function
+/// refuses the codec encodes on its own general cores rather than on a sibling: the
 /// sibling has a lease of its own, and taking it puts two sessions on one
 /// card while the other sits idle.
 ///
-/// `refused` says that the leased card's NVENC has been asked and does not do
-/// this codec ([`encodes_on_cuda_cores`]): it is not asked for every chunk.
+/// `refused` says that the leased card's has been asked and does not do this
+/// codec ([`encodes_on_compute`]): it is not asked for every chunk.
 fn pinned_attempts<'a>(
     candidates: &[&'a gpu::GpuDevice],
-    cuda: bool,
+    compute: impl Fn(gpu::GpuVendor) -> bool,
     refused: bool,
 ) -> Vec<(&'a gpu::GpuDevice, PinnedTier)> {
     let (leased, siblings) = candidates.split_at(candidates.len().min(1));
     let mut order = Vec::new();
     for cards in [leased, siblings] {
         order.extend(cards.iter().map(|&d| (d, PinnedTier::Silicon)));
-        let nvidia = cards.iter().filter(|d| d.vendor == gpu::GpuVendor::Nvidia);
-        order.extend(nvidia.filter(|_| cuda).map(|&d| (d, PinnedTier::CudaCores)));
+        let on = cards.iter().filter(|d| compute(d.vendor));
+        order.extend(on.map(|&d| (d, PinnedTier::Compute)));
     }
-    if cuda && refused {
+    if refused && leased.iter().any(|d| compute(d.vendor)) {
         order.remove(0);
     }
     order
 }
 
-/// The NVIDIA cards whose NVENC [`encode_capable_at`] found to refuse a codec
-/// (at 8 or at 10 bits) that their CUDA cores take.
-fn cuda_served() -> &'static std::sync::Mutex<std::collections::HashSet<(u32, VideoCodec, bool)>> {
+/// The cards whose fixed function [`encode_capable_at`] found to refuse a
+/// codec (at 8 or at 10 bits) that their general cores take.
+fn compute_served() -> &'static std::sync::Mutex<std::collections::HashSet<(u32, VideoCodec, bool)>>
+{
     static SERVED: std::sync::OnceLock<
         std::sync::Mutex<std::collections::HashSet<(u32, VideoCodec, bool)>>,
     > = std::sync::OnceLock::new();
@@ -912,46 +924,52 @@ fn cuda_served() -> &'static std::sync::Mutex<std::collections::HashSet<(u32, Vi
 }
 
 /// Whether [`encode_capable_at`] found that the card with global index
-/// `gpu_index` encodes this on its CUDA cores, because its NVENC does not.
-/// Such a card is not held to one encoder at a time: there is no session to
-/// run out of, and a good part of the work is the CPU's.
-pub fn encodes_on_cuda_cores(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> bool {
-    cuda_served()
+/// `gpu_index` encodes this on its general cores, because its fixed function
+/// does not. Such a card is not held to one encoder at a time: there is no
+/// session to run out of, and a good part of the work is the CPU's.
+pub fn encodes_on_compute(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> bool {
+    compute_served()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .contains(&(gpu_index, codec, ten_bit))
 }
 
-/// Keeps a card's CUDA context, with the kernels loaded in it, open between
+/// Keeps a card's compute context, with the kernels loaded in it, open between
 /// encoders for as long as it lives.
-pub struct CudaOpen {
-    #[cfg(feature = "nvidia")]
-    _context: std::sync::Arc<crate::decode::cuda::Context>,
+pub struct ComputeOpen {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    _context: std::sync::Arc<crate::compute::Context>,
 }
 
-/// Holds the CUDA context of the card with global index `gpu_index` open, for
-/// a job that will make one encoder after another on it. `None` when it is no
-/// NVIDIA card or cannot be opened; the encoders say why.
-pub fn hold_cuda_open(gpu_index: u32) -> Option<CudaOpen> {
-    #[cfg(feature = "nvidia")]
+/// Holds the compute context of the card with global index `gpu_index` open,
+/// for a job that will make one encoder after another on it. `None` when it
+/// has none or cannot be opened; the encoders say why.
+pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
+    #[cfg(any(feature = "nvidia", feature = "amd"))]
     {
         let dev = gpu::detect_gpus_cached()
             .iter()
-            .find(|d| d.index == gpu_index && d.vendor == gpu::GpuVendor::Nvidia)?;
-        let context = crate::decode::cuda::Context::on(dev.vendor_index).ok()?;
-        Some(CudaOpen { _context: context })
+            .find(|d| d.index == gpu_index)?;
+        let runtime = crate::compute::Runtime::of(dev.vendor)?;
+        let context = crate::compute::Context::on(runtime, runtime.ordinal(dev).ok()?).ok()?;
+        Some(ComputeOpen { _context: context })
     }
-    #[cfg(not(feature = "nvidia"))]
+    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
     {
         let _ = gpu_index;
         None
     }
 }
 
-/// Whether `dev`'s NVENC says no to `probe` for good. Having too many
-/// sessions open (`NV_ENC_ERR_OUT_OF_MEMORY`, 10) is not that.
-fn nvenc_refuses(probe: &EncoderConfig, dev: &gpu::GpuDevice) -> bool {
-    match nvenc::NvencEncoder::new(resolve_overrides(probe.clone()), dev.index) {
+/// Whether `dev`'s fixed function says no to `probe` for good. NVENC having
+/// too many sessions open (`NV_ENC_ERR_OUT_OF_MEMORY`, 10) is not that.
+fn silicon_refuses(probe: &EncoderConfig, dev: &gpu::GpuDevice) -> bool {
+    let made = create_backend(
+        vendor_backend(dev.vendor),
+        resolve_overrides(probe.clone()),
+        gpu::detect_gpus_cached(),
+    );
+    match made {
         Ok(_) => false,
         Err(e) => !format!("{e:#}").ends_with("failed: 10"),
     }
@@ -1037,24 +1055,25 @@ pub fn select_encoder(
 
         let mut refusals: Vec<String> = Vec::new();
 
-        let cuda = cuda_enabled() && config.codec.is_web_set();
+        let web_set = config.codec.is_web_set();
+        let compute = |vendor| web_set && compute_enabled(vendor);
         let ten_bit = config.pixel_format == crate::frame::PixelFormat::Yuv420p10le;
-        let refused = encodes_on_cuda_cores(candidates[0].index, config.codec, ten_bit);
-        for (dev, tier) in pinned_attempts(&candidates, cuda, refused) {
-            if tier == PinnedTier::CudaCores {
-                match make_cuda_encoder(config.clone(), dev) {
+        let refused = encodes_on_compute(candidates[0].index, config.codec, ten_bit);
+        for (dev, tier) in pinned_attempts(&candidates, compute, refused) {
+            if tier == PinnedTier::Compute {
+                match make_compute_encoder(config.clone(), dev) {
                     Ok(enc) => {
                         tracing::info!(
                             gpu_name = %dev.name,
                             gpu_index = dev.index,
                             codec = ?config.codec,
                             refusals = %refusals.join("; "),
-                            "NVENC refused; encoding on the card's CUDA cores"
+                            "the card's encode silicon refused; encoding on its general cores"
                         );
                         return Ok(enc);
                     }
                     Err(e) => refusals.push(format!(
-                        "{} (idx {}), CUDA cores: {e:#}",
+                        "{} (idx {}), general cores: {e:#}",
                         dev.name, dev.index
                     )),
                 }
@@ -1246,23 +1265,26 @@ pub fn select_encoder(
         }
     }
 
-    // An NVIDIA card's CUDA cores, once no card's encode silicon took it.
-    if cuda_enabled()
-        && config.codec.is_web_set()
-        && let Some(dev) = pick_vendor_device(&gpus, gpu::GpuVendor::Nvidia, config.gpu_index)
-    {
-        match make_cuda_encoder(config.clone(), dev) {
+    // A card's general cores, once no card's encode silicon took it.
+    for vendor in [gpu::GpuVendor::Nvidia, gpu::GpuVendor::Amd] {
+        if !compute_enabled(vendor) || !config.codec.is_web_set() {
+            continue;
+        }
+        let Some(dev) = pick_vendor_device(&gpus, vendor, config.gpu_index) else {
+            continue;
+        };
+        match make_compute_encoder(config.clone(), dev) {
             Ok(enc) => {
                 tracing::info!(
                     gpu_name = %dev.name,
                     gpu_index = dev.index,
                     codec = ?config.codec,
-                    "no encode silicon took it; encoding on the card's CUDA cores"
+                    "no encode silicon took it; encoding on the card's general cores"
                 );
                 return Ok(enc);
             }
             Err(e) => {
-                tracing::warn!(error = %format!("{e:#}"), "CUDA encoder init failed, falling back to next backend");
+                tracing::warn!(error = %format!("{e:#}"), "the encoder on the card's general cores did not start; falling back to the next backend");
             }
         }
     }
@@ -1372,14 +1394,13 @@ pub fn encode_capable_at(dev: &gpu::GpuDevice, codec: VideoCodec, ten_bit: bool)
         ..Default::default()
     };
     // Which of the card's two encoders it is, settled here once.
-    if dev.vendor == gpu::GpuVendor::Nvidia
-        && cuda_enabled()
+    if compute_enabled(dev.vendor)
         && codec.is_web_set()
-        && nvenc_refuses(&probe, dev)
-        && make_cuda_encoder(resolve_overrides(probe.clone()), dev).is_ok()
+        && silicon_refuses(&probe, dev)
+        && make_compute_encoder(resolve_overrides(probe.clone()), dev).is_ok()
     {
-        tracing::info!(gpu_index = dev.index, gpu = %dev.name, ?codec, ten_bit, "NVENC does not take this codec; the card's CUDA cores will");
-        cuda_served()
+        tracing::info!(gpu_index = dev.index, gpu = %dev.name, ?codec, ten_bit, "the card's encode silicon does not take this codec; its general cores will");
+        compute_served()
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .insert(key);
@@ -1455,7 +1476,13 @@ fn create_backend(
                 .ok_or_else(|| {
                     anyhow::anyhow!("the CUDA encoder was requested but no NVIDIA GPU found")
                 })?;
-            make_cuda_encoder(config, dev)
+            make_compute_encoder(config, dev)
+        }
+        EncoderBackend::Hip => {
+            let dev = pick_vendor_device(gpus, gpu::GpuVendor::Amd, config.gpu_index).ok_or_else(
+                || anyhow::anyhow!("the HIP encoder was requested but no AMD GPU found"),
+            )?;
+            make_compute_encoder(config, dev)
         }
         // The two software tiers, by name. No feature check: the features
         // gate falling back unasked, and this caller asked.
@@ -1653,17 +1680,22 @@ mod gpu_selection_tests {
         }
     }
 
-    /// A leased card that has CUDA cores is used before its sibling: two
+    /// A leased card that encodes on its general cores is used before its sibling: two
     /// leases never end up on one card while the other could work.
     #[test]
     fn a_leased_card_comes_before_its_siblings() {
         use PinnedTier::*;
-        let gpus = [synth(0, GpuVendor::Nvidia), synth(1, GpuVendor::Nvidia)];
-        let order = |leased: usize, cuda| -> Vec<(u32, PinnedTier)> {
-            pinned_attempts(&[&gpus[leased], &gpus[1 - leased]], cuda, false)
-                .into_iter()
-                .map(|(d, tier)| (d.index, tier))
-                .collect()
+        let on = |v| v != GpuVendor::Intel;
+        let gpus = [synth(0, GpuVendor::Amd), synth(1, GpuVendor::Amd)];
+        let order = |leased: usize, enabled: bool| -> Vec<(u32, PinnedTier)> {
+            pinned_attempts(
+                &[&gpus[leased], &gpus[1 - leased]],
+                |v| enabled && on(v),
+                false,
+            )
+            .into_iter()
+            .map(|(d, tier)| (d.index, tier))
+            .collect()
         };
         assert_eq!(order(1, false), [(1, Silicon), (0, Silicon)]);
         for leased in 0..2 {
@@ -1672,22 +1704,22 @@ mod gpu_selection_tests {
                 order(leased, true),
                 [
                     (own, Silicon),
-                    (own, CudaCores),
+                    (own, Compute),
                     (other, Silicon),
-                    (other, CudaCores)
+                    (other, Compute)
                 ]
             );
         }
         let arcs = [synth(0, GpuVendor::Intel), synth(1, GpuVendor::Intel)];
         assert!(
-            pinned_attempts(&[&arcs[0], &arcs[1]], true, false)
+            pinned_attempts(&[&arcs[0], &arcs[1]], on, false)
                 .iter()
                 .all(|a| a.1 == Silicon)
         );
-        assert!(pinned_attempts(&[], true, false).is_empty());
-        // Its NVENC has been asked, and refuses.
-        let known = pinned_attempts(&[&gpus[1], &gpus[0]], true, true);
-        assert_eq!((known[0].0.index, known[0].1), (1, CudaCores));
+        assert!(pinned_attempts(&[], on, false).is_empty());
+        // Its silicon has been asked, and refuses.
+        let known = pinned_attempts(&[&gpus[1], &gpus[0]], on, true);
+        assert_eq!((known[0].0.index, known[0].1), (1, Compute));
         assert_eq!(known.len(), 3);
     }
 

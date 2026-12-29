@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 tc=${RIVET_PTX_TOOLCHAIN:-1.101.0}
-out=${PTX_OUT:-../codec/src/decode/cuda/ptx}
+out=${PTX_OUT:-../codec/src/compute/ptx}
 target=${CARGO_TARGET_DIR:-target}
 bin=$(dirname "$(rustup which --toolchain "$tc" cargo)")
 llc=${LLC:-$(find "$("$bin/rustc" --print sysroot)/lib/rustlib" -path '*/bin/llc' | head -1)}
