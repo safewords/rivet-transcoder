@@ -21,6 +21,10 @@ pub use types::{GpuDevice, GpuUtilization, GpuVendor};
 pub use utilization::GpuUtilizationReader;
 
 pub fn detect_gpus() -> Vec<GpuDevice> {
+    #[cfg(test)]
+    if let Some(cards) = STAND_IN_CARDS.get() {
+        return cards.clone();
+    }
     let mut devices = Vec::new();
     devices.extend(nvidia::detect_nvidia());
     devices.extend(usable_by_this_process(amd::detect_amd()));
@@ -33,6 +37,10 @@ pub fn detect_gpus() -> Vec<GpuDevice> {
     }
     devices
 }
+
+/// The cards of a test process that runs against stand-ins for the drivers.
+#[cfg(test)]
+pub(crate) static STAND_IN_CARDS: std::sync::OnceLock<Vec<GpuDevice>> = std::sync::OnceLock::new();
 
 /// Keep the AMD/Intel cards this process can actually drive, numbered the way
 /// their runtimes number them.
