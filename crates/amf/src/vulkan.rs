@@ -7,7 +7,6 @@
 //! reports are asked for: a device is not made at all with one it lacks.
 //!
 //! Struct layouts are those of `vulkan_core.h`, on a 64-bit host.
-#![cfg(all(feature = "amd", not(windows)))]
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr::{null, null_mut};
@@ -317,7 +316,7 @@ impl VulkanDevice {
                     "{:04x}:{:02x}:{:02x}.{:x}",
                     at.domain, at.bus, at.device, at.function
                 );
-                if vendor == AMD && crate::gpu::same_slot(&here, slot) {
+                if vendor == AMD && gpu::cards::same_slot(&here, slot) {
                     chosen = Some((card, has));
                     break;
                 }

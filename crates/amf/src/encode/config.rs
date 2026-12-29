@@ -1,13 +1,13 @@
 //! AMF config building helpers shared by the AV1 and H.26x paths:
 //! per-pixel-format dispatch, H.273 code mapping, the colour-profile mapping
 //! and the frame-rate rational. The wide-string and `SetProperty` helpers
-//! live in `crate::amf_runtime`.
+//! live in `crate::runtime`.
 
 use anyhow::{Result, bail};
 
-use crate::frame::{PixelFormat, TransferFn};
+use frame::{PixelFormat, TransferFn};
 
-use crate::amf_ffi::{
+use crate::ffi::{
     AMF_COLOR_BIT_DEPTH_8, AMF_COLOR_BIT_DEPTH_10, AMF_COLOR_PROFILE_709, AMF_COLOR_PROFILE_2020,
     AMF_COLOR_PROFILE_FULL_709, AMF_COLOR_PROFILE_FULL_2020, AMF_SURFACE_NV12, AMF_SURFACE_P010,
 };

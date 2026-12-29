@@ -2,9 +2,9 @@
 //! Framework runtime.
 //!
 //! Loads `amfrt64.dll` / `libamfrt64.so.1` at runtime via dlopen and drives
-//! the C vtables mirrored in `crate::amf_ffi` (slot-for-slot from the AMF SDK
+//! the C vtables mirrored in `crate::ffi` (slot-for-slot from the AMF SDK
 //! v1.4.36 headers, with compile-time offset proofs); the runtime / context
-//! lifecycle is `crate::amf_runtime`, shared with the decoder. Three
+//! lifecycle is `crate::runtime`, shared with the decoder. Three
 //! components sit behind one session flow:
 //!
 //! | Codec | Component id (`components/VideoEncoder*.h`) | Silicon |
@@ -22,7 +22,7 @@
 //! 2. `AMFInit(AMF_VERSION, &factory)`
 //! 3. `factory->CreateContext(&ctx)`; then
 //!    - Windows: a D3D11 device made on the chosen AMD adapter
-//!      (`crate::amf_device`) handed to `ctx->InitDX11(dev, AMF_DX11_1)` —
+//!      (`crate::device`) handed to `ctx->InitDX11(dev, AMF_DX11_1)` —
 //!      `InitDX11(null)` would bind DXGI adapter 0, which on a mixed host is
 //!      the wrong (non-AMD) card;
 //!    - elsewhere: `ctx->QueryInterface(IID_AMFContext1)` →
@@ -65,7 +65,7 @@
 //! The development box has no AMF-capable silicon (its Ryzen desktop iGPU
 //! answers `AMF_NOT_FOUND` at `InitDX11`), so no component here has encoded
 //! a frame on hardware. What is proven, and how, is in the module docs of
-//! `crate::amf_ffi` (layout, by compile-time offset assertion) and `h26x.rs`
+//! `crate::ffi` (layout, by compile-time offset assertion) and `h26x.rs`
 //! (names and values, by header citation; ABI, against the installed
 //! runtime; fall-through, by running a job on this box).
 
@@ -79,8 +79,8 @@ use bytes::Bytes;
 use std::ffi::c_void;
 use std::ptr;
 
-use super::{EncodedPacket, Encoder, EncoderConfig};
-use crate::frame::{VideoCodec, VideoFrame};
+use backend::encode::{EncodedPacket, Encoder, EncoderConfig};
+use frame::{VideoCodec, VideoFrame};
 
 mod av1;
 mod config;
@@ -98,8 +98,8 @@ use self::av1::*;
 use self::config::*;
 use self::h26x::*;
 use self::surface::*;
-use crate::amf_ffi::*;
-use crate::amf_runtime::*;
+use crate::ffi::*;
+use crate::runtime::*;
 
 // ─── Codec plan ───────────────────────────────────────────────────
 
@@ -227,7 +227,7 @@ impl AmfEncoder {
         // A constant rate (`rate=cbr`) is coded as the component's CBR method
         // (`h26x::cbr_properties`); an average rate is refused by name
         // (software tier only).
-        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Amf, config.codec)?;
+        backend::encode::refuse_unencoded_codec(backend::EncoderBackend::Amf, config.codec)?;
         backend::encode::constant_rate_request("AMF", &config)?;
         let plan = plan_for(config.codec);
         // Refuse the (codec, format) pairs no component takes before any
@@ -238,7 +238,7 @@ impl AmfEncoder {
             check_h26x_format(config.codec, config.pixel_format)?;
         }
 
-        // 1-3. Runtime, factory, context bound to the GPU (`amf_runtime`).
+        // 1-3. Runtime, factory, context bound to the GPU (`runtime`).
         let runtime = AmfRuntime::open(gpu_vendor_index)?;
         let context = runtime.context;
 
@@ -419,7 +419,7 @@ impl AmfEncoder {
 
 /// Whether a session of `config` is driven by a quality level (QVBR).
 fn uses_quality_vbr(config: &EncoderConfig) -> bool {
-    use super::tuning::{self, AmfRateControl};
+    use backend::tuning::{self, AmfRateControl};
     if config.constant_qp || tuning::ConstantRate::from_overrides(&config.overrides).is_some() {
         return false;
     }

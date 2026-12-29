@@ -78,9 +78,9 @@ use super::{
     amf_color_profile_for, frame_rate_rational, set_bool_property, set_int_property,
     set_rate_property, transfer_to_h273,
 };
-use crate::encode::tuning::{self, AmfQualityPreset, AmfRateControl};
-use crate::encode::{AUTO_FROM_TARGET, EncoderConfig};
-use crate::frame::{PixelFormat, VideoCodec};
+use backend::encode::{AUTO_FROM_TARGET, EncoderConfig};
+use backend::tuning::{self, AmfQualityPreset, AmfRateControl};
+use frame::{PixelFormat, VideoCodec};
 
 // ─── Component ids ────────────────────────────────────────────────
 

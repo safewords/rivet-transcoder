@@ -52,8 +52,8 @@ Remaining: only a nice-to-have.
 
 ## AMD — `amd`
 
-Hand-rolled AMF FFI mirroring the AMD AMF SDK headers (`decode/amf_dec.rs`,
-`encode/amf.rs`), plus `amf_device.rs` (Windows DXGI/D3D11 adapter routing).
+Hand-rolled AMF FFI mirroring the AMD AMF SDK headers (`crates/amf/src/decode.rs`,
+`crates/amf/src/encode`), plus `crates/amf/src/device.rs` (Windows DXGI/D3D11 adapter routing).
 
 **Done (2026-06-29, on the RTX 3090 + Ryzen 9 9950X box):**
 - **Windows AMD/Intel GPU detection** (WMI `Win32_VideoController`) — AMD GPUs are
@@ -77,7 +77,7 @@ matched the headers (`AMFInterface` is Acquire/Release/QueryInterface, ten
 `AMFPropertyStorage` slots precede every interface's methods, `InitVulkan` is on
 `AMFContext1`, `AMFVariantStruct` is 24 bytes, `AMF_RESULT` is sequential —
 `AMF_EOF` 23 / `AMF_INPUT_FULL` 25 / `AMF_NEED_MORE_INPUT` 44 — and the AV1
-component id, several property names and enum values were off). `encode/amf/ffi.rs`
+component id, several property names and enum values were off). `crates/amf/src/ffi.rs`
 now lists every slot in header order with compile-time offset assertions, and
 `test_amf_runtime_property_storage_abi` exercises the property-storage ABI on the
 installed `amfrt64.dll`.
@@ -95,8 +95,8 @@ installed `amfrt64.dll`.
 > the flush fix, luma PSNR 41-53 dB vs source, ffmpeg full decode clean.
 
 **Done (2026-09-13, `agent/amf-h26x`): AMF hardware decode, verified bit-exact.**
-`decode/amf_dec.rs` and the runtime/context lifecycle (`amf_runtime.rs`) now sit
-on the shared, header-checked FFI (`amf_ffi.rs`) — the same vtables the encoder
+`crates/amf/src/decode.rs` and the runtime/context lifecycle (`crates/amf/src/runtime.rs`) now sit
+on the shared, header-checked FFI (`crates/amf/src/ffi.rs`) — the same vtables the encoder
 proved. One driver-specific quirk drove the port: **the UVD decoder hands back
 the frames still in flight after `Drain` tagged `AMF_REPEAT` with a live buffer,
 not `AMF_OK`** (only the very last one is `AMF_OK`). A decoder that treated
@@ -140,7 +140,7 @@ Verify:
       here (one frame per packet, `CUVID_PKT_ENDOFPICTURE`); find out whether
       the parser wants it differently, then trust it in `NVDEC_POLICY`.
 - [ ] **AMF AV1 encode** (RDNA3+, RX 7000+) — the AV1 property sequence in
-      `encode/amf/av1.rs` is by-review: names/values from `VideoEncoderAV1.h`,
+      `crates/amf/src/encode/av1.rs` is by-review: names/values from `VideoEncoderAV1.h`,
       the same session flow as the validated H.26x components, the QVBR
       inversion inferred from the H.26x measurement. Needs 8-bit + P010 end to
       end, correct pixels, and a check that `Av1QvbrQualityLevel` really runs

@@ -63,13 +63,13 @@ qsv = ["h26x/gpu", "av1/gpu"]
 # RIVET_CUDA_DECODE=1 / RIVET_CUDA_ENCODE=1.
 nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu"]
 
-# `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`encode/amf.rs`).
+# `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`crates/amf`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no
 # header, so it builds on **both Windows MSVC and Linux**. AMD RDNA3+.
 #   cargo build --features amd      (Windows or Linux)
 # With it come the same decoders and encoders on the card's compute units,
 # through HIP (dlopened too). Off unless RIVET_HIP_DECODE=1 / RIVET_HIP_ENCODE=1.
-amd = ["h26x/gpu", "av1/gpu"]
+amd = ["dep:amf", "h26x/gpu", "av1/gpu"]
 
 # `av1-sw-fallback`: software AV1 ENCODE, always COMPILED, gated for FALLBACK.
 #
@@ -138,6 +138,7 @@ gpu = { workspace = true, features = ["cards"] }
 backend.workspace = true
 # The vendors' own video circuits, one crate each.
 nvenc = { workspace = true, optional = true }
+amf = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -173,8 +174,8 @@ mp4.workspace = true
 # (crates/nvenc) — no external crate, builds on Windows + Linux. The
 # shiguredo_nvcodec dep was retired (it doesn't compile on Windows MSVC).
 
-# AMD AMF is hand-rolled dlopen FFI in-tree (encode/amf.rs) — no external crate,
-# builds on Windows + Linux. The shiguredo_amf dep was retired (Windows MSVC).
+# AMD AMF is hand-rolled dlopen FFI in this workspace (crates/amf) — no external
+# crate, builds on Windows + Linux. The shiguredo_amf dep was retired (Windows MSVC).
 
 # AV1 decode and encode: this workspace's own codec (`crates/av1`, the
 # rivet-av1 repository), written clean-room from the AV1 specification. Pure
@@ -264,6 +265,7 @@ nvml-wrapper = { workspace = true }
 
 [dev-dependencies]
 gpu = { workspace = true, features = ["stand-in"] }
+amf = { workspace = true, features = ["stand-in"] }
 container = { path = "../container", package = "rivet-container" }
 criterion = { workspace = true }
 tracing-subscriber = { workspace = true }

@@ -37,9 +37,9 @@ unsafe extern "C" fn run(name: *const c_char, params: usize, first: u32, count: 
     }
 }
 
-/// Compiles the stand-ins (source under `src`, name of the library), and runs
-/// the ignored test `name` in a process whose loader finds them. Rivet's own
-/// switches and the cards of this machine are not the test's.
+/// Compiles the stand-ins (source under `src` or by its full path, name of the
+/// library), and runs the ignored test `name` in a process whose loader finds
+/// them. Rivet's own switches and the cards of this machine are not the test's.
 #[cfg(unix)]
 pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&str, &str)]) {
     static NTH: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -55,7 +55,7 @@ pub(crate) fn with_stand_ins(libraries: &[(&str, &str)], name: &str, env: &[(&st
             .args(["--edition", "2024", "--crate-type", "cdylib"])
             .args(["-Copt-level=2", "-A", "nonstandard_style", "-o"])
             .arg(dir.join(library))
-            .arg(format!("{}/src/{source}", env!("CARGO_MANIFEST_DIR")))
+            .arg(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).join(source))
             .output()
             .expect("rustc");
         let err = String::from_utf8_lossy(&built.stderr);

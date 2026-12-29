@@ -56,7 +56,7 @@ use super::{
     Slot,
     // surface.rs items
     SurfaceGuard,
-    // config.rs / amf_runtime items
+    // config.rs / runtime items
     amf_color_bit_depth_for,
     amf_color_profile_for,
     amf_surface_format_for,
@@ -69,7 +69,7 @@ use super::{
     transfer_to_h273,
     wide,
 };
-use crate::frame::{PixelFormat, TransferFn};
+use frame::{PixelFormat, TransferFn};
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -777,7 +777,7 @@ fn load_runtime() -> Option<libloading::Library> {
 /// for the layout the encoder's every `SetProperty` goes through.
 #[test]
 fn test_amf_runtime_property_storage_abi() {
-    let _hw = crate::amf_hwtest::hw_lock();
+    let _hw = crate::hwtest::hw_lock();
     let Some(lib) = load_runtime() else { return };
     unsafe {
         let amf_init: libloading::Symbol<super::FnAmfInit> =
@@ -874,9 +874,9 @@ fn test_amf_runtime_property_storage_abi() {
 /// must not crash while tearing the half-built session down.
 #[test]
 fn test_amf_encoder_new_on_this_machine_fails_or_succeeds_cleanly() {
-    use crate::encode::EncoderConfig;
-    use crate::frame::VideoCodec;
-    let _hw = crate::amf_hwtest::hw_lock();
+    use backend::encode::EncoderConfig;
+    use frame::VideoCodec;
+    let _hw = crate::hwtest::hw_lock();
     if load_runtime().is_none() {
         return;
     }

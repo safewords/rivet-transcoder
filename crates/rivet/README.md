@@ -666,7 +666,7 @@ FFmpeg](#no-ffmpeg).
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +
   `FrameInterface::Map` path). Builds on Windows + Linux.
-- **AMF `amd`** (`decode/amf_dec.rs`) — hand-rolled AMF decode FFI. † **Verified-
+- **AMF `amd`** (`crates/amf/src/decode.rs`) — hand-rolled AMF decode FFI. † **Verified-
   by-review only** — no AMD card on the dev box yet; tracked in
   [TODO.md](https://github.com/safewords/rivet/blob/HEAD/TODO.md).
 - **rivet's own** (`decode/{h26x,av1,prores,vp8,vp9,mpeg2,mpeg4}_sw.rs`,

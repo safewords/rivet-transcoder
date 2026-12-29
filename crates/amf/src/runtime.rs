@@ -4,7 +4,7 @@
 //!
 //! Context binding:
 //! - **Windows**: a D3D11 device made on the `vendor_index`-th AMD adapter
-//!   ([`crate::amf_device`]) is handed to `InitDX11(dev, AMF_DX11_1)` —
+//!   ([`crate::device`]) is handed to `InitDX11(dev, AMF_DX11_1)` —
 //!   `InitDX11(null)` would bind DXGI adapter 0, which on a mixed host is the
 //!   wrong (non-AMD) card.
 //! - **elsewhere**: `QueryInterface(IID_AMFContext1)` → `InitVulkan(null)`
@@ -25,7 +25,7 @@ use anyhow::{Context, Result, bail};
 use std::ffi::c_void;
 use std::ptr;
 
-use crate::amf_ffi::*;
+use crate::ffi::*;
 
 // ─── Wide strings ─────────────────────────────────────────────────
 
@@ -150,10 +150,10 @@ pub(crate) struct AmfRuntime {
     pub(crate) context: *mut c_void,
     /// Keeps the AMD-adapter D3D11 device alive for the context's lifetime.
     #[cfg(windows)]
-    _amd_device: Option<crate::amf_device::AmdD3d11Device>,
+    _amd_device: Option<crate::device::AmdD3d11Device>,
     /// The device on the card asked for, where there are several.
     #[cfg(not(windows))]
-    _vulkan_device: Option<crate::amf_vulkan::VulkanDevice>,
+    _vulkan_device: Option<crate::vulkan::VulkanDevice>,
     /// Declared last: it provides the code behind every vtable pointer.
     _lib: libloading::Library,
 }
@@ -191,7 +191,7 @@ impl AmfRuntime {
 
             #[cfg(windows)]
             let amd_device = {
-                let dev = match crate::amf_device::create_amd_d3d11_device(vendor_index) {
+                let dev = match crate::device::create_amd_d3d11_device(vendor_index) {
                     Ok(dev) => dev,
                     Err(e) => {
                         release_context(context);
@@ -228,7 +228,7 @@ impl AmfRuntime {
                 let device = match slot_among_several(vendor_index) {
                     None => Ok(None),
                     Some(slot) => vulkan_extensions(context1)
-                        .and_then(|wanted| crate::amf_vulkan::VulkanDevice::on(&slot, &wanted))
+                        .and_then(|wanted| crate::vulkan::VulkanDevice::on(&slot, &wanted))
                         .map(Some),
                 };
                 let device = match device {
@@ -319,8 +319,8 @@ impl AmfRuntime {
 /// The slot of the `vendor_index`-th AMD card on a host that has several.
 #[cfg(not(windows))]
 fn slot_among_several(vendor_index: u32) -> Option<String> {
-    let cards = crate::gpu::detect_gpus();
-    let amd = |g: &&crate::gpu::GpuDevice| g.vendor == crate::gpu::GpuVendor::Amd;
+    let cards = gpu::cards::detect_gpus();
+    let amd = |g: &&gpu::cards::GpuDevice| g.vendor == gpu::cards::GpuVendor::Amd;
     if cards.iter().filter(amd).count() < 2 {
         return None;
     }

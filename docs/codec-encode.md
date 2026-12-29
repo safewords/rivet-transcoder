@@ -47,7 +47,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode.rs`](../crates/backend/src/encode.rs) in `rivet-backend` | The `Encoder` trait, `EncoderConfig`, `EncoderBackend`, the checks every hardware backend begins with (`refuse_rate`, `constant_rate_request`, `refuse_unencoded_codec`). Re-exported from `codec::encode`. |
 | [`tuning/`](../crates/backend/src/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
 | [`encode/nvenc/`](../crates/nvenc/src/encode/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
-| [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
+| [`encode/amf/`](../crates/amf/src/encode/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context lifecycle [`runtime.rs`](../crates/amf/src/runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
 | [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
 | [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
@@ -643,7 +643,7 @@ time if a vendored struct layout drifts
 ([nvenc/buffers.rs](../crates/nvenc/src/encode/buffers.rs#L298),
 [nvenc/ffi.rs](../crates/nvenc/src/encode/ffi.rs),
 [qsv/ffi.rs](../crates/codec/src/encode/qsv/ffi.rs#L257),
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs)).
+[`ffi.rs`](../crates/amf/src/ffi.rs)).
 
 ### The stub pattern (`*_stub.rs`)
 
@@ -693,9 +693,9 @@ shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
 Property-driven: every knob is an `AMFComponent::SetProperty(name, value)` call
 with wide-string names copied — with the header line cited beside each — from
 the AMF SDK v1.4.36 `components/VideoEncoderVCE.h` / `VideoEncoderHEVC.h` /
-`VideoEncoderAV1.h` ([h26x.rs](../crates/codec/src/encode/amf/h26x.rs),
-[av1.rs](../crates/codec/src/encode/amf/av1.rs)). The vtables in
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs) (shared with the AMF decoder) list every slot of every C
+`VideoEncoderAV1.h` ([h26x.rs](../crates/amf/src/encode/h26x.rs),
+[av1.rs](../crates/amf/src/encode/av1.rs)). The vtables in
+[`ffi.rs`](../crates/amf/src/ffi.rs) (shared with the AMF decoder) list every slot of every C
 `…Vtbl` in header order, and a `const` block pins each called slot's byte
 offset and each vtable's size to the header — the AMF C ABI has traps the
 earlier AV1-only binding had fallen into (`AMFInterface` is
@@ -706,9 +706,9 @@ and `AMF_INPUT_FULL` 25). A test against the *installed* runtime
 (`test_amf_runtime_property_storage_abi`) round-trips int / bool / rate
 variants through a real context and `QueryInterface`s it to `AMFContext1`.
 
-Session flow ([mod.rs](../crates/codec/src/encode/amf/mod.rs)): `AMFInit` →
+Session flow ([mod.rs](../crates/amf/src/encode/mod.rs)): `AMFInit` →
 `CreateContext` → on Windows a D3D11 device on the chosen AMD adapter
-(`amf_device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
+(`device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
 `InitDX11(dev, AMF_DX11_1)`, elsewhere `QueryInterface(AMFContext1)` →
 `InitVulkan`, on the first AMD card or, where there are several, on a Vulkan
 device made on the card asked for

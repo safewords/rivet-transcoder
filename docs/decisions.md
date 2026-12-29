@@ -1565,7 +1565,7 @@ conversion (`width / 2` where the pipeline takes `ceil`).
 [`encode/mod.rs`](../crates/codec/src/encode/mod.rs),
 [`decode/vp9_hw_guard.rs`](../crates/codec/src/decode/vp9_hw_guard.rs),
 [`vp9_header.rs`](../crates/backend/src/vp9_header.rs),
-[`decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs),
+[`decode/amf_dec.rs`](../crates/amf/src/decode.rs),
 [`decode/nvdec/`](../crates/nvenc/src/decode/mod.rs),
 [codec-decode.md](codec-decode.md), [codec-encode.md](codec-encode.md).
 

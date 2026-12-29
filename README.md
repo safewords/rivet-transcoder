@@ -709,7 +709,7 @@ FFmpeg](#no-ffmpeg).
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +
   `FrameInterface::Map` path). Builds on Windows + Linux.
-- **AMF `amd`** (`decode/amf_dec.rs`) — hand-rolled AMF decode FFI. †
+- **AMF `amd`** (`crates/amf/src/decode.rs`) — hand-rolled AMF decode FFI. †
   Verified on a Ryzen 9 9950X iGPU: H.264 and HEVC (8- and 10-bit)
   bit-exact against rivet's own decoders; VP9 (profile 0 and 2, through the
   guard) too, but opt-in (`RIVET_AMF_VP9=1`) after video-engine timeouts

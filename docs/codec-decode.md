@@ -65,10 +65,10 @@ produced the pixels.
 | [`src/decode/nvdec/`](../crates/nvenc/src/decode/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
 | [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
-| [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
-| [`src/amf_ffi.rs`](../crates/codec/src/amf_ffi.rs), [`src/amf_runtime.rs`](../crates/codec/src/amf_runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
-| [`src/amf_device.rs`](../crates/codec/src/amf_device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
-| [`src/amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) | Everywhere but Windows: a Vulkan device on the AMD card in a given PCI slot, for AMF's `InitVulkan` on a host with several AMD cards (`amd` feature). |
+| [`decode.rs`](../crates/amf/src/decode.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
+| [`ffi.rs`](../crates/amf/src/ffi.rs), [`runtime.rs`](../crates/amf/src/runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
+| [`device.rs`](../crates/amf/src/device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
+| [`vulkan.rs`](../crates/amf/src/vulkan.rs) | Everywhere but Windows: a Vulkan device on the AMD card in a given PCI slot, for AMF's `InitVulkan` on a host with several AMD cards (`amd` feature). |
 | [`src/decode/h26x_sw.rs`](../crates/codec/src/decode/h26x_sw.rs) | **Native H.264 / HEVC decode** on this workspace's own [`h26x`](../crates/h26x/README.md) crate — pure Rust, always compiled, frame + wavefront threaded, SIMD kernels chosen at run time, bit-exact against the JVT / JCT-VC conformance suites. The software tier for the two codecs it serves; refuses (`Unsupported`) up front what it does not do, so the guard rebuilds the next tier. |
 | [`src/decode/prores_sw.rs`](../crates/codec/src/decode/prores_sw.rs) | **ProRes decode** on the workspace's own [`prores`](../crates/prores/README.md) crate (a git submodule, the rivet-prores repository), written from SMPTE RDD 36. All six profiles; the only decoder in the chain that takes ProRes. See [ProRes](#prores--decodeprores_swrs). |
 | [`src/decode/vp8_sw.rs`](../crates/codec/src/decode/vp8_sw.rs) | **VP8 decode** on the workspace's own [`vp8`](../crates/vp8/README.md) crate (a git submodule, the rivet-vp8 repository), written from RFC 6386. The software tier behind NVDEC. See [VP8](#vp8--decodevp8_swrs). |
@@ -195,7 +195,7 @@ tries, in order:
    software decoders only if those cannot take it either.
 2. **AMF** (`amd` feature) — the requested AMD device, or the first one whose
    decode block takes the codec, by
-   [`amf_dec::card_supports`](../crates/codec/src/decode/amf_dec.rs#L177): each
+   [`amf_dec::card_supports`](../crates/amf/src/decode.rs#L177): each
    card is asked once per process which decoder components it has. The H.264,
    HEVC and AV1 it refuses go to the same card's compute units next, through
    HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
@@ -319,7 +319,7 @@ row lists a software backend in every build, and ProRes lists only
 `rivet capabilities` CLI command, not the runtime dispatch. The software rows
 are listed only for the codecs each tier serves. The AMF and QSV rows are not
 static guesses: they come from **runtime hardware probes** —
-[`amf_dec::probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158)
+[`amf_dec::probe_decode_caps`](../crates/amf/src/decode.rs#L158)
 (one `CreateComponent` per decoder id on each AMD card) and
 [`qsv_dec::probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152) (a
 oneVPL HW session and `MFXVideoDECODE_Query` per codec) — so the report shows
@@ -732,10 +732,10 @@ where it actually runs. This is wired into
 
 ### AMF (AMD) — `decode/amf_dec.rs`
 
-**What.** [`amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) drives the AMF
+**What.** [`amf_dec.rs`](../crates/amf/src/decode.rs) drives the AMF
 runtime through the COM-style vtables mirrored in
-[`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context
-lifecycle in [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared
+[`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context
+lifecycle in [`runtime.rs`](../crates/amf/src/runtime.rs), both shared
 with the AMF encoder: `AmfRuntime::open` (dlopen → `AMFInit` → `CreateContext` →
 a context bound to the chosen AMD GPU) → `CreateComponent(<decoder id>)` →
 `Init(NV12 | P010, w, h)`, then per sample `AllocBuffer(HOST)` + copy the
@@ -759,9 +759,9 @@ nothing more is submitted to it. The fix applies to every codec AMF decodes
 
 **What each card decodes is asked, not assumed.** One context is opened on each
 AMD GPU, once per process, and `CreateComponent` tried for each decoder id.
-[`card_supports`](../crates/codec/src/decode/amf_dec.rs#L177) answers from that
+[`card_supports`](../crates/amf/src/decode.rs#L177) answers from that
 for the dispatch, and
-[`probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158), what any of
+[`probe_decode_caps`](../crates/amf/src/decode.rs#L158), what any of
 the cards decodes, for `rivet capabilities`. A card without an AV1 block is not
 offered AV1, whatever the card beside it has.
 
@@ -769,7 +769,7 @@ offered AV1, whatever the card beside it has.
 create its device on **DXGI adapter 0** — which on a mixed host (an NVIDIA card in
 slot 0 + an AMD GPU elsewhere) is the wrong, non-AMD adapter, and init fails. So
 on Windows we build the D3D11 device ourselves on the chosen AMD adapter:
-[`amf_device::create_amd_d3d11_device`](../crates/codec/src/amf_device.rs)
+[`device::create_amd_d3d11_device`](../crates/amf/src/device.rs)
 enumerates adapters via DXGI, finds the `vendor_index`-th `0x1002` one, and
 `D3D11CreateDevice`s it with `D3D11_CREATE_DEVICE_VIDEO_SUPPORT` — then hands that
 device to `InitDX11(dev, AMF_DX11_1)` (`AmfRuntime` keeps it alive for the
@@ -779,7 +779,7 @@ index maps to a vendor-local adapter.
 **Several AMD cards (Linux).** The context is `QueryInterface(AMFContext1)` →
 `InitVulkan`. With one AMD card that gets `null`, and AMF opens the card itself.
 AMF's own choice is always the first AMD card, so with several
-[`amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) finds the one asked for by
+[`vulkan.rs`](../crates/amf/src/vulkan.rs) finds the one asked for by
 its PCI slot, makes the Vulkan device on it, with the extensions AMF names as far
 as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`;
 if that fails for the first card, AMF is left to open it as before.

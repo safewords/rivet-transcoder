@@ -21,7 +21,7 @@
 //! [`create_decoder`] fails, naming it.
 
 #[cfg(feature = "amd")]
-pub mod amf_dec;
+pub use ::amf::decode as amf_dec;
 #[cfg(feature = "nvidia")]
 pub use ::nvenc::decode as nvdec;
 #[cfg(feature = "qsv")]
@@ -57,7 +57,7 @@ use crate::gpu;
 use anyhow::{Context, Result, bail};
 
 pub use ::backend::decode::Decoder;
-#[cfg(any(feature = "amd", feature = "qsv"))]
+#[cfg(feature = "qsv")]
 pub(crate) use ::backend::decode::{nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
 
 /// A decoder whose frames arrive already rotated to how they should be seen.

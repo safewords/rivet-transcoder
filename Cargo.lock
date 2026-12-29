@@ -2270,6 +2270,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-amf"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-av1"
 version = "0.1.0"
 dependencies = [
@@ -2308,6 +2321,7 @@ dependencies = [
  "nvml-wrapper",
  "rivet-aac",
  "rivet-ac3",
+ "rivet-amf",
  "rivet-av1",
  "rivet-backend",
  "rivet-container",

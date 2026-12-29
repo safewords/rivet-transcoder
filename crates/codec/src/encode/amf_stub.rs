@@ -3,7 +3,7 @@
 //! Keeps `amf::AmfEncoder` a real type so the dispatcher in `encode/mod.rs`
 //! compiles unchanged, but construction always errors — auto-select then skips
 //! the AMD tier. Enable `--features amd` to compile the real
-//! hand-rolled AMF FFI encoder (`amf.rs`).
+//! hand-rolled AMF FFI encoder (`rivet-amf`).
 
 use anyhow::{Result, bail};
 

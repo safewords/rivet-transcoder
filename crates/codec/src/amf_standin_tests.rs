@@ -1,5 +1,5 @@
 //! AMF encode and decode, and the choice between a card's ways, with stand-ins
-//! for AMD's libraries (`amf_standin.rs`, `vulkan_standin.rs`,
+//! for AMD's libraries (`rivet-amf`'s `stand_in`, and
 //! `compute/ocl_standin.rs`).
 //!
 //! The stand-in calls back here for the coding, which rivet's software does.
@@ -13,6 +13,8 @@ use std::ffi::{CStr, c_char, c_void};
 
 use bytes::Bytes;
 
+use ::amf::stand_in::{AMF, VULKAN, open_vulkan_card};
+
 use crate::compute::hip_tests::{clip, with_stand_ins};
 use crate::decode::amf_dec::{self, AmfDecoder};
 use crate::decode::{self, Decoder};
@@ -22,7 +24,7 @@ use crate::encode::{self, EncodedPacket, Encoder, EncoderConfig};
 use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
 use crate::gpu::{GpuDevice, GpuVendor, STAND_IN_CARDS};
 
-/// As `amf_standin.rs` has it.
+/// As `rivet-amf`'s `stand_in/amf.rs` has it.
 #[repr(C)]
 struct Hooks {
     open: unsafe extern "C" fn(*const c_char, i32, i32, i32) -> *mut c_void,
@@ -305,8 +307,6 @@ fn round_trip(s: &StandIn, codec: VideoCodec, format: PixelFormat, (w, h): (u32,
     s.clean();
 }
 
-const AMF: (&str, &str) = ("amf_standin.rs", "libamfrt64.so.1");
-const VULKAN: (&str, &str) = ("vulkan_standin.rs", "libvulkan.so.1");
 const OPENCL: (&str, &str) = ("compute/ocl_standin.rs", "libOpenCL.so.1");
 
 #[test]
@@ -493,7 +493,7 @@ fn on_several_cards() {
     drop(encode::select_encoder(av1, None).unwrap());
     assert_eq!(s.card(), 1);
     // A card that Vulkan does not show is an error, and not another card.
-    let e = crate::amf_vulkan::VulkanDevice::on("0000:05:00.0", &[]);
+    let e = open_vulkan_card("0000:05:00.0");
     assert!(e.err().unwrap().to_string().contains("05:00.0"));
     s.clean();
     assert_eq!((misuse(), kept()), (0, 0), "Vulkan");

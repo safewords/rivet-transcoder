@@ -13,7 +13,7 @@
 //! memory stays, so that a late use can be told by another library too.
 //!
 //! The layouts and numbers are written from `vulkan_core.h`, not taken from
-//! `amf_vulkan.rs`, so that a mistake there shows.
+//! `vulkan.rs`, so that a mistake there shows.
 #![allow(clippy::missing_safety_doc)]
 
 use std::ffi::{CStr, c_char, c_void};

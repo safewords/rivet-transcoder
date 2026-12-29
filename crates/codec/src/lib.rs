@@ -1,22 +1,9 @@
-/// D3D11-device-on-a-specific-AMD-adapter helper for AMF (Windows-only): lets
-/// AMF's `InitDX11` bind to the AMD GPU instead of DXGI adapter 0.
 #[cfg(all(windows, feature = "amd"))]
-pub mod amf_device;
-/// AMF SDK vtable layout, shared by the AMF encoder and decoder.
+pub use ::amf::device as amf_device;
 #[cfg(feature = "amd")]
-pub(crate) mod amf_ffi;
-/// One machine-wide lock for on-hardware AMF tests (encode + decode share the
-/// single iGPU). Test-support; see the module docs.
-#[cfg(feature = "amd")]
-pub mod amf_hwtest;
-/// AMF runtime / context lifecycle and property helpers, shared likewise.
-#[cfg(feature = "amd")]
-pub(crate) mod amf_runtime;
+pub use ::amf::hwtest as amf_hwtest;
 #[cfg(test)]
 mod amf_standin_tests;
-/// A Vulkan device on a named AMD card, for hosts with several.
-#[cfg(all(feature = "amd", not(windows)))]
-pub(crate) mod amf_vulkan;
 pub mod audio;
 pub mod bench;
 pub mod codec_strings;

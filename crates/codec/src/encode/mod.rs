@@ -1,5 +1,5 @@
 #[cfg(feature = "amd")]
-pub mod amf;
+pub use ::amf::encode as amf;
 #[cfg(not(feature = "amd"))]
 #[path = "amf_stub.rs"]
 pub mod amf;

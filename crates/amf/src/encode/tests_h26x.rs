@@ -12,9 +12,9 @@ use super::{
     AmfVariant, apply_av1_properties, apply_avc_properties, apply_hevc_properties,
     av1_quality_preset, effective_keyframe_interval,
 };
-use crate::encode::tuning::{AmfQualityPreset, AmfRateControl, QualityTarget, SpeedTier};
-use crate::encode::{AUTO_FROM_TARGET, EncoderConfig};
-use crate::frame::{ColorMetadata, PixelFormat, TransferFn, VideoCodec};
+use backend::encode::{AUTO_FROM_TARGET, EncoderConfig};
+use backend::tuning::{AmfQualityPreset, AmfRateControl, QualityTarget, SpeedTier};
+use frame::{ColorMetadata, PixelFormat, TransferFn, VideoCodec};
 use std::collections::HashMap;
 use std::ffi::c_void;
 
@@ -577,11 +577,11 @@ fn annexb_nal_types(data: &[u8], hevc: bool) -> Vec<u8> {
 /// and are tagged as keyframes; the rest are P slices and are not. Skipped
 /// (loudly) where no AMF-capable AMD GPU is present.
 fn h26x_roundtrip_on_this_machine(codec: VideoCodec) {
-    use crate::encode::Encoder;
-    use crate::frame::{ColorSpace, VideoFrame};
+    use backend::encode::Encoder;
+    use frame::{ColorSpace, VideoFrame};
     // One AMF-capable iGPU: serialise against every other AMF hardware test,
     // including the decode ones in the `amf_decode_pixels` binary.
-    let _hw = crate::amf_hwtest::hw_lock();
+    let _hw = crate::hwtest::hw_lock();
     let (w, h) = (320u32, 240u32);
     let cfg = EncoderConfig {
         width: w,
@@ -685,8 +685,8 @@ fn h265_roundtrip_on_this_machine() {
 // ── Constant bitrate (rate=cbr) ───────────────────────────────
 
 fn cbr(mut cfg: EncoderConfig, bps: u32, buffer_ms: Option<u32>) -> EncoderConfig {
-    cfg.overrides = crate::encode::tuning::EncodeOverrides {
-        rate_mode: Some(crate::encode::tuning::RateMode::Constant),
+    cfg.overrides = backend::tuning::EncodeOverrides {
+        rate_mode: Some(backend::tuning::RateMode::Constant),
         bitrate: Some(bps),
         buffer_ms,
         ..Default::default()

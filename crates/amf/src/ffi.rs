@@ -1,7 +1,7 @@
 //! COM-vtable FFI bindings for the AMF runtime, mirrored slot-for-slot from
 //! the AMD AMF SDK **v1.4.36** C headers (`amf/public/include/…`). Shared by
-//! the encoder (`encode/amf/`) and the decoder (`decode/amf_dec.rs`); the
-//! runtime / context lifecycle and the property helpers are in `amf_runtime`.
+//! the encoder (`encode/`) and the decoder (`decode.rs`); the
+//! runtime / context lifecycle and the property helpers are in `runtime`.
 //!
 //! Every `#[repr(C)]` vtable below lists **every** slot of its C `…Vtbl`
 //! typedef, in header order, and a `const` block at the end of the file pins
@@ -123,7 +123,7 @@ const fn amf_make_version(major: u64, minor: u64, release: u64, build: u64) -> u
 /// The version handed to `AMFInit`. 1.4.30 rather than the header's 1.4.36
 /// so an older Adrenalin runtime still accepts us; every slot and property
 /// this module uses exists at 1.4.30 (the C vtables are append-only across
-/// 1.4.x). Same value as `decode/amf_dec.rs`.
+/// 1.4.x). Same value as `decode.rs`.
 pub(crate) const AMF_VERSION: u64 = amf_make_version(1, 4, 30, 0);
 
 // ─── Enums ───────────────────────────────────────────────────────────
@@ -136,14 +136,14 @@ pub(crate) const AMF_MEMORY_HOST: i32 = 1;
 #[allow(dead_code)]
 pub(crate) const AMF_DX11_0: i32 = 110;
 /// `AMF_DX11_1` (`core/Data.h:76`): what we ask for when handing AMF the
-/// D3D11.1 device made by `crate::amf_device`.
+/// D3D11.1 device made by `crate::device`.
 #[allow(dead_code)]
 pub(crate) const AMF_DX11_1: i32 = 111;
 
 /// `AMF_SURFACE_NV12` (`core/Surface.h:53`).
 pub(crate) const AMF_SURFACE_NV12: i32 = 1;
 /// `AMF_SURFACE_P010` (`core/Surface.h:62`): "16 allocated, upper 10 bits
-/// are used" — the `<<6` in `encode/amf/surface.rs` comes from that line.
+/// are used" — the `<<6` in `encode/surface.rs` comes from that line.
 pub(crate) const AMF_SURFACE_P010: i32 = 10;
 
 /// `AMF_PLANE_Y` / `AMF_PLANE_UV` (`core/Plane.h:48-49`).

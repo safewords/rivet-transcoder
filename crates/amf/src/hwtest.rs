@@ -11,11 +11,10 @@
 //! calls it, and it does no I/O when there is no AMD GPU. Every test that
 //! loads the AMF runtime or touches the AMD adapter takes it: the encoder
 //! round-trips and `AmfEncoder::new` / property-storage ABI tests
-//! (`encode/amf/tests*.rs`), the decode probe (`decode/amf_dec.rs`), the
-//! D3D11 device test (`amf_device.rs`), and the `amf_decode_pixels` and
+//! (`encode/tests*.rs`), the decode probe (`decode.rs`), the
+//! D3D11 device test (`device.rs`), and the `amf_decode_pixels` and
 //! `gpu_vendor_matrix` binaries. The guard is not re-entrant on the process
 //! lock, so a test takes it once, at the top.
-#![cfg(feature = "amd")]
 #![allow(dead_code)]
 
 use std::sync::{Mutex, MutexGuard, OnceLock};

@@ -10,7 +10,7 @@ use anyhow::{Result, bail};
 use std::ffi::c_void;
 use std::ptr;
 
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 // Items from ffi.rs accessed via the parent (amf) module's private-use
 // re-export (`use self::ffi::*;` in mod.rs).

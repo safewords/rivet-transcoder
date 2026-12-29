@@ -1,8 +1,8 @@
-//! A stand-in for AMD's AMF runtime, which `amf_standin_tests.rs` compiles to
-//! a shared library. Not a module of the crate.
+//! A stand-in for AMD's AMF runtime, which `amf_standin_tests.rs` of
+//! `rivet-codec` compiles to a shared library. Not a module of the crate.
 //!
 //! The interfaces are tables of slots filled by number, counted in AMD's
-//! headers apart from `amf_ffi.rs`, so that the two check each other; a slot
+//! headers apart from `ffi.rs`, so that the two check each other; a slot
 //! rivet has no business calling says so. The cards are the chips named in
 //! `STANDIN_AMF` (`polaris12,navi33`), and what each has is its generation's:
 //!
@@ -543,7 +543,7 @@ unsafe extern "system" fn init_vulkan(p: Obj, device: *const VulkanDevice) -> Rc
     check(c.card.is_none(), "InitVulkan twice");
     let mut card = 0;
     if !device.is_null() {
-        // The handles of `vulkan_standin.rs`: a mark and a card's number.
+        // The handles of `vulkan.rs` beside this: a mark and a card's number.
         let d = unsafe { &*device };
         let whole = unsafe {
             (*d.instance)[0] == 0x494E_5354

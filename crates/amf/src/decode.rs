@@ -1,6 +1,6 @@
 //! AMD **AMF hardware decode** — hand-rolled FFI on the SDK-mirrored vtables
-//! in `crate::amf_ffi`, the runtime / context lifecycle in
-//! `crate::amf_runtime` (both shared with the AMF encoder). Decodes H.264 /
+//! in `crate::ffi`, the runtime / context lifecycle in
+//! `crate::runtime` (both shared with the AMF encoder). Decodes H.264 /
 //! HEVC / VP9 / AV1 on AMD GPUs whose VCN the AMF runtime drives.
 //!
 //! Flow: [`AmfRuntime::open`] (dlopen → `AMFInit` → `CreateContext` →
@@ -39,7 +39,7 @@
 //!
 //! **Verified on hardware** (Ryzen 9 9950X iGPU): H.264 and HEVC 8-bit and
 //! HEVC Main 10 (P010) decode byte-for-byte equal to the in-tree `h26x`
-//! software decoders — `tests/amf_decode_pixels.rs`. What this GPU cannot decode is
+//! software decoders — `tests/amf_decode_pixels.rs` in `rivet-codec`. What this GPU cannot decode is
 //! learned from the runtime, not assumed: [`probe_decode_caps`] tries
 //! `CreateComponent` for each decoder id once, and `rivet capabilities` /
 //! the dispatch report exactly that.
@@ -48,7 +48,6 @@
     clippy::wildcard_imports,
     reason = "the AMF headers' names, some only for one platform"
 )]
-#![cfg(feature = "amd")]
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::c_void;
@@ -58,10 +57,10 @@ use std::sync::{Mutex, PoisonError};
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use super::{Decoder, StreamInfo, nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
-use crate::amf_ffi::*;
-use crate::amf_runtime::*;
-use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+use crate::ffi::*;
+use crate::runtime::*;
+use backend::decode::{Decoder, nv12_planes_to_yuv420p, p010_planes_to_yuv420p10le};
+use frame::{ColorSpace, PixelFormat, StreamInfo, VideoFrame};
 
 // ─── Component ids and properties (components/VideoDecoderUVD.h) ──
 
@@ -123,8 +122,8 @@ fn card_caps(vendor_index: u32) -> &'static [&'static str] {
     static CAPS: Mutex<BTreeMap<u32, &'static [&'static str]>> = Mutex::new(BTreeMap::new());
     let mut known = CAPS.lock().unwrap_or_else(PoisonError::into_inner);
     known.entry(vendor_index).or_insert_with(|| {
-        let gpus = crate::gpu::detect_gpus();
-        let amd = |g: &&crate::gpu::GpuDevice| g.vendor == crate::gpu::GpuVendor::Amd;
+        let gpus = gpu::cards::detect_gpus();
+        let amd = |g: &&gpu::cards::GpuDevice| g.vendor == gpu::cards::GpuVendor::Amd;
         let card = gpus
             .iter()
             .filter(amd)
@@ -137,7 +136,7 @@ fn card_caps(vendor_index: u32) -> &'static [&'static str] {
     })
 }
 
-fn probe(dev: &crate::gpu::GpuDevice) -> Vec<&'static str> {
+fn probe(dev: &gpu::cards::GpuDevice) -> Vec<&'static str> {
     let runtime = match AmfRuntime::open(dev.vendor_index) {
         Ok(r) => r,
         Err(e) => {
@@ -166,9 +165,9 @@ fn probe(dev: &crate::gpu::GpuDevice) -> Vec<&'static str> {
 /// `rivet capabilities` order.
 #[must_use]
 pub fn probe_decode_caps() -> Vec<&'static str> {
-    let cards: Vec<_> = crate::gpu::detect_gpus()
+    let cards: Vec<_> = gpu::cards::detect_gpus()
         .iter()
-        .filter(|g| g.vendor == crate::gpu::GpuVendor::Amd)
+        .filter(|g| g.vendor == gpu::cards::GpuVendor::Amd)
         .map(|g| card_caps(g.vendor_index))
         .collect();
     CODECS
@@ -598,12 +597,12 @@ mod tests {
     /// hardware this loads the AMF runtime, so it holds the shared HW lock.
     #[test]
     fn probe_on_this_machine() {
-        let _hw = crate::amf_hwtest::hw_lock();
+        let _hw = crate::hwtest::hw_lock();
         let caps = probe_decode_caps();
         eprintln!("AMF decode probe on this machine: {caps:?}");
-        let amd = crate::gpu::detect_gpus()
+        let amd = gpu::cards::detect_gpus()
             .iter()
-            .any(|g| g.vendor == crate::gpu::GpuVendor::Amd);
+            .any(|g| g.vendor == gpu::cards::GpuVendor::Amd);
         if amd && AmfRuntime::open(0).is_ok() {
             assert!(caps.contains(&"h264") && caps.contains(&"hevc"), "{caps:?}");
         }

@@ -125,7 +125,7 @@ every target after it goes unreported.
 
 ### AMD's stand-ins
 
-No AMD card is in CI, so rivet-codec has stand-ins for AMD's drivers: small
+No AMD card is in CI, so there are stand-ins for AMD's drivers: small
 libraries that the tests compile with `rustc` and load by the drivers' names, in
 a process of their own.
 
@@ -136,8 +136,8 @@ cargo test -p rivet-codec --features amd --lib -- compute:: gpu:: amf
 In `crates/codec/src/compute/`, `hip_standin.rs` is `libamdhip64` and
 `ocl_standin.rs` is OpenCL as ROCm and as Mesa have it; `hip_tests.rs` runs the
 three codecs through both, the kernels' bodies on the CPU. In
-`crates/codec/src/`, `amf_standin.rs` is the AMF runtime and `vulkan_standin.rs`
-the Vulkan loader, for the tests in `amf_standin_tests.rs`.
+`crates/amf/src/stand_in/`, `amf.rs` is the AMF runtime and `vulkan.rs` the
+Vulkan loader, for the tests in `crates/codec/src/amf_standin_tests.rs`.
 
 They prove rivet's side of the calls: that the right card is opened, in the right
 order, with the right arguments. They do not prove the drivers, or the machine
