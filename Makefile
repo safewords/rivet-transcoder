@@ -32,13 +32,13 @@ BIN := target/$(PROFILE_DIR)/rivet$(EXE)
 
 .DEFAULT_GOAL := all
 .PHONY: all help submodules submodules-update submodules-status build debug \
-        release-fast install run ndi test test-ndi test-all msrv fmt fmt-check \
+        dist install run ndi test test-ndi test-all msrv fmt fmt-check \
         clippy lint doc check clean distclean
 
 all: submodules build ## Fetch missing submodules, then a release build.
 
 help: ## List the targets.
-	@echo "make [target] [FEATURES=a,b] [PROFILE=release|release-fast|dev] [ARGS=...]"
+	@echo "make [target] [FEATURES=a,b] [PROFILE=release|dev] [ARGS=...]"
 	@echo
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -68,8 +68,8 @@ build: ## Build the rivet CLI and library (PROFILE=..., FEATURES=...).
 debug: ## A debug build.
 	$(MAKE) build PROFILE=dev
 
-release-fast: ## A release-class build without fat LTO (faster to link).
-	$(MAKE) build PROFILE=release-fast
+dist: ## The release build as it ships: fat LTO, one codegen unit (slow).
+	CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 $(MAKE) build PROFILE=release
 
 ndi: ## A release build with NDI (and FEATURES on top).
 	$(MAKE) build FEATURES=$(if $(FEATURES),$(FEATURES)$(,),)ndi

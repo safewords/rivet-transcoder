@@ -17,8 +17,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-# --release in CI means release without the fat LTO and the single codegen
-# unit of the shipped profile: those make every test binary a whole-program
+# --release here means release without the fat LTO and the single codegen
+# unit of the binary that ships: those make every test binary a whole-program
 # optimisation of every codec (minutes each, on one core), and they do not
 # change what a test checks. The shipped profile is still built every push
 # (the gpu-build job, the binaries the GPU jobs run).
@@ -67,6 +67,7 @@ group_codec_lib() {
   echo "::group::cargo build --workspace"
   cargo build --workspace --locked
   echo "::endgroup::"
+  .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
   # The GPU backends' pure unit tests (parameter layouts, property
   # sequences): dlopen FFI, so they build and run with no card.

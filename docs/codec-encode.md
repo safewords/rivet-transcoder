@@ -1607,7 +1607,7 @@ takes a rational frame rate.
 
 #### How it was measured
 
-- **Binary:** release-fast `h26x-fallback` build of the branch, software
+- **Binary:** `h26x-fallback` build of the branch with thin LTO, software
   pool. The tables below were taken at h26x `54bdc3a`. The same cells were
   run again at `cb3ef0c` (rivet 2b5c4ee), which derives each stream's level
   and changed H.265 coding; see [after the h26x bump](#after-the-h26x-bump-to-cb3ef0c).
