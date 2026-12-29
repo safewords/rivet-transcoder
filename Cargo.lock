@@ -2298,6 +2298,7 @@ dependencies = [
  "rivet-aac",
  "rivet-ac3",
  "rivet-av1",
+ "rivet-color",
  "rivet-container",
  "rivet-cpu",
  "rivet-dts",
@@ -2319,6 +2320,18 @@ dependencies = [
  "thiserror 2.0.18",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "rivet-color"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "criterion",
+ "rivet-cpu",
+ "rivet-frame",
+ "tracing",
 ]
 
 [[package]]

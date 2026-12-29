@@ -33,7 +33,7 @@
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// Bit depth of a planar YUV `PixelFormat`'s samples, or `None` for formats
 /// this module does not narrow (semi-planar, RGB, alpha-bearing).

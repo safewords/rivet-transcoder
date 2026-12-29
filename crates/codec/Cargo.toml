@@ -134,6 +134,9 @@ dpir-cudnn = ["dpir-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 frame.workspace = true
 # The SIMD level and the thread budget; re-exported as `simd` and `threads`.
 cpu.workspace = true
+# Scaling, colour conversion and tone mapping; re-exported as `colorspace` and
+# `tonemap`.
+color.workspace = true
 # The machine's cards, and the `Device` the codecs run their kernels on.
 gpu = { workspace = true, features = ["cards"] }
 anyhow.workspace = true
@@ -268,27 +271,7 @@ tracing-subscriber = { workspace = true }
 serde_json = "1"
 
 [[bench]]
-name = "colorspace"
-harness = false
-
-[[bench]]
-name = "colorspace_601_to_709"
-harness = false
-
-[[bench]]
-name = "scale"
-harness = false
-
-[[bench]]
-name = "bilinear"
-harness = false
-
-[[bench]]
 name = "nvdec_decode"
-harness = false
-
-[[bench]]
-name = "downsample_444_to_420"
 harness = false
 
 [lints]

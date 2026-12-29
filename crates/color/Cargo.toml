@@ -1,0 +1,69 @@
+[package]
+name = "rivet-color"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license-file = "LICENSE.md"
+readme = "README.md"
+repository = "https://github.com/safewords/rivet-color"
+documentation = "https://docs.rs/rivet-color"
+authors = ["Ely Erin Fox"]
+description = "Colour and size of a video picture: scaling, chroma and matrix conversion, bit depth, HDR to SDR tone mapping and SDR in HDR. Imported as `color`."
+keywords = ["video", "colorspace", "hdr", "tonemap", "scaling"]
+categories = ["multimedia::video", "multimedia::images"]
+exclude = [".github/"]
+
+[lib]
+name = "color"
+
+[dependencies]
+# `VideoFrame` and the colour types.
+frame = { path = "../frame", version = "0.2.0", package = "rivet-frame" }
+# The SIMD level and the thread budget.
+cpu = { path = "../cpu", version = "0.1.0", package = "rivet-cpu" }
+anyhow = "1"
+bytes = "1"
+tracing = "0.1"
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "colorspace"
+harness = false
+
+[[bench]]
+name = "colorspace_601_to_709"
+harness = false
+
+[[bench]]
+name = "scale"
+harness = false
+
+[[bench]]
+name = "bilinear"
+harness = false
+
+[[bench]]
+name = "downsample_444_to_420"
+harness = false
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A codec narrows, wraps and changes sign on purpose, thousands of times, at
+# widths its specification gives; the tests compare the results bit for bit.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# The names, the tables and the length of a process are the specification's,
+# and are checked against it by eye.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+# The small steps of the inner loops are to be compiled into each of their
+# callers, which are built once for every instruction set.
+inline_always = "allow"
+# A closure is shorter to read than the full path of the method it calls.
+redundant_closure_for_method_calls = "allow"

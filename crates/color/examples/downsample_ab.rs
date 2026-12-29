@@ -12,7 +12,7 @@
 
 use std::time::Instant;
 
-use codec::colorspace::{
+use color::colorspace::{
     downsample_chroma_444_to_420, downsample_plane_lanczos, downsample_plane_lanczos_scalar,
 };
 

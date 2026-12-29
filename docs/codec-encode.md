@@ -52,8 +52,8 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
 | [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs), [`vp8_sw.rs`](../crates/codec/src/encode/vp8_sw.rs), [`mpeg2_sw.rs`](../crates/codec/src/encode/mpeg2_sw.rs), [`mpeg4_sw.rs`](../crates/codec/src/encode/mpeg4_sw.rs), [`prores_sw.rs`](../crates/codec/src/encode/prores_sw.rs) + [`native.rs`](../crates/codec/src/encode/native.rs) | The workspace's own VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes encoders (`crates/{vp9,vp8,mpeg2,mpeg4,prores}`) behind `Encoder`, and what they share (frame checks, the frame rate as a ratio, the quantiser a rung asks for, reference-first picture timestamps). The only encoders of their codecs: built directly, in every build. See [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores). |
-| [`colorspace/`](../crates/codec/src/colorspace/mod.rs) | Frame normalization: chroma-layout convert (`chroma_convert.rs`), BT.601→709 matrix (`bt601_to_709*.rs`), 4:4:4→4:2:0 downsample (`downsample_444.rs`, `downsample_fir.rs`), bit-depth narrowing / widening (`depth.rs`), bilinear scaling and `scale_region` crop / resize / pad (`scale.rs`), SDR placed in an HDR signal (`sdr_in_hdr.rs`) — scalar + AVX2 runtime dispatch. |
-| [`tonemap.rs`](../crates/codec/src/tonemap.rs) | HDR→SDR tonemap: PQ/HLG inverse EOTF → BT.2020→709 gamut → Hable filmic curve → 8-bit BT.709. |
+| [`colorspace/`](../crates/color/src/colorspace/mod.rs) | Frame normalization: chroma-layout convert (`chroma_convert.rs`), BT.601→709 matrix (`bt601_to_709*.rs`), 4:4:4→4:2:0 downsample (`downsample_444.rs`, `downsample_fir.rs`), bit-depth narrowing / widening (`depth.rs`), bilinear scaling and `scale_region` crop / resize / pad (`scale.rs`), SDR placed in an HDR signal (`sdr_in_hdr.rs`) — scalar + AVX2 runtime dispatch. |
+| [`tonemap.rs`](../crates/color/src/tonemap.rs) | HDR→SDR tonemap: PQ/HLG inverse EOTF → BT.2020→709 gamut → Hable filmic curve → 8-bit BT.709. |
 | [`audio/mod.rs`](../crates/codec/src/audio/mod.rs) | Audio framework: traits, wire types, `create_decoder` / `create_encoder`, the MP3 output parameters. |
 | [`audio/decode/`](../crates/codec/src/audio/decode/mod.rs) | Decoders → interleaved f32 PCM, adapters onto the workspace's codec crates: MP3 / MP2 / MP1 (`crates/mp3`), Vorbis (`crates/vorbis`), Opus (`crates/opus`), AC-3 / E-AC-3 and DTS (`crates/ac3`, `crates/dts`), AAC / HE-AAC (`crates/aac`), FLAC and ALAC (`crates/lossless`), linear PCM. [codec-decode.md](codec-decode.md) describes the AC-3 / E-AC-3, AAC, FLAC and ALAC decoders. |
 | [`audio/encode/`](../crates/codec/src/audio/encode/mod.rs) | Encoders, adapters onto the same crates: Opus (`opus.rs`), MP3 (`mp3.rs`), Vorbis (`vorbis.rs`), AAC-LC / HE-AAC / HE-AAC v2 (`aac.rs`), AC-3 / E-AC-3 (`ac3.rs`), DTS (`dts.rs`), FLAC (`flac.rs`) and ALAC (`alac.rs`). |
@@ -1873,17 +1873,17 @@ measurement of these encoders.
 
 ## Colorspace: normalizing decoder frames for the encoder
 
-> Source: [`crates/codec/src/colorspace/`](../crates/codec/src/colorspace/mod.rs)
+> Source: [`crates/color/src/colorspace/`](../crates/color/src/colorspace/mod.rs)
 
 ### What
 
 The encoders accept 4:2:0 only (8-bit BT.709 limited, or 10-bit for HDR
 output). Decoders emit a zoo of layouts — NV12/NV21, 4:2:2, 4:4:4, RGB,
 8-, 10- and 12-bit, BT.601/709/2020, studio or full range. This module is the
-funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/codec/src/colorspace/mod.rs):
+funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/color/src/colorspace/mod.rs):
 
-- [`convert_to_yuv420p_bt709`](../crates/codec/src/colorspace/mod.rs#L273) /
-  [`convert_to_yuv420p_bt709_in_range`](../crates/codec/src/colorspace/mod.rs#L282)
+- [`convert_to_yuv420p_bt709`](../crates/color/src/colorspace/mod.rs#L273) /
+  [`convert_to_yuv420p_bt709_in_range`](../crates/color/src/colorspace/mod.rs#L282)
   — the 8-bit-aware normalizer. Dispatches by format: 10- and 12-bit /
   wide-gamut passes through on the matrix axis (chroma layout still normalized
   to 4:2:0, 12-bit narrowed to 10); RGB goes through a BT.709 RGB→YUV matrix;
@@ -1891,33 +1891,33 @@ funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/codec/src/co
   matrix correction runs for any non-709-tagged YUV source, with the
   full-range coefficients when the source declares full range. The full
   input→output coverage table is in the doc comment above
-  `convert_to_sdr_bt709` ([colorspace/mod.rs:109-142](../crates/codec/src/colorspace/mod.rs#L109)).
-- [`convert_to_sdr_bt709`](../crates/codec/src/colorspace/mod.rs#L154) — the
+  `convert_to_sdr_bt709` ([colorspace/mod.rs:109-142](../crates/color/src/colorspace/mod.rs#L109)).
+- [`convert_to_sdr_bt709`](../crates/color/src/colorspace/mod.rs#L154) — the
   **HDR-aware** dispatch the pipeline calls when it has the source
   `ColorMetadata`. PQ/HLG in any layout above 8 bits → normalized to
   `Yuv420p10le` (a full-range source re-coded to studio range first) and
   tonemapped to 8-bit BT.709 (see next section); everything else falls through
   to `convert_to_yuv420p_bt709_in_range` with SDR semantics unchanged.
-- [`normalize_layout_to_420`](../crates/codec/src/colorspace/mod.rs#L247) —
+- [`normalize_layout_to_420`](../crates/color/src/colorspace/mod.rs#L247) —
   layout and depth only, no matrix and no tonemap: what the passthrough / HDR
   output policies use, so the encoder gets a layout it takes and the mux keeps
   the source's colour tags.
-- [`SdrToHdr`](../crates/codec/src/colorspace/sdr_in_hdr.rs#L177) — the
+- [`SdrToHdr`](../crates/color/src/colorspace/sdr_in_hdr.rs#L177) — the
   opposite direction, for an SDR source under `--color hdr10|hlg`: the picture
   placed in a PQ or HLG signal per ITU-R BT.2408 (SDR reference white at
   203 cd/m², BT.1886 EOTF, source primaries → BT.2020, 10-bit limited
   BT.2020 NCL out), rather than re-tagged. A source it cannot map (already
   HDR, linear light, an unmapped matrix or primaries code) is refused by name
   before any frame.
-- [`depth`](../crates/codec/src/colorspace/depth.rs) — rounded right-shift
+- [`depth`](../crates/color/src/colorspace/depth.rs) — rounded right-shift
   narrowing (12 → 10, 12 → 8, 10 → 8, HM's `convertToLowerBitDepth`) and
   `<< 2` widening, scalar + AVX2, bit-exact with each other.
 
-Plus the scalers, in [`scale.rs`](../crates/codec/src/colorspace/scale.rs):
-[`scale_frame`](../crates/codec/src/colorspace/scale.rs#L9) bilinear-scales
+Plus the scalers, in [`scale.rs`](../crates/color/src/colorspace/scale.rs):
+[`scale_frame`](../crates/color/src/colorspace/scale.rs#L9) bilinear-scales
 `Yuv420p` / `Yuv420p10le` to the rung's dimensions (an identity fast-path
 returns a cheap clone when dims already match), and
-[`scale_region`](../crates/codec/src/colorspace/scale.rs#L687) does a crop, a
+[`scale_region`](../crates/color/src/colorspace/scale.rs#L687) does a crop, a
 resize and a pad in one pass: the crop window of the source (snapped to even
 offsets and sizes), scaled, placed at an offset on a canvas of limited-range
 black (luma 16 / 64, chroma 128 / 512). That is what a fitted rung needs —
@@ -1934,8 +1934,8 @@ The hot kernels — BT.601→709 matrix, 4:4:4→4:2:0 downsample (box and
 Lanczos), bit-depth narrowing, bilinear scale — each ship as a **scalar reference** plus an `#[target_feature(enable = "avx2")]`
 SIMD specialization, behind a safe public dispatcher that runtime-detects AVX2
 (`is_x86_feature_detected!("avx2")`) and falls back to scalar otherwise
-([bt601_to_bt709_planes](../crates/codec/src/colorspace/bt601_to_709.rs#L170),
-[bilinear_scale_plane_u16](../crates/codec/src/colorspace/scale.rs#L215)). The CPUID
+([bt601_to_bt709_planes](../crates/color/src/colorspace/bt601_to_709.rs#L170),
+[bilinear_scale_plane_u16](../crates/color/src/colorspace/scale.rs#L215)). The CPUID
 check is the safety boundary for the `unsafe` SIMD fn. This is the project-wide
 AVX dispatch convention (`feedback_avx_runtime_dispatch.md`): runtime-detect,
 keep a scalar fallback, only specialize loops that actually bench hot. The scalar
@@ -1946,17 +1946,17 @@ Notable decisions:
 - **BT.601→709 is a delta-space matrix with no luma-into-chroma coupling.** The
   3×3 is derived by composing BT.601 YUV→RGB with BT.709 RGB→YUV in limited-range
   form; the derivation and a black/white/gray round-trip sanity check are written
-  out in the source ([bt601_to_709.rs:1-36](../crates/codec/src/colorspace/bt601_to_709.rs#L1)).
+  out in the source ([bt601_to_709.rs:1-36](../crates/color/src/colorspace/bt601_to_709.rs#L1)).
   A full-range source takes the same matrix with the luma row's chroma terms
   scaled by 224/219 (`bt601_to_bt709_planes_full_range`).
   The AVX2 kernel uses `_mm256_mulhrs_epi16` for Q15 fixed-point multiplies and
   splits off the identity contribution for the ~1.0 coefficients that overflow
-  i16 ([bt601_to_709.rs:208-220](../crates/codec/src/colorspace/bt601_to_709.rs#L208)).
+  i16 ([bt601_to_709.rs:208-220](../crates/color/src/colorspace/bt601_to_709.rs#L208)).
 - **10-bit BT.601→709 exists but is off the default path.** The 10-bit pipeline
   is HDR-passthrough/tonemap, never matrix-converted (a BT.601 matrix would
   corrupt a wide gamut). The 10-bit converter is wired behind a public entry for
   explicitly-tagged BT.601 10-bit content (some Sony broadcast cameras) but
-  callers must opt in ([bt601_to_709_10bit.rs:17-23](../crates/codec/src/colorspace/bt601_to_709_10bit.rs#L17)).
+  callers must opt in ([bt601_to_709_10bit.rs:17-23](../crates/color/src/colorspace/bt601_to_709_10bit.rs#L17)).
 - **4:4:4 → 4:2:0 is a 2×2 box average by default, with a Lanczos-2 option.**
   The box is sited at the centre of the 2×2 block (JPEG / MPEG-1 siting) and
   keeps every output byte-identical to earlier releases. `chroma-downsample=lanczos`
@@ -1983,40 +1983,40 @@ Notable decisions:
   alias suppression, not a round-trip PSNR gain. Alpha (from `Yuva444p10le`,
   i.e. ProRes 4444) is **dropped** — the 4:2:0 encoder format has no alpha and
   neither the software AV1 encoder nor the hardware ones expose AV1's experimental alpha
-  ([downsample_444.rs:34-40](../crates/codec/src/colorspace/downsample_444.rs#L34)).
+  ([downsample_444.rs:34-40](../crates/color/src/colorspace/downsample_444.rs#L34)).
 - **Matrix is preserved on passthrough, not silently rewritten.** 10-bit/wide-gamut
   frames keep their `color_space`; the encoder signals it in the AV1 sequence
   header and the mux writes `colr nclx`, so a player can reverse the matrix. The
   one exception is 8-bit BT.2020 (rare), which routes through the BT.601 matrix
   with a documented slight hue shift rather than bailing
-  ([colorspace/mod.rs:316-325](../crates/codec/src/colorspace/mod.rs#L316)).
+  ([colorspace/mod.rs:316-325](../crates/color/src/colorspace/mod.rs#L316)).
 
 ---
 
 ## Tonemapping & the single-output policy
 
-> Source: [`crates/codec/src/tonemap.rs`](../crates/codec/src/tonemap.rs)
+> Source: [`crates/color/src/tonemap.rs`](../crates/color/src/tonemap.rs)
 
 ### What
 
-[`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`](../crates/codec/src/tonemap.rs#L396)
+[`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`](../crates/color/src/tonemap.rs#L396)
 maps a 10-bit BT.2020 PQ/HLG frame down to an 8-bit BT.709 limited-range frame.
 The pipeline (per pixel) is: 10-bit Y'CbCr → R'G'B' (BT.2020 NCL matrix) →
 scene-linear RGB (PQ or HLG inverse EOTF) → BT.709 gamut → **Hable filmic curve**
 → BT.709 OETF → 8-bit BT.709 limited Y'CbCr
-([tonemap.rs:1-5](../crates/codec/src/tonemap.rs#L1)). Chroma is downsampled by
+([tonemap.rs:1-5](../crates/color/src/tonemap.rs#L1)). Chroma is downsampled by
 averaging the four per-pixel post-tonemap chroma values per 2×2 block (rather
 than tonemapping once per chroma site), which avoids hue shifts at high
-luminance ([tonemap.rs:384-395](../crates/codec/src/tonemap.rs#L384)).
+luminance ([tonemap.rs:384-395](../crates/color/src/tonemap.rs#L384)).
 
 `convert_to_sdr_bt709` (above) is the caller; the scene-linear white point comes
 from the source's mastering-display `max_luminance` when present, else a
-1000-nit HDR10 default ([tonemap.rs:292](../crates/codec/src/tonemap.rs#L292)).
+1000-nit HDR10 default ([tonemap.rs:292](../crates/color/src/tonemap.rs#L292)).
 
 ### Why the single-output tonemap-to-SDR policy
 
 Stated in the module header
-([tonemap.rs:7-11](../crates/codec/src/tonemap.rs#L7)) and the
+([tonemap.rs:7-11](../crates/color/src/tonemap.rs#L7)) and the
 [README's web-defaults pitch](../README.md): every HDR upload is tonemapped to
 SDR at transcode time and the encoded ABR ladder is 8-bit BT.709, so **every
 viewer sees a correctly-mapped image regardless of display capability**. Shipping
@@ -2038,9 +2038,9 @@ Two implementation "why"s worth flagging:
   signals are *scene*-referred; without the scene→display OOTF, midtones land in
   the wrong place — this is exactly why iPhone HLG clips famously read ~1 stop
   too bright on naive pipelines (the camera assumes Apple's downstream tonemapper
-  applies it) ([tonemap.rs:78-123](../crates/codec/src/tonemap.rs#L78)).
+  applies it) ([tonemap.rs:78-123](../crates/color/src/tonemap.rs#L78)).
 - **Hable's coefficients + exposure bias 2.0 are the published values
-  verbatim** ([tonemap.rs:139-150](../crates/codec/src/tonemap.rs#L139)):
+  verbatim** ([tonemap.rs:139-150](../crates/color/src/tonemap.rs#L139)):
   A–F = 0.15 / 0.50 / 0.10 / 0.20 / 0.02 / 0.30, `ExposureBias = 2.0` and the
   `Uncharted2Tonemap` rational, from John Hable's "Filmic Tonemapping
   Operators" (filmicworlds.com, 2010), the published form of his GDC 2010

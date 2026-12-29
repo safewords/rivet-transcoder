@@ -6,7 +6,7 @@
 use anyhow::{Result, bail};
 use bytes::BytesMut;
 
-use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+use frame::{ColorSpace, PixelFormat, VideoFrame};
 
 pub(super) fn nv12_to_yuv420p(frame: &VideoFrame) -> Result<VideoFrame> {
     deinterleave_semiplanar_to_yuv420p(frame, /*v_first=*/ false)

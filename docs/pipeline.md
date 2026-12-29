@@ -515,4 +515,4 @@ in which case a fresh EXIF block holding only that is written. See
 | Hooks | `crates/rivet/src/hooks/` |
 | Still images | `crates/rivet/src/image/` |
 | Demuxers / muxers | `crates/container/src/` |
-| Color / tonemap | `crates/codec/src/colorspace/`, `crates/codec/src/tonemap.rs` |
+| Color / tonemap | `crates/color/src/colorspace/`, `crates/color/src/tonemap.rs` |

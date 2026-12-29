@@ -4,7 +4,7 @@
 use anyhow::{Result, bail};
 use bytes::BytesMut;
 
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// `frame` at another size, bilinear; at its own size, a cheap clone.
 ///
@@ -211,7 +211,7 @@ pub fn bilinear_scale_plane_u16_scalar(
 ///
 /// Performance target on 1080p→720p: ≥3× over scalar (realistic
 /// floor for u16 lanes vs u8). Bench in
-/// `crates/codec/benches/bilinear.rs::bilinear_10bit_avx2_vs_scalar`.
+/// `benches/bilinear.rs::bilinear_10bit_avx2_vs_scalar`.
 #[must_use]
 pub fn bilinear_scale_plane_u16(
     src: &[u16],

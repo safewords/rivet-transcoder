@@ -34,7 +34,7 @@
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use crate::frame::{ColorMetadata, ColorSpace, PixelFormat, TransferFn, VideoFrame};
+use frame::{ColorMetadata, ColorSpace, PixelFormat, TransferFn, VideoFrame};
 
 /// HDR reference white (BT.2408 §2.2), where SDR reference white goes.
 const HDR_REFERENCE_WHITE_NITS: f64 = 203.0;
@@ -297,7 +297,7 @@ impl SdrToHdr {
     ///
     /// When the frame is in another format, or has too little data.
     pub fn convert(&self, frame: &VideoFrame) -> Result<VideoFrame> {
-        self.convert_at(frame, crate::simd::Level::get())
+        self.convert_at(frame, cpu::simd::Level::get())
     }
 
     /// [`Self::convert`] at a given SIMD level. Every level writes the same
@@ -308,9 +308,9 @@ impl SdrToHdr {
     pub(crate) fn convert_at(
         &self,
         frame: &VideoFrame,
-        level: crate::simd::Level,
+        level: cpu::simd::Level,
     ) -> Result<VideoFrame> {
-        self.convert_with(frame, level, crate::simd::picture_threads())
+        self.convert_with(frame, level, cpu::simd::picture_threads())
     }
 
     /// [`Self::convert_at`] with its rows split across up to `threads`
@@ -319,7 +319,7 @@ impl SdrToHdr {
     fn convert_with(
         &self,
         frame: &VideoFrame,
-        level: crate::simd::Level,
+        level: cpu::simd::Level,
         threads: usize,
     ) -> Result<VideoFrame> {
         let depth: u32 = match frame.format {
@@ -390,7 +390,7 @@ impl SdrToHdr {
                 // have no lane-wise twin that rounds the way the C library does,
                 // and calling them lane by lane from the vector rows measured
                 // slower than the scalar loop (117 ms against 45 at 1080p).
-                if level >= crate::simd::Level::Avx2 && self.target == TransferFn::St2084 {
+                if level >= cpu::simd::Level::Avx2 && self.target == TransferFn::St2084 {
                     // SAFETY: the level is only ever Avx2 or above on a CPU that
                     // has AVX2 (`Level::host`); `row_avx2` reads and writes only
                     // inside the planes checked above and the row slices.
@@ -784,9 +784,9 @@ mod tests {
                 .wrapping_add(1442695040888963407);
             (seed >> 33) as u32
         };
-        let levels = [crate::simd::Level::Avx2, crate::simd::Level::Avx512]
+        let levels = [cpu::simd::Level::Avx2, cpu::simd::Level::Avx512]
             .into_iter()
-            .filter(|&l| l <= crate::simd::Level::host());
+            .filter(|&l| l <= cpu::simd::Level::host());
         let mut checked = 0;
         for level in levels {
             for &(w, h) in &[(16usize, 4usize), (37, 5), (64, 3), (8, 8), (7, 3)] {
@@ -818,7 +818,7 @@ mod tests {
                             [(1, 1, false), (6, 6, false), (1, 1, true), (9, 9, false)]
                         {
                             let c = SdrToHdr::new(&sdr(matrix, primaries, full), target).unwrap();
-                            let want = c.convert_at(&frame, crate::simd::Level::Scalar).unwrap();
+                            let want = c.convert_at(&frame, cpu::simd::Level::Scalar).unwrap();
                             let got = c.convert_at(&frame, level).unwrap();
                             assert!(
                                 got.data == want.data,
@@ -830,7 +830,7 @@ mod tests {
                 }
             }
         }
-        if crate::simd::Level::host() >= crate::simd::Level::Avx2 {
+        if cpu::simd::Level::host() >= cpu::simd::Level::Avx2 {
             assert!(checked > 0);
         }
     }
@@ -852,9 +852,9 @@ mod tests {
             ColorSpace::Bt709,
             0,
         );
-        let levels = [crate::simd::Level::Scalar, crate::simd::Level::Avx2]
+        let levels = [cpu::simd::Level::Scalar, cpu::simd::Level::Avx2]
             .into_iter()
-            .filter(|&l| l <= crate::simd::Level::host());
+            .filter(|&l| l <= cpu::simd::Level::host());
         for level in levels {
             for target in [TransferFn::St2084, TransferFn::AribStdB67] {
                 let c = SdrToHdr::new(&sdr(1, 1, false), target).unwrap();

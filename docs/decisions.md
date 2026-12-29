@@ -286,8 +286,8 @@ variable nearly every conversion drops. YouTube/Meta have given talks on the
 policy + UI work needed to make HDR feeds tolerable — work inappropriate for our
 scale. Shipping native HDR without it lands eye-searing / washed-out clips on
 viewers. Tonemapping at upload normalizes this on our side. The tonemap is in
-[`tonemap.rs`](../crates/codec/src/tonemap.rs); the dispatch in
-[`colorspace/`](../crates/codec/src/colorspace/mod.rs).
+[`tonemap.rs`](../crates/color/src/tonemap.rs); the dispatch in
+[`colorspace/`](../crates/color/src/colorspace/mod.rs).
 
 **Escape hatch, now a per-job opt-in.** The 10-bit pipeline, the HDR mux atoms
 (`mdcv`/`clli`), 10-bit encode and HDR metadata extraction are reachable per
@@ -1734,7 +1734,7 @@ the size rivet wrote.
   decoders alone.
 
 **Where.** [`fit.rs`](../crates/rivet/src/fit.rs),
-[`colorspace/scale.rs`](../crates/codec/src/colorspace/scale.rs)
+[`colorspace/scale.rs`](../crates/color/src/colorspace/scale.rs)
 (`scale_region`), [`encode/mod.rs`](../crates/codec/src/encode/mod.rs)
 (`codes_odd_sizes`), [`probe.rs`](../crates/rivet/src/probe.rs),
 [output-spec.md](output-spec.md#fitting-the-source-into-a-rung).

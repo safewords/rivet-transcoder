@@ -4,7 +4,7 @@
 //! memory rule is evaluated against: AVX2 must show ≥1.5× gain over
 //! scalar on the hotpath or the specialization is reverted.
 
-use codec::colorspace::{
+use color::colorspace::{
     bt601_to_bt709_planes, bt601_to_bt709_planes_10bit, bt601_to_bt709_planes_10bit_scalar,
     bt601_to_bt709_planes_scalar,
 };

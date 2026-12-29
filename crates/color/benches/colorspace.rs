@@ -1,10 +1,10 @@
-//! Criterion bench for `codec::colorspace::convert_to_yuv420p_bt709`
+//! Criterion bench for `color::colorspace::convert_to_yuv420p_bt709`
 //! on the NV12 input path. See `perf/benchmarks/README.md` for wiring.
 
 use bytes::Bytes;
-use codec::colorspace;
-use codec::frame::{ColorSpace, PixelFormat, VideoFrame};
+use color::colorspace;
 use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use frame::{ColorSpace, PixelFormat, VideoFrame};
 
 fn make_nv12_frame(width: u32, height: u32) -> VideoFrame {
     let y_size = (width as usize) * (height as usize);

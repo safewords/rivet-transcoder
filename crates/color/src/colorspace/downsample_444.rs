@@ -21,7 +21,7 @@
 // `downsample_fir.rs` behind [`ChromaDownsample::Lanczos`] (settings key
 // `chroma-downsample=lanczos`). The box average stays the default so
 // existing outputs are byte-identical; see the measurements in
-// `docs/codec-encode.md`. (The box is sited at the block centre, half a
+// rivet's `docs/codec-encode.md`. (The box is sited at the block centre, half a
 // sample right of MPEG-2 siting.)
 //
 // Odd-dimension policy: when the source width or height is odd, the output
@@ -41,7 +41,7 @@
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// Which 4:4:4 → 4:2:0 chroma filter the pipeline runs. The vocabulary
 /// (`box` / `lanczos`) is decided here; every surface parses through

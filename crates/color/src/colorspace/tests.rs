@@ -1,6 +1,6 @@
 use bytes::Bytes;
 
-use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+use frame::{ColorSpace, PixelFormat, VideoFrame};
 
 // Re-import all pub items from the colorspace module tree.
 use super::{
@@ -1178,7 +1178,7 @@ fn twelve_bit_layouts_normalise_to_yuv420p10le() {
 
 #[test]
 fn hdr_in_any_wide_layout_tonemaps_to_8bit_sdr() {
-    use crate::frame::{ColorMetadata, TransferFn};
+    use frame::{ColorMetadata, TransferFn};
     let hdr = ColorMetadata {
         transfer: TransferFn::St2084,
         ..Default::default()
@@ -1466,7 +1466,7 @@ fn full_range_bt601_to_bt709_matches_the_exact_matrix() {
 #[test]
 fn convert_to_sdr_bt709_follows_the_sources_range() {
     use crate::colorspace::{bt601_to_bt709_planes, bt601_to_bt709_planes_full_range};
-    use crate::frame::ColorMetadata;
+    use frame::ColorMetadata;
     let (w, h) = (4usize, 4usize);
     let mut data = vec![250u8; w * h];
     data.extend(vec![30u8; 4]);
@@ -1509,7 +1509,7 @@ fn convert_to_sdr_bt709_follows_the_sources_range() {
 /// same normalised values, not like its codes read as studio range.
 #[test]
 fn a_full_range_hdr_source_tonemaps_like_its_studio_range_equivalent() {
-    use crate::frame::{ColorMetadata, TransferFn};
+    use frame::{ColorMetadata, TransferFn};
     let (w, h) = (8usize, 8usize);
     let luma: Vec<u16> = (0..w * h)
         .map(|i| (i * 1023 / (w * h - 1)) as u16)

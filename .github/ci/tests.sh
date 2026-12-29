@@ -71,7 +71,7 @@ group_codec_lib() {
   .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
   # The crates that came out of rivet-codec and are tested with it.
-  t -p rivet-cpu --locked
+  t -p rivet-cpu -p rivet-color --locked
   # The GPU backends' pure unit tests (parameter layouts, property
   # sequences): dlopen FFI, so they build and run with no card.
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
@@ -80,7 +80,9 @@ group_codec_lib() {
   # compare each vector level with the scalar reference explicitly;
   # this runs everything that dispatches on the scalar paths too.
   RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
-    t -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
+    t -p rivet-color --lib --release --locked
+  RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
+    t -p rivet-codec --lib --release --locked -- simd filter audio::resample
   t -p rivet-container --locked
 }
 

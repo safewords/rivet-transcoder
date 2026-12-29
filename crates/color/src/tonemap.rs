@@ -34,7 +34,7 @@
 use anyhow::{Result, bail};
 use bytes::Bytes;
 
-use crate::frame::{ColorSpace, PixelFormat, TransferFn, VideoFrame};
+use frame::{ColorSpace, PixelFormat, TransferFn, VideoFrame};
 
 // ── transfer (EOTF inverse: encoded → scene linear) ───────────────────
 
@@ -489,10 +489,10 @@ pub fn tonemap_yuv420p10le_bt2020_to_yuv420p_bt709(
     });
     let p = planes_10(src)?;
     let max_white = max_white_for(max_white_nits);
-    let threads = crate::simd::picture_threads();
+    let threads = cpu::simd::picture_threads();
     let (out_y, out_cb, out_cr) = if use_avx2 {
         #[cfg(target_arch = "x86_64")]
-        if crate::simd::Level::get() >= crate::simd::Level::Avx512
+        if cpu::simd::Level::get() >= cpu::simd::Level::Avx512
             && std::is_x86_feature_detected!("avx512f")
         {
             // SAFETY: AVX-512 F, AVX2 and FMA detected; the planes were
@@ -680,7 +680,7 @@ mod simd {
         Planes10, Y_BLACK_10, Y_RANGE_10, c10_to_normalised, hable_partial, tonemap_pixel_scalar,
         y10_to_normalised,
     };
-    use crate::frame::TransferFn;
+    use frame::TransferFn;
 
     #[inline]
     #[target_feature(enable = "avx2,fma")]
@@ -1165,7 +1165,7 @@ mod simd512 {
         HABLE_F, HLG_A, HLG_B, HLG_C, HLG_OOTF_GAMMA, PQ_C1, PQ_C2, PQ_C3, PQ_M1_INV, PQ_M2_INV,
         Planes10, Y_BLACK_10, Y_RANGE_10, hable_partial,
     };
-    use crate::frame::TransferFn;
+    use frame::TransferFn;
 
     const ROUND_DOWN: i32 = _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC;
     const ROUND_NEAREST: i32 = _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC;

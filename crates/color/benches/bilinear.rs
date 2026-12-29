@@ -4,7 +4,7 @@
 //! AVX2 doesn't show ≥1.5× gain on this bench, the specialization
 //! is reverted.
 
-use codec::colorspace::{
+use color::colorspace::{
     bilinear_scale_plane, bilinear_scale_plane_scalar, bilinear_scale_plane_u16,
     bilinear_scale_plane_u16_scalar,
 };

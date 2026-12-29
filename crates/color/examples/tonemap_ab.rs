@@ -16,11 +16,11 @@
 use std::time::Instant;
 
 use bytes::Bytes;
-use codec::frame::{ColorSpace, PixelFormat, TransferFn, VideoFrame};
-use codec::tonemap::{
+use color::tonemap::{
     tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_avx2,
     tonemap_yuv420p10le_bt2020_to_yuv420p_bt709_scalar,
 };
+use frame::{ColorSpace, PixelFormat, TransferFn, VideoFrame};
 
 fn median(v: &mut [f64]) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());

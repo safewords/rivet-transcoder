@@ -20,7 +20,6 @@ pub(crate) mod amf_vulkan;
 pub mod audio;
 pub mod bench;
 pub mod codec_strings;
-pub mod colorspace;
 /// The codecs on a card's general cores.
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub mod compute;
@@ -32,6 +31,7 @@ pub mod frame;
 pub mod gpu;
 pub mod hevc_sei;
 /// Parts that are crates of their own, at the paths they have always had here.
+pub use ::color::{colorspace, tonemap};
 pub use ::cpu::{simd, threads};
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
 pub use ::frame::pixel_format;
@@ -39,7 +39,6 @@ pub mod probe;
 #[cfg(feature = "qsv")]
 pub(crate) mod qsv_ffi;
 pub mod quality;
-pub mod tonemap;
 pub mod vp9_header;
 
 pub use frame::{ColorSpace, PixelFormat, VideoFrame};

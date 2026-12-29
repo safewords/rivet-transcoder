@@ -1,11 +1,11 @@
-//! Criterion bench for `codec::colorspace::scale_frame` bilinear.
+//! Criterion bench for `color::colorspace::scale_frame` bilinear.
 //! Covers the common shrink cases in the reference transcode ladder.
 //! See `perf/benchmarks/README.md` for wiring.
 
 use bytes::Bytes;
-use codec::colorspace;
-use codec::frame::{ColorSpace, PixelFormat, VideoFrame};
+use color::colorspace;
 use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use frame::{ColorSpace, PixelFormat, VideoFrame};
 
 fn make_yuv420p_frame(width: u32, height: u32) -> VideoFrame {
     let y_size = (width as usize) * (height as usize);

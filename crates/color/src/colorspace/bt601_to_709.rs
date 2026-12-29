@@ -39,7 +39,7 @@
 use anyhow::{Result, bail};
 use bytes::BytesMut;
 
-use crate::frame::{ColorSpace, VideoFrame};
+use frame::{ColorSpace, VideoFrame};
 
 // The AVX2 kernel's scalar tails; nothing else uses them.
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

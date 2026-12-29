@@ -3,7 +3,7 @@
 //! follow-up has a baseline to compare against. 1080p case on the
 //! dev box is the headline number quoted in the squad summary.
 
-use codec::colorspace::{downsample_chroma_444_to_420, downsample_chroma_444_to_420_10bit};
+use color::colorspace::{downsample_chroma_444_to_420, downsample_chroma_444_to_420_10bit};
 use criterion::{Criterion, black_box, criterion_group, criterion_main};
 
 fn bench_8bit_1080p(c: &mut Criterion) {
