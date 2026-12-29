@@ -121,6 +121,22 @@ impl Api {
         Ok((api, lib))
     }
 
+    /// Frees buffers of the current context.
+    ///
+    /// # Safety
+    /// They are this driver's, and nothing uses them any more.
+    pub unsafe fn free_all(&self, all: &[CUdeviceptr]) {
+        if self.runtime == Runtime::OpenCl {
+            // SAFETY: the caller's word.
+            unsafe { super::ocl::free_all(all) };
+            return;
+        }
+        for &p in all {
+            // SAFETY: the caller's word.
+            unsafe { (self.mem_free)(p) };
+        }
+    }
+
     /// `Ok` for a success, else an error naming the call and the reason.
     pub fn check(&self, what: &str, rc: CUresult) -> Result<()> {
         if rc == 0 {

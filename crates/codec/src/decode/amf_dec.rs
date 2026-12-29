@@ -45,10 +45,10 @@
 //! the dispatch report exactly that.
 #![cfg(feature = "amd")]
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::OnceLock;
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Result, bail};
 use bytes::Bytes;
@@ -108,46 +108,77 @@ pub fn supports(codec_lower: &str) -> bool {
     amf_decoder_id(codec_lower).is_some()
 }
 
-/// The codecs the first AMD GPU on this host can decode through AMF,
-/// learned by asking the runtime: one context, one `CreateComponent` per
-/// decoder id (a GPU without the block answers `AMF_CODEC_NOT_SUPPORTED`
-/// or `AMF_DECODER_NOT_PRESENT`). Probed once per process. Empty on a
-/// host with no AMD GPU, no AMF runtime, or a GPU the runtime does not
-/// drive.
-pub fn probe_decode_caps() -> &'static [&'static str] {
-    static CAPS: OnceLock<Vec<&'static str>> = OnceLock::new();
-    CAPS.get_or_init(|| {
+/// The codecs the `vendor_index`-th AMD GPU decodes through AMF, learned by
+/// asking the runtime: one context, one `CreateComponent` per decoder id (a GPU
+/// without the block answers `AMF_CODEC_NOT_SUPPORTED` or
+/// `AMF_DECODER_NOT_PRESENT`). Each card is probed once per process. Empty for a
+/// card that is not there or that the runtime does not drive.
+fn card_caps(vendor_index: u32) -> &'static [&'static str] {
+    static CAPS: Mutex<BTreeMap<u32, &'static [&'static str]>> = Mutex::new(BTreeMap::new());
+    let mut known = CAPS.lock().unwrap_or_else(PoisonError::into_inner);
+    known.entry(vendor_index).or_insert_with(|| {
         let gpus = crate::gpu::detect_gpus();
-        let Some(dev) = gpus.iter().find(|g| g.vendor == crate::gpu::GpuVendor::Amd) else {
-            return Vec::new();
-        };
-        let runtime = match AmfRuntime::open(dev.vendor_index) {
-            Ok(r) => r,
-            Err(e) => {
-                tracing::info!(gpu = %dev.name, error = %e, "AMF decode probe: runtime/context unavailable");
-                return Vec::new();
-            }
-        };
-        let mut caps = Vec::new();
-        for (codec, id) in CODECS {
-            match unsafe { runtime.create_component(id) } {
-                Ok(component) => {
-                    unsafe { release_component(component) };
-                    caps.push(*codec);
-                }
-                Err(e) => {
-                    tracing::info!(gpu = %dev.name, codec, error = %e, "AMF decode probe: no component");
-                }
-            }
+        let amd = |g: &&crate::gpu::GpuDevice| g.vendor == crate::gpu::GpuVendor::Amd;
+        let card = gpus
+            .iter()
+            .filter(amd)
+            .find(|g| g.vendor_index == vendor_index);
+        match card {
+            // Kept for the life of the process, once per card.
+            Some(dev) => Box::leak(probe(dev).into_boxed_slice()),
+            None => &[],
         }
-        tracing::info!(gpu = %dev.name, ?caps, "AMF decode probe");
-        caps
     })
 }
 
-/// Whether this host's AMD GPU decodes `codec_lower` through AMF (probed).
+fn probe(dev: &crate::gpu::GpuDevice) -> Vec<&'static str> {
+    let runtime = match AmfRuntime::open(dev.vendor_index) {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::info!(gpu = %dev.name, error = %format!("{e:#}"), "AMF decode probe: runtime/context unavailable");
+            return Vec::new();
+        }
+    };
+    let mut caps = Vec::new();
+    for (codec, id) in CODECS {
+        // SAFETY: the component is released before the runtime it came from.
+        match unsafe { runtime.create_component(id) } {
+            Ok(component) => {
+                unsafe { release_component(component) };
+                caps.push(*codec);
+            }
+            Err(e) => {
+                tracing::info!(gpu = %dev.name, codec, error = %e, "AMF decode probe: no component");
+            }
+        }
+    }
+    tracing::info!(gpu = %dev.name, ?caps, "AMF decode probe");
+    caps
+}
+
+/// The codecs some AMD GPU on this host decodes through AMF (probed), in
+/// `rivet capabilities` order.
+pub fn probe_decode_caps() -> Vec<&'static str> {
+    let cards: Vec<_> = crate::gpu::detect_gpus()
+        .iter()
+        .filter(|g| g.vendor == crate::gpu::GpuVendor::Amd)
+        .map(|g| card_caps(g.vendor_index))
+        .collect();
+    CODECS
+        .iter()
+        .map(|&(codec, _)| codec)
+        .filter(|codec| cards.iter().any(|caps| caps.contains(codec)))
+        .collect()
+}
+
+/// Whether some AMD GPU on this host decodes `codec_lower` through AMF.
 pub fn host_supports(codec_lower: &str) -> bool {
     canonical(codec_lower).is_some_and(|c| probe_decode_caps().contains(&c))
+}
+
+/// Whether the `vendor_index`-th AMD GPU does.
+pub fn card_supports(codec_lower: &str, vendor_index: u32) -> bool {
+    canonical(codec_lower).is_some_and(|c| card_caps(vendor_index).contains(&c))
 }
 
 // ─── Decoder ──────────────────────────────────────────────────────

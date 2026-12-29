@@ -462,8 +462,9 @@ pub enum EncoderBackend {
     /// The same on an AMD card's compute units, in `amd` builds. By name, or
     /// behind AMF with `RIVET_HIP_ENCODE=1`.
     Hip,
-    /// The same on an Intel card's general cores, in `qsv` builds. By name, or
-    /// behind QSV with `RIVET_OPENCL_ENCODE=1`.
+    /// The same through OpenCL: on an Intel card's general cores in `qsv` builds,
+    /// and an AMD card's in `amd` builds. By name, or behind QSV, and behind AMF
+    /// and HIP, with `RIVET_OPENCL_ENCODE=1`.
     OpenCl,
     /// The native software H.264 / H.265 encoders (`h26x_sw`). Asking for
     /// this by name works with or without the `h26x-fallback` feature — the
@@ -676,15 +677,7 @@ fn compiled_backends() -> Vec<EncoderBackend> {
     if cfg!(feature = "qsv") {
         compiled.push(EncoderBackend::Qsv);
     }
-    if compute_enabled(gpu::GpuVendor::Nvidia) {
-        compiled.push(EncoderBackend::Cuda);
-    }
-    if compute_enabled(gpu::GpuVendor::Amd) {
-        compiled.push(EncoderBackend::Hip);
-    }
-    if compute_enabled(gpu::GpuVendor::Intel) {
-        compiled.push(EncoderBackend::OpenCl);
-    }
+    compiled.extend(compute_backends().into_iter().map(|(b, _)| b));
     if cfg!(feature = "av1-sw-fallback") {
         compiled.push(EncoderBackend::Av1);
     }
@@ -718,15 +711,7 @@ pub fn encode_backends() -> Vec<&'static str> {
     if cfg!(feature = "qsv") {
         v.push("qsv");
     }
-    if compute_enabled(gpu::GpuVendor::Nvidia) {
-        v.push("cuda");
-    }
-    if compute_enabled(gpu::GpuVendor::Amd) {
-        v.push("hip");
-    }
-    if compute_enabled(gpu::GpuVendor::Intel) {
-        v.push("opencl");
-    }
+    v.extend(compute_backends().into_iter().map(|(_, name)| name));
     if cfg!(feature = "av1-sw-fallback") {
         v.push("av1");
     }
@@ -786,11 +771,42 @@ pub fn software_feature_for(codec: VideoCodec) -> &'static str {
     }
 }
 
+/// The backends on general cores that are turned on for some vendor's cards,
+/// with their names, in the order they are tried.
+fn compute_backends() -> Vec<(EncoderBackend, &'static str)> {
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    {
+        use crate::compute::Runtime;
+        let vendors = [
+            gpu::GpuVendor::Nvidia,
+            gpu::GpuVendor::Amd,
+            gpu::GpuVendor::Intel,
+        ];
+        let mut on = Vec::new();
+        for &r in vendors.into_iter().flat_map(Runtime::of) {
+            let backend = match r {
+                Runtime::Cuda => EncoderBackend::Cuda,
+                Runtime::Hip => EncoderBackend::Hip,
+                Runtime::OpenCl => EncoderBackend::OpenCl,
+            };
+            // OpenCL is for the cards of two vendors.
+            if r.encodes() && !on.contains(&(backend, r.name())) {
+                on.push((backend, r.name()));
+            }
+        }
+        on
+    }
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
+    Vec::new()
+}
+
 /// Whether the dispatch chain reaches the general cores of a vendor's cards
 /// ([`compute`](crate::compute)): turned on, in a build that has them.
 fn compute_enabled(vendor: gpu::GpuVendor) -> bool {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
-    return crate::compute::Runtime::of(vendor).is_some_and(|r| r.encodes());
+    return crate::compute::Runtime::of(vendor)
+        .iter()
+        .any(|r| r.encodes());
     #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
         let _ = vendor;
@@ -809,17 +825,70 @@ pub fn compute_encoders_on() -> bool {
     .any(compute_enabled)
 }
 
-/// Construct the encoder on `dev`'s general cores.
+/// Construct the encoder on `dev`'s general cores, by the first of the runtimes
+/// turned on for it that can.
 fn make_compute_encoder(config: EncoderConfig, dev: &gpu::GpuDevice) -> Result<Box<dyn Encoder>> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
-    if let Some(runtime) = crate::compute::Runtime::of(dev.vendor) {
-        return crate::compute::encoder(runtime, config, runtime.ordinal(dev)?);
+    {
+        let mut refusals = Vec::new();
+        for runtime in crate::compute::Runtime::of(dev.vendor) {
+            if !runtime.encodes() {
+                continue;
+            }
+            let made = runtime.start(dev, |at| {
+                crate::compute::encoder(*runtime, config.clone(), at)
+            });
+            match made {
+                Ok(encoder) => return Ok(encoder),
+                Err(e) => refusals.push(e.context(runtime.name())),
+            }
+        }
+        match refusals.len() {
+            0 => {}
+            1 => return Err(refusals.remove(0)),
+            _ => {
+                let all: Vec<_> = refusals.iter().map(|e| format!("{e:#}")).collect();
+                anyhow::bail!("{}", all.join("; "));
+            }
+        }
     }
     let _ = config;
     anyhow::bail!(
         "{}: this build has no encoder for the general cores of {:?} cards",
         dev.name,
         dev.vendor
+    )
+}
+
+/// The encoder on general cores that was asked for by name, whether or not it is
+/// turned on: on the card asked for, or the first of `vendors` that is here.
+fn make_named_compute_encoder(
+    backend: EncoderBackend,
+    vendors: &[gpu::GpuVendor],
+    config: EncoderConfig,
+    gpus: &[gpu::GpuDevice],
+) -> Result<Box<dyn Encoder>> {
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    {
+        use crate::compute::Runtime;
+        let runtime = match backend {
+            EncoderBackend::Cuda => Runtime::Cuda,
+            EncoderBackend::Hip => Runtime::Hip,
+            _ => Runtime::OpenCl,
+        };
+        let card = vendors
+            .iter()
+            .filter(|&&v| Runtime::of(v).contains(&runtime))
+            .find_map(|&v| pick_vendor_device(gpus, v, config.gpu_index));
+        if let Some(dev) = card {
+            return runtime.start(dev, |at| {
+                crate::compute::encoder(runtime, config.clone(), at)
+            });
+        }
+    }
+    let _ = (&config, gpus);
+    anyhow::bail!(
+        "the {backend:?} encoder was requested, but there is no card of {vendors:?} that this build runs it on"
     )
 }
 
@@ -959,7 +1028,7 @@ pub fn encodes_on_compute(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> b
 /// encoders for as long as it lives.
 pub struct ComputeOpen {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
-    _context: std::sync::Arc<crate::compute::Context>,
+    _contexts: Vec<std::sync::Arc<crate::compute::Context>>,
 }
 
 /// Holds the compute context of the card with global index `gpu_index` open,
@@ -971,9 +1040,16 @@ pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
         let dev = gpu::detect_gpus_cached()
             .iter()
             .find(|d| d.index == gpu_index)?;
-        let runtime = crate::compute::Runtime::of(dev.vendor)?;
-        let context = crate::compute::Context::on(runtime, runtime.ordinal(dev).ok()?).ok()?;
-        Some(ComputeOpen { _context: context })
+        let runtimes = crate::compute::Runtime::of(dev.vendor);
+        // Each that is on, since one that opens may still not take the codec.
+        let on = runtimes.iter().filter(|r| r.encodes());
+        let open = |&r: &crate::compute::Runtime| {
+            r.start(dev, |at| crate::compute::Context::on(r, at)).ok()
+        };
+        let contexts: Vec<_> = on.filter_map(open).collect();
+        (!contexts.is_empty()).then_some(ComputeOpen {
+            _contexts: contexts,
+        })
     }
     #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
@@ -1289,8 +1365,8 @@ pub fn select_encoder(
     // A card's general cores, once no card's encode silicon took it.
     for vendor in [
         gpu::GpuVendor::Nvidia,
-        gpu::GpuVendor::Amd,
         gpu::GpuVendor::Intel,
+        gpu::GpuVendor::Amd,
     ] {
         if !compute_enabled(vendor) || !config.codec.is_web_set() {
             continue;
@@ -1497,24 +1573,14 @@ fn create_backend(
         }
         // By name, so whether or not `RIVET_CUDA_ENCODE` is set.
         EncoderBackend::Cuda => {
-            let dev = pick_vendor_device(gpus, gpu::GpuVendor::Nvidia, config.gpu_index)
-                .ok_or_else(|| {
-                    anyhow::anyhow!("the CUDA encoder was requested but no NVIDIA GPU found")
-                })?;
-            make_compute_encoder(config, dev)
+            make_named_compute_encoder(backend, &[gpu::GpuVendor::Nvidia], config, gpus)
         }
         EncoderBackend::Hip => {
-            let dev = pick_vendor_device(gpus, gpu::GpuVendor::Amd, config.gpu_index).ok_or_else(
-                || anyhow::anyhow!("the HIP encoder was requested but no AMD GPU found"),
-            )?;
-            make_compute_encoder(config, dev)
+            make_named_compute_encoder(backend, &[gpu::GpuVendor::Amd], config, gpus)
         }
         EncoderBackend::OpenCl => {
-            let dev = pick_vendor_device(gpus, gpu::GpuVendor::Intel, config.gpu_index)
-                .ok_or_else(|| {
-                    anyhow::anyhow!("the OpenCL encoder was requested but no Intel GPU found")
-                })?;
-            make_compute_encoder(config, dev)
+            let vendors = [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd];
+            make_named_compute_encoder(backend, &vendors, config, gpus)
         }
         // The two software tiers, by name. No feature check: the features
         // gate falling back unasked, and this caller asked.

@@ -682,7 +682,8 @@ rivet caps [--json]
 Report what this **build + host** can do:
 
 - **Encode** — AV1 / H.264 / H.265 4:2:0: the compiled backends
-  (`nvenc` / `amf` / `qsv` / `av1` / `h26x`), then **by codec** the bit depth
+  (`nvenc` / `amf` / `qsv` / `av1` / `h26x`, and `cuda` / `hip` / `opencl` when
+  turned on), then **by codec** the bit depth
   (8 or 10) and whether HDR (PQ/HLG, BT.2020) is producible for each output
   codec, with each compiled backend's own answer: H.264 is 8-bit SDR on every
   hardware backend and 10-bit HDR only on `h26x`; AV1 is 10-bit HDR on the
@@ -702,7 +703,8 @@ Report what this **build + host** can do:
   backends decode `h264` / `hevc` / `vp8` / `vp9` / `av1` / `mpeg2` / `mpeg4`
   / `prores`; `--json` also lists the backends, `decode.backends`, in dispatch
   order: `nvdec`, `amf`, `qsv`, `h26x`, `prores`, `vp8`, `vp9`, `mpeg2`,
-  `mpeg4`, `av1`, those compiled in). `h26x`
+  `mpeg4`, `av1`, those compiled in, with `cuda`, `hip` and `opencl` behind their
+  vendor's own when turned on). `h26x`
   (H.264 and HEVC), `prores`, `vp8`, `vp9`, `mpeg2` (MPEG-2 and MPEG-1 video),
   `mpeg4` (MPEG-4 Part 2) and `av1` are rivet's own software decoders and are
   in every build. `prores` is the only backend that decodes ProRes.
@@ -913,7 +915,7 @@ rivet ndi sources --json --wait 5
 | Variable | Effect |
 |----------|--------|
 | `RUST_LOG` | Log filter, e.g. `RUST_LOG=debug` or `RUST_LOG=rivet=info`. |
-| `TRANSCODE_ENCODER_BACKEND` | Force an encoder backend on the serial single-file path: `nvenc` \| `amf` \| `qsv` \| `cuda` (`nvidia` builds) \| `hip` (`amd` builds) \| `opencl` (`qsv` builds) \| `h26x` \| `av1` (`rav1e` is still accepted for `av1`) \| `prores` \| `vp8` \| `vp9` \| `mpeg2` \| `mpeg4`. |
+| `TRANSCODE_ENCODER_BACKEND` | Force an encoder backend on the serial single-file path: `nvenc` \| `amf` \| `qsv` \| `cuda` (`nvidia` builds) \| `hip` (`amd` builds) \| `opencl` (`qsv` and `amd` builds) \| `h26x` \| `av1` (`rav1e` is still accepted for `av1`) \| `prores` \| `vp8` \| `vp9` \| `mpeg2` \| `mpeg4`. |
 | `RIVET_SOFTWARE_SLOTS` | Number of software encoder slots in the software pool (derived from the host by default; clamped to `1..=` the available parallelism). |
 | `RIVET_FORCE_CHUNKED` | `1` runs the chunk-and-stitch engine on a one-GPU host, to exercise the chunked path (no speedup). |
 | `RIVET_SERVER_JOBS` | `rivet serve`: run at most this many jobs at once (a whole number ≥ 1; the rest wait `queued`, in arrival order). Unset, or not such a number: no limit, every accepted job starts at once. `--jobs` overrides it. |
@@ -925,7 +927,8 @@ rivet ndi sources --json --wait 5
 | `RIVET_CUDA_DECODE` | `1`: decode the H.264, HEVC and AV1 that NVDEC refuses, or is disabled for, on the card's CUDA cores (`nvidia` builds). Off by default: it saves CPU time for AV1 and HEVC, not for H.264. See [codec-decode.md](codec-decode.md#general-cores-cuda-hip-and-opencl--compute). |
 | `RIVET_HIP_ENCODE` | `1`: the same on an AMD card's compute units, for what AMF refuses (`amd` builds, with ROCm's `libamdhip64`; `TRANSCODE_ENCODER_BACKEND=hip` asks for them by name). Off by default, and not yet tried on a card. See [codec-decode.md](codec-decode.md#amd-cards). |
 | `RIVET_HIP_DECODE` | `1`: decode what AMF refuses there. Off by default, and not yet tried on a card. |
-| `RIVET_OPENCL_ENCODE`, `RIVET_OPENCL_DECODE` | `1`: the same on an Intel card's general cores, for what QSV refuses (`qsv` builds, with `intel-opencl-icd`; `TRANSCODE_ENCODER_BACKEND=opencl` asks for the encoder by name). Off by default, and not yet tried on a card. See [codec-decode.md](codec-decode.md#intel-cards). |
+| `RIVET_OPENCL_ENCODE`, `RIVET_OPENCL_DECODE` | `1`: the same through OpenCL, on an Intel card for what QSV refuses (`qsv` builds, with `intel-opencl-icd`) and on an AMD card for what AMF refuses, behind HIP if that is on too (`amd` builds, with `rocm-opencl-runtime` or `mesa-opencl-icd`). `TRANSCODE_ENCODER_BACKEND=opencl` asks for the encoder by name. Off by default, and not yet tried on an AMD card. See [codec-decode.md](codec-decode.md#intel-cards). |
+| `RUSTICL_ENABLE` | Mesa's own: `radeonsi` makes its OpenCL (`mesa-opencl-icd`) show AMD cards, which it does not by default. |
 | `DISABLE_NVDEC_<CODEC>` | Skip NVDEC for one family, e.g. `DISABLE_NVDEC_AV1=1`. |
 | `RIVET_AV1_DECODE_THREAD` | `0` makes the software AV1 decoder decode on the caller's thread instead of its own worker, which otherwise runs a few frames ahead so the rest of the pipeline overlaps the decode. |
 | `RIVET_AV1_DECODE_THREADS` | Threads each software AV1 decoder uses for its tiles and post-filters (default: up to four). |

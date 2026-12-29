@@ -48,7 +48,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode/nvenc/`](../crates/codec/src/encode/nvenc/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
 | [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
 | [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
-| [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. Only in `nvidia` builds. See [General cores](#general-cores-cuda-hip-and-opencl). |
+| [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
 | [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs), [`vp8_sw.rs`](../crates/codec/src/encode/vp8_sw.rs), [`mpeg2_sw.rs`](../crates/codec/src/encode/mpeg2_sw.rs), [`mpeg4_sw.rs`](../crates/codec/src/encode/mpeg4_sw.rs), [`prores_sw.rs`](../crates/codec/src/encode/prores_sw.rs) + [`native.rs`](../crates/codec/src/encode/native.rs) | The workspace's own VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes encoders (`crates/{vp9,vp8,mpeg2,mpeg4,prores}`) behind `Encoder`, and what they share (frame checks, the frame rate as a ratio, the quantiser a rung asks for, reference-first picture timestamps). The only encoders of their codecs: built directly, in every build. See [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores). |
@@ -544,7 +544,8 @@ detects GPUs at runtime and tries backends **in tier order**:
    Lake+) ([mod.rs:757-841](../crates/codec/src/encode/mod.rs#L757)).
    With `RIVET_CUDA_ENCODE=1`, an NVIDIA card's CUDA cores (with
    `RIVET_HIP_ENCODE=1`, an AMD card's compute units; with
-   `RIVET_OPENCL_ENCODE=1`, an Intel card's) come next, after
+   `RIVET_OPENCL_ENCODE=1`, an Intel card's, and an AMD card's behind HIP) come
+   next, after
    every card's encode silicon has refused; on the pinned path, right after
    the leased card's own encode block and ahead of its siblings', which have leases of
    their own. See [General cores](#general-cores-cuda-hip-and-opencl).
@@ -615,7 +616,7 @@ e.g. an HDR (10-bit) request on a build with no 10-bit encoder.
 | [`backend_output_caps_for(backend, codec)`](../crates/codec/src/encode/mod.rs#L418) | Per backend **and codec**. Differs from the per-backend answer for H.264: 8-bit SDR on NVENC / AMF / QSV (no High 10 encoder), 10-bit HDR on `h26x`. A codec the backend does not serve reports the 8-bit floor. |
 | [`build_output_caps_for(codec)`](../crates/codec/src/encode/mod.rs#L432) | The union of the above over compiled paths: H.264 is 10-bit only with `h26x-fallback`. What `OutputSpec::validate` checks a spec's codec against (via rivet's `spec::CodecOutputCaps`), and what `rivet capabilities` prints per codec. |
 | [`compiled_encode_backends()`](../crates/codec/src/encode/mod.rs#L449) | The compiled backends as `EncoderBackend`s, in dispatch order — the set the union is taken over, for a caller that needs the per-backend answers behind it (rivet's refusal message names them). |
-| [`encode_backends()`](../crates/codec/src/encode/mod.rs#L478) | The compiled backends in dispatch order — `["nvenc", "amf", "qsv", "av1", "h26x"]` filtered by feature flags. Drives `rivet capabilities`. |
+| [`encode_backends()`](../crates/codec/src/encode/mod.rs#L478) | The compiled backends in dispatch order — `["nvenc", "amf", "qsv", "av1", "h26x"]` filtered by feature flags, with `cuda`, `hip` and `opencl` after `qsv` when they are turned on. Drives `rivet capabilities`. |
 | [`software_backend_for(codec)`](../crates/codec/src/encode/mod.rs#L509) / `software_encode_available` / `software_feature_for` | The software backend the chain would fall back to for a codec in this build (`av1` for AV1 under `av1-sw-fallback`, `h26x` for H.264 / H.265 under `h26x-fallback`), answered from the feature flags without building an encoder, and the feature to name in an error. |
 | [`backend_codes_constant_rate(backend)`](../crates/codec/src/encode/mod.rs#L286) | Whether a backend codes a [constant-rate rung](#constant-rate-cbr-rungs): QSV, NVENC, AMF and `h26x` yes, the software `av1` and the other native software encoders no. |
 
@@ -707,7 +708,10 @@ Session flow ([mod.rs](../crates/codec/src/encode/amf/mod.rs)): `AMFInit` →
 `CreateContext` → on Windows a D3D11 device on the chosen AMD adapter
 (`amf_device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
 `InitDX11(dev, AMF_DX11_1)`, elsewhere `QueryInterface(AMFContext1)` →
-`InitVulkan(null)` → `CreateComponent` → the codec's property sequence →
+`InitVulkan`, on the first AMD card or, where there are several, on a Vulkan
+device made on the card asked for
+([how](codec-decode.md#amf-amd--decodeamf_decrs)) → `CreateComponent` → the codec's
+property sequence →
 `Init(NV12 | P010, w, h)` → per-frame `AllocSurface` / copy / `SubmitInput` /
 `QueryOutput` → `Drain` → teardown in reverse.
 
@@ -722,7 +726,11 @@ pictures (`BPicturesPattern = 0`), `IDRPeriod` / `HevcGOPSize` +
 resolution-scaled `TargetBitrate` / `PeakBitrate` / `VBVBufferSize` (capped by
 the level) and `EnforceHRD`; `VisuallyLossless`, `ParallelConstQp` and Main 10
 use `CONSTANT_QP` with `QPI` / `QPP` (/ `QPB`); a
-[constant-rate rung](#constant-rate-cbr-rungs) uses `CBR`. Every IDR — frame 0, each GOP
+[constant-rate rung](#constant-rate-cbr-rungs) uses `CBR`. Quality VBR is newer
+than the first chips AMF drives: an encoder that will not start with it is
+started again at the target's constant QP, with a warning in the log. A
+constant-rate rung has no such second try, and a chip that refuses `CBR` fails
+the encoder. Every IDR — frame 0, each GOP
 boundary, and `force_keyframe_next` — is forced from our side
 (`ForcePictureType = IDR` / `HevcForcePictureType = IDR` on the surface) with
 `InsertSPS` + `InsertPPS` / `HevcInsertHeader`, so parameter sets are in band
@@ -828,11 +836,14 @@ have it disabled or out of sessions; the card still has CUDA cores. This tier
 encodes H.264, H.265 and AV1 with them. It is on
 only with `RIVET_CUDA_ENCODE=1` (what NVENC refuses, ahead of the software
 encoders) or by name (`TRANSCODE_ENCODER_BACKEND=cuda`). An AMD card's compute
-units do the same behind AMF, with `RIVET_HIP_ENCODE=1` or by the name `hip`.
-An Intel card's cores do it behind QSV, with `RIVET_OPENCL_ENCODE=1` or
-`opencl`. **Neither has run on such a card**: see
-[AMD cards](codec-decode.md#amd-cards) and
-[Intel cards](codec-decode.md#intel-cards). The measurements here are NVIDIA's.
+units do the same behind AMF, through HIP with `RIVET_HIP_ENCODE=1` or by the name
+`hip`, and then through OpenCL with `RIVET_OPENCL_ENCODE=1` or by the name
+`opencl`. An Intel card's cores do it behind QSV, with the same OpenCL switch and
+name; by name, an Intel card is taken before an AMD one unless the job names its
+card. **It has not run on an AMD card**: see
+[AMD cards](codec-decode.md#amd-cards), and
+[Intel cards](codec-decode.md#intel-cards) for what was checked on an Arc. The
+measurements here are NVIDIA's.
 
 **The split.** Everything that touches a sample is a kernel: motion search
 against reconstructed pictures, the decisions, transforms, quantisation,

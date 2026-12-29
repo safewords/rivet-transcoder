@@ -6,7 +6,7 @@
 /// iGPU sharing system memory, AMD APUs) generally don't, in which
 /// case we return 0 and the inventory page renders "—". Best-effort:
 /// any read failure returns 0 silently.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 pub(super) fn read_drm_vram_mib(device_path: &std::path::Path) -> u64 {
     // Path patterns (try in order):
     //   /sys/bus/pci/devices/<bdf>/mem_info_vram_total  (amdgpu)
@@ -40,7 +40,7 @@ pub(super) fn read_drm_vram_mib(device_path: &std::path::Path) -> u64 {
 /// component minus the domain prefix, since the abbreviated form is
 /// what `lspci` shows and what admins recognise. Empty string on
 /// non-matching shapes (defensive).
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 pub(super) fn host_pci_address_from_sysfs(device_path: &std::path::Path) -> String {
     let Some(name) = device_path.file_name().and_then(|n| n.to_str()) else {
         return String::new();
@@ -63,7 +63,7 @@ pub(super) fn host_pci_address_from_sysfs(device_path: &std::path::Path) -> Stri
 /// serial for a nvidia card"). Some i915 / amdgpu code paths return
 /// "0" when the hardware doesn't have a real serial fuse, and we
 /// don't want to create asset rows keyed on that sentinel.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 pub(super) fn read_drm_serial(device_path: &std::path::Path) -> Option<String> {
     for fname in &["serial_number", "serial"] {
         let path = device_path.join(fname);

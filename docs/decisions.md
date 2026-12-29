@@ -1846,7 +1846,7 @@ rivet-h26x and rivet-av1,
 The codecs and their kernels are in rivet-h26x and rivet-av1 and name no vendor.
 They work on a `Device`, a trait of a dozen calls. A vendor is an implementation
 of that: CUDA and HIP share one (`compute`), since AMD made HIP to be CUDA's
-twin, and Intel's OpenCL has a counterpart for each call. Each is **off unless
+twin, and OpenCL, for Intel's cards and AMD's, has a counterpart for each call. Each is **off unless
 turned on** (`RIVET_HIP_DECODE=1`, `RIVET_OPENCL_ENCODE=1` and so on) or asked
 for by name (`hip`, `opencl`), behind the vendor's fixed function.
 
@@ -1857,15 +1857,19 @@ backend for each vendor, so one more vendor is one more build of the same source
 
 **Why machine code for AMD, when NVIDIA gets PTX.** AMD's driver compiles
 nothing by itself. A compiler at run time would be a dependency of hundreds of
-megabytes; an object for each of seven families of chips is a few megabytes in
+megabytes; an object for each of eight families of chips is a few megabytes in
 the binary, compressed.
 
 **Why OpenCL for Intel, not Level Zero.** Both take the same SPIR-V. OpenCL has a
 standard way to ask for exact division, and there is one for CPUs, so CI runs the
 whole path without a card.
 
-**What is not proven.** HIP has only met a stand-in, and OpenCL only a CPU. The
-machine code and the SPIR-V have not run on a card.
+**Why OpenCL for AMD as well as HIP.** ROCm runs few of the cards people have.
+OpenCL reaches more, through ROCm's driver or Mesa's. HIP goes first, being AMD's
+own.
+
+**What is not proven.** On AMD's cards, HIP and OpenCL have only met stand-ins:
+the machine code has not run on a card. The SPIR-V has, on an Arc A310.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
 [`crates/cuda-kernels`](../crates/cuda-kernels/src/lib.rs),

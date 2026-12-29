@@ -695,9 +695,11 @@ FFmpeg](#no-ffmpeg).
   default**; checked on four generations of card, byte for byte as on the CPU.
   Such a card runs several encoders at once. See
   [codec-encode.md](docs/codec-encode.md#general-cores-cuda-hip-and-opencl).
-- **Compute units of AMD cards, `amd`, `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`**
-  (`compute`) — the same decoders and encoders through HIP, behind AMF; `hip` by
-  name. Off by default and **not yet run on an AMD card**. See
+- **Compute units of AMD cards, `amd`, `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`,
+  `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`** (`compute`) — the same
+  decoders and encoders behind AMF, through HIP and then through OpenCL (ROCm's
+  or Mesa's); `hip` and `opencl` by name. Off by default and **not yet run on an
+  AMD card**. See
   [codec-decode.md](docs/codec-decode.md#amd-cards).
 - **General cores of Intel cards, `qsv`, `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`**
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by

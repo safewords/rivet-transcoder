@@ -143,6 +143,9 @@ pub(crate) struct AmfRuntime {
     /// Keeps the AMD-adapter D3D11 device alive for the context's lifetime.
     #[cfg(windows)]
     _amd_device: Option<crate::amf_device::AmdD3d11Device>,
+    /// The device on the card asked for, where there are several.
+    #[cfg(not(windows))]
+    _vulkan_device: Option<crate::amf_vulkan::VulkanDevice>,
     /// Declared last: it provides the code behind every vtable pointer.
     _lib: libloading::Library,
 }
@@ -199,14 +202,7 @@ impl AmfRuntime {
                 Some(dev)
             };
             #[cfg(not(windows))]
-            {
-                if vendor_index != 0 {
-                    tracing::warn!(
-                        vendor_index,
-                        "AMF InitVulkan(null) picks the first AMD GPU; multi-AMD hosts may need \
-                         external adapter routing"
-                    );
-                }
+            let vulkan_device = {
                 let mut context1: *mut c_void = ptr::null_mut();
                 let rc = (context_vt.ps.query_interface)(context, &AMF_IID_CONTEXT1, &mut context1);
                 if rc != AMF_OK || context1.is_null() {
@@ -218,7 +214,33 @@ impl AmfRuntime {
                     );
                 }
                 let context1_vt = &*(*(context1 as *mut AmfContext1Obj)).vtbl;
-                let rc = (context1_vt.init_vulkan)(context1, ptr::null_mut());
+                // Its own choice is the first AMD card, which is right where
+                // there is one.
+                let device = match slot_among_several(vendor_index) {
+                    None => Ok(None),
+                    Some(slot) => vulkan_extensions(context1)
+                        .and_then(|wanted| crate::amf_vulkan::VulkanDevice::on(&slot, &wanted))
+                        .map(Some),
+                };
+                let device = match device {
+                    Ok(device) => device,
+                    Err(e) if vendor_index == 0 => {
+                        tracing::warn!(
+                            error = %format!("{e:#}"),
+                            "could not open the first AMD card for AMF; leaving the choice to it"
+                        );
+                        None
+                    }
+                    Err(e) => {
+                        let _ = (context1_vt.base.ps.release)(context1);
+                        release_context(context);
+                        return Err(e.context(format!(
+                            "opening AMD card {vendor_index} of several for AMF"
+                        )));
+                    }
+                };
+                let raw = device.as_ref().map_or(ptr::null_mut(), |d| d.as_ptr());
+                let rc = (context1_vt.init_vulkan)(context1, raw);
                 // QueryInterface handed us a second ref on the same object;
                 // the base handle keeps it alive.
                 let _ = (context1_vt.base.ps.release)(context1);
@@ -229,13 +251,16 @@ impl AmfRuntime {
                         result_name(rc)
                     );
                 }
-            }
+                device
+            };
 
             Ok(Self {
                 factory,
                 context,
                 #[cfg(windows)]
                 _amd_device: amd_device,
+                #[cfg(not(windows))]
+                _vulkan_device: vulkan_device,
                 _lib: lib,
             })
         }
@@ -279,6 +304,50 @@ impl AmfRuntime {
             }
             Ok(buf)
         }
+    }
+}
+
+/// The slot of the `vendor_index`-th AMD card on a host that has several.
+#[cfg(not(windows))]
+fn slot_among_several(vendor_index: u32) -> Option<String> {
+    let cards = crate::gpu::detect_gpus();
+    let amd = |g: &&crate::gpu::GpuDevice| g.vendor == crate::gpu::GpuVendor::Amd;
+    if cards.iter().filter(amd).count() < 2 {
+        return None;
+    }
+    let card = cards
+        .iter()
+        .filter(amd)
+        .find(|g| g.vendor_index == vendor_index)?;
+    Some(card.host_pci_address.clone())
+}
+
+/// The Vulkan extensions AMF uses.
+#[cfg(not(windows))]
+unsafe fn vulkan_extensions(context1: *mut c_void) -> Result<Vec<std::ffi::CString>> {
+    // SAFETY: a live `AMFContext1`; the names are the runtime's own.
+    unsafe {
+        let vt = &*(*(context1 as *mut AmfContext1Obj)).vtbl;
+        let ask = |n: &mut usize, names: *mut *const std::ffi::c_char| {
+            let rc = (vt.get_vulkan_device_extensions)(context1, n, names);
+            if rc != AMF_OK {
+                bail!(
+                    "AMFContext1::GetVulkanDeviceExtensions failed: {rc} ({})",
+                    result_name(rc)
+                );
+            }
+            Ok(())
+        };
+        let mut n = 0;
+        ask(&mut n, ptr::null_mut())?;
+        let mut names = vec![ptr::null(); n];
+        ask(&mut n, names.as_mut_ptr())?;
+        names.truncate(n);
+        Ok(names
+            .into_iter()
+            .filter(|name| !name.is_null())
+            .map(|name| std::ffi::CStr::from_ptr(name).to_owned())
+            .collect())
     }
 }
 
