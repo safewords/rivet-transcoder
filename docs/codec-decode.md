@@ -75,10 +75,10 @@ produced the pixels.
 | [`src/decode/mpeg2_sw.rs`](../crates/codec/src/decode/mpeg2_sw.rs) | **MPEG-2 and MPEG-1 video decode** on the workspace's own [`mpeg2`](../crates/mpeg2/README.md) crate (a git submodule, the rivet-mpeg2 repository), written from ITU-T H.262. The software tier behind NVDEC. See [MPEG-1 / MPEG-2](#mpeg-1--mpeg-2--decodempeg2_swrs). |
 | [`src/decode/mpeg4_sw.rs`](../crates/codec/src/decode/mpeg4_sw.rs) | **MPEG-4 Part 2 Visual decode** on the workspace's own [`mpeg4`](../crates/mpeg4/README.md) crate (a git submodule, the rivet-mpeg4 repository), written from ISO/IEC 14496-2. The software tier behind NVDEC. See [MPEG-4 Part 2](#mpeg-4-part-2--decodempeg4_swrs). |
 | [`src/decode/av1_sw.rs`](../crates/codec/src/decode/av1_sw.rs) | **AV1 decode** on the workspace's own [`av1`](../crates/av1/README.md) crate (a git submodule, the rivet-av1 repository), written from the AV1 specification, bit-exact on the AOM test vectors and the Argon conformance streams. Always compiled and always in the chain, behind NVDEC, AMF and QSV; decodes on a worker thread. See [AV1](#av1--decodeav1_swrs). |
-| [`src/audio/decode/`](../crates/codec/src/audio/decode/mod.rs) | Audio decoders behind `audio::create_decoder`, every one an adapter onto a workspace crate: AAC / HE-AAC (`crates/aac`), AC-3 / E-AC-3 (`crates/ac3`), DTS core (`crates/dts`), MP1/MP2/MP3 (`crates/mp3`), Opus (`crates/opus`), Vorbis (`crates/vorbis`), FLAC and ALAC (`crates/lossless`); and linear PCM. See [AC-3 / E-AC-3](#ac-3--e-ac-3-decoder), [AAC](#aac-decoder), [FLAC and ALAC](#flac-and-alac-decoders) and [Other audio decoders](#other-audio-decoders) below. |
-| [`src/audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs) | `Ac3Decoder`: the `AudioDecoder` adapter onto the workspace's own **AC-3 / E-AC-3 decoder**, [`crates/ac3`](../crates/ac3/README.md) (a git submodule, the rivet-ac3 repository) — pure Rust, written from ATSC A/52:2018, cross-checked against liba52 on aften's and Dolby's streams. The adapter resynchronises, buffers partial syncframes, stamps pts and maps errors; see [AC-3 / E-AC-3 decoder](#ac-3--e-ac-3-decoder). |
-| [`src/audio/decode/dts.rs`](../crates/codec/src/audio/decode/dts.rs) | `DtsDecoder`: the adapter onto the **DTS core decoder**, [`crates/dts`](../crates/dts/README.md) (a git submodule, the rivet-dts repository), written from ETSI TS 102 114. See [Other audio decoders](#other-audio-decoders). |
-| [`src/audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs), [`alac.rs`](../crates/codec/src/audio/decode/alac.rs) | `FlacDecoder` / `AlacDecoder`: adapters onto the **FLAC and ALAC decoders** of [`crates/lossless`](../crates/lossless/README.md) (a git submodule, the rivet-lossless repository). See [FLAC and ALAC](#flac-and-alac-decoders). |
+| [`src/audio/decode/`](../crates/audio/src/decode/mod.rs) | Audio decoders behind `audio::create_decoder`, every one an adapter onto a workspace crate: AAC / HE-AAC (`crates/aac`), AC-3 / E-AC-3 (`crates/ac3`), DTS core (`crates/dts`), MP1/MP2/MP3 (`crates/mp3`), Opus (`crates/opus`), Vorbis (`crates/vorbis`), FLAC and ALAC (`crates/lossless`); and linear PCM. See [AC-3 / E-AC-3](#ac-3--e-ac-3-decoder), [AAC](#aac-decoder), [FLAC and ALAC](#flac-and-alac-decoders) and [Other audio decoders](#other-audio-decoders) below. |
+| [`src/audio/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs) | `Ac3Decoder`: the `AudioDecoder` adapter onto the workspace's own **AC-3 / E-AC-3 decoder**, [`crates/ac3`](../crates/ac3/README.md) (a git submodule, the rivet-ac3 repository) — pure Rust, written from ATSC A/52:2018, cross-checked against liba52 on aften's and Dolby's streams. The adapter resynchronises, buffers partial syncframes, stamps pts and maps errors; see [AC-3 / E-AC-3 decoder](#ac-3--e-ac-3-decoder). |
+| [`src/audio/decode/dts.rs`](../crates/audio/src/decode/dts.rs) | `DtsDecoder`: the adapter onto the **DTS core decoder**, [`crates/dts`](../crates/dts/README.md) (a git submodule, the rivet-dts repository), written from ETSI TS 102 114. See [Other audio decoders](#other-audio-decoders). |
+| [`src/audio/decode/flac.rs`](../crates/audio/src/decode/flac.rs), [`alac.rs`](../crates/audio/src/decode/alac.rs) | `FlacDecoder` / `AlacDecoder`: adapters onto the **FLAC and ALAC decoders** of [`crates/lossless`](../crates/lossless/README.md) (a git submodule, the rivet-lossless repository). See [FLAC and ALAC](#flac-and-alac-decoders). |
 | [`crates/gpu`](../crates/gpu/README.md): [`src/cards/`](../crates/gpu/src/cards/mod.rs) | GPU detection (`detect_gpus`, `detect_gpus_cached`, `vendor_index_of`), `GpuDevice`/`GpuVendor`, per-vendor scans (`nvidia.rs`, `amd.rs`, `intel.rs`) with NVML + sysfs (Linux) / WMI (Windows) enrichment, render-node filtering, the PCI BAR report (`bar.rs`), the live-utilisation reader, `supports_av1_encode`. |
 | [`src/cuda_lock.rs`](../crates/gpu/src/cuda_lock.rs) of `rivet-gpu` | Process-wide CUDA-init mutex shared by NVENC + NVDEC (`nvidia` feature only). |
 | [`src/probe.rs`](../crates/codec/src/probe.rs) | Media probing without a full decode (MP4 header walk + container sniff + HDR box extraction). |
@@ -1139,7 +1139,7 @@ assembly wanted ([decisions.md §39](decisions.md#39-av1-and-every-still-image-c
 submodule: the [rivet-ac3](https://github.com/safewords/rivet-ac3)
 repository, where it is changed) is the workspace's own pure-Rust Dolby
 Digital / Digital Plus decoder, written from ATSC A/52:2018.
-[`audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs) adapts it
+[`audio/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs) adapts it
 as `Ac3Decoder`, reached through `audio::create_decoder("ac3" | "eac3")` and
 the job layer's decodable list (so 5.1 AC-3 / E-AC-3 → Opus 5.1 goes through
 the normal decode → `channelmap` → Opus path). Files, under
@@ -1152,7 +1152,7 @@ the normal decode → `channelmap` → Opus path). Files, under
 | `bitalloc.rs` | §7.2.2 in the spec's fixed-point integer arithmetic (fbw / LFE / coupling initialisations, delta bit allocation) plus the E-AC-3 `hebap` lookup. Must be bit-exact with the encoder or the mantissa field widths diverge. |
 | `imdct.rs` | §7.9.4 as the spec writes it — pre-twiddle, N/4- or N/8-point complex IFFT, post-twiddle, window, de-interleave, overlap-add — with a radix-2 FFT standing in for the O(N²) sum (a test checks the two agree). |
 | `decoder.rs` | `syncinfo` / `bsi` (AC-3 Table 5.2, E-AC-3 Table E1.2), `audfrm`, `audblk`, exponents (§7.1.3), mantissas incl. the grouped 3/5/11-level quantisers (§7.3), coupling with phase flags (§7.4), spectral extension (Annex E §3.6), rematrixing (§7.5), `dynrng` (§7.7.1), AHT (VQ + GAQ, §3.4). |
-| `lib.rs` | The crate's API: `Decoder` (bytes in any chunking, resynchronising on 0x0B77), `FrameDecoder` (one whole syncframe, with the statistics the harness reports), `parse_header`, `Options::drc_scale`, the speaker names. rivet's adapter, [`codec/src/audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs), runs its own stream loop over `FrameDecoder`: resynchronises, buffers partial syncframes, derives pts from the sample count, maps errors to `AudioError`, and re-exports `Options` as `Ac3Options`. |
+| `lib.rs` | The crate's API: `Decoder` (bytes in any chunking, resynchronising on 0x0B77), `FrameDecoder` (one whole syncframe, with the statistics the harness reports), `parse_header`, `Options::drc_scale`, the speaker names. rivet's adapter, [`audio/src/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs), runs its own stream loop over `FrameDecoder`: resynchronises, buffers partial syncframes, derives pts from the sample count, maps errors to `AudioError`, and re-exports `Options` as `Ac3Options`. |
 
 Coverage: **AC-3 (bsid ≤ 8) complete** — block switching, dither, coupling
 with phase flags, rematrixing, delta bit allocation, `dynrng` (applied by
@@ -1254,7 +1254,7 @@ per-frame tool usage),
 
 ## AAC decoder
 
-[`AacDecoder`](../crates/codec/src/audio/decode/aac.rs) adapts the decoder of
+[`AacDecoder`](../crates/audio/src/decode/aac.rs) adapts the decoder of
 the `crates/aac` submodule (the rivet-aac repository; provenance in
 [decisions.md §26](decisions.md#26-aac-lc-is-encoded-and-decoded-here-from-the-standards)).
 Pure Rust, written from ISO/IEC 13818-7 and 14496-3; no other decoder's
@@ -1288,8 +1288,8 @@ source was consulted.
 
 ## FLAC and ALAC decoders
 
-**What.** [`audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs)
-and [`audio/decode/alac.rs`](../crates/codec/src/audio/decode/alac.rs) adapt
+**What.** [`audio/decode/flac.rs`](../crates/audio/src/decode/flac.rs)
+and [`audio/decode/alac.rs`](../crates/audio/src/decode/alac.rs) adapt
 the clean-room, pure-Rust lossless decoders of
 [`crates/lossless`](../crates/lossless/README.md) (the `lossless` crate, a
 git submodule: the
@@ -1308,11 +1308,11 @@ CAF is not read. See [lossless-audio.md](lossless-audio.md).
 ## Other audio decoders
 
 The rest of what `audio::create_decoder` routes to
-([`audio/decode/`](../crates/codec/src/audio/decode/mod.rs)); the Opus, MP3
+([`audio/decode/`](../crates/audio/src/decode/mod.rs)); the Opus, MP3
 and Vorbis adapters are described with the encoders in
 [codec-encode.md](codec-encode.md#the-audio-pipeline-decode--opus--aac--he-aac--mp3--vorbis--ac-3--e-ac-3--dts--flac--alac).
 
-- **DTS core** ([`audio/decode/dts.rs`](../crates/codec/src/audio/decode/dts.rs),
+- **DTS core** ([`audio/decode/dts.rs`](../crates/audio/src/decode/dts.rs),
   an adapter onto [`crates/dts`](../crates/dts/README.md), the `dts` crate, a
   git submodule: the [rivet-dts](https://github.com/safewords/rivet-dts)
   repository; `"dts" | "dca" | "dtsc"`) — written from ETSI TS 102 114: the core
@@ -1329,22 +1329,22 @@ and Vorbis adapters are described with the encoders in
   tables are generated by
   [`crates/dts/tools/dts_gen_tables.py`](../crates/dts/tools/dts_gen_tables.py)
   from the ETSI PDF.
-- **MPEG audio** ([`audio/decode/mp3.rs`](../crates/codec/src/audio/decode/mp3.rs);
+- **MPEG audio** ([`audio/decode/mp3.rs`](../crates/audio/src/decode/mp3.rs);
   `"mp3" | "mp2" | "mp1" | …`) — [`crates/mp3`](../crates/mp3/README.md)
   (rivet-mp3, written from ISO/IEC 11172-3 / 13818-3: Layers I, II and III,
   MPEG-1, LSF and 2.5, at ISO's full accuracy on all 64 conformance
   sequences), gapless trimming left to the container's edit.
-- **Opus** ([`audio/decode/opus.rs`](../crates/codec/src/audio/decode/opus.rs))
+- **Opus** ([`audio/decode/opus.rs`](../crates/audio/src/decode/opus.rs))
   — [`crates/opus`](../crates/opus/README.md) (rivet-opus, written from RFC
   6716 / 8251; bit-exact in final range on every packet of the twelve official
   test vectors), multistream for channel-mapping families 0 and 1 (family 255
   is refused by name), always 48 kHz, pre-skip kept for the container's edit
   to remove.
-- **Vorbis** ([`audio/decode/vorbis.rs`](../crates/codec/src/audio/decode/vorbis.rs))
+- **Vorbis** ([`audio/decode/vorbis.rs`](../crates/audio/src/decode/vorbis.rs))
   — [`crates/vorbis`](../crates/vorbis/README.md) (rivet-vorbis, written from
   the Vorbis I specification: floors 0 and 1, residues 0–2, every mapping;
   checked on Xiph's test vectors).
-- **Linear PCM** ([`audio/decode/pcm.rs`](../crates/codec/src/audio/decode/pcm.rs);
+- **Linear PCM** ([`audio/decode/pcm.rs`](../crates/audio/src/decode/pcm.rs);
   `pcm_u8`, `pcm_s16le`, `pcm_s24le`, `pcm_s32le`, `pcm_f32le`, `pcm_f64le`) —
   AVI's WAVE formats converted to f32; a partial sample frame at a packet's
   end waits for the next packet.

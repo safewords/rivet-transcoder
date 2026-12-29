@@ -57,7 +57,7 @@ container-crate companion — what each file does and *why*.
 | [`ac3_sync.rs`](../crates/container/src/ac3_sync.rs) | AC-3 / E-AC-3 sync-frame / BSI parse → `dac3` / `dec3` config fields. |
 | [`dts_sync.rs`](../crates/container/src/dts_sync.rs) | DTS core frame header parse → the `ddts` body. |
 | [`mp3.rs`](../crates/container/src/mp3.rs) | MPEG audio frame headers, the frame walk, and the bare `.mp3` file read and written (Xing / Info, the LAME-style gapless extension). |
-| [`metadata/`](../crates/container/src/metadata/mod.rs) | Identifying metadata (location, device, capture time, descriptive tags): read from any input, a kept subset written into an output, encoder names cleared from copied audio. |
+| [`metadata/`](../crates/metadata/src/lib.rs) | Identifying metadata (location, device, capture time, descriptive tags): read from any input, a kept subset written into an output, encoder names cleared from copied audio. |
 | [`mp4_sanitize.rs`](../crates/container/src/mp4_sanitize.rs) | Lenient ISOBMFF box-size pre-pass so malformed files don't break the strict `mp4` crate. |
 
 ---
@@ -1209,13 +1209,13 @@ RFC 6381 string is `mp3`, not `mp4a.6B` or `mp4a.40.34`
 
 ## Identifying metadata
 
-[`metadata`](../crates/container/src/metadata/mod.rs) handles what says where
+[`metadata`](../crates/metadata/src/lib.rs) handles what says where
 a file was made (location), what made it (device: make, model, software, lens,
 serial numbers, owner), when (capture time) and what it is called
 (descriptive: title, artist, copyright, comment, keywords, cover art, …).
 Orientation, colour and codec headers are not metadata here.
 
-- **Read.** [`metadata::read`](../crates/container/src/metadata/mod.rs#L619)
+- **Read.** [`metadata::read`](../crates/metadata/src/lib.rs#L619)
   finds it in any input this crate reads and in still images: QuickTime / MP4
   `udta` (`©xyz`, `©mak`, 3GPP `loci`, maker boxes), `meta` with `mdta` keys
   or an iTunes `ilst`, the `mvhd` / `tkhd` / `mdhd` times, a FLAC track's
@@ -1228,14 +1228,14 @@ Orientation, colour and codec headers are not metadata here.
   HEIF / AVIF *picture* reader for stills is not here: it is
   `rivet::image::heif`, see
   [output-spec.md §11](output-spec.md#11-still-images--modeimage).)
-- **Keep.** [`Keep`](../crates/container/src/metadata/mod.rs#L178) says how
+- **Keep.** [`Keep`](../crates/metadata/src/lib.rs#L178) says how
   much of each category an output keeps (`location` or approximate,
   `capture_time` or the date only, `device` with or without serial numbers
   and owner, `descriptive`); `Keep::parse` reads the `metadata-keep`
   setting's words. The default keeps nothing. `Metadata::kept` narrows what
   was read to that, and `Metadata::violations` lists what an output carries
   beyond a policy (for tests that a file is clean).
-- **Write.** [`metadata::write`](../crates/container/src/metadata/write.rs)
+- **Write.** [`metadata::write`](../crates/metadata/src/write.rs)
   carries the kept subset into a single-file output where players read it:
   MP4 / M4A `moov/meta` `mdta` keys (`com.apple.quicktime.location.ISO6709`,
   `make`, `model`, `software`, `camera.lens_model`, `creationdate`, `title`,
@@ -1248,7 +1248,7 @@ Orientation, colour and codec headers are not metadata here.
   `EXIF` chunk with a `VP8X` header, or an AVIF `Exif` item, orientation 1).
   Serial numbers and owner names have no standard place in a video or audio
   file and are written only into a still's EXIF.
-- **Scrub.** [`metadata::scrub`](../crates/container/src/metadata/scrub.rs)
+- **Scrub.** [`metadata::scrub`](../crates/metadata/src/scrub.rs)
   clears an encoder's name from a copied stream without changing a bit of
   its audio: an AAC frame that opens with a fill element (where ffmpeg's
   encoder writes `Lavc…`) has that payload cleared (`aac_frame`), and MP3

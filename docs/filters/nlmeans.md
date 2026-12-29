@@ -95,7 +95,7 @@ planes, bit for bit.
 
 ## How well does it work?
 
-From `cargo test -p rivet-codec --lib denoise_quality -- --ignored --nocapture`:
+From `cargo test -p rivet-filter --lib denoise_quality -- --ignored --nocapture`:
 a 128×96 synthetic picture (gradient, hard-edged rectangle and disk, a band of
 sinusoidal texture) under additive Gaussian noise, `p=7 r=15`, PSNR in dB
 against the clean picture:

@@ -1,0 +1,31 @@
+rivet
+Copyright 2026 Ely Erin Fox
+
+This product is licensed under the Open Encoding Attribution License,
+Version 1.0 (see LICENSE.md). It is source-available, not open source: the
+attribution duty in §5 applies to commercial use; §4 requires this NOTICE to
+be carried forward with any distribution.
+
+------------------------------------------------------------------------------
+Third-party components
+------------------------------------------------------------------------------
+
+The GPU hardware video paths (NVIDIA NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL)
+are implemented as **hand-rolled FFI in this repository** (under
+crates/codec/src/{encode,decode}/), declared against the respective vendor SDK
+headers (NVIDIA Video Codec SDK, AMD AMF SDK, Intel oneVPL) and loading the
+vendor runtime libraries dynamically at runtime via dlopen. The underlying
+vendor SDKs are proprietary and are not redistributed with this software. No
+third-party GPU wrapper crates are used.
+
+------------------------------------------------------------------------------
+
+This software also uses a number of additional open-source Rust crates from
+the broader ecosystem, distributed under permissive licenses (predominantly
+MIT and/or Apache-2.0; some BSD/ISC). A full machine-readable inventory of
+the dependency tree and its licenses can be produced with `cargo metadata`
+or `cargo about`. Notable ones include: tokio, anyhow, thiserror, tracing,
+bytes, clap, mp4, matroska-demuxer, libloading, tempfile (MIT/Apache-2.0);
+rubato (MIT). The audio codecs are this workspace's own crates (rivet-opus,
+rivet-mp3, rivet-vorbis, rivet-aac, rivet-ac3, rivet-dts, rivet-lossless);
+no third-party audio codec library or crate is used. No build links FFmpeg or any of its libraries.

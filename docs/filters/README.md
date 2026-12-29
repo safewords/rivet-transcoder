@@ -7,9 +7,9 @@ from the shape the size-changing filters leave (crop, pad, rotate=90/270), so a
 crop that changes the aspect ratio needs no matching rung change — see
 [fitting the source into a rung](../output-spec.md#fitting-the-source-into-a-rung).
 
-A chain is a list of [`codec::filter::VideoFilter`](../../crates/codec/src/filter/mod.rs)
+A chain is a list of [`codec::filter::VideoFilter`](../../crates/filter/src/lib.rs)
 values. The implementation mirrors this catalog — **each filter is its own file**
-under [`crates/codec/src/filter/`](../../crates/codec/src/filter/), and each has
+under [`crates/filter/src/`](../../crates/filter/src/), and each has
 its own page here.
 
 ## Catalog
@@ -137,4 +137,4 @@ let spec = OutputSpec::single_file(rungs)
 
 See the [`OutputSpec` guide](../output-spec.md#6-video-filters--with_filters) for
 where filters sit among the other job settings. Implementation:
-[`codec::filter`](../../crates/codec/src/filter/mod.rs).
+[`codec::filter`](../../crates/filter/src/lib.rs).

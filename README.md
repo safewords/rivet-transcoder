@@ -483,7 +483,7 @@ let hooks = Hooks::new()
 let spec = OutputSpec::single_file(rungs).with_hooks(hooks);
 ```
 
-[`rivet::hooks::frame`](crates/rivet/src/hooks/frame.rs) has the pixel
+[`rivet::hooks::frame`](crates/hooks/src/frame.rs) has the pixel
 helpers a model needs (RGB, resized, letterboxed, planar `f32`).
 [`examples/yolo`](examples/yolo) is a separate crate that runs a YOLO detector
 as a decoded-frame and still hook through ONNX Runtime, on the CPU or with

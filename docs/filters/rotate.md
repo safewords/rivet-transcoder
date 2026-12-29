@@ -48,4 +48,4 @@ change.
 - `rotate=45` (or any non-right-angle) is a hard error — there is no resampling
   path. For mirrors, see [hflip](hflip.md) / [vflip](vflip.md).
 
-Source: [`crates/codec/src/filter/rotate.rs`](../../crates/codec/src/filter/rotate.rs).
+Source: [`crates/filter/src/rotate.rs`](../../crates/filter/src/rotate.rs).

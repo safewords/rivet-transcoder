@@ -10,7 +10,7 @@ For each event, a hook returns a verdict (carry on, or reject the job) and
 any values it wants recorded. Everything the hooks return is collected into a
 per-job report.
 
-The module is [`rivet::hooks`](../crates/rivet/src/hooks/mod.rs).
+The module is [`rivet::hooks`](../crates/hooks/src/lib.rs).
 [`examples/hooks.rs`](../crates/rivet/examples/hooks.rs) is a complete,
 runnable example, and the **[hook cookbook](hooks-cookbook.md)** has sixteen
 worked recipes, one per common job. To run a machine-learning model on a

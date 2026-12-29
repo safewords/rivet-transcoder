@@ -1126,10 +1126,9 @@ impl<'a> Engine<'a> {
         // The engine keeps the spec it was handed for the audio path's
         // borrow; the rungs and per-rung knobs come from the resolved one.
         let rungs = resolved.rungs.clone();
-        resolved.hooks.emit_probe(
-            0,
-            crate::hooks::MediaSummary::of_header(kind, &header, None),
-        )?;
+        resolved
+            .hooks
+            .emit_probe(0, crate::hooks::summary_of_header(kind, &header, None))?;
         sink.on_event(JobEvent::Started { rungs: rungs.len() });
         sink.on_event(JobEvent::Probed {
             codec: kind.into(),

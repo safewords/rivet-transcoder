@@ -33,4 +33,4 @@ vflip,hflip            # equivalent to rotate=180
 - The horizontal counterpart is [hflip](hflip.md); a 180° rotation
   ([rotate](rotate.md)) composes `hflip` + `vflip`.
 
-Source: [`crates/codec/src/filter/vflip.rs`](../../crates/codec/src/filter/vflip.rs).
+Source: [`crates/filter/src/vflip.rs`](../../crates/filter/src/vflip.rs).

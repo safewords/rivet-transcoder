@@ -2270,6 +2270,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-aac",
+ "rivet-ac3",
+ "rivet-cpu",
+ "rivet-dts",
+ "rivet-lossless",
+ "rivet-mp3",
+ "rivet-opus",
+ "rivet-vorbis",
+ "serde",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-av1"
 version = "0.1.0"
 dependencies = [
@@ -2289,39 +2307,42 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
- "candle-core",
- "candle-nn",
  "criterion",
  "libloading 0.8.9",
  "mp4",
- "nvml-wrapper",
- "rivet-aac",
- "rivet-ac3",
+ "rivet-audio",
  "rivet-av1",
+ "rivet-color",
  "rivet-container",
+ "rivet-cpu",
  "rivet-cuda",
- "rivet-dts",
+ "rivet-filter",
  "rivet-frame",
  "rivet-gpu",
  "rivet-h26x",
  "rivet-hip",
  "rivet-kernels",
- "rivet-lossless",
- "rivet-mp3",
  "rivet-mpeg2",
  "rivet-mpeg4",
  "rivet-opencl",
- "rivet-opus",
  "rivet-png",
  "rivet-prores",
- "rivet-vorbis",
  "rivet-vp8",
  "rivet-vp9",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "rivet-color"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "criterion",
+ "rivet-cpu",
+ "rivet-frame",
+ "tracing",
 ]
 
 [[package]]
@@ -2335,10 +2356,18 @@ dependencies = [
  "rivet-codec",
  "rivet-frame",
  "rivet-h26x",
+ "rivet-metadata",
  "rivet-mpeg4",
  "rivet-vorbis",
  "tempfile",
  "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "rivet-cpu"
+version = "0.1.0"
+dependencies = [
  "tracing",
 ]
 
@@ -2357,6 +2386,22 @@ name = "rivet-dts"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-filter"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "candle-core",
+ "candle-nn",
+ "rivet-cpu",
+ "rivet-frame",
+ "rivet-png",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -2400,6 +2445,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-hooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "md5",
+ "rivet-audio",
+ "rivet-frame",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -2427,6 +2488,13 @@ name = "rivet-lossless"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-metadata"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
 ]
 
 [[package]]
@@ -2509,7 +2577,6 @@ dependencies = [
  "bytes",
  "clap",
  "glob",
- "md5",
  "moxcms",
  "rivet-av1",
  "rivet-bmp",
@@ -2518,6 +2585,7 @@ dependencies = [
  "rivet-dts",
  "rivet-gif",
  "rivet-h26x",
+ "rivet-hooks",
  "rivet-jpeg",
  "rivet-jpegxl",
  "rivet-mpeg2",
@@ -2529,8 +2597,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha1",
- "sha2",
  "tempfile",
  "tokio",
  "tower",

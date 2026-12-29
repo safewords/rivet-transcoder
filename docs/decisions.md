@@ -41,7 +41,7 @@ issues); SVT-AV1 is a noted future encoder candidate. Not actionable now.
 (passthrough vs transcode) in `prepare_audio`
 ([`job/audio.rs`](../crates/rivet/src/job/audio.rs)), in
 [`transcode.rs`](../crates/rivet/src/transcode.rs) for the one-call path,
-and [`codec/audio/`](../crates/codec/src/audio/).
+and [`rivet-audio`](../crates/audio/src/).
 
 ### 2. Audio: passthrough what's clean, transcode the rest to Opus, refuse the unplayable
 **Decision.** AAC / Opus / AC-3 / E-AC-3 / DTS pass through verbatim, and so does
@@ -286,8 +286,8 @@ variable nearly every conversion drops. YouTube/Meta have given talks on the
 policy + UI work needed to make HDR feeds tolerable — work inappropriate for our
 scale. Shipping native HDR without it lands eye-searing / washed-out clips on
 viewers. Tonemapping at upload normalizes this on our side. The tonemap is in
-[`tonemap.rs`](../crates/codec/src/tonemap.rs); the dispatch in
-[`colorspace/`](../crates/codec/src/colorspace/mod.rs).
+[`tonemap.rs`](../crates/color/src/tonemap.rs); the dispatch in
+[`colorspace/`](../crates/color/src/colorspace/mod.rs).
 
 **Escape hatch, now a per-job opt-in.** The 10-bit pipeline, the HDR mux atoms
 (`mdcv`/`clli`), 10-bit encode and HDR metadata extraction are reachable per
@@ -439,8 +439,8 @@ inside an MP4 that frame would be a sample decoding to silence, so it goes
 only into the `.mp3`. rivet's own `.mp3` reader trusts the extension of any
 encoder whose tag CRC checks out (and LAME's and the `Lavf` / `Lavc` muxers'
 by name, as before). **Where:**
-[`codec::audio::encode::mp3`](../crates/codec/src/audio/encode/mp3.rs),
-[`decode::mp3`](../crates/codec/src/audio/decode/mp3.rs),
+[`codec::audio::encode::mp3`](../crates/audio/src/encode/mp3.rs),
+[`decode::mp3`](../crates/audio/src/decode/mp3.rs),
 [`job/audio_only.rs`](../crates/rivet/src/job/audio_only.rs).
 
 ### 22. Channel layouts: downmix by BS.775, never upmix
@@ -468,7 +468,7 @@ speaker, the missing ones silent (2.1 → 5.1, 4.0 → 5.0 with the back centre 
 both surrounds): no content is made up, and an LFE is never folded away. The
 decoders report the layout they decode to (AC-3's `acmod`, DTS's `AMODE`),
 because a channel count does not say it: four AC-3 channels are 4.0,
-quad(side) or 3.1. **Where:** [`codec::audio::remix`](../crates/codec/src/audio/remix.rs),
+quad(side) or 3.1. **Where:** [`codec::audio::remix`](../crates/audio/src/remix.rs),
 [`rivet::job::audio`](../crates/rivet/src/job/audio.rs).
 
 ### 23. MP3 in MP4 is `mp4a` / 0x6B, and its `codecs` value is `mp3`
@@ -520,8 +520,8 @@ and carried here as the `crates/aac` submodule, as the H.264 / H.265 decoders
 are (`crates/h26x`). Pure Rust, no library, written from the ISO/IEC
 standards and the published literature; not a wrapper around, or a port of,
 any existing AAC encoder or decoder. The codec crate adapts it:
-[`encode::aac`](../crates/codec/src/audio/encode/aac.rs) (resampling to a
-coded rate, packet timing) and [`decode::aac`](../crates/codec/src/audio/decode/aac.rs).
+[`encode::aac`](../crates/audio/src/encode/aac.rs) (resampling to a
+coded rate, packet timing) and [`decode::aac`](../crates/audio/src/decode/aac.rs).
 The encoder was written in this repository first (2026-09-27) and moved to
 the new one with its history (`git filter-repo`) when the decoder was added
 (2026-09-28); the two share one set of tables.
@@ -685,12 +685,12 @@ errors, never a panic.
 
 **Where.** The codec: `crates/aac` (the rivet-aac submodule), the provenance
 of each part in its module's docs and `docs/PROVENANCE.md`. The adapters:
-[`encode/aac.rs`](../crates/codec/src/audio/encode/aac.rs),
-[`decode/aac.rs`](../crates/codec/src/audio/decode/aac.rs). `audio=aac` wires
+[`encode/aac.rs`](../crates/audio/src/encode/aac.rs),
+[`decode/aac.rs`](../crates/audio/src/decode/aac.rs). `audio=aac` wires
 the encoder into jobs ([`job/audio.rs`](../crates/rivet/src/job/audio.rs)): a
 single-file MP4 / MOV, HLS or an `.m4a`, `mp4a.40.2` (`.5` / `.29` for
 `he-aac` / `he-aacv2`), the channel configuration from the layout
-([`remix::aac_layout`](../crates/codec/src/audio/remix.rs)), the priming
+([`remix::aac_layout`](../crates/audio/src/remix.rs)), the priming
 hidden by the edit list. The decoder is wired into the same place: an AAC
 track is probed on its first access unit, decoded when the job needs its
 PCM, and `he-aac` decides for an HE-AAC one.
@@ -758,8 +758,8 @@ history, on 2026-10-02.
 
 **Where.** The codecs: [`crates/lossless`](../crates/lossless/README.md) (the
 rivet-lossless submodule; `codec::audio::lossless` re-exports it). Their
-adapters: `codec/src/audio/decode/{flac,alac}.rs` and
-`codec/src/audio/encode/{flac,alac}.rs`. Then
+adapters: `audio/src/decode/{flac,alac}.rs` and
+`audio/src/encode/{flac,alac}.rs`. Then
 [`container/src/demux/audio/lossless.rs`](../crates/container/src/demux/audio/lossless.rs),
 [`container/src/mux/lossless.rs`](../crates/container/src/mux/lossless.rs), and
 `prepare_audio` in [`rivet/src/job/audio.rs`](../crates/rivet/src/job/audio.rs)
@@ -869,7 +869,7 @@ splice refuses because its clips can each say something different.
 `Metadata::violations` checks an output against a policy, refusing what it
 cannot classify, so the tests can show an output carries nothing beyond it.
 
-**Where.** [`container/src/metadata/`](../crates/container/src/metadata/mod.rs)
+**Where.** [`rivet-metadata`](../crates/metadata/src/lib.rs)
 (`read`, `Keep`, `write`, `scrub`), `keep_metadata` in
 [`job/mod.rs`](../crates/rivet/src/job/mod.rs), the encoder-name clearing
 (`metadata::scrub`, asked for from [`job/audio.rs`](../crates/rivet/src/job/audio.rs)),
@@ -933,7 +933,7 @@ its fragments'").
 
 ### 32. Hooks are a designed extension point, typed per point of the job
 **Decision.** A job runs caller-supplied code at fixed points through
-[`rivet::hooks`](../crates/rivet/src/hooks/mod.rs), carried on
+[`rivet::hooks`](../crates/hooks/src/lib.rs), carried on
 `OutputSpec::hooks`: source, probe, decoded frame, encoder frame, still,
 artifact, completed and failed. Each is a kind of its own with its own
 trait, handed only what exists at that point. A hook answers with a verdict
@@ -964,7 +964,7 @@ job nothing: each point checks for hooks of its kind first, and a frame no
 hook selects is never cloned. The background worker's queue is bounded so
 a slow hook slows the pipeline rather than piling frames up in memory.
 
-**Where.** [`hooks/`](../crates/rivet/src/hooks/mod.rs);
+**Where.** [`hooks/`](../crates/hooks/src/lib.rs);
 [hooks.md](hooks.md), [hooks-cookbook.md](hooks-cookbook.md).
 
 ### 33. Model inference lives in its own crate, and ONNX Runtime is loaded at run time
@@ -1062,7 +1062,7 @@ here — which [CONTRIBUTING.md](../CONTRIBUTING.md) spells out.
 **Where.** `crates/{h26x,av1,aac,ac3,dts,opus,mp3,vorbis,lossless,prores,vp8,vp9,mpeg2,mpeg4,png,jpeg,imagecodecs}`
 ([`.gitmodules`](../.gitmodules)); the adapters in
 [`decode/`](../crates/codec/src/decode/mod.rs) and
-[`audio/`](../crates/codec/src/audio/mod.rs);
+[`audio/`](../crates/audio/src/lib.rs);
 [codec-decode.md](codec-decode.md); the root [NOTICE](../NOTICE).
 
 ### 35. Every codec rivet decodes, it can encode — in software, in every build
@@ -1159,8 +1159,8 @@ Gaussian noise across noise levels and strengths, edge sharpness (10–90 %
 rise of a step), temporal convergence and flicker on a static scene, motion
 pass-through, odd sizes and determinism; the fast `nlmeans` kernel is held bit
 for bit to a direct evaluation of its formula
-(`crates/codec/src/filter/denoise_quality_tests.rs`,
-`crates/codec/src/filter/denoise/{nlmeans,hqdn3d}.rs`).
+(`crates/filter/src/denoise_quality_tests.rs`,
+`crates/filter/src/denoise/{nlmeans,hqdn3d}.rs`).
 
 **Where.** [filters/nlmeans.md](filters/nlmeans.md),
 [filters/hqdn3d.md](filters/hqdn3d.md) (each with a Provenance section and
@@ -1235,7 +1235,7 @@ them; Vorbis because WebM takes it and the crate encodes it.
   `audio-container=ogg`; each codec's bit rates checked by `validate()`, and a
   layout a codec cannot carry (`audio-channels=7.1` with AC-3) refused by name.
 
-**Where.** [`codec::audio`](../crates/codec/src/audio/mod.rs) (`encode/*.rs`,
+**Where.** [`codec::audio`](../crates/audio/src/lib.rs) (`encode/*.rs`,
 `decode/*.rs`, `remix.rs`, `resample.rs`),
 [`container::ogg`](../crates/container/src/ogg.rs),
 [`container::webm`](../crates/container/src/webm.rs),
@@ -1677,7 +1677,7 @@ was wanted, and nothing when it was not; the default should be the safe one.
 [`job/audio.rs`](../crates/rivet/src/job/audio.rs) (`prepare_audio`,
 `fit_single_file`, `audio_unusable`),
 [`transcode.rs`](../crates/rivet/src/transcode.rs),
-[`decode/alac.rs`](../crates/codec/src/audio/decode/alac.rs);
+[`decode/alac.rs`](../crates/audio/src/decode/alac.rs);
 [container.md](container.md), [cli.md](cli.md).
 
 ### 43. Odd sizes: kept where the codec carries them, cropped to even where it cannot
@@ -1734,7 +1734,7 @@ the size rivet wrote.
   decoders alone.
 
 **Where.** [`fit.rs`](../crates/rivet/src/fit.rs),
-[`colorspace/scale.rs`](../crates/codec/src/colorspace/scale.rs)
+[`colorspace/scale.rs`](../crates/color/src/colorspace/scale.rs)
 (`scale_region`), [`encode/mod.rs`](../crates/codec/src/encode/mod.rs)
 (`codes_odd_sizes`), [`probe.rs`](../crates/rivet/src/probe.rs),
 [output-spec.md](output-spec.md#fitting-the-source-into-a-rung).

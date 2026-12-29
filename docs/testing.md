@@ -59,6 +59,9 @@ cargo test --no-fail-fast -p rivet-av1 --release
 cargo test --no-fail-fast -p rivet-png -p rivet-jpeg -p rivet-webp --release
 cargo test --no-fail-fast --manifest-path crates/imagecodecs/Cargo.toml --workspace --release
 
+cargo test --no-fail-fast -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --features rivet-filter/serde,rivet-audio/serde
+cargo test --no-fail-fast -p rivet-metadata -p rivet-hooks
+
 cargo test --no-fail-fast -p rivet-codec
 cargo test --no-fail-fast -p rivet-codec --features serde
 cargo test --no-fail-fast -p rivet-codec --features h26x-fallback
@@ -109,7 +112,7 @@ every target after it goes unreported.
 | `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1`: the decoders and encoders through OpenCL on whatever device there is; in CI Intel's OpenCL for CPUs. On an Intel card, leave out `RIVET_OPENCL_ANY`. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
-| `serde` (rivet-codec) | The structured (serde) forms of the filter types. |
+| `serde` (rivet-filter, rivet-audio) | The structured (serde) forms of the filter types. |
 | `server,ipc,batch,thumbnail,image` | Compiles and runs `server_api` (`#![cfg(feature = "server")]`) and the unit tests behind the front-end features: the HTTP API, IPC, the batch manifest, thumbnails and still images (`mode=image`, metadata-keep into stills). `ipc` serves only on Unix but compiles and tests everywhere. The image tests (`crates/rivet/src/image/tests.rs`) round-trip every written format — on a 160x120 synthetic picture at quality 90, AVIF 44.70 dB RGB PSNR in 1,032 bytes, WebP 37.29 dB in 520 bytes, JPEG 37.98 dB in 1,907 bytes, PNG and lossless WebP exact — decode every raster input the workspace's own encoders make (PNG, TIFF, BMP and lossless WebP exactly), and write a 4200x72 AVIF as a `grid` and read it back whole. AVIF decodes in every build, so this set needs no AV1 feature. |
 | `rivet-aac`, `--release` | The AAC encoder and decoder (the `crates/aac` submodule), including both against faad2's decoder (a black box). The ISO/IEC 14496-26 conformance streams run in the crate's own CI (`AAC_CONFORMANCE_DIR`). In release, as CI runs it. |
 | `rivet-ac3`, `--release` | The AC-3 / E-AC-3 decoder (the `crates/ac3` submodule): its table and unit tests, and the committed 5.1 vector (made by aften) against liba52's decode of it. The full vector sweep needs `RIVET_AC3_VECTORS` (below). |
@@ -238,17 +241,18 @@ None at the moment. Add rows as `| Test | Since | What happens |`.
 ## NEON on ARM hardware
 
 CI runs on x86-64 Linux only (safewords-runners), so the NEON (aarch64) paths
-are not tested there: rivet-codec's pipeline kernels (the resampler, scaler,
-colour conversions, tonemap, denoisers) and the codec crates' kernels. They
+are not tested there: the pipeline kernels (`rivet-audio`'s resampler,
+`rivet-color`'s scaler, colour conversions and tonemap, `rivet-filter`'s
+denoisers) and the codec crates' kernels. They
 are verified by hand on ARM hardware (an aarch64 Linux machine, or Apple
 silicon) after a change to them and before a release:
 
 ```sh
 cargo test -p rivet-h26x --release --locked
 H26X_NO_SIMD=1 cargo test -p rivet-h26x --release --locked
-cargo test -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
+cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
 RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
-  cargo test -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
+  cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
 ```
 
 The kernel tests compare each NEON kernel with its scalar version; the

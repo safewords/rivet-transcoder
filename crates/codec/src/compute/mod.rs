@@ -1,6 +1,6 @@
 //! H.264, HEVC and AV1 decode and encode on a graphics card's general cores:
-//! an NVIDIA card's through CUDA, an AMD card's through HIP or OpenCL, an Intel
-//! card's through OpenCL.
+//! an NVIDIA card's through CUDA, an AMD card's through HIP or `OpenCL`, an Intel
+//! card's through `OpenCL`.
 //!
 //! A card's fixed-function decoder and encoder take what its generation takes:
 //! no AV1 encode before Ada or RDNA 3, no 10-bit H.264 on most. This is for

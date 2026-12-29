@@ -62,13 +62,17 @@ t() {
 
 # ---- the groups ---------------------------------------------------------
 
-# rivet-codec's and rivet-container's unit tests, and the workspace's debug build.
+# The unit tests of rivet-codec, of the crates split from it and of
+# rivet-container, and the workspace's debug build.
 group_codec_lib() {
   echo "::group::cargo build --workspace"
   cargo build --workspace --locked
   echo "::endgroup::"
   .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
+  # The crates that came out of rivet-codec and are tested with it.
+  t -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio \
+    --features rivet-filter/serde,rivet-audio/serde --locked
   # The GPU backends' pure unit tests (parameter layouts, property
   # sequences): dlopen FFI, so they build and run with no card.
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
@@ -79,8 +83,8 @@ group_codec_lib() {
   # compare each vector level with the scalar reference explicitly;
   # this runs everything that dispatches on the scalar paths too.
   RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
-    t -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
-  t -p rivet-container --locked
+    t -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
+  t -p rivet-metadata -p rivet-container --locked
 }
 
 # rivet-codec's integration tests: the software encoders and decoders end to
@@ -118,6 +122,7 @@ group_codec_tests() {
 # through rivet's own codecs, AVIF through rivet's own AV1 encoder and
 # decoder, stills from a clip made by rivet's own H.264 encoder.
 group_transcoder_lib() {
+  t -p rivet-hooks --locked
   t -p rivet-transcoder --lib --features server,batch,ipc,thumbnail,image,ndi --locked
   # NDI: the FFI layouts and pixel conversions, and the loopback through the
   # runtime, which says SKIP on a runner without one.
@@ -192,7 +197,7 @@ ALL=(codec-lib codec-tests transcoder-lib transcoder-e2e audio video av1 images)
 declare -A PKGS=(
   [codec-lib]="*"
   [codec-tests]="rivet-codec"
-  [transcoder-lib]="rivet-transcoder rivet-ndi"
+  [transcoder-lib]="rivet-transcoder rivet-hooks rivet-ndi"
   [transcoder-e2e]="rivet-transcoder"
   [audio]="rivet-aac rivet-ac3 rivet-dts rivet-opus rivet-mp3 rivet-vorbis rivet-lossless"
   [video]="rivet-h26x rivet-prores rivet-vp8 rivet-vp9 rivet-mpeg2 rivet-mpeg4"

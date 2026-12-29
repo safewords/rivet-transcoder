@@ -198,7 +198,7 @@ the single-thread columns were stable to ~10 %. All 14 outputs (7 methods ×
 - **8-bit SDR only** for the classical methods — a 10-bit / HDR frame is rejected
   rather than mishandled. (`dpir` below takes 8-bit and 10-bit.)
 - Each algorithm lives in its own file under
-  [`crates/codec/src/filter/denoise/`](../../crates/codec/src/filter/denoise/).
+  [`crates/filter/src/denoise/`](../../crates/filter/src/denoise/).
 
 ## `dpir` — deep denoise
 
@@ -441,7 +441,7 @@ CPU path itself is deterministic: `release_gray_cpu_golden_hash` pins the
 FNV-1a of the output luma (`0x210e7cc2e15489ab`), identical at 1, 8 and 32
 threads and reproduced by the CPU path of all three builds. Both tests are
 `#[ignore]` (they need the model):
-`RIVET_DPIR_MODEL=… cargo test -p rivet-codec --lib --features dpir-cudnn -- --ignored`.
+`RIVET_DPIR_MODEL=… cargo test -p rivet-filter --lib --features dpir-cudnn -- --ignored`.
 The pin is not decorative: dropping the network's head skip connection
 moves the hash to `0x356fa9f4af78719a` and the test's MSE from 15.5 to
 16 305; the reduced-fixture tests, which check shapes and behaviour rather
@@ -470,7 +470,7 @@ ffmpeg -i out.mp4 -i clean.y4m -lavfi "[0:v]setparams=colorspace=bt709:range=tv:
 - Without the `dpir` feature the filter still parses and displays, and
   `FilterChain::prepare` says which feature to build.
 
-Source: [`crates/codec/src/filter/dpir/`](../../crates/codec/src/filter/dpir/)
+Source: [`crates/filter/src/dpir/`](../../crates/filter/src/dpir/)
 (`mod.rs` options / tiling / colour, `pth.rs` the legacy torch reader,
 `net.rs` DRUNet, `run.rs` the prepared filter); the classical methods in
-[`crates/codec/src/filter/denoise/`](../../crates/codec/src/filter/denoise/).
+[`crates/filter/src/denoise/`](../../crates/filter/src/denoise/).
