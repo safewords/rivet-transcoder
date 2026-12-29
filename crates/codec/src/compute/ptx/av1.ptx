@@ -375,7 +375,7 @@ $L__BB1_11:                             // %bb28
 	mov.b64 	%rd88, %rd19;
 	mov.b64 	%rd89, %rd29;
 	bra.uni 	$L__BB1_13;
-$L__BB1_21:                             // %bb9.i58
+$L__BB1_21:                             // %bb9.i57
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r95, [%rd86+-44];
 	ld.local.b32 	%r96, [%rd86+-40];
@@ -396,7 +396,7 @@ $L__BB1_21:                             // %bb9.i58
 	add.s32 	%r111, %r110, %r106;
 	mad.lo.s32 	%r136, %r111, 3, %r108;
 	mov.b32 	%r135, 9;
-$L__BB1_23:                             // %_RNCNvNtCs6x4sSBdUfoH_18rivet_cuda_kernels7av1_dec10box_filters2_0B5_.exit153
+$L__BB1_23:                             // %_RNCNvNtCs6x4sSBdUfoH_18rivet_cuda_kernels7av1_dec10box_filters2_0B5_.exit152
                                         //   in Loop: Header=BB1_13 Depth=2
 	add.s32 	%r128, %r136, %r9;
 	add.s32 	%r129, %r135, -1;
@@ -469,11 +469,11 @@ $L__BB1_18:                             // %_RNCNvNtCs6x4sSBdUfoH_18rivet_cuda_k
 	ld.b16 	%r94, [%rd88];
 	mul.lo.s32 	%r9, %r134, %r94;
 	@!%p4 bra 	$L__BB1_21;
-// %bb.19:                              // %bb1.i103
+// %bb.19:                              // %bb1.i102
                                         //   in Loop: Header=BB1_13 Depth=2
 	not.pred 	%p21, %p1;
 	@%p21 bra 	$L__BB1_22;
-// %bb.20:                              // %bb15.i134
+// %bb.20:                              // %bb15.i133
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r123, [%rd86+-4];
 	ld.local.b32 	%r124, [%rd86];
@@ -483,7 +483,7 @@ $L__BB1_18:                             // %_RNCNvNtCs6x4sSBdUfoH_18rivet_cuda_k
 	mad.lo.s32 	%r136, %r127, 5, %r125;
 	mov.b32 	%r135, 8;
 	bra.uni 	$L__BB1_23;
-$L__BB1_22:                             // %bb17.i108
+$L__BB1_22:                             // %bb17.i107
                                         //   in Loop: Header=BB1_13 Depth=2
 	ld.local.b32 	%r112, [%rd86+-44];
 	ld.local.b32 	%r113, [%rd86+-40];
@@ -9176,13 +9176,13 @@ $L__BB11_11:                            // %bb16.i
 		$L__BB11_66,
 		$L__BB11_60;
 	brx.idx 	%r103, $L_brx_0;
-$L__BB11_72:                            // %bb87.i
+$L__BB11_72:                            // %bb84.i
                                         //   in Loop: Header=BB11_11 Depth=2
 	add.s32 	%r159, %r238, %r31;
 	add.s32 	%r160, %r159, %r66;
 	shr.s32 	%r238, %r160, %r30;
 	bra.uni 	$L__BB11_73;
-$L__BB11_46:                            // %bb84.i
+$L__BB11_46:                            // %bb87.i
                                         //   in Loop: Header=BB11_11 Depth=2
 	mad.lo.s32 	%r157, %r238, %r27, %r29;
 	mad.lo.s32 	%r158, %r66, %r28, %r157;
