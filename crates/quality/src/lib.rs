@@ -12,7 +12,7 @@
 //! for settings somebody already deployed.
 //!
 //! Scoring belongs next to encoding, because the interesting use is to encode
-//! a few frames several ways and compare — which is [`super::bench`].
+//! a few frames several ways and compare — which is `bench` in rivet-codec.
 //!
 //! # What these metrics are and are not
 //!
@@ -29,7 +29,7 @@
 //! for — SSIM tracks VMAF closely enough to choose between candidates, and the
 //! external harness stays the check on absolute numbers.
 
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 /// Mean squared error between two equal-length 8-bit planes.
 fn mse(a: &[u8], b: &[u8]) -> f64 {

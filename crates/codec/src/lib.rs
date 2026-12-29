@@ -22,8 +22,8 @@ pub use ::filter;
 /// Bitstream introspection; lives in `rivet-frame`, re-exported unchanged.
 pub use ::frame::{codec_strings, pixel_format};
 pub mod probe;
-pub mod quality;
 pub use ::backend::vp9_header;
+pub use ::quality;
 
 pub use frame::{ColorSpace, PixelFormat, VideoFrame};
 pub use gpu::{GpuDevice, GpuVendor};

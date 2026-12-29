@@ -105,7 +105,7 @@ speaks its own format does not.**
 |---|:---:|---|
 | `rivet-codec` | yes | Its traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
-| `rivet-color`, `rivet-filter`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
+| `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
 | `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
 | `rivet-transcoder` | through `rivet-codec` | `codec::frame` is `rivet-frame`, re-exported |
@@ -136,6 +136,7 @@ features.
 | `rivet-color` | Scaling, colour conversion, bit depth, tone mapping | `codec::colorspace`, `codec::tonemap` |
 | `rivet-filter` | The video filters and denoisers | `codec::filter` |
 | `rivet-audio` | One interface over the audio codecs; resampling, remixing | `codec::audio` |
+| `rivet-quality` | PSNR and SSIM between two pictures | `codec::quality` |
 | `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
 | `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
 
@@ -149,6 +150,8 @@ flowchart TD
     C --> CO["rivet-color"]
     C --> FI["rivet-filter"]
     C --> A["rivet-audio"]
+    C --> Q["rivet-quality"]
+    Q --> F
     K --> M["rivet-metadata"]
     CO --> CPU["rivet-cpu"]
     FI --> CPU
@@ -267,6 +270,7 @@ or there would be two copies.
 | What runs on a card's general cores | `src/gpu` in `crates/av1` or `crates/h26x`, then rebuild |
 | Colour, scaling, tone mapping | `crates/color` |
 | A video filter | `crates/filter` |
+| How a picture is scored (PSNR, SSIM) | `crates/quality` |
 | How an audio codec is called, resampling | `crates/audio` |
 | A file format | `crates/container` |
 | Tags, EXIF, dates | `crates/metadata` |

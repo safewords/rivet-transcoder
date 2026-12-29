@@ -93,8 +93,8 @@ fn noise_scores_worse_than_a_small_offset() {
 }
 
 /// A frame whose luma plane is built by `f`, 64x64, `YUV420p`.
-fn frame_of(f: impl Fn(usize, usize) -> u8) -> crate::frame::VideoFrame {
-    use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+fn frame_of(f: impl Fn(usize, usize) -> u8) -> frame::VideoFrame {
+    use frame::{ColorSpace, PixelFormat, VideoFrame};
 
     let (w, h) = (64usize, 64usize);
     let mut data = vec![128u8; w * h * 3 / 2];
@@ -234,7 +234,7 @@ fn frames_of_different_sizes_do_not_score() {
     // A caller comparing a 720p decode against a 1080p reference has a bug,
     // and a number here would hide it — the comparison is not meaningful and
     // saying so is more useful than returning something plausible.
-    use crate::frame::{ColorSpace, PixelFormat, VideoFrame};
+    use frame::{ColorSpace, PixelFormat, VideoFrame};
 
     let make = |w: u32, h: u32| {
         VideoFrame::new(

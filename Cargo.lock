@@ -2354,6 +2354,7 @@ dependencies = [
  "rivet-opencl",
  "rivet-prores",
  "rivet-qsv",
+ "rivet-quality",
  "rivet-vp8",
  "rivet-vp9",
  "tracing",
@@ -2613,6 +2614,14 @@ dependencies = [
  "rivet-gpu",
  "rivet-vp9",
  "tracing",
+]
+
+[[package]]
+name = "rivet-quality"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "rivet-frame",
 ]
 
 [[package]]

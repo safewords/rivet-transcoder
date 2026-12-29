@@ -13,6 +13,7 @@ members = [
     "crates/audio",
     "crates/metadata",
     "crates/hooks",
+    "crates/quality",
     "crates/backend",
     "crates/nvenc",
     "crates/amf",
@@ -118,6 +119,7 @@ filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter
 audio     = { path = "crates/audio", version = "0.1.0", package = "rivet-audio" }
 metadata  = { path = "crates/metadata", version = "0.1.0", package = "rivet-metadata" }
 hooks     = { path = "crates/hooks", version = "0.1.0", package = "rivet-hooks" }
+quality   = { path = "crates/quality", version = "0.1.0", package = "rivet-quality" }
 backend   = { path = "crates/backend", version = "0.1.0", package = "rivet-backend" }
 nvenc     = { path = "crates/nvenc", version = "0.1.0", package = "rivet-nvenc" }
 amf       = { path = "crates/amf", version = "0.1.0", package = "rivet-amf" }
