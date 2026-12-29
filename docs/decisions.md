@@ -1059,8 +1059,9 @@ codec's history, CI and issues in one place. The cost is the two-step
 change — commit and push inside the submodule, then commit the new pointer
 here — which [CONTRIBUTING.md](../CONTRIBUTING.md) spells out.
 
-**Where.** `crates/{h26x,av1,aac,ac3,dts,opus,mp3,vorbis,lossless,prores,vp8,vp9,mpeg2,mpeg4,png,jpeg,imagecodecs}`
-([`.gitmodules`](../.gitmodules)); the adapters in
+**Where.** The codec submodules in [`.gitmodules`](../.gitmodules)
+(`crates/{h26x,av1,aac,ac3,dts,opus,mp3,vorbis,lossless,prores,vp8,vp9,mpeg2,mpeg4,png,jpeg,webp,jpegxl,imagecodecs}`);
+the adapters in
 [`decode/`](../crates/codec/src/decode/mod.rs) and
 [`audio/`](../crates/audio/src/lib.rs);
 [codec-decode.md](codec-decode.md); the root [NOTICE](../NOTICE).
@@ -1845,10 +1846,14 @@ rivet-h26x and rivet-av1,
 **Decision.** Decoding and encoding on a card's general cores is in three layers.
 The codecs and their kernels are in rivet-h26x and rivet-av1 and name no vendor.
 They work on a `Device`, a trait of a dozen calls. A vendor is an implementation
-of that: CUDA and HIP share one (`compute`), since AMD made HIP to be CUDA's
-twin, and OpenCL, for Intel's cards and AMD's, has a counterpart for each call. Each is **off unless
-turned on** (`RIVET_HIP_DECODE=1`, `RIVET_OPENCL_ENCODE=1` and so on) or asked
-for by name (`hip`, `opencl`), behind the vendor's fixed function.
+of that: `rivet-cuda`, `rivet-hip` and `rivet-opencl` each fill in a driver
+table; `rivet-gpu`'s `ComputeDevice` is the shared memory, copies and launches,
+and `rivet-codec`'s `compute` puts a codec and a driver together. HIP is CUDA's
+twin call for call; OpenCL, for Intel's cards and AMD's, has a counterpart for
+each call. Each is **off unless turned on** (`RIVET_CUDA_DECODE=1`,
+`RIVET_CUDA_ENCODE=1`, `RIVET_HIP_DECODE=1`, `RIVET_OPENCL_ENCODE=1` and so on)
+or asked for by name (`cuda`, `hip`, `opencl`), behind the vendor's fixed
+function.
 
 **Why not a kernel language that every vendor takes.** The kernels are the same
 Rust the CPU runs, which is what lets the conformance streams, thousands of

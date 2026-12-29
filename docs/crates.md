@@ -11,11 +11,15 @@ B, and B knows nothing of A.
 |---|---|---|
 | `crates/rivet` | `rivet-transcoder` | `rivet` |
 | `crates/codec` | `rivet-codec` | `codec` |
+| `crates/transcribe` | `rivet-transcribe` | `transcribe` |
+| `crates/container` | `rivet-container` | `container` |
 | `crates/png` | `rivet-png` | `rpng` |
 | `crates/<name>` | `rivet-<name>` | `<name>` |
 
-The first two are in this repository. Every other crate is a repository of its
-own, a [submodule](#submodules) here.
+`rivet-transcoder`, `rivet-codec` and `rivet-transcribe` are in this
+repository. Every other crate is a repository of its own, a
+[submodule](#submodules) here — including `rivet-container`,
+`rivet-cmaf`, `rivet-quality` and `rivet-bitstream`.
 
 ## From the top
 

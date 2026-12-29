@@ -1,5 +1,13 @@
 # The `container` crate
 
+`rivet-container` is a git submodule of
+[safewords/rivet-container](https://github.com/safewords/rivet-container).
+Coded streams (parameter sets, sample entries, Annex-B conversion) live in
+[`rivet-bitstream`](https://github.com/safewords/rivet-bitstream); CMAF
+segments, HLS playlists and segmented WebVTT live in
+[`rivet-cmaf`](https://github.com/safewords/rivet-cmaf). `container`
+re-exports those crates at the old paths.
+
 Clean-room demuxers (input) and muxers (output) for rivet — **no FFmpeg
 dependency**. Every parser and writer in this crate is hand-rolled against the
 relevant ISO / RFC / ETSI spec, so every `rivet` build reads MP4 / MOV /

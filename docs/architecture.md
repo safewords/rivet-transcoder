@@ -45,7 +45,8 @@ is in [decisions.md](decisions.md)):
   E-AC-3, DTS, FLAC and ALAC output are opt-in (`--audio`). AV1-default is the load-bearing recommendation —
   H.264/H.265 are opt-in.
 - **No FFmpeg, in any build.** Demuxers, muxers, and the GPU codec
-  dispatch are hand-written / hand-rolled `dlopen` FFI in-tree; the software
+  dispatch are hand-written / hand-rolled `dlopen` FFI in the driver
+  submodules; the software
   H.264/H.265 codecs are the workspace's own `h26x` crate, the ProRes, VP8,
   VP9, MPEG-1 / MPEG-2 and MPEG-4 Part 2 decoders its own `prores`, `vp8`,
   `vp9`, `mpeg2` and `mpeg4` crates, every audio codec its own crate (`opus`,
@@ -69,10 +70,16 @@ is in [decisions.md](decisions.md)):
 
 Why the lines run where they do: [crates.md](crates.md).
 
-Three crates carry the transcoder: `rivet`, `codec` and `container`. The ones
-underneath them hold shared types, the parts of those three that stand alone,
-the drivers for graphics cards, the codecs written in Rust here and the NDI
-bindings; each of those is a git submodule. (`examples/yolo` is an example crate.)
+Three crates live in this repository: `rivet` (`rivet-transcoder`), `codec`
+(`rivet-codec`) and `transcribe` (`rivet-transcribe`). `rivet` and `codec`
+carry the transcoder, with `container` (`rivet-container`) at the two ends of
+the pipeline. Shared types, the parts of those crates that stand alone, the
+drivers for graphics cards, the codecs written in Rust, and the NDI bindings
+are each a git submodule — a repository of its own under
+`github.com/safewords/rivet-*` (h26x is `rivet-h26x-codecs`). That includes
+`container`, `cmaf`, `quality` and `bitstream`, which moved out on 2026-12-29
+(PRs #82 and #83). (`examples/yolo` is an example crate.) See
+[crates.md](crates.md).
 
 ```mermaid
 flowchart TD
@@ -84,11 +91,11 @@ flowchart TD
     rivet --> codec
     rivet --> container
     subgraph codec["codec — pixels, samples & bitstreams"]
-        DEC["decode dispatch (NVDEC/AMF/QSV, then h26x · av1 · vp8 · vp9 · mpeg2 · mpeg4 · prores)"]
-        ENC["encode dispatch (NVENC/AMF/QSV, then opt-in av1 / h26x; vp9 · vp8 · mpeg2 · mpeg4 · prores always)"]
-        CLR["probe · quality · bench · codec strings"]
+        DEC["decode dispatch (NVDEC/AMF/QSV, then general cores if RIVET_*_DECODE=1, then h26x · av1 · vp8 · vp9 · mpeg2 · mpeg4 · prores)"]
+        ENC["encode dispatch (NVENC/AMF/QSV, then general cores if RIVET_*_ENCODE=1 or named, then opt-in av1 / h26x; vp9 · vp8 · mpeg2 · mpeg4 · prores always)"]
+        CLR["probe · bench · codec strings"]
     end
-    subgraph container["container — bytes on disk"]
+    subgraph container["container (submodule) — bytes on disk"]
         DMX["demux (MP4/MKV/TS/AVI, streaming; bare MP3/FLAC, Ogg audio)"]
         MUX["mux (MP4 · WebM · .mp3 / .flac / .ogg)"]
     end
@@ -97,6 +104,7 @@ flowchart TD
     codec --> audio
     codec --> color
     codec --> filter
+    codec --> quality
     color --> cpu
     filter --> cpu
     audio --> cpu
@@ -106,6 +114,7 @@ flowchart TD
     cmaf --> bitstream
     bitstream --> frame
     codec --> frame
+    quality --> frame
     codec --> h26x
     audio --> aac
     audio --> ac3
@@ -129,15 +138,16 @@ flowchart TD
     container --> frame
     container --> h26x
     container --> vorbis
-    frame["frame — shared value types"]
-    cpu["cpu — SIMD level, thread budget"]
-    color["color — scaling, colour conversion, tone mapping"]
-    filter["filter — video filters, denoisers"]
-    audio["audio — one interface over the audio codecs, resampling, remixing"]
-    bitstream["bitstream — parameter sets, sync headers, sample entries, edit lists"]
-    cmaf["cmaf — CMAF segments, HLS playlists, segmented WebVTT"]
-    metadata["metadata — source metadata read, kept subset written"]
-    hooks["hooks — what a user plugs into a job"]
+    frame["frame (submodule) — shared value types"]
+    cpu["cpu (submodule) — SIMD level, thread budget"]
+    color["color (submodule) — scaling, colour conversion, tone mapping"]
+    filter["filter (submodule) — video filters, denoisers"]
+    audio["audio (submodule) — one interface over the audio codecs, resampling, remixing"]
+    quality["quality (submodule) — PSNR and SSIM"]
+    bitstream["bitstream (submodule) — parameter sets, sync headers, sample entries, edit lists"]
+    cmaf["cmaf (submodule) — CMAF segments, HLS playlists, segmented WebVTT"]
+    metadata["metadata (submodule) — source metadata read, kept subset written"]
+    hooks["hooks (submodule) — what a user plugs into a job"]
     h26x["h26x (submodule) — H.264/H.265 codecs"]
     aac["aac (submodule) — AAC-LC / HE-AAC codec"]
     ac3["ac3 (submodule) — AC-3/E-AC-3 codec"]
@@ -161,11 +171,18 @@ flowchart TD
 
 | Crate | Responsibility | Reads bytes? | Touches pixels? | Deep-dive |
 |-------|----------------|:---:|:---:|-----------|
-| [`container`](../crates/container/) | Demux input containers → samples; mux video/audio → MP4 / WebM / CMAF / HLS and bare `.mp3` / `.flac` / `.ogg`; read a source's identifying metadata and write a kept subset. Clean-room, no FFmpeg. | ✅ | ❌ | [container.md](container.md) |
-| [`codec`](../crates/codec/) | Decode samples → frames (H.264 / HEVC / AV1 / VP8 / VP9 / MPEG-1 / MPEG-2 / MPEG-4 Part 2 / ProRes); encode frames → AV1 / H.264 / H.265, and in software VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes; colorspace, scaling, tonemap, video filters, audio decode/encode, GPU detection, probe. Hand-rolled GPU FFI. | ❌ | ✅ | [codec-decode.md](codec-decode.md) · [codec-encode.md](codec-encode.md) |
-| [`rivet`](../crates/rivet/) | The configurable job engine, the reactive multi-GPU scheduler, hooks, the still-image path (with its own AVIF / HEIF writer, `avif.rs`), and the CLI / HTTP / IPC front-ends. | — | — | [engine.md](engine.md) |
+| [`container`](../crates/container/) | Git submodule (package `rivet-container`, [safewords/rivet-container](https://github.com/safewords/rivet-container)): demux input containers → samples; mux video/audio → MP4 / WebM and bare `.mp3` / `.flac` / `.ogg`; read a source's identifying metadata and write a kept subset. CMAF / HLS live in `cmaf`. Clean-room, no FFmpeg. | ✅ | ❌ | [container.md](container.md) |
+| [`codec`](../crates/codec/) | Lives in this repository. Decode samples → frames (H.264 / HEVC / AV1 / VP8 / VP9 / MPEG-1 / MPEG-2 / MPEG-4 Part 2 / ProRes); encode frames → AV1 / H.264 / H.265, and in software VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes; GPU detection and dispatch. Fixed-function drivers are `nvenc` / `amf` / `qsv`; general-core decode and encode (CUDA / HIP / OpenCL) are off unless `RIVET_CUDA_DECODE=1` and the matching encode switches. | ❌ | ✅ | [codec-decode.md](codec-decode.md) · [codec-encode.md](codec-encode.md) |
+| [`rivet`](../crates/rivet/) | Lives in this repository. The configurable job engine, the reactive multi-GPU scheduler, hooks, the still-image path (with its own AVIF / HEIF writer, `avif.rs`), and the CLI / HTTP / IPC front-ends. | — | — | [engine.md](engine.md) |
+| [`transcribe`](../crates/transcribe/) | Lives in this repository. Speech to timed text on a decoded-audio hook. | — | — | [README](../crates/transcribe/README.md) |
+| [`cmaf`](../crates/cmaf/) | Git submodule (package `rivet-cmaf`, [safewords/rivet-cmaf](https://github.com/safewords/rivet-cmaf)): CMAF segments, HLS playlists, segmented WebVTT. `container` re-exports it. | ✅ | ❌ | [container.md](container.md) |
+| [`bitstream`](../crates/bitstream/) | Git submodule (package `rivet-bitstream`, [safewords/rivet-bitstream](https://github.com/safewords/rivet-bitstream)): parameter sets, sync headers, sample entries, edit lists. | ✅ | ❌ | [container.md](container.md) |
+| [`quality`](../crates/quality/) | Git submodule (package `rivet-quality`, [safewords/rivet-quality](https://github.com/safewords/rivet-quality)): PSNR and SSIM. `codec` re-exports it as `codec::quality`. | — | ✅ | [README](../crates/quality/README.md) |
+| [`cpu`](../crates/cpu/), [`color`](../crates/color/), [`filter`](../crates/filter/), [`audio`](../crates/audio/), [`metadata`](../crates/metadata/), [`hooks`](../crates/hooks/) | Git submodules: SIMD and the thread budget; scaling, colour conversion, tone mapping; video filters; audio codecs as one interface; source metadata; job hooks. | — | — | [crates.md](crates.md) |
+| [`backend`](../crates/backend/), [`nvenc`](../crates/nvenc/), [`amf`](../crates/amf/), [`qsv`](../crates/qsv/) | Git submodules: encoder/decoder traits; NVENC and NVDEC; AMF; QSV. Fixed-function GPU drivers. | — | ✅ | [codec-decode.md](codec-decode.md) · [codec-encode.md](codec-encode.md) |
+| [`gpu`](../crates/gpu/), [`kernels`](../crates/kernels/), [`cuda`](../crates/cuda/), [`hip`](../crates/hip/), [`opencl`](../crates/opencl/) | Git submodules: shared GPU device and card list; compiled kernels; CUDA, HIP and OpenCL drivers for a card's general cores. Off unless a `RIVET_*` switch asks. | — | ✅ | [crates.md](crates.md#two-ways-to-use-a-card) |
 | [`ndi`](../crates/ndi/) | Git submodule (package `rivet-ndi`): NDI discovery, receive and send through hand-rolled FFI that loads the NDI runtime at run time; pictures as planar YUV / RGBA. The `rivet` crate's `ndi` feature. | ✅ (network) | ✅ | [ndi.md](ndi.md) |
-| [`frame`](../crates/frame/) | The value types `codec` and `container` share (`StreamInfo`, `VideoFrame`, colour metadata, `EncodedPacket`) and bitstream introspection. Depends on nothing but `bytes`; builds for wasm32. `codec` re-exports it at `codec::frame`. | — | — | [README](../crates/frame/README.md) |
+| [`frame`](../crates/frame/) | Git submodule (package `rivet-frame`): the value types `codec` and `container` share (`StreamInfo`, `VideoFrame`, colour metadata, `EncodedPacket`) and bitstream introspection. Depends on nothing but `bytes`; builds for wasm32. `codec` re-exports it at `codec::frame`. | — | — | [README](../crates/frame/README.md) |
 | [`h26x`](../crates/h26x/) | Git submodule: native H.264 / H.265 decoders and encoders, and the SPS parsers the demuxers use. | — | ✅ | — |
 | [`aac`](../crates/aac/) | Git submodule: the AAC-LC, HE-AAC and HE-AAC v2 encoder and decoder. | — | ✅ | — |
 | [`ac3`](../crates/ac3/) | Git submodule: the AC-3 / E-AC-3 decoder and encoder. | — | ✅ | [codec-decode.md](codec-decode.md#ac-3--e-ac-3-decoder) |
@@ -186,7 +203,7 @@ flowchart TD
 | [`jpegxl`](../crates/jpegxl/) | Git submodule (package `rivet-jpegxl`): JPEG XL decoding, a typed wrapper over jxl-rs (the JPEG XL project's decoder, BSD-3-Clause); still-image input. | — | ✅ | [output-spec.md](output-spec.md#11-still-images--modeimage) |
 | [`imagecodecs`](../crates/imagecodecs/) | Git submodule, a cargo workspace of its own (not a member of rivet's): the GIF, BMP and TIFF decoders and encoders (`rivet-gif`, `rivet-bmp`, `rivet-tiff`); still-image input. | — | ✅ | [output-spec.md](output-spec.md#11-still-images--modeimage) |
 
-`container` and `codec` are deliberately generic and depend on nothing rivet-specific — they were extracted so the transcoding core is reusable. `container` no longer depends on `codec` at all (only on `frame`, `h26x` and, for Vorbis packet durations and Ogg pages, `vorbis`), which is what lets it build for wasm32. `rivet` is the application that wires them into jobs, schedules them across GPUs, and exposes them over three interfaces.
+`container` and `codec` are deliberately generic and depend on nothing rivet-specific — they were extracted so the transcoding core is reusable. `container` no longer depends on `codec` at all (only on `frame`, `h26x`, `bitstream`, `cmaf`, `metadata` and, for Vorbis packet durations and Ogg pages, `vorbis`), which is what lets it build for wasm32. `rivet` is the application that wires them into jobs, schedules them across GPUs, and exposes them over three interfaces.
 
 ---
 
@@ -276,7 +293,7 @@ flowchart TD
 | Doc | What it covers |
 |-----|----------------|
 | **architecture.md** (this) | The system map, the crates, the lifecycle, where to read next. |
-| [crates.md](crates.md) | Why the crates depend on each other the way they do, and the planned split of the GPU drivers. |
+| [crates.md](crates.md) | Why the crates depend on each other the way they do, including the GPU drivers that now live in repositories of their own. |
 | [pipeline.md](pipeline.md) | The end-to-end data flow with diagrams + a code map. |
 | [decisions.md](decisions.md) | The cross-cutting **why** — the load-bearing design decisions and their rationale. |
 | [codec-decode.md](codec-decode.md) | The `codec` crate's decode side: the dispatch tiers, each GPU decoder, GPU detection, bitstream parsers, probe, HDR/SEI. |
@@ -290,7 +307,10 @@ flowchart TD
 | [api.md](api.md) | The HTTP API reference — endpoints, request bodies, job lifecycle, OpenAPI. |
 
 Source-tree conventions to know while reading: GPU backends are hand-rolled
-`dlopen` FFI (no wrapper crates); the encode backends ship with `*_stub.rs`
-fallbacks and the decode backends are `cfg`-gated, so a build without that
-vendor's feature still compiles; a vendored scaffold that a real
+`dlopen` FFI (no wrapper crates), in the driver submodules; the encode
+backends ship with `*_stub.rs` fallbacks in `rivet-codec` and the decode
+backends are `cfg`-gated, so a build without that vendor's feature still
+compiles. General-core decode and encode are compiled with the vendor
+feature and stay off until `RIVET_CUDA_DECODE=1` (and the matching encode /
+HIP / OpenCL switches) ask for them. A vendored scaffold that a real
 library later replaced is **deleted**, not kept "for reference."

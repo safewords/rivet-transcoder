@@ -19,7 +19,7 @@ introduced this page. This page is the rule that keeps it from recurring.
 
 ```sh
 export CARGO_TARGET_DIR=D:/rust-target/<worktree>   # any dir; C: is small on the dev box
-git -c protocol.file.allow=always submodule update --init   # crates/{h26x,av1,aac,ac3,dts,opus,mp3,vorbis,lossless,prores,vp8,vp9,mpeg2,mpeg4,png,jpeg,webp,imagecodecs} must not be empty
+git -c protocol.file.allow=always submodule update --init   # every crates/* submodule in .gitmodules must not be empty
 ```
 
 No CMake and no codec library is needed: every audio codec is a workspace

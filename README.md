@@ -3,8 +3,8 @@
 [![crates.io](https://img.shields.io/crates/v/rivet-transcoder.svg?logo=rust)](https://crates.io/crates/rivet-transcoder)
 [![Downloads](https://img.shields.io/crates/d/rivet-transcoder.svg)](https://crates.io/crates/rivet-transcoder)
 [![docs.rs](https://img.shields.io/docsrs/rivet-transcoder.svg?logo=docsdotrs)](https://docs.rs/rivet-transcoder)
-[![CI](https://github.com/safewords/rivet/actions/workflows/ci.yml/badge.svg)](https://github.com/safewords/rivet/actions/workflows/ci.yml)
-[![dependencies](https://deps.rs/repo/github/safewords/rivet/status.svg)](https://deps.rs/repo/github/safewords/rivet)
+[![CI](https://github.com/safewords/rivet-transcoder/actions/workflows/ci.yml/badge.svg)](https://github.com/safewords/rivet-transcoder/actions/workflows/ci.yml)
+[![dependencies](https://deps.rs/repo/github/safewords/rivet-transcoder/status.svg)](https://deps.rs/repo/github/safewords/rivet-transcoder)
 [![License](https://img.shields.io/badge/license-source--available-orange.svg)](LICENSE.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2b6cb0.svg)](#building)
 
@@ -648,7 +648,9 @@ one decoder per format, each written clean-room from its specification). All
 decoders plug into the shared decode pump (`create_decoder` → `push_sample` →
 `decode_next`), tried in the order NVDEC → AMF → QSV → rivet's own software
 decoders (`h26x`, `av1`, `vp8`, `vp9`, `mpeg2`, `mpeg4`, `prores`; each takes
-only its own codec).
+only its own codec). With the matching `RIVET_*_DECODE=1` switch, a card's
+general cores sit behind that vendor's fixed function and ahead of the
+software decoders, for the H.264, HEVC and AV1 the fixed function refuses.
 
 Every codec in the table decodes on a host with no GPU. See [No
 FFmpeg](#no-ffmpeg).
@@ -678,10 +680,10 @@ FFmpeg](#no-ffmpeg).
   decoder, and Intel's runtime has no VP8 decode on Arc A-series. See
   [codec-decode.md](docs/codec-decode.md#the-vp9-guard--decodevp9_hw_guardrs)
   and [decision 41](docs/decisions.md).
-- **NVDEC `nvidia`** — a single, in-repo **hand-rolled CUVID FFI** decoder
-  (`crates/nvenc/src/decode`, dlopen, no external crate). One path for everything NVDEC
-  does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4 Part 2, and **10-bit P016**.
-  Builds on **both Windows MSVC and Linux**.
+- **NVDEC `nvidia`** — a single **hand-rolled CUVID FFI** decoder in the
+  `rivet-nvenc` submodule (`crates/nvenc/src/decode`, dlopen, no external crate).
+  One path for everything NVDEC does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4
+  Part 2, and **10-bit P016**. Builds on **both Windows MSVC and Linux**.
 - **CUDA cores `nvidia`, `RIVET_CUDA_DECODE=1`** (`compute`) — H.264,
   HEVC and AV1 for what a card's NVDEC refuses (AV1 before Ampere, 10-bit and
   4:2:2 H.264 before Blackwell): entropy decoding on the CPU, the rest on the
@@ -816,8 +818,12 @@ GPU-first — a host with no encode silicon for the chosen codec and no software
 fallback fails fast at encoder construction (VP8, MPEG-2, MPEG-4 Part 2 and
 ProRes have no GPU path here, so their own encoder is the encoder in every
 build; VP9 tries an Intel card first in a `qsv` build, then its own encoder). 4:2:2 / 4:4:4 and 12-bit are not
-produced. All hardware encoders are hand-rolled `dlopen` FFI in-tree (NVENC, AMF
-`P010`, QSV oneVPL) and build on Windows + Linux. H.264/H.265 emit **Annex-B**,
+produced. All hardware encoders are hand-rolled `dlopen` FFI in the
+`rivet-nvenc`, `rivet-amf` and `rivet-qsv` submodules (NVENC, AMF
+`P010`, QSV oneVPL) and build on Windows + Linux. A card's general cores
+encode H.264, H.265 and AV1 only when asked (`RIVET_CUDA_ENCODE=1` and the
+HIP / OpenCL switches, or the encoder named `cuda` / `hip` / `opencl`); they
+are off by default. H.264/H.265 emit **Annex-B**,
 which the muxer repackages to length-prefixed `avc1`/`hvc1` samples
 (single-file MP4 **and** CMAF/HLS) — see [codec encode](docs/codec-encode.md).
 
@@ -1013,10 +1019,17 @@ source encoder's name cleared without its audio changing.
 | `mpeg2`     | **MPEG-2 Video (H.262) and MPEG-1 video decoder, Main Profile encoder**, pure Rust, written from ITU-T H.262: the decoder takes every main- and 4:2:2-profile stream of the ISO/IEC 13818-4 conformance suite. rivet's software MPEG-1 / MPEG-2 decode tier, behind NVDEC; the encoder is rivet's output encoder for the codec. A **git submodule** of [safewords/rivet-mpeg2](https://github.com/safewords/rivet-mpeg2) (published as `rivet-mpeg2`); changed there the same way as `h26x`. Its own [README](crates/mpeg2/README.md). |
 | `mpeg4`     | **MPEG-4 Part 2 Visual decoder and encoder**, pure Rust, written from ISO/IEC 14496-2: Simple and Advanced Simple Profile and the H.263 short header (reversible VLCs refused). rivet's software MPEG-4 Part 2 decode tier, behind NVDEC; the encoder is rivet's output encoder for the codec. A **git submodule** of [safewords/rivet-mpeg4](https://github.com/safewords/rivet-mpeg4) (published as `rivet-mpeg4`); changed there the same way as `h26x`. Its own [README](crates/mpeg4/README.md). |
 | `ndi`       | **NDI® discovery, receive and send**, through FFI written by hand against the NDI SDK's public headers, loading the NDI runtime at run time (no SDK, bindgen or link step); received pictures as planar YUV / RGBA, audio as float. rivet's `ndi` feature. A **git submodule** of [safewords/rivet-ndi](https://github.com/safewords/rivet-ndi) (published as `rivet-ndi`); changed there the same way as `h26x`. Its own [README](crates/ndi/README.md). See [docs/ndi.md](docs/ndi.md). |
-| `frame`     | The value types the codec and container layers share (`StreamInfo`, `VideoFrame`, `PixelFormat`, colour metadata, `EncodedPacket`) and the bitstream pixel-format probe, so `container` needs nothing from `codec`. |
-| `codec`     | GPU detection (with PCI BAR / Resizable BAR reporting), decode (NVDEC / AMF / QSV / native H.264+HEVC, AV1, ProRes, VP8, VP9, MPEG-1/2, MPEG-4 Part 2), **AV1 / H.264 / H.265** encode (NVENC / AMF / QSV / software) and **VP9 / VP8 / MPEG-2 / MPEG-4 / ProRes** encode (the submodules' encoders, every build), colorspace + HDR→SDR tonemap, video and audio filters, audio decode/encode (Opus, AAC / HE-AAC, MP3, Vorbis, AC-3, E-AC-3, DTS, FLAC, ALAC, and decode of MP2 / PCM), probe. The H.264 / HEVC, AV1, ProRes, VP8, VP9, MPEG-2, MPEG-4, Opus, MPEG audio, Vorbis, AAC, AC-3, DTS, FLAC and ALAC codecs themselves are the submodules above, behind adapters here. Re-exports `frame`'s types at their old paths. |
-| `container` | Demuxers (MP4/MOV/MKV/WebM/TS/MPEG-PS/AVI, bare MP3, FLAC and Ogg), MP4 / QuickTime muxer (AV1/H.264/H.265/VP9/VP8/MPEG-2/MPEG-4/ProRes) with audio and subtitles, a WebM muxer (VP8/VP9 + Opus or Vorbis), fragmented-MP4 (CMAF) writers, HLS playlist generation, `.mp3` / `.flac` / `.m4a` / `.ogg` writers, identifying-metadata read and write, bounded-RSS streaming demuxer. |
-| `rivet`     | The configurable job engine (`run_job`), the output `spec`, the `progress` sink, the multi-GPU engine, the ABR `ladder` helper, rung `fit`ting, the shared `decode_pump`, `hooks`, still `image` jobs (feature `image`) with its own AVIF (HEIF) writer, plus simple `transcode`/`probe` helpers, the `rivet` CLI and the HTTP server. Re-exports `codec` + `container`. |
+| `frame`     | The value types the codec and container layers share (`StreamInfo`, `VideoFrame`, `PixelFormat`, colour metadata, `EncodedPacket`) and the bitstream pixel-format probe, so `container` needs nothing from `codec`. A **git submodule** of [safewords/rivet-frame](https://github.com/safewords/rivet-frame). |
+| `codec`     | GPU detection (with PCI BAR / Resizable BAR reporting), decode (NVDEC / AMF / QSV, then general cores when asked, then native H.264+HEVC, AV1, ProRes, VP8, VP9, MPEG-1/2, MPEG-4 Part 2), **AV1 / H.264 / H.265** encode (NVENC / AMF / QSV, then general cores when asked, then software) and **VP9 / VP8 / MPEG-2 / MPEG-4 / ProRes** encode (the submodules' encoders, every build), probe. Colorspace, filters, audio and quality live in sibling crates this one re-exports. Lives in this repository. |
+| `container` | Demuxers (MP4/MOV/MKV/WebM/TS/MPEG-PS/AVI, bare MP3, FLAC and Ogg), MP4 / QuickTime muxer (AV1/H.264/H.265/VP9/VP8/MPEG-2/MPEG-4/ProRes) with audio and subtitles, a WebM muxer (VP8/VP9 + Opus or Vorbis), `.mp3` / `.flac` / `.m4a` / `.ogg` writers, identifying-metadata read and write, bounded-RSS streaming demuxer. CMAF segments and HLS playlists are `cmaf`; parameter sets and sample entries are `bitstream`. A **git submodule** of [safewords/rivet-container](https://github.com/safewords/rivet-container). |
+| `bitstream` | Parameter sets, sync headers, sample entries and edit lists. A **git submodule** of [safewords/rivet-bitstream](https://github.com/safewords/rivet-bitstream). |
+| `cmaf`      | CMAF segments, HLS playlists and segmented WebVTT. A **git submodule** of [safewords/rivet-cmaf](https://github.com/safewords/rivet-cmaf). |
+| `quality`   | PSNR and SSIM between two pictures. A **git submodule** of [safewords/rivet-quality](https://github.com/safewords/rivet-quality). |
+| `cpu`, `color`, `filter`, `audio`, `metadata`, `hooks` | SIMD and thread budget; scaling and colour; video filters; audio codecs as one interface; source metadata; job hooks. Each is a **git submodule** (`rivet-cpu`, `rivet-color`, `rivet-filter`, `rivet-audio`, `rivet-metadata`, `rivet-hooks`). |
+| `backend`, `nvenc`, `amf`, `qsv` | Encoder and decoder traits; NVENC/NVDEC; AMF; QSV. Fixed-function GPU drivers. Each is a **git submodule**. |
+| `gpu`, `kernels`, `cuda`, `hip`, `opencl` | Shared GPU device and card list; compiled kernels; CUDA, HIP and OpenCL drivers for a card's general cores. Each is a **git submodule**. General-core decode and encode stay off unless a `RIVET_*` switch (or the encoder's name) asks for them. |
+| `rivet`     | The configurable job engine (`run_job`), the output `spec`, the `progress` sink, the multi-GPU engine, the ABR `ladder` helper, rung `fit`ting, the shared `decode_pump`, `hooks`, still `image` jobs (feature `image`) with its own AVIF (HEIF) writer, plus simple `transcode`/`probe` helpers, the `rivet` CLI and the HTTP server. Re-exports `codec` + `container`. Lives in this repository. |
+| `transcribe` | Speech to timed text on a decoded-audio hook. Lives in this repository. |
 
 [`examples/yolo`](examples/yolo) is a workspace member too, but not part of
 rivet: an example program (unpublished) running YOLO detection on the hooks
@@ -1035,7 +1048,9 @@ workspace crate — so it needs:
 
 On Windows the project links the static MSVC CRT (see `.cargo/config.toml`).
 
-The codec crates (and `rivet-ndi`) are git submodules: clone with
+Every crate except `rivet-transcoder`, `rivet-codec` and `rivet-transcribe`
+is a git submodule (see [`.gitmodules`](.gitmodules) and
+[docs/crates.md](docs/crates.md)): clone with
 `--recurse-submodules`, or let the [`Makefile`](Makefile) fetch them. `make`
 fetches any missing submodule and makes a release build; `make FEATURES=ndi,qsv`
 adds features, `make check` runs the lint and unit-test gate CI runs,
@@ -1057,9 +1072,9 @@ or set `CARGO_PROFILE_RELEASE_LTO=fat` and
 
 | Feature     | Adds |
 |-------------|------|
-| `nvidia`    | NVENC hardware **encoder** (H.264, H.265; AV1 on Ada+) + NVDEC **decoder**, hand-rolled `dlopen` FFI (nvEncodeAPI / CUVID). |
-| `amd`       | AMF hardware **encoder** (H.264 / H.265 on any AMF-capable AMD GPU, hardware-validated; AV1 on RDNA3+, by-review) and **decoder**, hand-rolled `dlopen` FFI mirrored from the AMF SDK v1.4.36 headers. |
-| `qsv`       | Intel QSV hardware **encoder** (AV1, H.264, H.265) and **decoder**, hand-rolled `dlopen` oneVPL FFI (8-bit + 10-bit). Intel Arc / Meteor Lake+. |
+| `nvidia`    | NVENC hardware **encoder** (H.264, H.265; AV1 on Ada+) + NVDEC **decoder**, hand-rolled `dlopen` FFI (nvEncodeAPI / CUVID). Also the CUDA general-core codecs, off unless `RIVET_CUDA_DECODE=1` / `RIVET_CUDA_ENCODE=1` (or the encoder is named `cuda`). |
+| `amd`       | AMF hardware **encoder** (H.264 / H.265 on any AMF-capable AMD GPU, hardware-validated; AV1 on RDNA3+, by-review) and **decoder**, hand-rolled `dlopen` FFI mirrored from the AMF SDK v1.4.36 headers. Also HIP and OpenCL general-core codecs, off unless `RIVET_HIP_*` / `RIVET_OPENCL_*` (or the encoder is named `hip` / `opencl`). |
+| `qsv`       | Intel QSV hardware **encoder** (AV1, H.264, H.265) and **decoder**, hand-rolled `dlopen` oneVPL FFI (8-bit + 10-bit). Intel Arc / Meteor Lake+. Also OpenCL general-core codecs, off unless `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1` (or the encoder is named `opencl`). |
 | `av1-sw-fallback` | Lets the encoder chain fall back to **software AV1 encode** — this workspace's own [`av1`](crates/av1) crate (pure Rust, profile 0, 8- and 10-bit 4:2:0, SDR or HDR10 / HLG) — when no hardware backend takes the job. No system libraries. The AV1 **decoder** needs no feature: it is always in the decode chain. `rav1e-fallback` is kept as an alias of this feature and `rav1d-fallback` as a no-op, for existing build scripts. |
 | `h26x-fallback` | Lets the encoder chain fall back to **software H.264 / H.265 encode** — this workspace's own [`h26x`](crates/h26x) crate (pure Rust, 4:2:0 at 8 and 10 bits, HDR10 / HLG signalled in the SPS VUI and the HDR10 static-metadata SEIs; SSE2→AVX-512 + NEON kernels). The matching **decoders** need no feature: they are always in the decode chain. |
 | `dpir` / `dpir-cuda` / `dpir-cudnn` | `--filter denoise=dpir[:SIGMA]` — deep denoise with DPIR's DRUNet on [candle](https://crates.io/crates/candle-core) (CPU; `dpir-cuda` needs nvcc at build time, `dpir-cudnn` adds cuDNN). A 130 MB model is downloaded once. See [docs/filters/denoise.md](docs/filters/denoise.md#dpir--deep-denoise). |
