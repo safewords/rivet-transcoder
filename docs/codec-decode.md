@@ -202,6 +202,10 @@ tries, in order:
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
    [`qsv_dec::supports`](../crates/codec/src/decode/qsv_dec.rs#L118).
 
+   General cores that are not a fallback of the card's own decode block, because it
+   does not take the codec or did not start, come after every card's: Intel's
+   first, then AMD's.
+
    An AMF or QSV decoder whose construction fails (no runtime, a context or
    session that will not open) logs a warning and the chain moves on to the
    next tier rather than failing the job. A refusal that comes later — QSV's
@@ -598,7 +602,7 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
   the Intel path uses, is not in AMD's drivers.
 - The card is found by its PCI address. One that both drivers show is used
   through the first that can run it: ROCm's, say, may have no machine code here
-  for a chip that Mesa's compiles for. If none can, the error says why for each.
+  for a chip that Mesa's compiles for, or may refuse to load it. If none can, the error says why for each.
 
 **Neither has run on an AMD card.** What has been checked is rivet's side of the
 calls. `compute/hip_tests.rs` compiles stand-ins for `libamdhip64`
@@ -776,7 +780,8 @@ index maps to a vendor-local adapter.
 AMF's own choice is always the first AMD card, so with several
 [`amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) finds the one asked for by
 its PCI slot, makes the Vulkan device on it, with the extensions AMF names as far
-as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`.
+as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`;
+if that fails for the first card, AMF is left to open it as before.
 **This has not run on a host with several AMD cards.**
 
 **Older cards on Linux.** Whether AMF drives a Polaris card there, such as the
