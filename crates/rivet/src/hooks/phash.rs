@@ -48,6 +48,10 @@ impl PerceptualAlgorithm {
     }
 
     /// This algorithm's hash of 8-bit luma `luma` (`width * height`).
+    ///
+    /// # Errors
+    ///
+    /// `width` or `height` is 0, or `luma` is shorter than `width * height`.
     pub fn hash_luma(self, luma: &[u8], width: usize, height: usize) -> Result<u64> {
         if width == 0 || height == 0 || luma.len() < width * height {
             bail!("luma plane is {} bytes for {width}x{height}", luma.len());
@@ -60,6 +64,10 @@ impl PerceptualAlgorithm {
     }
 
     /// This algorithm's hash of `frame`.
+    ///
+    /// # Errors
+    ///
+    /// The frame has no pixels, or its data is too short for its size.
     pub fn hash_frame(self, frame: &VideoFrame) -> Result<u64> {
         let luma = super::frame::luma8(frame)?;
         self.hash_luma(&luma, frame.width as usize, frame.height as usize)
@@ -97,6 +105,10 @@ pub fn to_hex(hash: u64) -> String {
 }
 
 /// 16 hex digits (an optional `0x`) → the hash.
+///
+/// # Errors
+///
+/// `s` is empty, longer than 16 digits, or not hexadecimal.
 pub fn from_hex(s: &str) -> Result<u64> {
     let s = s.trim().trim_start_matches("0x");
     if s.is_empty() || s.len() > 16 {

@@ -66,6 +66,10 @@ pub fn standard_ladder(src_width: u32, src_height: u32, max_short_side: Option<u
 
 /// Same as [`standard_ladder`] but stamps every rung with `quality`.
 #[must_use]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature: callers hand the quality over"
+)]
 pub fn standard_ladder_with_quality(
     src_width: u32,
     src_height: u32,

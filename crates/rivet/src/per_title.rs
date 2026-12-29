@@ -138,6 +138,10 @@ pub const DEFAULT_CANDIDATES: [i16; 6] = [-2, 0, 2, 4, 6, 8];
 /// the spec's filters. The sweep measured raw decoder frames before — a 4:2:2
 /// or 12-bit picture, or one its decoder had tagged with its own colour —
 /// while the ladder encoded another.
+///
+/// # Errors
+///
+/// The source cannot be demuxed or decoded, or a frame cannot be converted.
 pub fn sample_frames(
     input: &Bytes,
     header: &DemuxHeader,
@@ -290,6 +294,10 @@ fn sample_decoded(
 /// `on_candidate(done, total)` is called as each candidate lands (failed ones
 /// count: the wait is over either way, and a bar that stalls on a rejected
 /// setting is exactly what a progress callback exists to prevent).
+///
+/// # Errors
+///
+/// None at present: a candidate that fails is left out of the sweep.
 pub async fn sweep_on_pool(
     base: &EncoderConfig,
     frames: Vec<VideoFrame>,
@@ -429,6 +437,10 @@ pub struct PerTitleSpec {
 /// report between the steps compose [`sample_frames`], [`sweep_on_pool`] and
 /// [`select_shift`] themselves. `output` is the job's spec, whose pump the
 /// sampled frames are normalised as.
+///
+/// # Errors
+///
+/// As [`sample_frames`] and [`sweep_on_pool`].
 pub async fn choose_quality_shift(
     input: &Bytes,
     header: &DemuxHeader,
@@ -481,7 +493,7 @@ mod tests {
                 assert_eq!(sample.quality_delta, 2);
                 assert!(!capped, "2 was not the cheapest offered");
             }
-            other => panic!("{other:?}"),
+            other @ Selection::KeptBase => panic!("{other:?}"),
         }
     }
 
@@ -504,7 +516,7 @@ mod tests {
                     8
                 );
             }
-            other => panic!("{other:?}"),
+            other @ Selection::KeptBase => panic!("{other:?}"),
         }
     }
 
@@ -587,8 +599,8 @@ mod tests {
                 per_sample,
                 holds,
                 made: 0,
-                held: Default::default(),
-                ready: Default::default(),
+                held: std::collections::VecDeque::default(),
+                ready: std::collections::VecDeque::default(),
             }
         }
     }

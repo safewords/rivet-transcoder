@@ -446,6 +446,10 @@ impl ClipSource {
 
 /// Single-input decode pump (no trim, no concat) — the common case. A thin
 /// wrapper over [`run_spliced_decode_pump_blocking`] with one whole clip.
+///
+/// # Errors
+///
+/// As [`run_spliced_decode_pump_blocking`].
 pub fn run_shared_decode_pump_blocking(
     cfg: DecodePumpConfig,
     input_data: Bytes,
@@ -467,6 +471,15 @@ pub fn run_shared_decode_pump_blocking(
 /// If a sender's channel is closed (its rung gave up) the pump keeps going with
 /// the rest; it stops only when *every* sender is closed. `rt` bridges into the
 /// async `send().await`. Returns the total number of frames emitted.
+///
+/// # Errors
+///
+/// A clip cannot be demuxed or decoded, no decoder takes its codec, a frame
+/// cannot be converted or filtered, or a hook rejects the job.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature, made to be moved into `spawn_blocking` with all it holds"
+)]
 pub fn run_spliced_decode_pump_blocking(
     clips: Vec<ClipSource>,
     senders: Vec<tokio::sync::mpsc::Sender<VideoFrame>>,
@@ -477,21 +490,21 @@ pub fn run_spliced_decode_pump_blocking(
     // the job's share of the machine (a range pump's caller may narrow it
     // further), so jobs running at once fit the machine together.
     codec::threads::with_budget(crate::thread_budget::per_job(), || {
-        run_clips(clips, senders, rt)
+        run_clips(&clips, senders, &rt)
     })
 }
 
 fn run_clips(
-    clips: Vec<ClipSource>,
+    clips: &[ClipSource],
     senders: Vec<tokio::sync::mpsc::Sender<VideoFrame>>,
-    rt: tokio::runtime::Handle,
+    rt: &tokio::runtime::Handle,
 ) -> Result<u64> {
     let mut total: u64 = 0;
     let mut joined = JoinedPts::default();
     let result = (|| {
         for (clip_idx, clip) in clips.iter().enumerate() {
             joined.start_clip();
-            match decode_clip(clip_idx, clip, &senders, &rt, &mut total, &mut joined)
+            match decode_clip(clip_idx, clip, &senders, rt, &mut total, &mut joined)
                 .with_context(|| format!("decoding splice clip {clip_idx}"))?
             {
                 Flow::Continue => {}
@@ -858,7 +871,7 @@ fn handle_frame(
                 hooks.emit_encoder_frame(clip_idx, presented, fps, &normalized)?;
             }
             normalized.pts = joined.place(normalized.pts);
-            if !fan_out(senders, normalized, rt)? {
+            if !fan_out(senders, &normalized, rt) {
                 return Ok(FrameAction::StopAll);
             }
             *total += 1;
@@ -902,7 +915,7 @@ fn handle_frame(
         for slot in slots_out {
             let mut copy = normalized.clone();
             copy.pts = joined.place(slot);
-            if !fan_out(senders, copy, rt)? {
+            if !fan_out(senders, &copy, rt) {
                 return Ok(FrameAction::StopAll);
             }
             *total += 1;
@@ -1236,9 +1249,9 @@ fn bench_decode_gpu(
 /// frames it had in hand — logged one warning per rung per frame.
 fn fan_out(
     senders: &[tokio::sync::mpsc::Sender<VideoFrame>],
-    frame: VideoFrame,
+    frame: &VideoFrame,
     rt: &tokio::runtime::Handle,
-) -> Result<bool> {
+) -> bool {
     let mut any_alive = false;
     for (idx, sender) in senders.iter().enumerate() {
         if sender.is_closed() {
@@ -1257,7 +1270,7 @@ fn fan_out(
             }
         }
     }
-    Ok(any_alive)
+    any_alive
 }
 
 #[cfg(test)]
@@ -1402,7 +1415,7 @@ mod tests {
             info_for_decoder: info,
             source_pixel_format: PixelFormat::Yuv420p,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: PixelFormat::Yuv420p,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1662,7 +1675,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1737,7 +1750,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,
@@ -1805,7 +1818,7 @@ mod tests {
             source_color_metadata: header.info.color_metadata,
             source_pixel_format: header.info.pixel_format,
             needs_downsample: false,
-            chroma_downsample: Default::default(),
+            chroma_downsample: codec::colorspace::ChromaDownsample::default(),
             output_pixel_format: header.info.pixel_format,
             tonemap_to_sdr: true,
             sdr_to_hdr: None,

@@ -52,7 +52,7 @@ fn native_flac(pcm: &[f32], channels: u8) -> Vec<u8> {
 fn native_flac_at(pcm: &[f32], channels: u8, rate: u32) -> Vec<u8> {
     let codec = AudioCodec::Flac {
         bits_per_sample: 16,
-        level: Default::default(),
+        level: codec::audio::encode::flac::FlacLevel::default(),
     };
     let mut enc = create_encoder(AudioEncoderConfig::new(codec, rate, channels, 0)).unwrap();
     let mut frames = Vec::new();
@@ -526,8 +526,9 @@ fn assert_each_speaker_in_place(name: &str, got: &Presented, tones_hz: &[f64]) {
         let a = goertzel(ch, own);
         let worst = tones_hz
             .iter()
-            .filter(|&&t| t != own)
-            .map(|&t| goertzel(ch, t))
+            .enumerate()
+            .filter(|&(t, _)| t != c)
+            .map(|(_, &t)| goertzel(ch, t))
             .fold(0.0, f64::max);
         let (own_db, worst_db) = (20.0 * (a / 0.25).log10(), 20.0 * (worst / 0.25).log10());
         eprintln!("{name} channel {c}: own {own} Hz {own_db:+.2} dB, worst other {worst_db:.1} dB");
@@ -635,7 +636,7 @@ fn seven_one_e_ac3_through_a_transport_stream() {
         rate: RATE,
         units: &units,
     };
-    let ts = synth::ts_av(&video, 0x1B, fps, Some(audio));
+    let ts = synth::ts_av(&video, 0x1B, fps, Some(&audio));
     let track = demux_audio(Bytes::from(ts.clone())).unwrap().unwrap().track;
     assert_eq!((track.codec.as_str(), track.channels), ("eac3", 8));
     assert_eq!(

@@ -391,7 +391,7 @@ pub(super) struct SpecBody {
     audio_decode_deny: Option<String>,
     /// Source metadata to carry: `"location,device"`, ….
     metadata_keep: Option<String>,
-    /// FLAC compression effort: `"fast", `"default"` or `"best"`.
+    /// FLAC compression effort: `"fast"`, `"default"` or `"best"`.
     flac_compression: Option<String>,
     /// The file of an audio-only output: `"auto"`, `"mp3"`, `"flac"`, `"mp4"`
     /// or `"ogg"`.

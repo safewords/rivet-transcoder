@@ -216,12 +216,12 @@ fn the_gate_joins_a_range_that_two_chunks_split() {
 #[test]
 fn silence_is_never_active() {
     let gate = ActivityGate::new();
-    assert!(gate.detect(&vec![0.0; 48_000], 16_000, 0.0).is_empty());
+    assert_eq!(gate.detect(&vec![0.0; 48_000], 16_000, 0.0), Vec::new());
     // Room tone at -60 dBFS: under the floor however quiet the background.
     let hiss: Vec<f32> = (0..48_000u32)
         .map(|i| 0.001 * (((i.wrapping_mul(2_654_435_761)) >> 16) as f32 / 32_768.0 - 1.0))
         .collect();
-    assert!(gate.detect(&hiss, 16_000, 0.0).is_empty());
+    assert_eq!(gate.detect(&hiss, 16_000, 0.0), Vec::new());
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn a_passthrough_is_decoded_for_the_hooks_and_left_byte_identical() {
     for (a, b) in plain.rungs.iter().zip(&hooked.rungs) {
         match (&a.artifact, &b.artifact) {
             (crate::job::RungArtifact::File(x), crate::job::RungArtifact::File(y)) => {
-                assert!(x == y, "the hook changed the output")
+                assert!(x == y, "the hook changed the output");
             }
             _ => panic!("expected files"),
         }

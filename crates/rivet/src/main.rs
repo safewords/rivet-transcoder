@@ -44,7 +44,7 @@ mod commands;
 
 /// The name clap prints for a value-enum variant — the word the settings
 /// vocabulary understands.
-pub(crate) fn value_name<T: ValueEnum>(v: T) -> String {
+pub(crate) fn value_name<T: ValueEnum + Copy>(v: T) -> String {
     v.to_possible_value()
         .expect("every CLI value enum variant is a possible value")
         .get_name()
@@ -72,6 +72,10 @@ pub(crate) enum ModeArg {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+#[allow(
+    clippy::doc_markdown,
+    reason = "clap prints these comments as --help, where backticks round a name would show"
+)]
 pub(crate) enum AudioArg {
     /// Passthrough when possible, else transcode to Opus, else drop.
     Auto,
@@ -89,7 +93,7 @@ pub(crate) enum AudioArg {
     /// goes).
     #[value(name = "he-aacv2")]
     HeAacV2,
-    /// Produce Vorbis audio (`WebM`, or an audio-only `.ogg`; `--audio-quality`).
+    /// Produce Vorbis audio (WebM, or an audio-only `.ogg`; `--audio-quality`).
     Vorbis,
     /// Produce AC-3 / Dolby Digital audio (up to 5.1; single-file MP4 / MOV,
     /// HLS, or an audio-only `.m4a`).
@@ -166,6 +170,10 @@ struct Cli {
 // Parsed once per run: the size difference between subcommands costs nothing.
 #[allow(clippy::large_enum_variant)]
 #[derive(Subcommand)]
+#[allow(
+    clippy::doc_markdown,
+    reason = "clap prints these comments as --help, where backticks round a name would show"
+)]
 enum Command {
     /// Transcode an input file to AV1 — or a live NDI source (`ndi://NAME`),
     /// or a file out to NDI (`-o ndi://NAME`).
@@ -329,8 +337,8 @@ enum Command {
         /// Subtitle tracks to carry: `all` (default) keeps every text track,
         /// `none` drops them, `eng,deu` keeps only those languages (in that
         /// order). A single-file MP4 gets a tx3g track per language; an HLS
-        /// package gets a `WebVTT` rendition per language. Bitmap subtitles
-        /// (PGS / `VobSub` / DVB) are always dropped — they have no text form.
+        /// package gets a WebVTT rendition per language. Bitmap subtitles
+        /// (PGS / VobSub / DVB) are always dropped — they have no text form.
         #[arg(long, default_value = "all", value_name = "SELECTION")]
         subtitles: String,
         /// Cap the output frame rate, or `source` (the default: no cap).
@@ -406,7 +414,7 @@ enum Command {
         /// Output video codec: `av1` (default, royalty-clean), `h264`, `h265`,
         /// `vp9`, `vp8`, `mpeg2`, `mpeg4` or `prores` (`prores-proxy`, `-lt`,
         /// `-422`, `-hq`, `-4444`, `-4444xq`). AV1, H.264, H.265 and VP9 work
-        /// for single files and CMAF/HLS; VP8, MPEG-2, MPEG-4 and `ProRes` for
+        /// for single files and CMAF/HLS; VP8, MPEG-2, MPEG-4 and ProRes for
         /// single files (see `--container`).
         #[arg(long)]
         codec: Option<String>,
@@ -694,7 +702,7 @@ fn run() -> Result<()> {
             trim_end,
             live,
             fitting,
-        } => commands::transcode::run(commands::transcode::TranscodeArgs {
+        } => commands::transcode::run(&commands::transcode::TranscodeArgs {
             input,
             output,
             mode,
@@ -742,10 +750,10 @@ fn run() -> Result<()> {
             file,
             live,
         }),
-        Command::Splice(args) => commands::splice::run(args),
+        Command::Splice(args) => commands::splice::run(&args),
         #[cfg(feature = "image")]
-        Command::Image(args) => commands::image::run(args),
-        Command::Probe { input, json } => commands::probe::run(input, json),
+        Command::Image(args) => commands::image::run(&args),
+        Command::Probe { input, json } => commands::probe::run(&input, json),
         Command::Devices { json } => {
             commands::devices::run(json);
             Ok(())
@@ -815,7 +823,7 @@ fn run() -> Result<()> {
         Command::Ndi { command } => commands::ndi::run(command),
         #[cfg(feature = "server")]
         Command::Serve { addr, jobs } => {
-            commands::serve::run(addr, jobs.map(std::num::NonZeroUsize::get))
+            commands::serve::run(&addr, jobs.map(std::num::NonZeroUsize::get))
         }
     }
 }

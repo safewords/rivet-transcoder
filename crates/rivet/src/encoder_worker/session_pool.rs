@@ -144,6 +144,10 @@ impl EncoderSessionPool {
     /// names its software encoder) instead of running the vendor chain; it is
     /// passed through on every build and does not take part in the reuse
     /// comparison, since a pooled session already IS that backend.
+    ///
+    /// # Errors
+    ///
+    /// There is no session to reuse and a new one cannot be built.
     pub fn acquire(
         &mut self,
         config: &EncoderConfig,
@@ -434,9 +438,8 @@ mod tests {
     fn the_builder_error_names_the_chunk() {
         let mut pool =
             EncoderSessionPool::with_builder(Box::new(|_, _| anyhow::bail!("no silicon")));
-        let err = match pool.acquire(&config(16), None) {
-            Ok(_) => panic!("a builder that fails must fail the acquire"),
-            Err(e) => e,
+        let Err(err) = pool.acquire(&config(16), None) else {
+            panic!("a builder that fails must fail the acquire")
         };
         assert!(
             format!("{err:#}").contains("creating encoder for chunk"),

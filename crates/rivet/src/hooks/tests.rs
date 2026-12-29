@@ -32,9 +32,9 @@ impl Counter {
     fn seen(&self) -> Vec<(Stage, u64)> {
         self.seen.lock().unwrap().clone()
     }
-    fn push(&self, stage: Stage, index: u64) -> Result<HookOutcome> {
+    fn push(&self, stage: Stage, index: u64) -> HookOutcome {
         self.seen.lock().unwrap().push((stage, index));
-        Ok(HookOutcome::proceed())
+        HookOutcome::proceed()
     }
 }
 
@@ -43,7 +43,7 @@ impl DecodedFrameHook for Counter {
         self.sampling.unwrap_or_default()
     }
     fn on_decoded_frame(&self, _: &HookContext, f: &FrameEvent) -> Result<HookOutcome> {
-        self.push(Stage::DecodedFrame, f.index)
+        Ok(self.push(Stage::DecodedFrame, f.index))
     }
 }
 impl EncoderFrameHook for Counter {
@@ -51,37 +51,37 @@ impl EncoderFrameHook for Counter {
         self.sampling.unwrap_or_default()
     }
     fn on_encoder_frame(&self, _: &HookContext, f: &FrameEvent) -> Result<HookOutcome> {
-        self.push(Stage::EncoderFrame, f.index)
+        Ok(self.push(Stage::EncoderFrame, f.index))
     }
 }
 impl StillHook for Counter {
     fn on_still(&self, _: &HookContext, s: &StillEvent) -> Result<HookOutcome> {
-        self.push(Stage::Still, s.index)
+        Ok(self.push(Stage::Still, s.index))
     }
 }
 impl SourceHook for Counter {
     fn on_source(&self, _: &HookContext, _: &SourceEvent) -> Result<HookOutcome> {
-        self.push(Stage::Source, 0)
+        Ok(self.push(Stage::Source, 0))
     }
 }
 impl ProbeHook for Counter {
     fn on_probe(&self, _: &HookContext, _: &ProbeEvent) -> Result<HookOutcome> {
-        self.push(Stage::Probe, 0)
+        Ok(self.push(Stage::Probe, 0))
     }
 }
 impl ArtifactHook for Counter {
     fn on_artifact(&self, _: &HookContext, _: &ArtifactEvent) -> Result<HookOutcome> {
-        self.push(Stage::Artifact, 0)
+        Ok(self.push(Stage::Artifact, 0))
     }
 }
 impl CompletedHook for Counter {
     fn on_completed(&self, _: &HookContext, _: &CompletedEvent) -> Result<HookOutcome> {
-        self.push(Stage::Completed, 0)
+        Ok(self.push(Stage::Completed, 0))
     }
 }
 impl FailedHook for Counter {
     fn on_failed(&self, _: &HookContext, _: &FailedEvent) -> Result<HookOutcome> {
-        self.push(Stage::Failed, 0)
+        Ok(self.push(Stage::Failed, 0))
     }
 }
 
@@ -139,7 +139,7 @@ fn stage_lists_parse() {
     assert!(!set.contains(Stage::Still));
     assert!(set.has_sampled());
     assert_eq!(StageSet::parse("all").unwrap(), StageSet::ALL);
-    assert!(StageSet::ALL.iter().count() == Stage::ALL.len());
+    assert_eq!(StageSet::ALL.iter().count(), Stage::ALL.len());
     assert!(
         StageSet::parse("frame").is_err(),
         "frames are named by where they are hooked"
@@ -317,7 +317,7 @@ fn each_kind_is_handed_only_its_own_events() {
     assert_eq!(still.seen(), vec![(Stage::Still, 5)]);
     assert_eq!(art.seen(), vec![(Stage::Artifact, 0)]);
     assert_eq!(done.seen(), vec![(Stage::Completed, 0)]);
-    assert!(fail.seen().is_empty());
+    assert_eq!(fail.seen(), Vec::new());
 
     // The report and the listing say which kind each hook is.
     let report = hooks.report();
@@ -595,10 +595,6 @@ async fn a_source_rejection_stops_run_job_before_anything_is_parsed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn probe_hooks_see_the_demuxed_source() {
-    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
-        eprintln!("test media missing; skipped");
-        return;
-    };
     struct Gate;
     impl ProbeHook for Gate {
         fn on_probe(&self, _: &HookContext, p: &ProbeEvent) -> Result<HookOutcome> {
@@ -611,6 +607,11 @@ async fn probe_hooks_see_the_demuxed_source() {
             )))
         }
     }
+
+    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+        eprintln!("test media missing; skipped");
+        return;
+    };
     let hooks = Hooks::new()
         .probe("probe-gate", Gate)
         .session("j", JobKind::Transcode);
@@ -626,10 +627,6 @@ async fn probe_hooks_see_the_demuxed_source() {
 
 #[test]
 fn the_decode_pump_feeds_decoded_and_encoder_frame_hooks_separately() {
-    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
-        eprintln!("test media missing; skipped");
-        return;
-    };
     struct EncoderFormat;
     impl EncoderFrameHook for EncoderFormat {
         fn sampling(&self) -> FrameSampling {
@@ -640,6 +637,11 @@ fn the_decode_pump_feeds_decoded_and_encoder_frame_hooks_separately() {
             Ok(HookOutcome::proceed())
         }
     }
+
+    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+        eprintln!("test media missing; skipped");
+        return;
+    };
     let hooks = Hooks::new()
         .decoded_frames(
             "source-fp",
@@ -671,7 +673,7 @@ fn the_decode_pump_feeds_decoded_and_encoder_frame_hooks_separately() {
         .filter(|&i| FrameSampling::default().selects(i, fps))
         .count();
     let hashed: Vec<&HookRecord> = report.by_hook("source-fp").collect();
-    assert!(!hashed.is_empty());
+    assert_ne!(hashed.len(), 0);
     assert_eq!(
         hashed.len(),
         expected,
@@ -795,7 +797,7 @@ fn convert_then_resize(frame: &VideoFrame, dw: u32, dh: u32) -> Vec<u8> {
             let (x0, tx) = (sx as usize, sx.fract());
             let x1 = (x0 + 1).min(sw - 1);
             for c in 0..3 {
-                let p = |xx: usize, yy: usize| rgb[(yy * sw + xx) * 3 + c] as f32;
+                let p = |xx: usize, yy: usize| f32::from(rgb[(yy * sw + xx) * 3 + c]);
                 let v = (p(x0, y0) * (1.0 - tx) + p(x1, y0) * tx) * (1.0 - ty)
                     + (p(x0, y1) * (1.0 - tx) + p(x1, y1) * tx) * ty;
                 out.push(v.round() as u8);

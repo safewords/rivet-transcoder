@@ -213,10 +213,11 @@ impl<'a> AudioRequest<'a> {
             channels: spec.audio_channels,
             output: match (&spec.mode, spec.container) {
                 (OutputMode::SingleFile, Container::WebM) => AudioOutput::WebM,
-                (OutputMode::SingleFile, _) => AudioOutput::Mp4,
-                (OutputMode::Hls { .. }, _) => AudioOutput::Cmaf,
                 // An `.m4a` takes what a single-file MP4 does.
-                (OutputMode::AudioOnly, Container::M4a) => AudioOutput::Mp4,
+                (OutputMode::SingleFile, _) | (OutputMode::AudioOnly, Container::M4a) => {
+                    AudioOutput::Mp4
+                }
+                (OutputMode::Hls { .. }, _) => AudioOutput::Cmaf,
                 (OutputMode::AudioOnly, Container::Flac) => AudioOutput::FlacFile,
                 (OutputMode::AudioOnly, Container::Ogg) => AudioOutput::OggFile,
                 (OutputMode::AudioOnly, _) => AudioOutput::Mp3File,
@@ -778,7 +779,7 @@ pub(super) fn prepare_audio(
     }
     let Some(done) = state.finish(&mut samples)? else {
         tracing::warn!(codec, "the {codec} track decoded to no audio; dropping it");
-        return Ok(Some(dropped(codec)));
+        return Ok(Some(dropped(&codec)));
     };
     let depth = match target {
         AudioCodec::Flac {
@@ -827,7 +828,7 @@ pub(super) fn prepare_audio(
         }),
         media_time: u64::from(done.pre_skip),
         duration: Some(container::edit::rescale_round(
-            done.encoded_samples,
+            done.input_samples,
             out_rate,
             done.in_rate,
         )),
@@ -892,7 +893,8 @@ pub(super) struct Encoded {
     pub(super) in_rate: u32,
     pub(super) out_rate: u32,
     pub(super) pre_skip: u16,
-    pub(super) encoded_samples: u64,
+    /// Samples (per channel, at `in_rate`) handed to the encoder.
+    pub(super) input_samples: u64,
     /// The encoder's bare-file header (MP3's tag frame).
     file_header: Option<Vec<u8>>,
 }
@@ -1132,7 +1134,7 @@ impl<'a> EncodeState<'a> {
             in_rate: self.in_rate,
             out_rate: rate,
             pre_skip: enc.pre_skip(),
-            encoded_samples: self.encoded_samples,
+            input_samples: self.encoded_samples,
             file_header: enc.file_header(),
         }))
     }
@@ -1172,7 +1174,7 @@ pub(super) fn fit_single_file(
     }
 }
 
-fn dropped(codec: String) -> PreparedAudio {
+fn dropped(codec: &str) -> PreparedAudio {
     PreparedAudio {
         info: AudioInfo::aac_lc(48_000, 2, Vec::new()),
         samples: Vec::new(),
@@ -1247,7 +1249,6 @@ fn passthrough_info(codec: &str, track: &AudioTrack) -> AudioInfo {
 
 fn passthrough_description(codec: &str, track: &AudioTrack) -> AudioInfo {
     match codec {
-        "aac" => AudioInfo::aac_lc(track.sample_rate, track.channels, track.asc.clone()),
         "opus" => AudioInfo::opus(
             track.sample_rate,
             track.channels,
@@ -1284,6 +1285,7 @@ fn passthrough_description(codec: &str, track: &AudioTrack) -> AudioInfo {
             track.channels,
             track.codec_private.clone(),
         ),
+        // `aac`, and any codec not named above.
         _ => AudioInfo::aac_lc(track.sample_rate, track.channels, track.asc.clone()),
     }
 }

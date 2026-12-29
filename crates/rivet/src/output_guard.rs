@@ -77,6 +77,10 @@ fn with_rivet_infix(path: &Path) -> PathBuf {
 
 /// Refuse to write the output file `output` when it resolves to any of
 /// `inputs`.
+///
+/// # Errors
+///
+/// `output` is one of `inputs`.
 pub fn refuse_input_as_output(output: &Path, inputs: &[&Path]) -> Result<()> {
     for input in inputs {
         if aliases(output, input) {
@@ -96,6 +100,10 @@ pub fn refuse_input_as_output(output: &Path, inputs: &[&Path]) -> Result<()> {
 /// input's path relative to `dir`, whether the job writes there (an HLS
 /// package writes `master.m3u8` and everything in its subdirectories). A
 /// directory that does not exist yet holds nothing and passes.
+///
+/// # Errors
+///
+/// `dir` is one of `inputs`, or the job would write where one of them lies.
 pub fn refuse_input_in_dir(
     dir: &Path,
     inputs: &[&Path],
@@ -157,6 +165,10 @@ pub fn hls_package_writes_at(rel: &Path) -> bool {
 /// through (the file it shared its data with keeps its contents). The same
 /// write the container muxers use for every file of an HLS package
 /// (`container::atomic`).
+///
+/// # Errors
+///
+/// The temporary file cannot be written or renamed over `path`.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     container::atomic::write_atomic(path, bytes)
 }

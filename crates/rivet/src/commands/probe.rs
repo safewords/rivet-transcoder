@@ -1,10 +1,10 @@
 //! Implementation of `rivet probe`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 
-pub(crate) fn run(input: PathBuf, json: bool) -> Result<()> {
+pub(crate) fn run(input: &Path, json: bool) -> Result<()> {
     let name = input.to_string_lossy();
     let info = if rivet::live::is_live_uri(&name) {
         // A live source is described by its first picture (and sound).
@@ -15,12 +15,12 @@ pub(crate) fn run(input: PathBuf, json: bool) -> Result<()> {
             .with_context(|| format!("probing {name}"))?
             .0
     } else {
-        rivet::probe_file(&input).with_context(|| format!("probing {}", input.display()))?
+        rivet::probe_file(input).with_context(|| format!("probing {}", input.display()))?
     };
     if json {
         println!("{}", probe_json(&info));
     } else {
-        print_probe(&input, &info);
+        print_probe(input, &info);
     }
     Ok(())
 }

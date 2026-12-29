@@ -98,6 +98,10 @@ impl ImageFormat {
     ];
 
     /// Read `avif`, `webp`, `jpeg` (or `jpg`) or `png`.
+    ///
+    /// # Errors
+    ///
+    /// `s` is none of those names.
     pub fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "avif" => ImageFormat::Avif,
@@ -255,6 +259,10 @@ impl SourceFormat {
 
     /// Read a [`label`](Self::label), or `heif` for HEIC, `jpg` for JPEG,
     /// `jpegxl` / `jpeg-xl` for JPEG XL.
+    ///
+    /// # Errors
+    ///
+    /// `s` is none of those names.
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim().to_ascii_lowercase();
         if s == "heif" {
@@ -292,6 +300,10 @@ pub struct ImageDecodeDeny(pub Vec<SourceFormat>);
 impl ImageDecodeDeny {
     /// Read a comma-separated list of [`SourceFormat`] labels. Empty, or
     /// `none`, denies nothing.
+    ///
+    /// # Errors
+    ///
+    /// A word is not such a label.
     pub fn parse(s: &str) -> Result<Self> {
         let mut formats = Vec::new();
         for word in s
@@ -342,6 +354,11 @@ pub enum FrameSelection {
 /// (`70,jpeg:82`: JPEG at 82, the other lossy formats at 70). Returns the
 /// every-format value and the per-format list, in the order given. Formats
 /// are the lossy output formats, `avif`, `webp` and `jpeg` (or `jpg`).
+///
+/// # Errors
+///
+/// A quality is not a number from 1 to 100, a format is not a lossy output
+/// format, a value is given twice, or there is none.
 pub fn parse_image_quality(s: &str) -> Result<(Option<u8>, Vec<(ImageFormat, u8)>)> {
     let mut all = None;
     let mut each: Vec<(ImageFormat, u8)> = Vec::new();
@@ -477,6 +494,11 @@ impl Default for ImageSpec {
 
 impl ImageSpec {
     /// Check the spec on its own, before any input is read.
+    ///
+    /// # Errors
+    ///
+    /// The spec contradicts itself, a value is out of range, or this build
+    /// cannot write one of the formats.
     pub fn validate(&self) -> Result<()> {
         if self.formats.is_empty() {
             bail!("invalid output spec: an image job needs at least one format");
@@ -655,6 +677,10 @@ pub fn sniff(data: &[u8]) -> Option<SourceFormat> {
 /// Probe a still image: `Ok(None)` when `data` is not one. The picture's
 /// size is its upright size — EXIF orientation and HEIF `irot` applied — as
 /// every output is sized against it.
+///
+/// # Errors
+///
+/// `data` is a still image whose header cannot be read.
 pub fn probe(data: &[u8]) -> Result<Option<crate::probe::MediaInfo>> {
     let Some(format) = sniff(data) else {
         return Ok(None);
@@ -683,6 +709,10 @@ pub fn probe(data: &[u8]) -> Result<Option<crate::probe::MediaInfo>> {
 ///
 /// CPU-bound and blocking; call it from a blocking context
 /// (`tokio::task::spawn_blocking`).
+///
+/// # Errors
+///
+/// As [`run_image_job_with_hooks`], without the hooks' part.
 pub fn run_image_job(input: &Bytes, spec: &ImageSpec) -> Result<ImageJobOutput> {
     run_image_job_with_hooks(input, spec, &crate::hooks::Hooks::default())
 }
@@ -694,6 +724,11 @@ pub fn run_image_job(input: &Bytes, spec: &ImageSpec) -> Result<ImageJobOutput> 
 ///
 /// Pass a sessioned `hooks` ([`Hooks::session`](crate::hooks::Hooks::session))
 /// to read the report of a job that failed.
+///
+/// # Errors
+///
+/// The spec is invalid, the input cannot be read or decoded or is of a denied
+/// format, a rendition cannot be encoded, or a hook rejects the job.
 pub fn run_image_job_with_hooks(
     input: &Bytes,
     spec: &ImageSpec,
@@ -810,10 +845,10 @@ fn run_image_job_inner(
         if frame.is_none_or(|(i, _)| i == 0) {
             merged = frame_merged;
         }
-        let prepared = colour::Prepared::new(picture, spec.keep_icc, &spec.formats)?;
+        let prepared = colour::Prepared::new(picture, spec.keep_icc, &spec.formats);
         for plan in planned {
             for &format in &spec.formats {
-                let pixels = scale::apply(prepared.for_format(format), &plan, format.has_alpha())?;
+                let pixels = scale::apply(&prepared.for_format(format), &plan, format.has_alpha());
                 let (w, h) = (pixels.image.width(), pixels.image.height());
                 if w > format.max_side() || h > format.max_side() {
                     bail!(

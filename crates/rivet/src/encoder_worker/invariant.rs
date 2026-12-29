@@ -136,6 +136,10 @@ impl H26xInvariant {
 /// check them so NVENC + QSV + AMF + the software AV1 encoder co-exist on one rendition without
 /// cosmetic byte differences triggering false rejections.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag of the AV1 sequence header, under the name the specification gives it"
+)]
 pub struct Av1Invariant {
     pub seq_profile: u8,
     pub seq_level_idx_0: u8,
@@ -233,6 +237,10 @@ pub enum InvariantCheck {
 /// malformed bitstream (the encoder failed to emit an
 /// `OBU_SEQUENCE_HEADER` at all, which is a configuration bug that
 /// nothing downstream can recover from).
+///
+/// # Errors
+///
+/// As [`check_rung_invariant`].
 pub fn validate_or_set_rung_invariant(
     rung_idx: usize,
     gpu_vendor: Option<codec::gpu::GpuVendor>,
@@ -248,6 +256,15 @@ pub fn validate_or_set_rung_invariant(
 /// level than the rung's first one is no mismatch. That is so when cards encode
 /// on their general cores, beside cards whose silicon picks its own level;
 /// otherwise the levels have to be equal.
+///
+/// # Errors
+///
+/// `first_packet` does not open with what the codec's parameters are read from:
+/// an AV1 sequence header, an H.264 or H.265 SPS, a VP9 key frame.
+///
+/// # Panics
+///
+/// Another thread panicked while it held the lock of `slot`.
 pub fn check_rung_invariant(
     rung_idx: usize,
     gpu_vendor: Option<codec::gpu::GpuVendor>,

@@ -55,8 +55,8 @@ fn tagged_flac_m4a() -> Vec<u8> {
     let blocks =
         native[4..native.len() - track.samples.iter().map(|s| s.len()).sum::<usize>()].to_vec();
     let info = container::AudioInfo::flac(48_000, 2, blocks);
-    let frames: Vec<(Vec<u8>, u32)> = track.samples.iter().map(|s| (s.to_vec(), 4096)).collect();
-    container::mux::write_audio_mp4(&info, &frames, Default::default()).unwrap()
+    let frames: Vec<(Vec<u8>, u32)> = track.samples.iter().map(|s| (s.clone(), 4096)).collect();
+    container::mux::write_audio_mp4(&info, &frames, container::edit::TrackEdit::default()).unwrap()
 }
 
 #[test]
@@ -135,14 +135,14 @@ fn hls_refuses_metadata_keep() {
 
 /// A short synthetic H.264 clip (`crate::synth`), dressed as a phone's
 /// recording.
-fn phone_clip() -> Option<Vec<u8>> {
+fn phone_clip() -> Vec<u8> {
     let clip = crate::synth::clip(320, 240, 25, 4.0, 0, 0, false);
-    Some(metadata::write::mp4(&clip, &identifying()).unwrap())
+    metadata::write::mp4(&clip, &identifying()).unwrap()
 }
 
 #[test]
 fn a_phones_video_comes_out_clean_unless_asked() {
-    let Some(src) = phone_clip() else { return };
+    let src = phone_clip();
     assert_eq!(metadata::read(&src).categories(), Categories::ALL);
     let out = match run(&src, "codec=h264 rung=160x120") {
         Ok(out) => out,
@@ -194,7 +194,14 @@ mod stills {
         let rgb: Vec<u8> = (0..48u32)
             .flat_map(|y| (0..64u32).flat_map(move |x| [(x * 4) as u8, (y * 5) as u8, 128]))
             .collect();
-        let jpeg = jpeg::encode(&rgb, 64, 48, jpeg::PixelFormat::Rgb, &Default::default()).unwrap();
+        let jpeg = jpeg::encode(
+            &rgb,
+            64,
+            48,
+            jpeg::PixelFormat::Rgb,
+            &jpeg::EncodeSettings::default(),
+        )
+        .unwrap();
         let mut phone = identifying();
         phone.device.serial = Some("F2LXK0Q1".into());
         let tiff = metadata::exif::build(&phone).unwrap();
@@ -377,7 +384,14 @@ mod stills {
         let rgb: Vec<u8> = (0..24u32)
             .flat_map(|y| (0..32u32).flat_map(move |x| [(x * 8) as u8, (y * 10) as u8, 90]))
             .collect();
-        let jpeg = jpeg::encode(&rgb, 32, 24, jpeg::PixelFormat::Rgb, &Default::default()).unwrap();
+        let jpeg = jpeg::encode(
+            &rgb,
+            32,
+            24,
+            jpeg::PixelFormat::Rgb,
+            &jpeg::EncodeSettings::default(),
+        )
+        .unwrap();
         let mut phone = identifying();
         phone.device.lens = Some("iPhone 15 Pro back camera 6.765mm f/1.78".into());
         phone.device.serial = Some("F2LXK0Q1".into());
@@ -494,18 +508,22 @@ fn aac_fixture() -> Vec<u8> {
         let cnt = NAME.len() + 2;
         let mut bits: Vec<bool> = Vec::new();
         let put = |v: u32, n: usize, bits: &mut Vec<bool>| {
-            (0..n).rev().for_each(|i| bits.push((v >> i) & 1 == 1))
+            (0..n).rev().for_each(|i| bits.push((v >> i) & 1 == 1));
         };
         put(6, 3, &mut bits);
         put(15, 4, &mut bits);
         put((cnt - 14) as u32, 8, &mut bits);
         let payload_end = bits.len() + 8 * cnt;
         put(0, 9, &mut bits);
-        NAME.iter().for_each(|&b| put(u32::from(b), 8, &mut bits));
+        for &b in NAME {
+            put(u32::from(b), 8, &mut bits);
+        }
         while bits.len() < payload_end {
             bits.push(false);
         }
-        au.iter().for_each(|&b| put(u32::from(b), 8, &mut bits));
+        for &b in au {
+            put(u32::from(b), 8, &mut bits);
+        }
         bits.chunks(8)
             .map(|c| {
                 c.iter()
@@ -550,10 +568,11 @@ fn an_aac_copy_loses_its_encoder_name_and_decodes_the_same() {
     let (after, idents) = pcm_and_idents(file(&out));
     assert!(idents.is_empty(), "{idents:?}");
     assert_eq!(after, pcm, "the same audio, bit for bit");
-    assert!(
+    assert_eq!(
         metadata::read(file(&out))
-            .violations(Default::default(), &[])
-            .is_empty()
+            .violations(metadata::Keep::default(), &[])
+            .len(),
+        0
     );
 
     // Kept with the device: the stream as it was.
@@ -607,9 +626,10 @@ fn an_mp3_copy_loses_its_encoder_names_keeps_its_gapless_edit_and_decodes_the_sa
         out_edit, src_edit,
         "the gapless delay and padding survive, under rivet's own name"
     );
-    assert!(
+    assert_eq!(
         metadata::read(bytes)
-            .violations(Default::default(), &[])
-            .is_empty()
+            .violations(metadata::Keep::default(), &[])
+            .len(),
+        0
     );
 }

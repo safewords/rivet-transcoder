@@ -6,9 +6,9 @@
 //!
 //! | Layout | Shape | Rows | Families |
 //! |--------|-------|------|----------|
-//! | [`Layout::Anchors`] | `[1, 4 + classes, anchors]` | `cx, cy, w, h, score per class`, one column per anchor | YOLOv8, YOLOv9, YOLO11 (Ultralytics' default export) |
-//! | [`Layout::AnchorsObjectness`] | `[1, anchors, 5 + classes]` | `cx, cy, w, h, objectness, score per class` | YOLOv5, YOLOv7 |
-//! | [`Layout::EndToEnd`] | `[1, detections, 6]` | `x1, y1, x2, y2, score, class`, already suppressed | YOLOv10, YOLO26, and `nms=True` exports |
+//! | [`Layout::Anchors`] | `[1, 4 + classes, anchors]` | `cx, cy, w, h, score per class`, one column per anchor | `YOLOv8`, `YOLOv9`, YOLO11 (Ultralytics' default export) |
+//! | [`Layout::AnchorsObjectness`] | `[1, anchors, 5 + classes]` | `cx, cy, w, h, objectness, score per class` | `YOLOv5`, `YOLOv7` |
+//! | [`Layout::EndToEnd`] | `[1, detections, 6]` | `x1, y1, x2, y2, score, class`, already suppressed | `YOLOv10`, YOLO26, and `nms=True` exports |
 //!
 //! Boxes are in the model's input pixels; [`Letterbox::box_to_source`] brings
 //! them back onto the frame. The first two need non-maximum suppression

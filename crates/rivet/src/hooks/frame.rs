@@ -64,6 +64,11 @@ impl std::str::FromStr for FrameFormat {
 }
 
 /// `frame` encoded as `format`.
+///
+/// # Errors
+///
+/// The frame has no pixels or its data is too short for its size; `Raw` never
+/// fails.
 pub fn encode(frame: &VideoFrame, format: FrameFormat) -> Result<Vec<u8>> {
     Ok(match format {
         FrameFormat::Raw => frame.data.to_vec(),
@@ -121,6 +126,10 @@ fn plane8(data: &[u8], samples: usize, bits: u32) -> Result<Vec<u8>> {
 /// The frame's luma, one byte a pixel, row-major, `width * height` long.
 /// RGB frames are weighted BT.601 (the weights perceptual hashes are
 /// conventionally computed with).
+///
+/// # Errors
+///
+/// The frame has no pixels, or its data is too short for its size.
 pub fn luma8(frame: &VideoFrame) -> Result<Vec<u8>> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let pixels = w * h;
@@ -158,6 +167,10 @@ pub fn luma8(frame: &VideoFrame) -> Result<Vec<u8>> {
 
 /// The frame as 8-bit RGB, three bytes a pixel, row-major. YUV is converted
 /// with the frame's matrix, limited range; chroma is replicated (nearest).
+///
+/// # Errors
+///
+/// The frame has no pixels, or its data is too short for its size.
 pub fn rgb8(frame: &VideoFrame) -> Result<Vec<u8>> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let pixels = w * h;
@@ -311,6 +324,11 @@ impl Letterbox {
 /// Scales and converts in one pass, straight from the decoder's planes, so the
 /// cost follows the output's size rather than the frame's: a 4K frame costs
 /// about what a 720p one does.
+///
+/// # Errors
+///
+/// `width` or `height` is 0, the frame has no pixels, or its data is too short
+/// for its size.
 pub fn rgb8_resized(frame: &VideoFrame, width: u32, height: u32) -> Result<Vec<u8>> {
     if width == 0 || height == 0 {
         bail!("a resize needs a size (got {width}x{height})");
@@ -353,6 +371,11 @@ fn fit(frame: &VideoFrame, width: u32, height: u32) -> Result<(u32, u32, Letterb
 /// models (YOLO among them) expect — and the [`Letterbox`] that maps the
 /// model's coordinates back onto the frame. Like [`rgb8_resized`], one pass
 /// from the decoder's planes.
+///
+/// # Errors
+///
+/// `width` or `height` is 0, the frame has no pixels, or its data is too short
+/// for its size.
 pub fn rgb8_letterboxed(
     frame: &VideoFrame,
     width: u32,
@@ -383,6 +406,11 @@ pub fn rgb8_letterboxed(
 /// `f32` in `0.0..=1.0`, channel by channel (the NCHW layout, batch of one).
 /// The same values as `rgb8_to_planar_f32(&rgb8_letterboxed(..).0, ..)`,
 /// without the interleaved picture in between.
+///
+/// # Errors
+///
+/// `width` or `height` is 0, the frame has no pixels, or its data is too short
+/// for its size.
 pub fn planar_f32_letterboxed(
     frame: &VideoFrame,
     width: u32,

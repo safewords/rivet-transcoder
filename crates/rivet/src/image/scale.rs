@@ -6,8 +6,6 @@
 //! keep even. Resampling is Lanczos-3 on premultiplied RGBA, so a transparent
 //! edge does not pull its hidden colour into the pixels beside it.
 
-use anyhow::Result;
-
 use super::colour::Source;
 use super::decode::Picture;
 use super::raster::RgbaImage;
@@ -81,10 +79,14 @@ pub(crate) fn plan(picture: &Picture, spec: &ImageSpec) -> (Vec<Plan>, Vec<Merge
         }
         let base = format!("{}x{}", placement.canvas.0, placement.canvas.1);
         let label = if plans.iter().any(|p| p.label == base) {
-            (2..)
+            #[allow(
+                clippy::maybe_infinite_iter,
+                reason = "the labels taken are finitely many, so some number is free"
+            )]
+            let free = (2..)
                 .map(|n| format!("{base}-{n}"))
-                .find(|l| plans.iter().all(|p| &p.label != l))
-                .unwrap_or(base)
+                .find(|l| plans.iter().all(|p| &p.label != l));
+            free.unwrap_or(base)
         } else {
             base
         };
@@ -101,7 +103,7 @@ pub(crate) fn plan(picture: &Picture, spec: &ImageSpec) -> (Vec<Plan>, Vec<Merge
 /// canvas's bars (`pad`) are transparent when the output can hold that and
 /// the picture has transparency of its own, and black otherwise, as a video's
 /// are.
-pub(crate) fn apply<'a>(source: Source<'a>, plan: &Plan, keeps_alpha: bool) -> Result<Pixels<'a>> {
+pub(crate) fn apply<'a>(source: &Source<'a>, plan: &Plan, keeps_alpha: bool) -> Pixels<'a> {
     let picture = source.picture;
     let p = &plan.placement;
     let (cx, cy, cw, ch) = p.crop;
@@ -131,11 +133,11 @@ pub(crate) fn apply<'a>(source: Source<'a>, plan: &Plan, keeps_alpha: bool) -> R
         canvas
     };
     let alpha = picture.alpha || image.has_alpha();
-    Ok(Pixels {
+    Pixels {
         image,
         alpha,
         icc: source.icc,
-    })
+    }
 }
 
 /// Lanczos-3, premultiplied when the picture has transparency.

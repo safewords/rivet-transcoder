@@ -39,7 +39,7 @@ fn trim_audio_keeps_window_and_concat_appends() {
         handling: "passthrough".into(),
         encoder: None,
         file_header: None,
-        edit: Default::default(),
+        edit: container::edit::TrackEdit::default(),
     };
     let a = mk(8);
     // Trim [2s, 5s) keeps packets starting at t=2,3,4 → indices 2,3,4.
@@ -104,7 +104,7 @@ fn a_trim_on_edited_audio_cuts_the_presentation_exactly() {
     );
     // The same trim without an edit is the packet-granular trim it always was.
     let plain = PreparedAudio {
-        edit: TrackEdit::default(),
+        edit: container::edit::TrackEdit::default(),
         ..edited
     };
     let t = trim_audio(Some(&plain), Some(0.1), None).unwrap();
@@ -142,13 +142,13 @@ fn a_later_clip_joins_its_audio_where_its_video_starts() {
     // from 2 s: its first two packets go (the second is only the preroll, and
     // the join drops it at the boundary).
     let late_video = super::splice::trim_audio_to_video(
-        Some(&clip(1, TrackEdit::default())),
+        Some(&clip(1, container::edit::TrackEdit::default())),
         (180_000, 90_000),
         None,
         None,
     )
     .unwrap();
-    let mut joined = clip(0, TrackEdit::default());
+    let mut joined = clip(0, container::edit::TrackEdit::default());
     joined.extend(&late_video);
     let mut want: Vec<(u8, u8)> = (0..6).map(|i| (0, i)).collect();
     want.extend((2..6).map(|i| (1, i)));
@@ -160,13 +160,13 @@ fn a_later_clip_joins_its_audio_where_its_video_starts() {
     );
     // A trim composes: from 1 s of the video is 3 s of the audio.
     let trimmed = super::splice::trim_audio_to_video(
-        Some(&clip(1, TrackEdit::default())),
+        Some(&clip(1, container::edit::TrackEdit::default())),
         (2, 1),
         Some(1.0),
         None,
     )
     .unwrap();
-    let mut joined = clip(0, TrackEdit::default());
+    let mut joined = clip(0, container::edit::TrackEdit::default());
     joined.extend(&trimmed);
     assert_eq!(order(&joined)[6..], [(1, 3), (1, 4), (1, 5)]);
     // Audio that starts later than its video by more than the video's own
@@ -190,7 +190,7 @@ fn a_later_clip_joins_its_audio_where_its_video_starts() {
     assert_eq!(later_audio.samples.len(), 6);
     // The first clip (no video delay passed) is the plain trim.
     let first = super::splice::trim_audio_to_video(
-        Some(&clip(0, TrackEdit::default())),
+        Some(&clip(0, container::edit::TrackEdit::default())),
         (0, 1),
         None,
         None,
@@ -733,7 +733,7 @@ fn a_track_the_mp4_muxer_refuses_refuses_the_job() {
         handling: "aac passthrough".into(),
         encoder: None,
         file_header: None,
-        edit: Default::default(),
+        edit: container::edit::TrackEdit::default(),
     };
     let kept = fit_single_file(Some(track(5, 5)), crate::spec::Container::Mp4)
         .unwrap()
@@ -798,6 +798,7 @@ fn opus_asked_of_an_aac_source_transcodes_it() {
 /// it) and is refused for an input whose container times its frames.
 #[test]
 fn input_fps_sets_an_elementary_streams_rate_and_only_its() {
+    use codec::encode::Encoder;
     use container::streaming::demux_streaming;
     // An MPEG-2 video elementary stream from rivet's own encoder: its
     // sequence header states 30 fps.
@@ -810,7 +811,6 @@ fn input_fps_sets_an_elementary_streams_rate_and_only_its() {
         ..Default::default()
     };
     let mut enc = codec::encode::mpeg2_sw::Mpeg2Encoder::new(cfg).unwrap();
-    use codec::encode::Encoder;
     for n in 0..4u64 {
         let data = vec![(n * 40) as u8 + 16; 64 * 48 * 3 / 2];
         enc.send_frame(&codec::frame::VideoFrame::new(

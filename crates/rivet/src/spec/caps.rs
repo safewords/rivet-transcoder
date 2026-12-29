@@ -11,6 +11,8 @@
 //! this build ([`codec::encode::compiled_encode_backends`]) plus the backend
 //! pinned by name ([`ENCODER_BACKEND_ENV`]), if any.
 
+use std::fmt::Write as _;
+
 use anyhow::{Result, bail};
 use codec::encode::{EncoderBackend, OutputCaps, backend_output_caps_for};
 use codec::frame::{PixelFormat, TransferFn, VideoCodec};
@@ -355,17 +357,19 @@ pub(crate) fn check_source_output_caps(
         let ten = |c: OutputCaps| c.max_bit_depth >= 10 && (!color.is_hdr() || c.hdr);
         let mut msg = refusal(&have, pinned, "at 10 bits", color, bit_depth, ten);
         if kept_hdr {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is {:?} HDR ({:?}) and color=Passthrough keeps it: `--color sdr` \
                  tonemaps it to 8-bit SDR",
                 source.source_format, source.source_transfer
-            ));
+            );
         } else if bit_depth == BitDepth::Auto {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is {:?} and bit_depth=Auto keeps its 10 bits: `--pixel-format 8bit` \
                  encodes it at 8 bits",
                 source.source_format
-            ));
+            );
         }
         bail!("{msg}");
     }
@@ -373,11 +377,12 @@ pub(crate) fn check_source_output_caps(
         let hdr = |c: OutputCaps| c.hdr;
         let mut msg = refusal(&have, pinned, "with HDR", color, bit_depth, hdr);
         if kept_hdr {
-            msg.push_str(&format!(
+            let _ = write!(
+                msg,
                 "; the source is HDR ({:?}) and color=Passthrough keeps it: `--color sdr` \
                  tonemaps it to SDR",
                 source.source_transfer
-            ));
+            );
         }
         bail!("{msg}");
     }
@@ -433,9 +438,10 @@ fn refusal(
         } else {
             format!("does not encode {codec}")
         };
-        has.push_str(&format!(
+        let _ = write!(
+            has,
             "; {ENCODER_BACKEND_ENV}={name} pins {name}, which {which}"
-        ));
+        );
     }
     let features = |bs: &[EncoderBackend]| -> String {
         let names: Vec<String> = bs
@@ -482,19 +488,20 @@ fn refusal(
         ));
     }
     if needs.is_empty() {
-        msg.push_str(&format!("No encoder in rivet produces {codec} {what}"));
+        let _ = write!(msg, "No encoder in rivet produces {codec} {what}");
         return msg;
     }
-    msg.push_str(&format!("{codec} {what} needs {}", needs.join(" or ")));
+    let _ = write!(msg, "{codec} {what} needs {}", needs.join(" or "));
     if hardware.is_empty() {
-        msg.push_str(&format!("; no hardware backend encodes {codec} {what}"));
+        let _ = write!(msg, "; no hardware backend encodes {codec} {what}");
     }
     for b in short.into_iter().filter(|&b| !is_hardware(b)) {
-        msg.push_str(&format!(
+        let _ = write!(
+            msg,
             "; the software {codec} tier (`{}`) is {}",
             encode_backend_feature(b),
             output_caps_label(backend_output_caps_for(b, have.codec))
-        ));
+        );
     }
     msg
 }

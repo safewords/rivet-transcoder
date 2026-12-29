@@ -38,6 +38,10 @@ pub fn total_segments_for_rung(total_input_frames: u64, keyframe_interval: u32) 
 /// what lets a caller get it off this host before the rest of the rung is
 /// done — losing a worker then costs the segment in flight instead of every
 /// segment encoded so far.
+///
+/// # Errors
+///
+/// The muxer cannot write the segment it closes, or refuses the packet.
 pub fn add_packet_with_segment_flush(
     muxer: &mut CmafVideoMuxer,
     packet: &EncodedPacket,
@@ -62,6 +66,10 @@ pub fn add_packet_with_segment_flush(
 
 /// Add one audio sample to a [`CmafAudioMuxer`] with segment flushing on the
 /// same time grid. Returns the segment this call closed, if any.
+///
+/// # Errors
+///
+/// The muxer cannot write the segment it closes, or refuses the sample.
 pub fn add_audio_sample_with_segment_flush(
     muxer: &mut CmafAudioMuxer,
     payload: Vec<u8>,
@@ -87,6 +95,11 @@ pub struct RungContribution {
 
 /// Merge several workers' segment lists for one rung into a single ordered
 /// manifest, detecting duplicate segment numbers and internal gaps.
+///
+/// # Errors
+///
+/// There is no contribution, two of them disagree on size, directory or
+/// timescale, or the merged segment numbers have a duplicate or a gap.
 pub fn merge_rung_contributions(contributions: Vec<RungContribution>) -> Result<RungContribution> {
     if contributions.is_empty() {
         bail!("merge_rung_contributions: at least one contribution required");
@@ -120,6 +133,10 @@ pub fn merge_rung_contributions(contributions: Vec<RungContribution>) -> Result<
         .collect();
     all_segments.sort_by_key(|s| s.sequence_number);
 
+    #[allow(
+        clippy::unnecessary_debug_formatting,
+        reason = "the error has always quoted the two paths as Debug does"
+    )]
     for w in all_segments.windows(2) {
         if w[0].sequence_number == w[1].sequence_number {
             bail!(
@@ -191,12 +208,22 @@ pub fn measure_segments(segments: &[SegmentInfo], timescale: u32) -> (u32, u32) 
 /// dispatching on the visual sample entry: `av01` → AV1 sequence header,
 /// `avc1`/`avc3` → `avcC` profile/level, `hvc1`/`hev1` → `hvcC` profile-tier-level,
 /// `vp09` → `vpcC` (the full `vp09.PP.LL.DD.CC.cp.tc.mc.FF` form).
+///
+/// # Errors
+///
+/// As [`codec_string_from_init_with`].
 pub fn codec_string_from_init(init_path: &Path) -> Result<String> {
     codec_string_from_init_with(&container::output_fs::StdFs, init_path)
 }
 
 /// [`codec_string_from_init`], reading the init segment through `out` — see
 /// [`container::output_fs`].
+///
+/// # Errors
+///
+/// The file cannot be read, a box on the way to the codec configuration is
+/// missing or cut short, or the sample entry is none of those
+/// [`codec_string_from_init`] reads.
 pub fn codec_string_from_init_with(
     out: &dyn container::output_fs::OutputFs,
     init_path: &Path,
@@ -209,22 +236,22 @@ pub fn codec_string_from_init_with(
     if entries.len() < 8 {
         bail!("init segment sample entry truncated");
     }
-    let fourcc: [u8; 4] = entries[4..8].try_into().unwrap();
-    let entry = find_box(entries, &fourcc).ok_or_else(|| anyhow!("sample entry box not found"))?;
+    let fourcc = [entries[4], entries[5], entries[6], entries[7]];
+    let entry = find_box(entries, fourcc).ok_or_else(|| anyhow!("sample entry box not found"))?;
     // Visual sample entry: 8-byte box header + 78-byte VisualSampleEntry header,
     // then the codec config box (av1C / avcC / hvcC).
     let children = entry.get(8 + 78..).unwrap_or(&[]);
     let fcc_str = std::str::from_utf8(&fourcc).unwrap_or("");
     match &fourcc {
         b"av01" => {
-            let av1c = find_box(children, b"av1C").ok_or_else(|| anyhow!("av1C box missing"))?;
+            let av1c = find_box(children, *b"av1C").ok_or_else(|| anyhow!("av1C box missing"))?;
             let obus = av1c.get(8 + 4..).ok_or_else(|| anyhow!("av1C truncated"))?;
             let seq = parse_av1_sequence_header(obus)
                 .ok_or_else(|| anyhow!("could not parse AV1 sequence header from av1C"))?;
             Ok(av1_codec_string(&seq))
         }
         b"avc1" | b"avc3" => {
-            let avcc = find_box(children, b"avcC").ok_or_else(|| anyhow!("avcC box missing"))?;
+            let avcc = find_box(children, *b"avcC").ok_or_else(|| anyhow!("avcC box missing"))?;
             // avcC body: [0]=version [1]=profile_idc [2]=constraint [3]=level_idc.
             let body = avcc.get(8..).ok_or_else(|| anyhow!("avcC truncated"))?;
             if body.len() < 4 {
@@ -239,7 +266,7 @@ pub fn codec_string_from_init_with(
             Ok(avc_codec_string(fcc_str, &sps))
         }
         b"hvc1" | b"hev1" => {
-            let hvcc = find_box(children, b"hvcC").ok_or_else(|| anyhow!("hvcC box missing"))?;
+            let hvcc = find_box(children, *b"hvcC").ok_or_else(|| anyhow!("hvcC box missing"))?;
             // hvcC body: [0]=version [1]=space|tier|profile_idc [2..6]=compat
             // [6..12]=constraint flags [12]=level_idc.
             let body = hvcc.get(8..).ok_or_else(|| anyhow!("hvcC truncated"))?;
@@ -267,7 +294,7 @@ pub fn codec_string_from_init_with(
             Ok(hevc_codec_string(fcc_str, &sps))
         }
         b"vp09" => {
-            let vpcc = find_box(children, b"vpcC").ok_or_else(|| anyhow!("vpcC box missing"))?;
+            let vpcc = find_box(children, *b"vpcC").ok_or_else(|| anyhow!("vpcC box missing"))?;
             let config = container::vpx::VpxConfig::parse_vpcc_body(vpcc.get(8..).unwrap_or(&[]))
                 .ok_or_else(|| anyhow!("vpcC malformed"))?;
             Ok(config.codecs_string("vp09"))
@@ -277,12 +304,12 @@ pub fn codec_string_from_init_with(
 }
 
 fn stsd_sample_entries(buf: &[u8]) -> Option<&[u8]> {
-    let moov = find_box(buf, b"moov")?;
-    let trak = find_child_box(moov, b"trak")?;
-    let mdia = find_child_box(trak, b"mdia")?;
-    let minf = find_child_box(mdia, b"minf")?;
-    let stbl = find_child_box(minf, b"stbl")?;
-    let stsd = find_child_box(stbl, b"stsd")?;
+    let moov = find_box(buf, *b"moov")?;
+    let trak = find_child_box(moov, *b"trak")?;
+    let mdia = find_child_box(trak, *b"mdia")?;
+    let minf = find_child_box(mdia, *b"minf")?;
+    let stbl = find_child_box(minf, *b"stbl")?;
+    let stsd = find_child_box(stbl, *b"stsd")?;
     if stsd.len() < 16 {
         return None;
     }
@@ -290,14 +317,14 @@ fn stsd_sample_entries(buf: &[u8]) -> Option<&[u8]> {
     Some(&stsd[16..])
 }
 
-fn find_child_box<'a>(parent: &'a [u8], box_type: &[u8; 4]) -> Option<&'a [u8]> {
+fn find_child_box(parent: &[u8], box_type: [u8; 4]) -> Option<&[u8]> {
     if parent.len() < 8 {
         return None;
     }
     find_box(&parent[8..], box_type)
 }
 
-fn find_box<'a>(buf: &'a [u8], box_type: &[u8; 4]) -> Option<&'a [u8]> {
+fn find_box(buf: &[u8], box_type: [u8; 4]) -> Option<&[u8]> {
     let mut pos = 0;
     while pos + 8 <= buf.len() {
         let size = u32::from_be_bytes(buf[pos..pos + 4].try_into().ok()?) as usize;
@@ -305,7 +332,7 @@ fn find_box<'a>(buf: &'a [u8], box_type: &[u8; 4]) -> Option<&'a [u8]> {
             return None;
         }
         let kind = &buf[pos + 4..pos + 8];
-        if kind == box_type {
+        if *kind == box_type {
             return Some(&buf[pos..pos + size]);
         }
         pos += size;

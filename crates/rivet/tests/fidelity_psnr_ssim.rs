@@ -111,9 +111,11 @@ fn psnr_8bit(a: &[u8], b: &[u8]) -> f64 {
 ///
 /// Returns SSIM in [-1, 1] (typically [0, 1] for non-pathological inputs).
 fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
+    const WIN: usize = 11;
+    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
+    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     debug_assert_eq!(a.len(), w * h);
     debug_assert_eq!(b.len(), w * h);
-    const WIN: usize = 11;
     if w < WIN || h < WIN {
         // Plane too small for the standard window — fall back to
         // global mean+variance (degenerate single-window SSIM).
@@ -134,9 +136,6 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
     for w_ in &mut k {
         *w_ /= sum;
     }
-
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
 
     // Slide the window across all positions. (h - WIN + 1) × (w - WIN + 1)
     // windows. Per window: weighted mean(A), mean(B), var(A), var(B),
@@ -190,6 +189,8 @@ fn ssim_8bit(a: &[u8], b: &[u8], w: usize, h: usize) -> f64 {
 /// Degenerate single-window SSIM for tiny planes (< 11 px each side).
 /// Used in unit-tests of the SSIM helper itself.
 fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
+    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
+    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     let n = a.len() as f64;
     let mut sa = 0f64;
     let mut sb = 0f64;
@@ -212,8 +213,6 @@ fn ssim_global(a: &[u8], b: &[u8]) -> f64 {
     var_a /= n;
     var_b /= n;
     cov /= n;
-    const C1: f64 = (0.01 * 255.0) * (0.01 * 255.0);
-    const C2: f64 = (0.03 * 255.0) * (0.03 * 255.0);
     let num = (2.0 * mu_a * mu_b + C1) * (2.0 * cov + C2);
     let den = (mu_a * mu_a + mu_b * mu_b + C1) * (var_a + var_b + C2);
     num / den
@@ -402,16 +401,11 @@ fn round_trip_measure(reference_frames: &[VideoFrame], quantizer: u8) -> Option<
         color_space: ColorSpace::Bt709,
         total_frames: reference_frames.len() as u64,
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: codec::frame::ColorMetadata::default(),
     };
     let mut decoder = common::try_av1_decoder(info)?;
 
     let mut decoded: Vec<VideoFrame> = Vec::new();
-    fn drain(dec: &mut Box<dyn Decoder>, out: &mut Vec<VideoFrame>) {
-        while let Some(f) = dec.decode_next().expect("decode_next") {
-            out.push(f);
-        }
-    }
     for s in &demuxed.samples {
         decoder.push_sample(s).expect("push_sample");
         drain(&mut decoder, &mut decoded);
@@ -430,6 +424,13 @@ fn round_trip_measure(reference_frames: &[VideoFrame], quantizer: u8) -> Option<
         out.push(compare_planes(&reference_frames[i], &decoded[i]));
     }
     Some(out)
+}
+
+/// Every picture `dec` has ready, onto `out`.
+fn drain(dec: &mut Box<dyn Decoder>, out: &mut Vec<VideoFrame>) {
+    while let Some(f) = dec.decode_next().expect("decode_next") {
+        out.push(f);
+    }
 }
 
 fn compare_planes(reference: &VideoFrame, decoded: &VideoFrame) -> Quality {
@@ -575,8 +576,8 @@ fn ssim_drops_on_noisy_signal() {
 /// hiding the catch-the-real-bug signal.
 #[test]
 fn fidelity_psnr_ssim_at_crf_32() {
-    fn run(name: &str, frames: Vec<VideoFrame>, floor_y: f64, floor_uv: f64, ssim_y_floor: f64) {
-        let Some(qs) = round_trip_measure(&frames, CRF) else {
+    fn run(name: &str, frames: &[VideoFrame], floor_y: f64, floor_uv: f64, ssim_y_floor: f64) {
+        let Some(qs) = round_trip_measure(frames, CRF) else {
             return;
         };
         assert!(!qs.is_empty(), "{name}: no decoded frames");
@@ -625,7 +626,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // sample is the constant 128). Floor is generous.
     run(
         "solid",
-        (0..u64::from(FRAMES)).map(pattern_solid).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_solid)
+            .collect::<Vec<_>>(),
         40.0,
         40.0,
         0.99,
@@ -635,7 +638,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // shows up as banding. Calibrated floor 32 dB Y / 38 dB UV.
     run(
         "gradient",
-        (0..u64::from(FRAMES)).map(pattern_gradient).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_gradient)
+            .collect::<Vec<_>>(),
         32.0,
         38.0,
         0.97,
@@ -645,7 +650,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // Worst-case PSNR. Calibrated floor 22 dB Y.
     run(
         "checkerboard",
-        (0..u64::from(FRAMES)).map(pattern_checkerboard).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_checkerboard)
+            .collect::<Vec<_>>(),
         22.0,
         32.0,
         0.85,
@@ -657,7 +664,9 @@ fn fidelity_psnr_ssim_at_crf_32() {
     // CRF 32 on a typical video clip.
     run(
         "natural",
-        (0..u64::from(FRAMES)).map(pattern_natural).collect(),
+        &(0..u64::from(FRAMES))
+            .map(pattern_natural)
+            .collect::<Vec<_>>(),
         30.0,
         35.0,
         0.92,

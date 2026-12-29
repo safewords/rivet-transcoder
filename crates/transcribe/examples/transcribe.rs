@@ -1,4 +1,4 @@
-//! Transcribe a file's audio and print it as WebVTT.
+//! Transcribe a file's audio and print it as `WebVTT`.
 //!
 //! ```sh
 //! cargo run --release -p rivet-transcribe --example transcribe -- \

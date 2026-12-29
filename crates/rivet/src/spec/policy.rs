@@ -272,11 +272,15 @@ impl AudioCodecPolicy {
             Self::Auto | Self::Drop => true,
             Self::ForceOpus => hls || mp4 || matches!(container, WebM | Ogg),
             Self::ForceMp3 => !hls && (mp4 || container == Mp3),
-            Self::ForceAac | Self::ForceHeAac | Self::ForceHeAacV2 => hls || mp4,
+            Self::ForceAac
+            | Self::ForceHeAac
+            | Self::ForceHeAacV2
+            | Self::ForceAc3
+            | Self::ForceEac3
+            | Self::ForceDts
+            | Self::Alac => hls || mp4,
             Self::ForceVorbis => !hls && matches!(container, WebM | Ogg),
-            Self::ForceAc3 | Self::ForceEac3 | Self::ForceDts => hls || mp4,
             Self::Flac => hls || mp4 || container == Flac,
-            Self::Alac => hls || mp4,
         }
     }
 }

@@ -722,10 +722,10 @@ pub fn mp4_of(
             b.extend_from_slice(b"pasp");
             b.extend_from_slice(&hs.to_be_bytes());
             b.extend_from_slice(&vs.to_be_bytes());
-            let entry: &[u8; 4] = if codec == VideoCodec::H265 {
-                b"hvc1"
+            let entry = if codec == VideoCodec::H265 {
+                *b"hvc1"
             } else {
-                b"avc1"
+                *b"avc1"
             };
             add_to_sample_entry(&file, entry, &b)
         }
@@ -736,7 +736,7 @@ pub fn mp4_of(
 /// `file` (an MP4) with `child` appended to the body of its `entry` sample
 /// entry: every enclosing box grows by `child.len()`, and when `moov` comes
 /// before `mdat` every chunk offset moves by as much.
-pub fn add_to_sample_entry(file: &[u8], entry: &[u8; 4], child: &[u8]) -> Vec<u8> {
+pub fn add_to_sample_entry(file: &[u8], entry: [u8; 4], child: &[u8]) -> Vec<u8> {
     fn boxes(data: &[u8]) -> Vec<(&[u8], &[u8; 4], &[u8])> {
         // (whole box, type, body)
         let mut out = Vec::new();
@@ -757,46 +757,46 @@ pub fn add_to_sample_entry(file: &[u8], entry: &[u8; 4], child: &[u8]) -> Vec<u8
         }
         out
     }
-    fn wrap(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    fn wrap(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
         let mut b = Vec::with_capacity(body.len() + 8);
         b.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
-        b.extend_from_slice(kind);
+        b.extend_from_slice(&kind);
         b.extend_from_slice(body);
         b
     }
-    fn rebuild(body: &[u8], entry: &[u8; 4], child: &[u8], shift: u64) -> Vec<u8> {
+    fn rebuild(body: &[u8], entry: [u8; 4], child: &[u8], shift: u64) -> Vec<u8> {
         let mut out = Vec::new();
         for (whole, kind, inner) in boxes(body) {
             match kind {
                 b"moov" | b"trak" | b"mdia" | b"minf" | b"stbl" => {
-                    out.extend(wrap(kind, &rebuild(inner, entry, child, shift)));
+                    out.extend(wrap(*kind, &rebuild(inner, entry, child, shift)));
                 }
                 b"stsd" => {
                     let mut b = inner[..8].to_vec();
                     for (e, ek, ebody) in boxes(&inner[8..]) {
-                        if ek == entry {
+                        if *ek == entry {
                             let mut grown = ebody.to_vec();
                             grown.extend_from_slice(child);
-                            b.extend(wrap(ek, &grown));
+                            b.extend(wrap(*ek, &grown));
                         } else {
                             b.extend_from_slice(e);
                         }
                     }
-                    out.extend(wrap(kind, &b));
+                    out.extend(wrap(*kind, &b));
                 }
                 b"stco" if shift > 0 => {
                     let mut b = inner[..8].to_vec();
                     for o in inner[8..].as_chunks::<4>().0 {
                         b.extend_from_slice(&(u32::from_be_bytes(*o) + shift as u32).to_be_bytes());
                     }
-                    out.extend(wrap(kind, &b));
+                    out.extend(wrap(*kind, &b));
                 }
                 b"co64" if shift > 0 => {
                     let mut b = inner[..8].to_vec();
                     for o in inner[8..].as_chunks::<8>().0 {
                         b.extend_from_slice(&(u64::from_be_bytes(*o) + shift).to_be_bytes());
                     }
-                    out.extend(wrap(kind, &b));
+                    out.extend(wrap(*kind, &b));
                 }
                 _ => out.extend_from_slice(whole),
             }
@@ -812,7 +812,7 @@ pub fn add_to_sample_entry(file: &[u8], entry: &[u8; 4], child: &[u8]) -> Vec<u8
         out.len(),
         file.len() + child.len(),
         "add_to_sample_entry: exactly one `{}` entry",
-        String::from_utf8_lossy(entry)
+        String::from_utf8_lossy(&entry)
     );
     out
 }
@@ -886,7 +886,7 @@ pub fn mkv(
     h: u32,
     fps: u32,
     display: Option<(u32, u32)>,
-    audio: Option<MkvAudio>,
+    audio: Option<&MkvAudio>,
 ) -> Vec<u8> {
     let header = [
         ebml_uint(0x4286, 1),
@@ -925,7 +925,7 @@ pub fn mkv(
         ]
         .concat(),
     );
-    if let Some(a) = &audio {
+    if let Some(a) = audio {
         let mut entry = vec![
             ebml_uint(0xD7, 2),
             ebml_uint(0x73C5, 2),
@@ -958,7 +958,7 @@ pub fn mkv(
             )
         })
         .collect();
-    if let Some(a) = &audio {
+    if let Some(a) = audio {
         let mut t = 0u64;
         for (data, dur) in &a.track.frames {
             blocks.push((
@@ -1114,7 +1114,7 @@ fn pes_with_pts(stream_id: u8, pts: u64) -> Vec<u8> {
 
 /// [`ts`] with an audio track on PID 0x101 as well, its PES packets
 /// interleaved with the pictures by PTS (the audio starting with the video).
-pub fn ts_av(video: &[Coded], stream_type: u8, fps: u32, audio: Option<TsAudio>) -> Vec<u8> {
+pub fn ts_av(video: &[Coded], stream_type: u8, fps: u32, audio: Option<&TsAudio>) -> Vec<u8> {
     const PMT: u16 = 0x1000;
     const VIDEO: u16 = 0x100;
     const AUDIO: u16 = 0x101;
@@ -1122,7 +1122,7 @@ pub fn ts_av(video: &[Coded], stream_type: u8, fps: u32, audio: Option<TsAudio>)
     let (mut cc_pat, mut cc_pmt, mut cc_v, mut cc_a) = (0u8, 0u8, 0u8, 0u8);
     // The audio PES packets, by PTS.
     let mut audio_pes: Vec<(u64, Vec<u8>)> = Vec::new();
-    if let Some(a) = &audio {
+    if let Some(a) = audio {
         let mut samples = 0u64;
         for (unit, duration) in a.units {
             let pts = 126_000 + samples * 90_000 / u64::from(a.rate);
@@ -1155,7 +1155,7 @@ pub fn ts_av(video: &[Coded], stream_type: u8, fps: u32, audio: Option<TsAudio>)
                 0xF0,
                 0x00, // ES_info_length 0
             ];
-            if let Some(a) = &audio {
+            if let Some(a) = audio {
                 pmt.extend_from_slice(&[
                     a.stream_type,
                     0xE0 | (AUDIO >> 8) as u8,

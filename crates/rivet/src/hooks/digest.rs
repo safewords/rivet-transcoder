@@ -1,5 +1,7 @@
 //! Content digests: SHA-256, SHA-1 and MD5.
 
+use std::fmt::Write as _;
+
 use anyhow::{Result, bail};
 use sha1::Digest as _;
 
@@ -65,5 +67,9 @@ impl std::str::FromStr for DigestAlgorithm {
 }
 
 pub(crate) fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    let mut hex = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(hex, "{b:02x}");
+    }
+    hex
 }

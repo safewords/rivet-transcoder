@@ -28,6 +28,11 @@ pub const DEFAULT_DRIFT_TOLERANCE_SECONDS: f64 = 0.001; // 1 ms
 /// Validate that every video rendition's segment count and cumulative
 /// boundaries match. Returns Ok(()) on success, an Error describing
 /// the divergence on failure.
+///
+/// # Errors
+///
+/// `variants` is empty, a rendition has another segment count than the first,
+/// or a boundary drifts by more than `drift_tolerance_seconds`.
 pub fn verify_video_segment_alignment(
     variants: &[&CmafTrackManifest],
     drift_tolerance_seconds: f64,
@@ -106,6 +111,10 @@ pub fn verify_video_segment_alignment(
 /// Bails only when drift exceeds `pathological_seconds` — by then the
 /// drift is large enough that no player-side handling will produce
 /// reasonable output.
+///
+/// # Errors
+///
+/// The durations differ by more than the default pathological ceiling.
 pub fn verify_audio_video_duration_match(
     video_variants: &[&CmafTrackManifest],
     audio: &CmafTrackManifest,
@@ -133,6 +142,11 @@ pub const DEFAULT_PATHOLOGICAL_DRIFT_SECONDS: f64 = 120.0;
 /// function so test fixtures with a 4 s overshoot can still exercise
 /// the bail branch deterministically without needing to construct a
 /// minutes-long synthetic manifest.
+///
+/// # Errors
+///
+/// The durations differ by more than both `tolerance_seconds` and
+/// `pathological_seconds`.
 pub fn verify_audio_video_duration_match_with_pathological_ceiling(
     video_variants: &[&CmafTrackManifest],
     audio: &CmafTrackManifest,
@@ -226,7 +240,7 @@ mod tests {
             &[&v1080, &v720, &v480],
             DEFAULT_DRIFT_TOLERANCE_SECONDS,
         );
-        assert!(result.is_ok(), "{:?}", result);
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
@@ -252,7 +266,7 @@ mod tests {
 
         // With a generous 50ms tolerance the same renditions pass.
         let result = verify_video_segment_alignment(&[&v1, &v2], 0.050);
-        assert!(result.is_ok(), "{:?}", result);
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
@@ -271,7 +285,7 @@ mod tests {
         let video = synth(30000, &[120_000, 120_000]); // 8s total
         let audio = synth(48000, &[192_000, 192_000]); // also 8s (192_000/48000=4)
         let result = verify_audio_video_duration_match(&[&video], &audio, 0.001);
-        assert!(result.is_ok(), "{:?}", result);
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
@@ -283,7 +297,7 @@ mod tests {
         let video = synth(30000, &[120_000, 120_000]); // 8 s
         let audio = synth(48000, &[192_000, 192_000, 192_000]); // 12 s — 4 s over
         let result = verify_audio_video_duration_match(&[&video], &audio, 0.050);
-        assert!(result.is_ok(), "{:?}", result);
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]

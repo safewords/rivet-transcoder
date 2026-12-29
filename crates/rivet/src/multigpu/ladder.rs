@@ -1812,9 +1812,8 @@ mod tests {
     #[tokio::test]
     async fn drain_returns_cancelled_when_signal_is_already_raised() {
         let ladder: Ladder<()> = Ladder::new(&two_rungs(), 2);
-        let (_tx, mut rx) = watch::channel(false);
-        // Raise it through a sender we keep alive so the receiver sees `true`.
-        let tx = _tx;
+        // The sender stays alive, so the receiver sees the `true` it raises.
+        let (tx, mut rx) = watch::channel(false);
         tx.send(true).unwrap();
         rx.mark_unchanged();
         let (_ftx, finalizer_rx) = mpsc::channel::<(usize, Result<Option<()>>)>(2);
@@ -1917,7 +1916,7 @@ mod tests {
         WorkerCtx {
             codec: VideoCodec::H264,
             frame_rate: 30.0,
-            output_color_metadata: Default::default(),
+            output_color_metadata: codec::frame::ColorMetadata::default(),
             output_pixel_format: PixelFormat::Yuv420p,
             timescale: 30_000,
             per_frame_ticks: 1000,

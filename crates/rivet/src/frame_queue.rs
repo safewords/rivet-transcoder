@@ -49,6 +49,11 @@ pub struct SegmentChunkQueue {
 }
 
 impl SegmentChunkQueue {
+    /// A queue that takes `capacity` chunks before a push waits.
+    ///
+    /// # Panics
+    ///
+    /// `capacity` is 0.
     #[must_use]
     pub fn new(capacity: usize) -> Self {
         assert!(capacity > 0, "SegmentChunkQueue capacity must be > 0");
@@ -81,6 +86,10 @@ impl SegmentChunkQueue {
 
     /// Push one segment chunk. Awaits capacity. Returns `false` if
     /// closed before the chunk could be enqueued.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub async fn push(&self, chunk: SegmentChunk) -> bool {
         let mut chunk_slot = Some(chunk);
         loop {
@@ -106,6 +115,10 @@ impl SegmentChunkQueue {
 
     /// Pop one chunk. Blocks until one is available. Returns `None`
     /// only once the queue is closed and drained.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub async fn pop(&self) -> Option<SegmentChunk> {
         loop {
             let waker = self.push_notify.notified();
@@ -171,6 +184,10 @@ impl SegmentChunkQueue {
     /// Returns `false` if the queue is closed AND no other consumer
     /// can pick the chunk up — in which case the caller should treat
     /// this chunk as orphaned and the run will fail coverage.
+    ///
+    /// # Panics
+    ///
+    /// Another thread panicked while it held the queue's lock.
     pub fn push_front(&self, chunk: SegmentChunk) -> bool {
         if self.closed.load(Ordering::Acquire) {
             // Closed: still re-queue if there are popped-but-not-yet-
@@ -305,7 +322,7 @@ mod tests {
         for h in handles {
             all.extend(h.await.unwrap());
         }
-        all.sort();
+        all.sort_unstable();
         assert_eq!(all, vec![0, 1, 2, 3, 4, 5]);
     }
 

@@ -53,6 +53,11 @@ pub fn is_live_uri(s: &str) -> bool {
 
 impl LiveUri {
     /// Parse `s`; an error names what is wrong with it.
+    ///
+    /// # Errors
+    ///
+    /// `s` is not a live URI, names no source, or has an option that is unknown
+    /// or has a bad value.
     pub fn parse(s: &str) -> Result<Self> {
         let t = s.trim();
         let lower = t.to_ascii_lowercase();

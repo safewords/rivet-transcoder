@@ -220,7 +220,7 @@ fn structured_pattern_round_trip_recovers_frame_indices() {
         color_space: ColorSpace::Bt709,
         total_frames: u64::from(FRAMES),
         bitrate: 0,
-        color_metadata: Default::default(),
+        color_metadata: codec::frame::ColorMetadata::default(),
     };
     let Some(mut decoder) = common::try_av1_decoder(info) else {
         return;

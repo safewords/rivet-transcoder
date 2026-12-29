@@ -126,12 +126,13 @@ impl DecodedFrameHook for BlankFrames {
 /// Stands in for a hashing library your project already has. Here: a 64-bit
 /// FNV-1a of an 8×8 luma thumbnail.
 pub mod my_hasher {
+    #[must_use]
     pub fn compute(rgb: &[u8], width: u32, height: u32) -> u64 {
         let luma: Vec<u8> = rgb
             .as_chunks::<3>()
             .0
             .iter()
-            .map(|p| ((p[0] as u32 + p[1] as u32 + p[2] as u32) / 3) as u8)
+            .map(|p| ((u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])) / 3) as u8)
             .collect();
         let small = rivet::hooks::phash::shrink(&luma, width as usize, height as usize, 8, 8);
         small.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &v| {
@@ -143,7 +144,7 @@ pub mod my_hasher {
 pub struct MyHash;
 
 impl MyHash {
-    fn hash(&self, frame: &rivet::codec::frame::VideoFrame) -> Result<String> {
+    fn hash(frame: &rivet::codec::frame::VideoFrame) -> Result<String> {
         let rgb = rivet::hooks::frame::rgb8(frame)?;
         Ok(format!(
             "{:016x}",
@@ -157,7 +158,7 @@ impl DecodedFrameHook for MyHash {
         FrameSampling::every_seconds(1.0).max_frames(300)
     }
     fn on_decoded_frame(&self, _ctx: &HookContext, f: &FrameEvent) -> Result<HookOutcome> {
-        Ok(HookOutcome::proceed().annotate("my_hash", self.hash(&f.frame)?))
+        Ok(HookOutcome::proceed().annotate("my_hash", Self::hash(&f.frame)?))
     }
     fn describe(&self) -> String {
         "my hash of decoded frames".into()
@@ -167,7 +168,7 @@ impl DecodedFrameHook for MyHash {
 // The same type, at a different point: an image job's pictures.
 impl StillHook for MyHash {
     fn on_still(&self, _ctx: &HookContext, s: &StillEvent) -> Result<HookOutcome> {
-        Ok(HookOutcome::proceed().annotate("my_hash", self.hash(&s.frame)?))
+        Ok(HookOutcome::proceed().annotate("my_hash", Self::hash(&s.frame)?))
     }
     fn describe(&self) -> String {
         "my hash of stills".into()
@@ -424,6 +425,7 @@ pub fn cookbook_hooks(
 }
 
 /// A general hook for seeing every event while developing.
+#[must_use]
 pub fn debug_hooks() -> Hooks {
     Hooks::new().with(
         "log",

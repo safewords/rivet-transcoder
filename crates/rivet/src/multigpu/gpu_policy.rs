@@ -19,6 +19,7 @@
 //! lives where the emptiness is decided.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::Result;
@@ -620,9 +621,10 @@ pub(crate) fn rate_pool_reason(
              without the vendor features — the software pool takes the job only when no card can encode {name}"
         );
         if single_file {
-            fix.push_str(&format!(
+            let _ = write!(
+                fix,
                 ", or pin the software encoder by name (`TRANSCODE_ENCODER_BACKEND={backend}`)"
-            ));
+            );
         }
         fixes.push(fix);
     } else {
@@ -665,11 +667,11 @@ pub(crate) fn software_reaches_output(codec: VideoCodec, output_pixel_format: Pi
 pub(crate) fn pool_for(
     policy: EncodePolicy,
     codec: VideoCodec,
-    capable: Vec<GpuDevice>,
+    capable: &[GpuDevice],
     software: Option<SoftwarePoolPlan>,
 ) -> GpuPool {
     if !capable.is_empty() {
-        return GpuPool::new(&capable);
+        return GpuPool::new(capable);
     }
     match software {
         Some(plan) if !pins_silicon(policy) => {
@@ -718,6 +720,10 @@ pub(crate) fn pool_for(
 /// reaches 10 bits (`h26x` and the software AV1 encoder do). Judging at the codec
 /// alone handed the HLS ladder an RTX 3090 for 10-bit H.264 on a build with
 /// `h26x-fallback`, and the ladder failed building its first encoder.
+///
+/// # Errors
+///
+/// The policy leaves nothing that encodes the output.
 pub fn gpu_pool_for_policy(
     policy: EncodePolicy,
     codec: VideoCodec,
@@ -741,12 +747,16 @@ pub fn software_only(spec: &crate::spec::OutputSpec) -> bool {
 
 /// [`gpu_pool_for_policy`] for a job: the software pool for a job that is
 /// [`software_only`].
+///
+/// # Errors
+///
+/// As [`gpu_pool_for_policy`]; the software pool is never refused.
 pub fn gpu_pool_for_job(
     spec: &crate::spec::OutputSpec,
     output_pixel_format: PixelFormat,
 ) -> Result<Arc<GpuPool>> {
     if software_only(spec) {
-        return software_pool(spec);
+        return Ok(software_pool(spec));
     }
     gpu_pool_for_policy(
         spec.encode_policy,
@@ -757,12 +767,16 @@ pub fn gpu_pool_for_job(
 
 /// [`gpu_pool_for_serial`] for a job: the software pool for a job that is
 /// [`software_only`].
+///
+/// # Errors
+///
+/// As [`gpu_pool_for_serial`]; the software pool is never refused.
 pub fn gpu_pool_for_serial_job(
     spec: &crate::spec::OutputSpec,
     output_pixel_format: PixelFormat,
 ) -> Result<Arc<GpuPool>> {
     if software_only(spec) {
-        return software_pool(spec);
+        return Ok(software_pool(spec));
     }
     gpu_pool_for_serial(
         spec.encode_policy,
@@ -771,7 +785,7 @@ pub fn gpu_pool_for_serial_job(
     )
 }
 
-fn software_pool(spec: &crate::spec::OutputSpec) -> Result<Arc<GpuPool>> {
+fn software_pool(spec: &crate::spec::OutputSpec) -> Arc<GpuPool> {
     let codec = spec.video_codec.codec();
     tracing::info!(
         ?codec,
@@ -780,10 +794,10 @@ fn software_pool(spec: &crate::spec::OutputSpec) -> Result<Arc<GpuPool>> {
     let pool = pool_for(
         spec.encode_policy,
         codec,
-        Vec::new(),
+        &[],
         Some(host_software_pool_plan()),
     );
-    Ok(Arc::new(pool))
+    Arc::new(pool)
 }
 
 /// The pool for the **serial** single-file encoder, which [`serial_target`]
@@ -795,6 +809,10 @@ fn software_pool(spec: &crate::spec::OutputSpec) -> Result<Arc<GpuPool>> {
 /// output's depth would refuse jobs that encode today. A policy that pins
 /// silicon gets no fallback — its card is pinned by vendor — so that one is
 /// judged at the output's depth like a lease, and refused before decoding.
+///
+/// # Errors
+///
+/// The policy leaves nothing that encodes the output.
 pub fn gpu_pool_for_serial(
     policy: EncodePolicy,
     codec: VideoCodec,
@@ -839,7 +857,7 @@ fn pool_at(policy: EncodePolicy, codec: VideoCodec, ten_bit: bool) -> Result<Arc
         .filter(|g| codec::encode::encode_capable_at(g, codec, ten_bit))
         .collect();
     let software = software_reaches(codec, ten_bit).then(host_software_pool_plan);
-    let pool = pool_for(policy, codec, capable, software);
+    let pool = pool_for(policy, codec, &capable, software);
     if pool.capacity() == 0 {
         return Err(empty_pool_error_at(
             &HostCards::Detected,
@@ -1054,12 +1072,7 @@ mod tests {
 
     #[test]
     fn zero_gpus_with_software_available_gets_a_software_pool() {
-        let pool = pool_for(
-            EncodePolicy::AllGpus,
-            VideoCodec::H264,
-            Vec::new(),
-            Some(plan32()),
-        );
+        let pool = pool_for(EncodePolicy::AllGpus, VideoCodec::H264, &[], Some(plan32()));
         assert!(
             pool.is_software(),
             "the ladder must get software slots on a CPU-only host"
@@ -1067,19 +1080,14 @@ mod tests {
         assert_eq!(pool.capacity(), 8);
         assert_eq!(pool.software_threads(), Some(4));
         // `PerRung` spreads too.
-        let pool = pool_for(
-            EncodePolicy::PerRung,
-            VideoCodec::Av1,
-            Vec::new(),
-            Some(plan32()),
-        );
+        let pool = pool_for(EncodePolicy::PerRung, VideoCodec::Av1, &[], Some(plan32()));
         assert!(pool.is_software());
         assert_eq!(pool.capacity(), 8);
     }
 
     #[test]
     fn zero_gpus_without_software_gets_an_empty_pool() {
-        let pool = pool_for(EncodePolicy::AllGpus, VideoCodec::H264, Vec::new(), None);
+        let pool = pool_for(EncodePolicy::AllGpus, VideoCodec::H264, &[], None);
         assert!(!pool.is_software());
         assert_eq!(
             pool.capacity(),
@@ -1095,7 +1103,7 @@ mod tests {
         let pool = pool_for(
             EncodePolicy::SingleGpu(None),
             VideoCodec::H265,
-            Vec::new(),
+            &[],
             Some(plan32()),
         );
         assert!(pool.is_software());
@@ -1109,7 +1117,7 @@ mod tests {
             EncodePolicy::SingleGpu(Some(0)),
             EncodePolicy::Family(GpuFamily::Nvidia),
         ] {
-            let pool = pool_for(policy, VideoCodec::H264, Vec::new(), Some(plan32()));
+            let pool = pool_for(policy, VideoCodec::H264, &[], Some(plan32()));
             assert!(!pool.is_software(), "{policy:?} asked for silicon by name");
             assert_eq!(pool.capacity(), 0, "{policy:?}");
         }
@@ -1125,7 +1133,7 @@ mod tests {
             EncodePolicy::SingleGpu(Some(0)),
             EncodePolicy::Family(GpuFamily::Nvidia),
         ] {
-            let pool = pool_for(policy, VideoCodec::Av1, cards.clone(), Some(plan32()));
+            let pool = pool_for(policy, VideoCodec::Av1, &cards, Some(plan32()));
             assert!(!pool.is_software(), "{policy:?}");
             assert_eq!(pool.capacity(), 2, "{policy:?}");
         }

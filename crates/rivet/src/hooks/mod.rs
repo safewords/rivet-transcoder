@@ -272,6 +272,10 @@ impl StageSet {
     }
 
     /// `source,decoded-frame` → the set. `all` is every stage.
+    ///
+    /// # Errors
+    ///
+    /// A name is not a stage, or the list names none.
     pub fn parse(list: &str) -> Result<Self> {
         let mut set = StageSet::NONE;
         for part in list.split([',', '+', ' ']).filter(|p| !p.trim().is_empty()) {
@@ -813,6 +817,7 @@ impl HookOutcome {
     }
 
     /// Record `key = value` with the outcome.
+    #[must_use]
     pub fn annotate(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
         self.annotations.push(Annotation {
             key: key.into(),
@@ -822,6 +827,7 @@ impl HookOutcome {
     }
 
     /// The same outcome rejecting, keeping its annotations.
+    #[must_use]
     pub fn rejecting(mut self, reason: impl Into<String>) -> Self {
         self.verdict = Verdict::Reject {
             reason: reason.into(),
@@ -1064,6 +1070,11 @@ pub trait Hook: Send + Sync {
     }
 
     /// Answer one event.
+    ///
+    /// # Errors
+    ///
+    /// The hook could not do its work; what that does to the job is its
+    /// [`HookPolicy`]'s to say.
     fn call(&self, ctx: &HookContext, event: &HookEvent) -> Result<HookOutcome>;
 
     /// A one-line description for listings (`GET /v1/hooks`).
@@ -1090,6 +1101,7 @@ pub struct FnHook<F> {
 }
 
 impl<F> FnHook<F> {
+    #[must_use]
     pub fn sampling(mut self, sampling: FrameSampling) -> Self {
         self.sampling = sampling;
         self
@@ -1275,12 +1287,14 @@ impl Hooks {
     /// Add a general `hook` under `name`, with the default [`HookPolicy`].
     /// Prefer the method for the hook's kind ([`source`](Self::source),
     /// [`decoded_frames`](Self::decoded_frames), ...).
+    #[must_use]
     pub fn with(self, name: impl Into<String>, hook: impl Hook + 'static) -> Self {
         self.with_policy(name, Arc::new(hook), HookPolicy::default())
     }
 
     /// Add `hook` under `name` with `policy`. A name already taken is
     /// replaced.
+    #[must_use]
     pub fn with_policy(
         mut self,
         name: impl Into<String>,
@@ -1356,6 +1370,10 @@ impl Hooks {
     /// The hooks a job runs: every required one, and the optional ones it
     /// names. Naming a hook that is not registered is an error, so a typo is
     /// not a silently skipped hook.
+    ///
+    /// # Errors
+    ///
+    /// A name is not that of a registered hook.
     pub fn select(&self, names: &[String]) -> Result<Hooks> {
         for n in names {
             if !self.entries.iter().any(|e| &e.name == n) {
@@ -1387,6 +1405,7 @@ impl Hooks {
 
     /// This set with a fresh session for job `job_id`. Keep a clone to read
     /// the [`report`](Self::report) whatever the job returns.
+    #[must_use]
     pub fn session(&self, job_id: impl Into<String>, kind: JobKind) -> Hooks {
         Hooks {
             entries: Arc::clone(&self.entries),
@@ -1415,6 +1434,10 @@ impl Hooks {
     }
 
     /// Everything the session's hooks said so far. Empty with no session.
+    ///
+    /// # Panics
+    ///
+    /// A thread panicked while it held the session's lock.
     #[must_use]
     pub fn report(&self) -> HookReport {
         match &self.session {
@@ -1428,6 +1451,10 @@ impl Hooks {
     }
 
     /// The session's rejection so far, when a hook stopped the job.
+    ///
+    /// # Panics
+    ///
+    /// A thread panicked while it held the session's lock.
     #[must_use]
     pub fn rejection(&self) -> Option<HookRejection> {
         self.session
@@ -1454,6 +1481,10 @@ impl Hooks {
 
     /// `Err` with the session's rejection when there is one — what every stage
     /// checks first, so one rejection stops every thread at its next stage.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job.
     pub fn check(&self) -> Result<()> {
         match self.rejection() {
             Some(r) => Err(anyhow::Error::new(r)),
@@ -1462,6 +1493,10 @@ impl Hooks {
     }
 
     /// The source bytes of source `clip`, to the source hooks.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_source(&self, clip: usize, bytes: &Bytes) -> Result<()> {
         if !self.wants(Stage::Source) {
             return self.check();
@@ -1478,6 +1513,10 @@ impl Hooks {
     }
 
     /// The description of source `clip`, to the probe hooks.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_probe(&self, clip: usize, media: MediaSummary) -> Result<()> {
         if !self.wants(Stage::Probe) {
             return self.check();
@@ -1489,6 +1528,10 @@ impl Hooks {
     /// selects it. `index` is its place in its source (presentation order);
     /// `fps` the source's rate, which turns the index into seconds and drives
     /// interval sampling.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_decoded_frame(
         &self,
         clip: usize,
@@ -1501,6 +1544,10 @@ impl Hooks {
 
     /// A video frame as the encoders receive it, to the encoder-frame hooks
     /// whose sampling selects it.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_encoder_frame(
         &self,
         clip: usize,
@@ -1532,6 +1579,10 @@ impl Hooks {
     }
 
     /// A still picture, to every still hook.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_still(
         &self,
         clip: usize,
@@ -1554,6 +1605,10 @@ impl Hooks {
     }
 
     /// One output, to the artifact hooks that accept its kind.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_artifact(&self, event: ArtifactEvent) -> Result<()> {
         if !self.wants(Stage::Artifact) {
             return self.check();
@@ -1567,6 +1622,10 @@ impl Hooks {
     /// The job made everything: waits for the background hooks, then runs the
     /// completed hooks. `Err` when a hook rejected the job along the way
     /// (a background one included) or rejects it here.
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
     pub fn emit_completed(&self, artifacts: usize) -> Result<()> {
         let Some(session) = self.session.clone() else {
             return Ok(());

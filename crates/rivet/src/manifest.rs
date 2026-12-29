@@ -264,6 +264,10 @@ impl JobSpec {
 
     /// Convert the (string) spec fields into the canonical [`TranscodeSettings`],
     /// reusing the shared `settings::parse_*` vocabulary.
+    ///
+    /// # Errors
+    ///
+    /// A field's value is not one its setting takes.
     pub fn to_settings(&self) -> Result<TranscodeSettings> {
         let mut s = TranscodeSettings::default();
         if let Some(m) = &self.mode {
@@ -446,6 +450,10 @@ impl Format {
 }
 
 /// Parse a manifest from text in the given format.
+///
+/// # Errors
+///
+/// `text` is not a manifest in `format`, or it has no jobs.
 pub fn parse_manifest(text: &str, format: Format) -> Result<Manifest> {
     let m: Manifest = match format {
         Format::Json => serde_json::from_str(text).context("parsing JSON manifest")?,
@@ -512,6 +520,11 @@ pub struct PlannedJob {
 /// Expand a manifest into the concrete list of `(input file, merged spec)` jobs
 /// — resolving globs and merging defaults — without running anything. This is
 /// the dry-run / preview surface.
+///
+/// # Errors
+///
+/// A job has no `input`, or its input is a missing file, a bad glob or a bad
+/// live URI.
 pub fn plan_manifest(manifest: &Manifest, base_dir: &Path) -> Result<Vec<PlannedJob>> {
     let mut planned = Vec::new();
     for (i, job) in manifest.jobs.iter().enumerate() {
@@ -532,6 +545,11 @@ pub fn plan_manifest(manifest: &Manifest, base_dir: &Path) -> Result<Vec<Planned
 
 /// Run a manifest from a file. Relative paths resolve against the manifest's
 /// directory. Returns a [`BatchReport`]; emits one `tracing::info!` per job.
+///
+/// # Errors
+///
+/// The file cannot be read or parsed, or as [`plan_manifest`]; a job that fails
+/// is in the report instead.
 pub fn run_manifest_file(path: &Path) -> Result<BatchReport> {
     let text =
         fs::read_to_string(path).with_context(|| format!("reading manifest {}", path.display()))?;
@@ -541,12 +559,20 @@ pub fn run_manifest_file(path: &Path) -> Result<BatchReport> {
 }
 
 /// Run an already-parsed manifest, resolving relative paths against `base_dir`.
+///
+/// # Errors
+///
+/// As [`plan_manifest`]; a job that fails is in the report instead.
 pub fn run_manifest(manifest: &Manifest, base_dir: &Path) -> Result<BatchReport> {
     run_manifest_with_stop(manifest, base_dir, None)
 }
 
 /// [`run_manifest`] with a stop flag: setting it ends every live job (each
 /// writing what it made) and starts no further file job.
+///
+/// # Errors
+///
+/// As [`plan_manifest`]; a job that fails is in the report instead.
 pub fn run_manifest_with_stop(
     manifest: &Manifest,
     base_dir: &Path,
@@ -967,7 +993,7 @@ mod tests {
     use super::*;
     use crate::settings;
 
-    const YAML: &str = r#"
+    const YAML: &str = r"
 output_dir: out
 defaults:
   crf: 28
@@ -980,7 +1006,7 @@ jobs:
     mode: hls
     ladder: true
     pixel_format: 10bit
-"#;
+";
 
     #[test]
     fn parses_yaml_and_merges_defaults() {

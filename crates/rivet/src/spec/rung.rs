@@ -171,6 +171,11 @@ impl Rung {
 
     /// Produce this rung's frame from a decoded one: its [`Placement`], or a
     /// plain resize to `width x height` when it has none.
+    ///
+    /// # Errors
+    ///
+    /// The frame is not 8- or 10-bit planar 4:2:0, or its data is too short for
+    /// its size.
     pub fn scale(&self, frame: &VideoFrame) -> anyhow::Result<VideoFrame> {
         match &self.placement {
             Some(p) => p.apply(frame),
@@ -186,6 +191,7 @@ impl Rung {
     }
 
     /// Override the label.
+    #[must_use]
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self

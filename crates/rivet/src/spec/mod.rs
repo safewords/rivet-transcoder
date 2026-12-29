@@ -359,9 +359,13 @@ impl OutputSpec {
                 level: self.flac_level,
             },
             (AudioCodecPolicy::Alac, _) => AudioCodec::Alac { bits_per_sample },
-            (p, _) if p.forced_lossy().is_some() => p.forced_lossy().expect("checked"),
-            (_, OutputMode::AudioOnly) if self.container == Container::Mp3 => AudioCodec::Mp3,
-            _ => AudioCodec::Opus,
+            (p, mode) => match p.forced_lossy() {
+                Some(forced) => forced,
+                None if *mode == OutputMode::AudioOnly && self.container == Container::Mp3 => {
+                    AudioCodec::Mp3
+                }
+                None => AudioCodec::Opus,
+            },
         }
     }
 
@@ -830,6 +834,10 @@ impl OutputSpec {
     ///
     /// An SDR source it can take is mapped into the HDR signal by the pump,
     /// not refused; every other policy takes every source.
+    ///
+    /// # Errors
+    ///
+    /// The source is one of those.
     pub fn check_source_colour(&self, source: &ColorMetadata) -> Result<()> {
         let (policy, target) = match self.color {
             ColorPolicy::Hdr10 => ("hdr10", TransferFn::St2084),
@@ -862,6 +870,10 @@ impl OutputSpec {
     /// job (see [`CodecOutputCaps`] and `check_encoder_caps`). The refusal
     /// names what the build has for the codec, the pin if one counts, and
     /// which feature would serve the request.
+    ///
+    /// # Errors
+    ///
+    /// The specification contradicts itself, or this build cannot encode it.
     pub fn validate(&self) -> Result<()> {
         self.validate_with_pin(caps::pinned_encoder_backend())
     }
@@ -1377,6 +1389,7 @@ impl OutputSpec {
     /// A GOP given in seconds ([`Self::gop_seconds`]) is made frames at
     /// `frame_rate` here too ([`Self::with_gop_seconds_resolved`]), for the
     /// same reason: it needs the output frame rate.
+    #[must_use]
     pub fn with_constant_rates_resolved(&self, frame_rate: f64) -> OutputSpec {
         use codec::encode::tuning::{RateMode, default_cbr_bitrate};
         let mut resolved = self
@@ -1508,11 +1521,10 @@ pub fn sdr_into_hdr(
 pub fn encoder_input_format(format: PixelFormat) -> PixelFormat {
     match codec::colorspace::planar_bit_depth(format) {
         Some(b) if b > 8 => PixelFormat::Yuv420p10le,
-        Some(_) => PixelFormat::Yuv420p,
         // Yuva444p10le (10-bit + alpha) narrows to 10-bit 4:2:0; NV12 / NV21
         // and RGB are 8-bit layouts.
         None if format == PixelFormat::Yuva444p10le => PixelFormat::Yuv420p10le,
-        None => PixelFormat::Yuv420p,
+        Some(_) | None => PixelFormat::Yuv420p,
     }
 }
 

@@ -21,6 +21,7 @@ fn log_step() -> f64 {
 }
 
 /// Hz to mels on the Slaney scale.
+#[must_use]
 pub fn hz_to_mel(hz: f64) -> f64 {
     if hz >= MIN_LOG_HZ {
         MIN_LOG_MEL + (hz / MIN_LOG_HZ).ln() / log_step()
@@ -30,6 +31,7 @@ pub fn hz_to_mel(hz: f64) -> f64 {
 }
 
 /// Mels to Hz on the Slaney scale.
+#[must_use]
 pub fn mel_to_hz(mel: f64) -> f64 {
     if mel >= MIN_LOG_MEL {
         MIN_LOG_HZ * (log_step() * (mel - MIN_LOG_MEL)).exp()
@@ -41,6 +43,7 @@ pub fn mel_to_hz(mel: f64) -> f64 {
 /// `n_mels` triangular filters over the `N_FFT / 2 + 1` bins of a 16 kHz
 /// spectrum, row-major (`filters[m * bins + k]`): the layout
 /// `candle_transformers::models::whisper::audio::pcm_to_mel` reads.
+#[must_use]
 pub fn filters(n_mels: usize) -> Vec<f32> {
     let bins = N_FFT / 2 + 1;
     let fft_hz: Vec<f64> = (0..bins)

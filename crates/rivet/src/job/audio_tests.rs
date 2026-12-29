@@ -184,7 +184,7 @@ fn ac3_5_1_to_opus_keeps_every_channel_in_its_place() {
     for (c, &tone) in TONES.iter().enumerate() {
         let own = amplitude(&pcm, ch, c, tone, 48_000.0);
         close(own, LEVEL, &format!("channel {c}'s own {tone} Hz"));
-        for &other in TONES.iter().filter(|&&o| o != tone) {
+        for (_, &other) in TONES.iter().enumerate().filter(|&(o, _)| o != c) {
             let leak = amplitude(&pcm, ch, c, other, 48_000.0);
             eprintln!("channel {c}: {other} Hz at {leak:.4}");
             assert!(leak < 0.01, "channel {c} carries {other} Hz at {leak:.4}");
@@ -398,7 +398,7 @@ fn aac_5_1_to_opus_keeps_every_channel_in_its_place() {
         // 1000 Hz tone on a CELT band edge), 28 dB down; the pair's
         // crosstalk proper is below that since rivet-opus codes hard-panned
         // pairs as left / right.
-        for &other in TONES.iter().filter(|&&o| o != tone) {
+        for (_, &other) in TONES.iter().enumerate().filter(|&(o, _)| o != c) {
             let leak = amplitude(&pcm, ch, c, other, 48_000.0);
             assert!(leak < 0.012, "channel {c} carries {other} Hz at {leak:.4}");
         }
@@ -1605,7 +1605,7 @@ fn ac3_5_1_to_aac_keeps_every_channel_in_its_place() {
     for (c, &tone) in TONES.iter().enumerate() {
         let own = amplitude(&pcm, 6, c, tone, 48_000.0);
         close(own, LEVEL, &format!("channel {c}'s own {tone} Hz"));
-        for &other in TONES.iter().filter(|&&o| o != tone) {
+        for (_, &other) in TONES.iter().enumerate().filter(|&(o, _)| o != c) {
             let leak = amplitude(&pcm, 6, c, other, 48_000.0);
             eprintln!("channel {c}: {other} Hz at {leak:.4}");
             assert!(leak < 0.01, "channel {c} carries {other} Hz at {leak:.4}");
@@ -1794,7 +1794,7 @@ fn aac_passes_aac_through_and_is_refused_where_it_cannot_go() {
 }
 
 /// A source audio track the output cannot have is never dropped silently:
-/// a track the demuxer could only name (no packets: AMR in a 3GP, TrueHD in
+/// a track the demuxer could only name (no packets: AMR in a 3GP, `TrueHD` in
 /// a transport stream) and one with packets but no decoder or passthrough
 /// form both refuse the job, naming the codec and how to write the video
 /// alone; `audio=drop` does that. An audio-only output, with no video to

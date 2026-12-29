@@ -383,8 +383,8 @@ async fn run_live_task(
     let result = crate::job::run_live_job(source, &spec, target, sink, handle.stop.clone()).await;
     match result {
         Ok(out) => {
-            *handle.renditions.lock().unwrap() = out.renditions.clone();
-            *handle.live.lock().unwrap() = out.live.clone();
+            (*handle.renditions.lock().unwrap()).clone_from(&out.renditions);
+            (*handle.live.lock().unwrap()).clone_from(&out.live);
             let mut arts = handle.artifacts.lock().unwrap();
             for r in out.rungs {
                 let output_path = match &r.artifact {
@@ -553,7 +553,7 @@ pub(super) async fn run_job_task(
             if let Some(made) = made_dir.take() {
                 made.keep();
             }
-            *handle.renditions.lock().unwrap() = out.renditions.clone();
+            (*handle.renditions.lock().unwrap()).clone_from(&out.renditions);
             let multi = out.rungs.len() > 1;
             let mut write_err: Option<String> = None;
             {

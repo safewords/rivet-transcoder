@@ -56,6 +56,10 @@ struct AudioFeed {
 
 impl FileSource {
     /// `input` (the file's bytes) as a source named `name`.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be demuxed.
     pub fn new(name: impl Into<String>, input: Bytes, repeat: bool) -> Result<Self> {
         let demuxer = streaming::demux_streaming_shared(input.clone()).context("demux")?;
         let header = demuxer.header().clone();

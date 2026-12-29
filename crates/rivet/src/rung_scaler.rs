@@ -59,6 +59,10 @@ pub struct RungScalerConfig {
 
 /// Blocking scaler loop. Designed for `tokio::task::spawn_blocking`.
 /// Returns the total number of segment chunks pushed.
+///
+/// # Errors
+///
+/// As [`run_rung_scaler_blocking_shared`].
 pub fn run_rung_scaler_blocking(
     cfg: RungScalerConfig,
     frame_rx: tokio::sync::mpsc::Receiver<VideoFrame>,
@@ -79,6 +83,15 @@ pub fn run_rung_scaler_blocking(
 /// Closing on the first exit — which is what a per-scaler `queue.close()` does —
 /// would wake the encoder workers and drain them while the other ranges were
 /// still producing, losing every segment after the first range's end.
+///
+/// # Errors
+///
+/// A frame cannot be scaled: it is not 8- or 10-bit planar 4:2:0, or its data
+/// is too short.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a public signature, made to be moved into `spawn_blocking` with all it holds"
+)]
 pub fn run_rung_scaler_blocking_shared(
     cfg: RungScalerConfig,
     mut frame_rx: tokio::sync::mpsc::Receiver<VideoFrame>,
@@ -133,9 +146,8 @@ fn scaler_loop(
     };
 
     loop {
-        let frame = match rt.block_on(frame_rx.recv()) {
-            Some(f) => f,
-            None => break,
+        let Some(frame) = rt.block_on(frame_rx.recv()) else {
+            break;
         };
         let scaled = match &cfg.placement {
             Some(p) => p.apply(&frame),

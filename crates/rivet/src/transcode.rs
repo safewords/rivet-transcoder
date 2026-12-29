@@ -91,6 +91,11 @@ impl AudioHandling {
 ///
 /// Returns the [`TranscodeOutcome`]; `outcome.output_bytes` also holds the
 /// bytes that were written to disk.
+///
+/// # Errors
+///
+/// `output` is the input file, a file cannot be read or written, or as
+/// [`transcode_bytes`].
 pub fn transcode_file(
     input: impl AsRef<Path>,
     output: impl AsRef<Path>,
@@ -109,6 +114,11 @@ pub fn transcode_file(
 /// Transcode an in-memory input buffer to an AV1/MP4 output buffer.
 ///
 /// This is the primary library entry point.
+///
+/// # Errors
+///
+/// The input cannot be demuxed or decoded, no encoder can be built for the
+/// output, or encoding or muxing fails.
 pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
     let started = Instant::now();
     let input_bytes = input.len();
@@ -181,14 +191,6 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
     if let Some(p) = &presentation {
         muxer.set_video_delay(p.delay_ticks, p.delay_timescale);
     }
-    /// Whether the next decoded frame (absolute index `*decoded`) is shown.
-    fn shown(presentation: Option<&container::edit::VideoPresentation>, decoded: &mut u64) -> bool {
-        let here = *decoded;
-        *decoded += 1;
-        presentation
-            .is_none_or(|p| matches!(p.place(here), container::edit::FramePlace::Presented(_)))
-    }
-
     // Frames the source holds for several periods (an AVI's dropped frames)
     // are shown once a period, as the job engine shows them.
     let repeats = demuxer.frame_repeats().map(<[u32]>::to_vec);
@@ -209,7 +211,7 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
                     pump_held(
                         &mut encoder,
                         &mut muxer,
-                        frame,
+                        &frame,
                         repeats.as_deref(),
                         frames_decoded - 1,
                         &mut frames_processed,
@@ -225,7 +227,7 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
                     pump_held(
                         &mut encoder,
                         &mut muxer,
-                        frame,
+                        &frame,
                         repeats.as_deref(),
                         frames_decoded - 1,
                         &mut frames_processed,
@@ -259,13 +261,20 @@ pub fn transcode_bytes(input: &[u8]) -> Result<TranscodeOutcome> {
     })
 }
 
+/// Whether the next decoded frame (absolute index `*decoded`) is shown.
+fn shown(presentation: Option<&container::edit::VideoPresentation>, decoded: &mut u64) -> bool {
+    let here = *decoded;
+    *decoded += 1;
+    presentation.is_none_or(|p| matches!(p.place(here), container::edit::FramePlace::Presented(_)))
+}
+
 /// [`pump_frame`] once per period decoded frame `index` fills (`repeats`,
 /// when the source holds frames for several periods), each copy stamped with
 /// its output index so the copies rank in order; once, as decoded, otherwise.
 fn pump_held(
     encoder: &mut Box<dyn encode::Encoder>,
     muxer: &mut Av1Mp4Muxer,
-    frame: codec::frame::VideoFrame,
+    frame: &codec::frame::VideoFrame,
     repeats: Option<&[u32]>,
     index: u64,
     frames_out: &mut u64,
@@ -279,7 +288,7 @@ fn pump_held(
     for _ in 0..repeats.get(index as usize).copied().unwrap_or(1).max(1) {
         let mut copy = frame.clone();
         copy.pts = *frames_out;
-        pump_frame(encoder, muxer, copy, packets_out)?;
+        pump_frame(encoder, muxer, &copy, packets_out)?;
         *frames_out += 1;
     }
     Ok(())
@@ -334,11 +343,11 @@ fn transcode_plan(
 fn pump_frame(
     encoder: &mut Box<dyn encode::Encoder>,
     muxer: &mut Av1Mp4Muxer,
-    normalized: codec::frame::VideoFrame,
+    normalized: &codec::frame::VideoFrame,
     packets_out: &mut u64,
 ) -> Result<()> {
     encoder
-        .send_frame(&normalized)
+        .send_frame(normalized)
         .context("encoder.send_frame")?;
     while let Some(pkt) = encoder.receive_packet().context("receive_packet")? {
         muxer.add_packet(pkt).context("muxer.add_packet")?;

@@ -13,6 +13,7 @@
 //!   ticks arrive several times a second; printing each one scrolls anything
 //!   useful off the screen.
 
+use std::fmt::Write as _;
 use std::io::{IsTerminal, Write};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -150,16 +151,18 @@ impl ProgressPrinter {
 
         match p.frames_total {
             Some(total) if total > 0 => {
-                s.push_str(&format!("  {}/{} frames", p.frames_done, total));
+                let _ = write!(s, "  {}/{} frames", p.frames_done, total);
             }
-            _ => s.push_str(&format!("  {} frames", p.frames_done)),
+            _ => {
+                let _ = write!(s, "  {} frames", p.frames_done);
+            }
         }
 
         if let Some(r) = fps.filter(|r| *r > 0.0) {
-            s.push_str(&format!("  {r:.0} fps"));
+            let _ = write!(s, "  {r:.0} fps");
         }
 
-        s.push_str(&format!("  elapsed {}", hms(elapsed)));
+        let _ = write!(s, "  elapsed {}", hms(elapsed));
 
         // ETA needs a known total and a rate to divide by; without either,
         // print nothing rather than a fabricated number.
@@ -168,26 +171,26 @@ impl ProgressPrinter {
             && total > p.frames_done
         {
             let remaining = Duration::from_secs_f64((total - p.frames_done) as f64 / rate);
-            s.push_str(&format!("  eta {}", hms(remaining)));
-            s.push_str(&format!("  total ~{}", hms(elapsed + remaining)));
+            let _ = write!(s, "  eta {}", hms(remaining));
+            let _ = write!(s, "  total ~{}", hms(elapsed + remaining));
         }
 
         // Size to date, and where it's heading. `bytes_out` is 0 until the
         // first packets land (and for the whole run in HLS mode, which writes
         // segments to disk), so treat 0 as "not known yet" and say nothing.
         if p.bytes_out > 0 {
-            s.push_str(&format!("  {}", size(p.bytes_out)));
+            let _ = write!(s, "  {}", size(p.bytes_out));
             if let Some(total) = p.frames_total
                 && p.frames_done > 0
                 && total > p.frames_done
             {
                 let projected = (p.bytes_out as f64 / p.frames_done as f64 * total as f64) as u64;
-                s.push_str(&format!(" → ~{}", size(projected)));
+                let _ = write!(s, " → ~{}", size(projected));
             }
         }
 
         if let Some(m) = &p.message {
-            s.push_str(&format!("  ({m})"));
+            let _ = write!(s, "  ({m})");
         }
         s
     }

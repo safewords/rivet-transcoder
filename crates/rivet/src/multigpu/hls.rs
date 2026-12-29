@@ -25,6 +25,13 @@ use super::{MultiGpuParams, RungManifest, WorkerCtx, report, spawn_progress_repo
 /// Run the multi-GPU HLS ladder. Returns one `Option<RungManifest>` per rung
 /// (in rung order); `None` means the rung produced no segments.
 // `idx` names the rung to the ladder as well as indexing `rungs`.
+/// Encode the ladder into CMAF segments on every card of the pool: a manifest
+/// for each rung, `None` for a rung that made nothing.
+///
+/// # Errors
+///
+/// There is not one segment to make, no encoder can be built, decoding,
+/// encoding or writing fails, or a rung's segments are incomplete.
 #[allow(clippy::needless_range_loop)]
 pub async fn run_multigpu_hls(
     params: MultiGpuParams<'_>,

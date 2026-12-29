@@ -31,7 +31,7 @@ use synth::{H264, Rng};
 
 const FADE_SECONDS: f64 = 3.0;
 
-/// BT.709 limited-range Y'CbCr of an sRGB-ish 8-bit colour.
+/// BT.709 limited-range `Y'CbCr` of an sRGB-ish 8-bit colour.
 fn yuv(rgb: u32) -> (u8, u8, u8) {
     let (r, g, b) = (
         f64::from((rgb >> 16) & 255) / 255.0,
@@ -100,8 +100,9 @@ fn frame(kind: &str, w: u32, h: u32, n: u64, fps: u32, rng: &mut Rng, still: &[u
                         p[yy * wu + xx] = y;
                     }
                 }
-                for yy in y0 / 2..((y0 + bh) / 2).min(ch) {
-                    for xx in x0 / 2..((x0 + bw) / 2).min(cw) {
+                let (x1, y1) = (x0 + bw, y0 + bh);
+                for yy in y0 / 2..(y1 / 2).min(ch) {
+                    for xx in x0 / 2..(x1 / 2).min(cw) {
                         p[wu * hu + yy * cw + xx] = u;
                         p[wu * hu + cw * ch + yy * cw + xx] = v;
                     }
@@ -163,6 +164,9 @@ fn frame(kind: &str, w: u32, h: u32, n: u64, fps: u32, rng: &mut Rng, still: &[u
     p
 }
 
+/// The frame rate of every clip.
+const FPS: u32 = 30;
+
 fn main() {
     const USAGE: &str = "usage: bench_corpus OUT_DIR [--seconds S] [--size WxH] [--yuv]";
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -203,7 +207,6 @@ fn main() {
         let (a, b) = s.split_once('x').expect("--size WxH");
         (a.parse().expect("width"), b.parse().expect("height"))
     });
-    const FPS: u32 = 30;
     std::fs::create_dir_all(&out).expect("the output directory");
     let still = synth::test_pattern(w, h, 0, ChromaFormat::Yuv420);
     for kind in ["grain", "flat", "motion", "dark"] {

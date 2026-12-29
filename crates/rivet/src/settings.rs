@@ -63,6 +63,10 @@ pub enum Mode {
 /// Every optional transcode knob, surface-agnostic. All-`None`/empty is "use the
 /// defaults" (source-resolution single file, AV1 + audio passthrough, SDR).
 #[derive(Debug, Clone, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own, on or off, and the fields are public"
+)]
 pub struct TranscodeSettings {
     pub mode: Option<Mode>,
     /// Explicit rungs, each with its own bitrate when it names one
@@ -259,6 +263,11 @@ pub struct TranscodeSettings {
 impl TranscodeSettings {
     /// Build an [`OutputSpec`] from these settings against a source resolution.
     /// This is the **single** spec-building implementation for all surfaces.
+    ///
+    /// # Errors
+    ///
+    /// Two settings contradict each other, one does not apply to the mode, or
+    /// the spec they make is invalid ([`OutputSpec::validate`]).
     pub fn into_spec(self, src_w: u32, src_h: u32) -> Result<OutputSpec> {
         if self.mode == Some(Mode::Audio) {
             return self.into_audio_only_spec(true);
@@ -430,6 +439,11 @@ impl TranscodeSettings {
     /// `mode=audio` asks for — with the video knobs a shared default set may
     /// carry ignored rather than refused. HLS of such a source is refused:
     /// an HLS package needs a video variant.
+    ///
+    /// # Errors
+    ///
+    /// The source has no video and the mode needs one, or as
+    /// [`Self::into_spec`].
     pub fn into_spec_for(self, source: &crate::probe::MediaInfo) -> Result<OutputSpec> {
         if source.video_codec == "none" {
             return match self.mode.unwrap_or(Mode::Single) {
@@ -453,6 +467,14 @@ impl TranscodeSettings {
     /// The image knobs outside `mode=image`, where they have nothing to apply
     /// to. `image-decode-deny` is not one: like `audio-decode-deny`, it is a
     /// deployment's standing restriction and rides along on every job.
+    #[cfg_attr(
+        not(feature = "image"),
+        allow(
+            clippy::unused_self,
+            clippy::unnecessary_wraps,
+            reason = "a build without `image` has no such knobs to refuse"
+        )
+    )]
     fn refuse_image_knobs(&self) -> Result<()> {
         #[cfg(feature = "image")]
         {
@@ -482,6 +504,11 @@ impl TranscodeSettings {
     /// audio knob is refused by name — an image job has no bitrate, codec,
     /// audio or trim — except the decode-deny lists, which ride along on
     /// every job a deployment runs.
+    ///
+    /// # Errors
+    ///
+    /// The mode is not `image`, a video or audio knob is set, or the spec they
+    /// make is invalid.
     #[cfg(feature = "image")]
     pub fn into_image_spec(self) -> Result<crate::image::ImageSpec> {
         if self.mode != Some(Mode::Image) {
@@ -618,6 +645,10 @@ impl TranscodeSettings {
 
     /// Apply one `key=value` setting (the IPC header / generic string form).
     /// Keys mirror the CLI flags. Unknown keys error.
+    ///
+    /// # Errors
+    ///
+    /// The key is unknown, or `val` is not a value it takes.
     pub fn apply_kv(&mut self, key: &str, val: &str) -> Result<()> {
         match key {
             "mode" => self.mode = Some(parse_mode(val)?),
@@ -768,6 +799,10 @@ impl TranscodeSettings {
     }
 
     /// Parse a whole `key=value key=value …` line into settings.
+    ///
+    /// # Errors
+    ///
+    /// A word is not `key=value`, or as [`Self::apply_kv`].
     pub fn parse_kv_line(line: &str) -> Result<Self> {
         let mut s = Self::default();
         for tok in line.split_whitespace() {
@@ -782,6 +817,10 @@ impl TranscodeSettings {
     /// Interpret a `gop` value: frames (`48`) or seconds of output (`2s`,
     /// `1.5s`). `2s` is the default, stated: it leaves both fields `None`, so
     /// the job is built exactly as one that names no GOP.
+    ///
+    /// # Errors
+    ///
+    /// As [`parse_gop`].
     pub fn apply_gop(&mut self, raw: &str) -> Result<()> {
         match parse_gop(raw)? {
             GopArg::Frames(n) => {
@@ -807,6 +846,10 @@ impl TranscodeSettings {
     /// Interpret a `seam` value — the one place the legacy `serial` spelling
     /// is understood. `parallel` / `constqp` set the seam quality; `serial`
     /// records that the encode plan is `single` (see [`Self::seam_serial`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`parse_seam`].
     pub fn apply_seam(&mut self, raw: &str) -> Result<()> {
         match parse_seam(raw)? {
             SeamValue::Mode(mode) => self.seam = Some(mode),
@@ -880,6 +923,10 @@ impl TranscodeSettings {
     }
 
     #[cfg(not(feature = "image"))]
+    #[allow(
+        clippy::unused_self,
+        reason = "the twin of the one above, for a build without `image`"
+    )]
     fn image_is_empty(&self) -> bool {
         true
     }
@@ -951,6 +998,12 @@ impl From<&str> for SettingValue {
     }
 }
 
+/// Parse `mode`: `single`, `hls`, `audio`, or `image` (with the `image`
+/// feature).
+///
+/// # Errors
+///
+/// `s` is none of those words, or `image` in a build without the feature.
 pub fn parse_mode(s: &str) -> Result<Mode> {
     match s {
         "single" => Ok(Mode::Single),
@@ -962,6 +1015,12 @@ pub fn parse_mode(s: &str) -> Result<Mode> {
     }
 }
 
+/// Parse `audio`: an [`AudioCodecPolicy`]'s name, or a usual other spelling of
+/// it.
+///
+/// # Errors
+///
+/// `s` names no policy.
 pub fn parse_audio(s: &str) -> Result<AudioCodecPolicy> {
     // Two spellings each for the names with a hyphen in common use.
     let word = match s {
@@ -987,6 +1046,10 @@ pub fn parse_audio(s: &str) -> Result<AudioCodecPolicy> {
 }
 
 /// Parse `audio-quality`: the Vorbis quality, a number from -1 to 10.
+///
+/// # Errors
+///
+/// `s` is not a number in that range.
 pub fn parse_audio_quality(s: &str) -> Result<f32> {
     match s.trim().parse::<f32>() {
         Ok(q) if (-1.0..=10.0).contains(&q) => Ok(q),
@@ -995,6 +1058,10 @@ pub fn parse_audio_quality(s: &str) -> Result<f32> {
 }
 
 /// Parse `audio-bit-depth`: `source`, `16` or `24`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_audio_bit_depth(s: &str) -> Result<AudioBitDepth> {
     match s {
         "source" => Ok(AudioBitDepth::Source),
@@ -1005,6 +1072,10 @@ pub fn parse_audio_bit_depth(s: &str) -> Result<AudioBitDepth> {
 }
 
 /// Parse `he-aac`: `auto`, `passthrough` or `core`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_he_aac(s: &str) -> Result<HeAacPolicy> {
     match s {
         "auto" => Ok(HeAacPolicy::Auto),
@@ -1019,6 +1090,10 @@ pub fn parse_he_aac(s: &str) -> Result<HeAacPolicy> {
 /// `capture_time` (or `capture_time:date`), `device` (or `device:all`, with
 /// serial numbers and owner name), `descriptive` — or `all`. Empty or `none`
 /// carries none. See [`container::metadata::Keep::parse`].
+///
+/// # Errors
+///
+/// `s` has a word that is none of those.
 pub fn parse_metadata_keep(s: &str) -> Result<container::metadata::Keep> {
     container::metadata::Keep::parse(s).map_err(|e| anyhow::anyhow!("metadata-keep: {e}"))
 }
@@ -1026,6 +1101,10 @@ pub fn parse_metadata_keep(s: &str) -> Result<container::metadata::Keep> {
 /// Parse `audio-decode-deny`: source audio codecs that may not be decoded,
 /// comma-separated, from [`AudioDecodeDeny::CODECS`]. Empty or `none`
 /// denies nothing.
+///
+/// # Errors
+///
+/// `s` has a name that is not in that list.
 pub fn parse_audio_decode_deny(s: &str) -> Result<AudioDecodeDeny> {
     let mut deny = AudioDecodeDeny::NONE;
     for name in s.split(',').map(str::trim).filter(|n| !n.is_empty()) {
@@ -1043,6 +1122,10 @@ pub fn parse_audio_decode_deny(s: &str) -> Result<AudioDecodeDeny> {
 }
 
 /// Parse `flac-compression`: `fast`, `default` or `best`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_flac_level(s: &str) -> Result<FlacLevel> {
     match s {
         "fast" => Ok(FlacLevel::Fast),
@@ -1054,6 +1137,10 @@ pub fn parse_flac_level(s: &str) -> Result<FlacLevel> {
 
 /// Parse `audio-container`: `auto` (`None`: follow the codec), `mp3`,
 /// `flac`, `mp4` / `m4a`, or `ogg` / `opus`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_audio_container(s: &str) -> Result<Option<Container>> {
     match s {
         "auto" => Ok(None),
@@ -1067,6 +1154,10 @@ pub fn parse_audio_container(s: &str) -> Result<Option<Container>> {
 
 /// Parse an output channel layout: `source`, `mono`, `stereo`, `5.1`, `7.1`
 /// (and the counts `1`, `2`, `6`, `8`).
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_audio_channels(s: &str) -> Result<AudioChannels> {
     match s.trim().to_ascii_lowercase().as_str() {
         "source" => Ok(AudioChannels::Source),
@@ -1081,6 +1172,10 @@ pub fn parse_audio_channels(s: &str) -> Result<AudioChannels> {
 /// Parse an `--encode-policy` value: `recommended` (the measured ladder
 /// policy), `off` / `none` (an empty policy — the control arm), or the rule
 /// grammar (`qstep=2;short<=2159:tiles=1x1;any:refs=3`).
+///
+/// # Errors
+///
+/// `s` is neither such a word nor a policy in that grammar.
 pub fn parse_encode_policy(s: &str) -> Result<codec::encode::tuning::RungPolicy> {
     use codec::encode::tuning::RungPolicy;
     match s.trim().to_ascii_lowercase().as_str() {
@@ -1096,6 +1191,10 @@ pub fn parse_encode_policy(s: &str) -> Result<codec::encode::tuning::RungPolicy>
 /// bits per second, or a `k` / `M` suffix (`240k`, `1.5M`). Decimal SI, matching
 /// ffmpeg — `240k` is 240 000 bps, not 245 760. The encode policy grammar's
 /// `bitrate=` reads the same spelling through the same function.
+///
+/// # Errors
+///
+/// `s` is not a bitrate written that way.
 pub fn parse_bitrate(s: &str) -> Result<u32> {
     codec::encode::tuning::parse_bitrate(s).map_err(anyhow::Error::msg)
 }
@@ -1105,6 +1204,10 @@ pub fn parse_bitrate(s: &str) -> Result<u32> {
 /// codec's default for the output layout; for `video-bitrate` no spec-wide
 /// rate, so a constant-rate rung takes the default for its codec, size and
 /// frame rate) — anything else a rate, read by [`parse_bitrate`].
+///
+/// # Errors
+///
+/// As [`parse_bitrate`].
 pub fn parse_bitrate_or_standard(s: &str) -> Result<Option<u32>> {
     if s.trim().eq_ignore_ascii_case("standard") {
         return Ok(None);
@@ -1124,6 +1227,10 @@ pub enum GopArg {
 
 /// Parse a `gop` value: a whole number of frames, or a positive number of
 /// seconds with an `s` suffix (`2s`, `1.5s`).
+///
+/// # Errors
+///
+/// `s` is neither a whole number nor a positive number of seconds.
 pub fn parse_gop(s: &str) -> Result<GopArg> {
     let t = s.trim();
     let bad = || format!("gop must be frames (48) or seconds (2s, 1.5s), got '{s}'");
@@ -1141,6 +1248,10 @@ pub fn parse_gop(s: &str) -> Result<GopArg> {
 
 /// Parse `max-fps`: a frame rate cap, or `source` for none (the source's
 /// own rate, as when the key is absent).
+///
+/// # Errors
+///
+/// `s` is neither a number nor `source`.
 pub fn parse_max_fps(s: &str) -> Result<Option<f64>> {
     if s.trim().eq_ignore_ascii_case("source") {
         return Ok(None);
@@ -1151,6 +1262,10 @@ pub fn parse_max_fps(s: &str) -> Result<Option<f64>> {
 }
 
 /// Parse `input-fps`: a frame rate, positive and at most 1000.
+///
+/// # Errors
+///
+/// `s` is not a number in that range.
 pub fn parse_input_fps(s: &str) -> Result<f64> {
     let fps: f64 = s
         .trim()
@@ -1166,6 +1281,10 @@ pub fn parse_input_fps(s: &str) -> Result<f64> {
 /// `standard` for the default cap
 /// ([`DEFAULT_MAX_SHORT_SIDE`](crate::ladder::DEFAULT_MAX_SHORT_SIDE), as when
 /// the key is absent). There is no uncapped ladder: a large number is.
+///
+/// # Errors
+///
+/// `s` is neither a whole number nor `standard`.
 pub fn parse_max_short_side(s: &str) -> Result<Option<u32>> {
     if s.trim().eq_ignore_ascii_case("standard") {
         return Ok(None);
@@ -1178,6 +1297,10 @@ pub fn parse_max_short_side(s: &str) -> Result<Option<u32>> {
 /// Parse a coded picture buffer duration (`--video-buffer`): `500ms`, `1s`,
 /// `1.5s`, or `0` for none, as whole milliseconds. The encode policy
 /// grammar's `buffer=` reads the same spelling through the same function.
+///
+/// # Errors
+///
+/// `s` is not a duration written that way.
 pub fn parse_buffer(s: &str) -> Result<u32> {
     codec::encode::tuning::parse_buffer_ms(s).map_err(anyhow::Error::msg)
 }
@@ -1186,6 +1309,10 @@ pub fn parse_buffer(s: &str) -> Result<u32> {
 /// `constant` for a constant rate, `average` / `abr` for the average rate
 /// bitrate rungs have always had. The encode policy grammar's `rate=` reads
 /// the same spelling through the same function.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_rate_mode(s: &str) -> Result<codec::encode::tuning::RateMode> {
     s.parse().map_err(anyhow::Error::msg).context("rate-mode")
 }
@@ -1193,6 +1320,10 @@ pub fn parse_rate_mode(s: &str) -> Result<codec::encode::tuning::RateMode> {
 /// Parse a speed tier (`--video-speed`, settings key `video-speed`): `draft`,
 /// `standard` or `archive` — the encode policy grammar's `speed=` words,
 /// read by the same function.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_video_speed(s: &str) -> Result<codec::encode::tuning::SpeedTier> {
     codec::encode::tuning::parse_tier(s)
         .with_context(|| format!("video-speed must be draft, standard or archive (got '{s}')"))
@@ -1202,6 +1333,10 @@ pub fn parse_video_speed(s: &str) -> Result<codec::encode::tuning::SpeedTier> {
 /// older spellings), `none` (`drop`), or a comma-separated language list such
 /// as `eng,deu` — ISO 639 codes in either length, so `en,de` names the same
 /// tracks. The list's order is the output order.
+///
+/// # Errors
+///
+/// `s` is neither such a word nor a list of two- or three-letter codes.
 pub fn parse_subtitles(s: &str) -> Result<crate::spec::SubtitlePolicy> {
     use crate::spec::SubtitlePolicy;
     let lowered = s.trim().to_ascii_lowercase();
@@ -1229,6 +1364,11 @@ pub fn parse_subtitles(s: &str) -> Result<crate::spec::SubtitlePolicy> {
     }
 }
 
+/// Parse `color`: `sdr`, `hdr10`, `hlg` or `passthrough`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_color(s: &str) -> Result<ColorPolicy> {
     match s {
         "sdr" => Ok(ColorPolicy::TonemapToSdr),
@@ -1241,10 +1381,19 @@ pub fn parse_color(s: &str) -> Result<ColorPolicy> {
 
 /// The `chroma-downsample` vocabulary: `box` (default) | `lanczos`. The
 /// words are owned by `codec::colorspace::ChromaDownsample::parse`.
+///
+/// # Errors
+///
+/// `s` is neither word.
 pub fn parse_chroma_downsample(s: &str) -> Result<codec::colorspace::ChromaDownsample> {
     codec::colorspace::ChromaDownsample::parse(s)
 }
 
+/// Parse `bit-depth`: `auto`, `8bit` or `10bit`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_bit_depth(s: &str) -> Result<BitDepth> {
     match s {
         "auto" => Ok(BitDepth::Auto),
@@ -1265,6 +1414,10 @@ pub enum SeamValue {
 }
 
 /// The `seam` vocabulary: `parallel`, `constqp`, and the legacy `serial`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_seam(s: &str) -> Result<SeamValue> {
     match s.trim().to_ascii_lowercase().as_str() {
         "parallel" => Ok(SeamValue::Mode(ChunkSeamMode::Parallel)),
@@ -1281,6 +1434,10 @@ pub fn parse_seam(s: &str) -> Result<SeamValue> {
 /// The `target` vocabulary — the perceptual quality target: `visually_lossless`
 /// (or `lossless`), `high`, `standard`, `low`, or `vmaf=N`. The same words the
 /// policy grammar's `target=` takes; one parser for both.
+///
+/// # Errors
+///
+/// `s` is not in that vocabulary.
 pub fn parse_quality_target(s: &str) -> Result<codec::encode::tuning::QualityTarget> {
     s.parse().map_err(anyhow::Error::msg).context("target")
 }
@@ -1288,6 +1445,10 @@ pub fn parse_quality_target(s: &str) -> Result<codec::encode::tuning::QualityTar
 /// The `decode` vocabulary — the whole decode plan as one value: `auto`,
 /// `whole`, `fastest`, `gpu:N`, `ranges:N`, or a bare GPU index (the older
 /// `decode-gpu` spelling). See [`DecodePolicy`].
+///
+/// # Errors
+///
+/// `s` is not in that vocabulary.
 pub fn parse_decode_plan(s: &str) -> Result<DecodePolicy> {
     s.parse().map_err(anyhow::Error::msg).context("decode")
 }
@@ -1295,6 +1456,10 @@ pub fn parse_decode_plan(s: &str) -> Result<DecodePolicy> {
 /// The `encode` vocabulary — the whole encode plan as one value: `all`,
 /// `per-rung`, `single`, `gpu:N`, `family:nvidia|amd|intel` (and `serial`, the
 /// older spelling of `single`). See [`EncodePolicy`].
+///
+/// # Errors
+///
+/// `s` is not in that vocabulary.
 pub fn parse_encode_plan(s: &str) -> Result<EncodePolicy> {
     s.parse().map_err(anyhow::Error::msg).context("encode")
 }
@@ -1303,6 +1468,10 @@ pub fn parse_encode_plan(s: &str) -> Result<EncodePolicy> {
 /// `prores` (`ProRes` 422) or `prores-<profile>` (`prores-hq`, …), with the
 /// usual aliases (`hevc`, `vp09`, `mpeg2video`, `mp4v`, `xvid`, a `ProRes`
 /// sample entry code such as `apch`).
+///
+/// # Errors
+///
+/// `s` names no codec or `ProRes` profile.
 pub fn parse_video_codec(s: &str) -> Result<crate::spec::VideoCodecPolicy> {
     use crate::spec::{ProresProfile, VideoCodecPolicy};
     let lower = s.trim().to_ascii_lowercase();
@@ -1336,12 +1505,20 @@ pub fn parse_video_codec(s: &str) -> Result<crate::spec::VideoCodecPolicy> {
 
 /// Parse `prores-profile`: `proxy`, `lt`, `422` (`standard`), `hq`, `4444`,
 /// `4444xq`, or a sample entry code (`apch`).
+///
+/// # Errors
+///
+/// `s` names no profile.
 pub fn parse_prores_profile(s: &str) -> Result<crate::spec::ProresProfile> {
     crate::spec::ProresProfile::parse(s)
         .with_context(|| format!("prores-profile must be proxy|lt|422|hq|4444|4444xq, got '{s}'"))
 }
 
 /// Parse `container`: `mp4`, `mov` (a `QuickTime` movie) or `webm`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_container(s: &str) -> Result<Container> {
     match s.trim().to_ascii_lowercase().as_str() {
         "mp4" | "m4v" => Ok(Container::Mp4),
@@ -1351,6 +1528,11 @@ pub fn parse_container(s: &str) -> Result<Container> {
     }
 }
 
+/// Parse `gpu-family`: `nvidia`, `amd` or `intel`.
+///
+/// # Errors
+///
+/// `s` is none of those words.
 pub fn parse_gpu_family(s: &str) -> Result<GpuFamily> {
     match s {
         "nvidia" => Ok(GpuFamily::Nvidia),
@@ -1400,6 +1582,10 @@ impl From<(u32, u32)> for RungArg {
 /// [`parse_bitrate`]. Every surface's rung reader goes through this, so
 /// `@RATE` means the same thing on the CLI, the API, the manifest and the
 /// IPC header.
+///
+/// # Errors
+///
+/// What follows the `@` is not a bitrate.
 pub fn split_rung_rate(s: &str) -> Result<(&str, Option<u32>)> {
     match s.split_once('@') {
         None => Ok((s, None)),
@@ -1418,6 +1604,11 @@ pub fn split_rung_rate(s: &str) -> Result<(&str, Option<u32>)> {
 /// words, each after a `:` — a fit (`contain`, `cover`, `pad`, `stretch`), an
 /// orientation (`auto`, `fixed`), `upscale` or `no-upscale`:
 /// `1080x1920:cover:fixed`, `1280x720@3M:pad`.
+///
+/// # Errors
+///
+/// The size or the rate is not written that way, or a word after a `:` is none
+/// of those.
 pub fn parse_rung(s: &str) -> Result<RungArg> {
     let mut parts = s.split(':');
     let head = parts.next().unwrap_or_default();
@@ -1456,6 +1647,10 @@ pub fn parse_rung(s: &str) -> Result<RungArg> {
 /// A length of time in seconds: `90`, `90s`, `1.5m`, `2h`, `1h30m`,
 /// `1h2m3s`, `500ms`. The vocabulary of `duration`, `start-timeout` and
 /// `idle-timeout`.
+///
+/// # Errors
+///
+/// `s` is not a length of time written that way.
 pub fn parse_duration_seconds(s: &str) -> Result<f64> {
     let t = s.trim().to_ascii_lowercase();
     let bad = || anyhow::anyhow!("'{s}' is not a length of time (90, 90s, 500ms, 15m, 2h, 1h30m)");
@@ -2050,7 +2245,7 @@ mod tests {
         assert!(spec.rung_policy.global.is_empty() && spec.rung_policy.rules.is_empty());
         assert_eq!(
             spec.with_rung_policy_resolved().rungs[0].quality.overrides,
-            Default::default()
+            codec::encode::tuning::EncodeOverrides::default()
         );
         // `vb` is the short key, as `ab` is for audio; a buffer needs a unit.
         assert_eq!(

@@ -14,7 +14,7 @@
 //!   with those code points, `color_range` 1), so a reader that goes by the
 //!   bitstream and one that goes by the container (MIAF 7.3.6.4 has the
 //!   `colr` box win) read the same pixels, and the samples are full-range
-//!   BT.601 Y'`CbCr` exactly as both say;
+//!   BT.601 `Y'CbCr` exactly as both say;
 //! - or, for a picture larger than one item should be (wider than the
 //!   encoder's 4096 or over [`TILE_PIXELS`]), a `grid` item over equal tiles,
 //!   each its own hidden `av01` item, which are encoded in parallel — the
@@ -101,6 +101,10 @@ pub fn quantizer_for_quality(quality: u8) -> u32 {
 }
 
 /// Encode `width` x `height` RGB triplets as an AVIF.
+///
+/// # Errors
+///
+/// `rgb` is not `width * height * 3` bytes long, or as [`encode_rgba`].
 pub fn encode_rgb(rgb: &[u8], width: u32, height: u32, quality: u8) -> Result<Vec<u8>> {
     if rgb.len() != width as usize * height as usize * 3 {
         bail!("AVIF: {} bytes of RGB for {width}x{height}", rgb.len());
@@ -116,6 +120,11 @@ pub fn encode_rgb(rgb: &[u8], width: u32, height: u32, quality: u8) -> Result<Ve
 
 /// Encode `width` x `height` RGBA pixels as an AVIF, with an alpha item when
 /// `alpha` (otherwise the alpha bytes are ignored).
+///
+/// # Errors
+///
+/// The picture has no pixels, `rgba` is not `width * height * 4` bytes long, or
+/// the AV1 encoder fails.
 pub fn encode_rgba(
     rgba: &[u8],
     width: u32,
@@ -240,7 +249,7 @@ fn encode_plane_set(
 }
 
 /// The `tw` x `th` tile at (`x0`, `y0`) as an 8-bit frame: 4:2:0 full-range
-/// BT.601 Y'`CbCr` of the colour, or the alpha as a monochrome (luma-only)
+/// BT.601 `Y'CbCr` of the colour, or the alpha as a monochrome (luma-only)
 /// frame.
 /// Samples past the picture's edge repeat its last row and column.
 #[allow(clippy::too_many_arguments)]
@@ -462,16 +471,16 @@ fn profile_level_tier(sh: &[u8]) -> Option<(u8, u8, u8)> {
 // ── HEIF ─────────────────────────────────────────────────────────────────
 
 /// A box: size, type, body.
-fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+fn bx(kind: [u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(8 + body.len());
     out.extend_from_slice(&((8 + body.len()) as u32).to_be_bytes());
-    out.extend_from_slice(kind);
+    out.extend_from_slice(&kind);
     out.extend_from_slice(body);
     out
 }
 
 /// A `FullBox`: version, flags, body.
-fn full(kind: &[u8; 4], version: u8, flags: u32, body: &[u8]) -> Vec<u8> {
+fn full(kind: [u8; 4], version: u8, flags: u32, body: &[u8]) -> Vec<u8> {
     let mut b = Vec::with_capacity(4 + body.len());
     b.push(version);
     b.extend_from_slice(&flags.to_be_bytes()[1..]);
@@ -509,13 +518,13 @@ impl Properties {
 fn ispe(w: u32, h: u32) -> Vec<u8> {
     let mut b = w.to_be_bytes().to_vec();
     b.extend_from_slice(&h.to_be_bytes());
-    full(b"ispe", 0, 0, &b)
+    full(*b"ispe", 0, 0, &b)
 }
 
 fn pixi(channels: u8) -> Vec<u8> {
     let mut b = vec![channels];
     b.extend(std::iter::repeat_n(8u8, usize::from(channels)));
-    full(b"pixi", 0, 0, &b)
+    full(*b"pixi", 0, 0, &b)
 }
 
 /// The colour item's code points (ITU-T H.273): BT.709 primaries, the sRGB
@@ -531,13 +540,13 @@ fn colr() -> Vec<u8> {
     b.extend_from_slice(&NCLX_TRANSFER.to_be_bytes());
     b.extend_from_slice(&NCLX_MATRIX.to_be_bytes());
     b.push(0x80);
-    bx(b"colr", &b)
+    bx(*b"colr", &b)
 }
 
 fn auxc() -> Vec<u8> {
     let mut b = ALPHA_URN.as_bytes().to_vec();
     b.push(0);
-    full(b"auxC", 0, 0, &b)
+    full(*b"auxC", 0, 0, &b)
 }
 
 /// `ImageGrid` (HEIF 6.6.2.3.2): rows and columns over the output size.
@@ -589,7 +598,7 @@ fn write_file(
                     (props.index(ispe(w, h)), false),
                     (props.index(pixi(channels)), false),
                 ];
-                p.push((props.index(bx(b"av1C", &coded[0].av1c)), true));
+                p.push((props.index(bx(*b"av1C", &coded[0].av1c)), true));
                 p.extend(extra);
                 items.push(Item {
                     id,
@@ -621,7 +630,7 @@ fn write_file(
                 let p = vec![
                     (props.index(ispe(layout.tile_w, layout.tile_h)), false),
                     (props.index(pixi(channels)), false),
-                    (props.index(bx(b"av1C", &c.av1c)), true),
+                    (props.index(bx(*b"av1C", &c.av1c)), true),
                 ];
                 items.push(Item {
                     id,
@@ -644,7 +653,7 @@ fn write_file(
         for brand in [b"avif", b"mif1", b"miaf"] {
             b.extend_from_slice(brand);
         }
-        bx(b"ftyp", &b)
+        bx(*b"ftyp", &b)
     };
 
     let meta = |offsets: &[u32]| -> Vec<u8> {
@@ -654,8 +663,8 @@ fn write_file(
         hdlr.extend_from_slice(b"pict");
         hdlr.extend_from_slice(&[0; 12]);
         hdlr.push(0);
-        body.extend(full(b"hdlr", 0, 0, &hdlr));
-        body.extend(full(b"pitm", 0, 0, &primary.to_be_bytes()));
+        body.extend(full(*b"hdlr", 0, 0, &hdlr));
+        body.extend(full(*b"pitm", 0, 0, &primary.to_be_bytes()));
         // iloc v0: 4-byte offsets and lengths, no base offset; one extent each.
         let mut iloc = vec![0x44, 0x00];
         iloc.extend_from_slice(&(items.len() as u16).to_be_bytes());
@@ -666,7 +675,7 @@ fn write_file(
             iloc.extend_from_slice(&offset.to_be_bytes());
             iloc.extend_from_slice(&(item.data.len() as u32).to_be_bytes());
         }
-        body.extend(full(b"iloc", 0, 0, &iloc));
+        body.extend(full(*b"iloc", 0, 0, &iloc));
         // iinf with an infe v2 per item (hidden items flagged).
         let mut iinf = (items.len() as u16).to_be_bytes().to_vec();
         for item in &items {
@@ -674,9 +683,9 @@ fn write_file(
             infe.extend_from_slice(&0u16.to_be_bytes()); // protection_index
             infe.extend_from_slice(&item.kind);
             infe.push(0); // item_name
-            iinf.extend(full(b"infe", 2, u32::from(item.hidden), &infe));
+            iinf.extend(full(*b"infe", 2, u32::from(item.hidden), &infe));
         }
-        body.extend(full(b"iinf", 0, 0, &iinf));
+        body.extend(full(*b"iinf", 0, 0, &iinf));
         // iref: each grid's tiles (dimg), and the alpha's master (auxl).
         let mut refs = Vec::new();
         for (from, to) in &dimg {
@@ -685,19 +694,19 @@ fn write_file(
             for t in to {
                 r.extend_from_slice(&t.to_be_bytes());
             }
-            refs.extend(bx(b"dimg", &r));
+            refs.extend(bx(*b"dimg", &r));
         }
         if let Some(a) = alpha_id {
             let mut r = a.to_be_bytes().to_vec();
             r.extend_from_slice(&1u16.to_be_bytes());
             r.extend_from_slice(&primary.to_be_bytes());
-            refs.extend(bx(b"auxl", &r));
+            refs.extend(bx(*b"auxl", &r));
         }
         if !refs.is_empty() {
-            body.extend(full(b"iref", 0, 0, &refs));
+            body.extend(full(*b"iref", 0, 0, &refs));
         }
         // iprp: the properties, then each item's associations.
-        let ipco = bx(b"ipco", &props.boxes.concat());
+        let ipco = bx(*b"ipco", &props.boxes.concat());
         let mut ipma = (items.len() as u32).to_be_bytes().to_vec();
         for item in &items {
             ipma.extend_from_slice(&item.id.to_be_bytes());
@@ -707,9 +716,9 @@ fn write_file(
             }
         }
         let mut iprp = ipco;
-        iprp.extend(full(b"ipma", 0, 0, &ipma));
-        body.extend(bx(b"iprp", &iprp));
-        full(b"meta", 0, 0, &body)
+        iprp.extend(full(*b"ipma", 0, 0, &ipma));
+        body.extend(bx(*b"iprp", &iprp));
+        full(*b"meta", 0, 0, &body)
     };
 
     // The offsets depend on the meta box's size, which does not depend on

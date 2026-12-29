@@ -69,6 +69,10 @@ pub const HOOK_NAME: &str = "transcribe";
 
 /// Transcribe `input`'s audio: any file rivet reads audio from, including
 /// an HLS audio rendition's `init.mp4` followed by its segments.
+///
+/// # Errors
+///
+/// Rivet cannot read `input` or its audio, or a hook rejects the job.
 pub fn transcribe(input: &[u8], transcriber: &Arc<Transcribe>) -> Result<Transcript> {
     let hooks = Hooks::new().decoded_audio(HOOK_NAME, Arc::clone(transcriber));
     let out = rivet::run_audio_hooks_blocking(input, &hooks)?;

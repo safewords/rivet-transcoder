@@ -25,6 +25,11 @@ impl CreatedDir {
     /// Make `dir` and any missing ancestors, as `std::fs::create_dir_all`
     /// does, recording which directories this call made. A directory that
     /// already exists records nothing, so it is never removed.
+    ///
+    /// # Errors
+    ///
+    /// A directory cannot be made, or `dir` is a file; what this call had made
+    /// is taken back.
     pub fn create(dir: &Path) -> io::Result<Self> {
         let mut missing = Vec::new();
         let mut cur = Some(dir);
@@ -117,7 +122,7 @@ mod tests {
         std::fs::write(full.join("keep.txt"), b"x").unwrap();
         for dir in [&empty, &full] {
             let made = CreatedDir::create(dir).unwrap();
-            assert!(made.created().is_empty());
+            assert_eq!(made.created().len(), 0);
             drop(made);
             assert!(dir.is_dir(), "{}", dir.display());
         }

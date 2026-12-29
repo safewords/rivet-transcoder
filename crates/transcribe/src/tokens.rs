@@ -63,6 +63,10 @@ pub struct Tokens {
 
 impl Tokens {
     /// From a `tokenizer.json` file.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or as [`Self::parse`].
     pub fn load(path: &Path) -> Result<Self> {
         let text =
             std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
@@ -70,6 +74,11 @@ impl Tokens {
     }
 
     /// From a `tokenizer.json` document.
+    ///
+    /// # Errors
+    ///
+    /// It is not a `tokenizer.json`, or its vocabulary lacks a token or the
+    /// languages Whisper has.
     pub fn parse(json: &str) -> Result<Self> {
         let doc: TokenizerJson = serde_json::from_str(json).context("not a tokenizer.json")?;
         let mut by_text = doc.model.vocab;
@@ -115,6 +124,7 @@ impl Tokens {
     }
 
     /// The id of `<|code|>`, for a language the vocabulary has.
+    #[must_use]
     pub fn language(&self, code: &str) -> Option<u32> {
         self.languages
             .iter()
@@ -122,20 +132,24 @@ impl Tokens {
             .map(|&(_, id)| id)
     }
 
+    #[must_use]
     pub fn id(&self, text: &str) -> Option<u32> {
         self.by_text.get(text).copied()
     }
 
+    #[must_use]
     pub fn is_timestamp(&self, id: u32) -> bool {
         id >= self.timestamp_begin
     }
 
     /// A timestamp token's time in seconds.
+    #[must_use]
     pub fn seconds(&self, id: u32) -> f64 {
         f64::from(id.saturating_sub(self.timestamp_begin)) * TIMESTAMP_STEP
     }
 
     /// The text of `ids`, special tokens left out.
+    #[must_use]
     pub fn decode(&self, ids: &[u32]) -> String {
         let mut bytes = Vec::new();
         let table = unicode_to_byte();
@@ -149,12 +163,11 @@ impl Tokens {
                 continue;
             };
             for ch in piece.chars() {
-                match table.get(&ch) {
-                    Some(&b) => bytes.push(b),
-                    None => {
-                        let mut buf = [0u8; 4];
-                        bytes.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
-                    }
+                if let Some(&b) = table.get(&ch) {
+                    bytes.push(b);
+                } else {
+                    let mut buf = [0u8; 4];
+                    bytes.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
                 }
             }
         }

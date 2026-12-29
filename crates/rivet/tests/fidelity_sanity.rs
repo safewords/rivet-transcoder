@@ -80,35 +80,39 @@ fn make_yuv420p10le_hdr_frame(w: u32, h: u32, pts: u64) -> VideoFrame {
 }
 
 /// Find a 4-byte fourcc anywhere in the byte stream.
-fn find_fourcc(data: &[u8], fourcc: &[u8; 4]) -> Option<usize> {
+fn find_fourcc(data: &[u8], fourcc: [u8; 4]) -> Option<usize> {
     data.windows(4).position(|w| w == fourcc)
 }
 
 /// After locating an `av1C` fourcc, return the third payload byte
 /// — the `(seq_tier_0<<7) | (high_bitdepth<<6) | (twelve_bit<<5) | ...`
 /// flags byte. Layout (from `build_av1c`, mux.rs:2078-2095):
-///   byte 0 of payload: marker(1) | version(7)               = 0x81
-///   byte 1: (`seq_profile`<<5) | (`seq_level_idx_0`)
-///   byte 2: (`seq_tier_0`<<7) | (`high_bitdepth`<<6) | (`twelve_bit`<<5)
-///                | (monochrome<<4) | (`chroma_sub_x`<<3)
-///                | (`chroma_sub_y`<<2) | `chroma_sample_position(2)`
-///   ...
+/// ```text
+/// byte 0 of payload: marker(1) | version(7)               = 0x81
+/// byte 1: (seq_profile<<5) | (seq_level_idx_0)
+/// byte 2: (seq_tier_0<<7) | (high_bitdepth<<6) | (twelve_bit<<5)
+///              | (monochrome<<4) | (chroma_sub_x<<3)
+///              | (chroma_sub_y<<2) | chroma_sample_position(2)
+/// ...
+/// ```
 /// `av1C` fourcc is at `pos`; payload bytes start at pos+4 (the 4 bytes
 /// before `av1C` are the box size).
 fn av1c_flags_byte(mp4: &[u8]) -> Option<u8> {
-    let p = find_fourcc(mp4, b"av1C")?;
+    let p = find_fourcc(mp4, *b"av1C")?;
     let payload = p + 4; // skip fourcc, into payload
     Some(mp4[payload + 2])
 }
 
 /// `colr nclx` payload layout (mux.rs:2003-2014):
-///   `colour_type`[4] = 'nclx'
-///   `colour_primaries` u16 BE
-///   `transfer_characteristics` u16 BE
-///   `matrix_coefficients` u16 BE
-///   `full_range_flag(1)` + reserved(7) — packed into one byte
+/// ```text
+/// colour_type[4] = 'nclx'
+/// colour_primaries u16 BE
+/// transfer_characteristics u16 BE
+/// matrix_coefficients u16 BE
+/// full_range_flag(1) + reserved(7) — packed into one byte
+/// ```
 fn colr_nclx_transfer(mp4: &[u8]) -> Option<u16> {
-    let p = find_fourcc(mp4, b"colr")?;
+    let p = find_fourcc(mp4, *b"colr")?;
     let payload = p + 4; // past 'colr'
     // payload[0..4] = 'nclx', payload[4..6] = primaries, [6..8] = transfer
     if &mp4[payload..payload + 4] != b"nclx" {
@@ -167,9 +171,9 @@ fn sanity_a_output_is_larger_than_skeleton() {
         "encoder produced {packets} packets totaling only {mdat_bytes} bytes — empty-mdat bug"
     );
     // Structural skeleton must be complete AND mp4 must contain the payload.
-    assert!(find_fourcc(&mp4, b"ftyp").is_some(), "no ftyp");
-    assert!(find_fourcc(&mp4, b"moov").is_some(), "no moov");
-    assert!(find_fourcc(&mp4, b"mdat").is_some(), "no mdat");
+    assert!(find_fourcc(&mp4, *b"ftyp").is_some(), "no ftyp");
+    assert!(find_fourcc(&mp4, *b"moov").is_some(), "no moov");
+    assert!(find_fourcc(&mp4, *b"mdat").is_some(), "no mdat");
     // Total output must be strictly larger than a bare skeleton would be.
     // A conservative lower bound: payload bytes alone must be part of the
     // total. mp4 size > mdat_bytes means the skeleton exists; mp4 size

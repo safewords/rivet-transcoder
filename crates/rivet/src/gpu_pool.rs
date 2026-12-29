@@ -315,6 +315,11 @@ impl GpuPool {
     /// Claim an available GPU. Awaits if every GPU is currently
     /// leased. Returns `None` immediately on CPU-only hosts — the
     /// caller should fall back to CPU encode.
+    ///
+    /// # Panics
+    ///
+    /// The pool's count of permits and its free slots disagree, which would be
+    /// a bug in the pool.
     pub async fn claim(self: &Arc<Self>) -> Option<GpuLease> {
         if self.free.is_empty() {
             return None;
@@ -358,6 +363,11 @@ impl GpuPool {
     ///
     /// Does NOT increment `pending_claimers`; helpers are not blocked
     /// claimers in the spare-capacity sense.
+    ///
+    /// # Panics
+    ///
+    /// The pool's count of permits and its free slots disagree, which would be
+    /// a bug in the pool.
     #[must_use]
     pub fn try_claim(self: &Arc<Self>) -> Option<GpuLease> {
         if self.free.is_empty() {
@@ -512,7 +522,7 @@ mod tests {
         assert_eq!(l1.vendor().unwrap(), GpuVendor::Intel);
         assert_eq!(l2.vendor().unwrap(), GpuVendor::Intel);
         let mut indices: Vec<u32> = vec![l1.gpu_index().unwrap(), l2.gpu_index().unwrap()];
-        indices.sort();
+        indices.sort_unstable();
         assert_eq!(indices, vec![0, 1]);
     }
 
@@ -525,7 +535,7 @@ mod tests {
         assert_eq!(l1.vendor().unwrap(), GpuVendor::Nvidia);
         assert_eq!(l2.vendor().unwrap(), GpuVendor::Nvidia);
         let mut indices: Vec<u32> = vec![l1.gpu_index().unwrap(), l2.gpu_index().unwrap()];
-        indices.sort();
+        indices.sort_unstable();
         assert_eq!(indices, vec![0, 1]);
     }
 
@@ -821,7 +831,7 @@ mod tests {
                 LeaseKind::Gpu { .. } => panic!("software pool handed out a GPU lease"),
             })
             .collect();
-        slots.sort();
+        slots.sort_unstable();
         assert_eq!(slots, vec![0, 1, 2], "each slot leased exactly once");
 
         // The fourth claimer waits like the (N+1)th GPU claimer does.
@@ -889,7 +899,7 @@ mod tests {
             l1.gpu_index().unwrap(),
             l2.gpu_index().unwrap(),
         ];
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, vec![0, 2, 5]);
     }
 }

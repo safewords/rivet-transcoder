@@ -1,5 +1,7 @@
 //! Implementation of `rivet capabilities` / `rivet caps`.
 
+use std::fmt::Write as _;
+
 use codec::encode::software_encode_available;
 use codec::frame::VideoCodec;
 use rivet::spec::{
@@ -151,21 +153,23 @@ fn encode_report(enc: &[&str], by_codec: &[CodecOutputCaps]) -> String {
              (software AV1) / `h26x-fallback` (software H.264 / H.265)\n",
         );
     } else {
-        s.push_str(&format!("  backends   : {}\n", enc.join(", ")));
+        let _ = writeln!(s, "  backends   : {}", enc.join(", "));
     }
     // What `--color` / `--pixel-format` are validated against for each `--codec`.
     s.push_str("  by codec   : what --color / --pixel-format are checked against (HDR: PQ / HLG, BT.2020, 10-bit)\n");
     for p in by_codec {
-        s.push_str(&format!(
-            "    {:<5}: {}\n",
+        let _ = writeln!(
+            s,
+            "    {:<5}: {}",
             output_codec_label(p.codec),
             by_codec_line(p)
-        ));
+        );
     }
-    s.push_str(&format!(
-        "  every codec: {} (what any --codec gets; `encode.max_bit_depth` / `encode.hdr` in --json)\n",
+    let _ = writeln!(
+        s,
+        "  every codec: {} (what any --codec gets; `encode.max_bit_depth` / `encode.hdr` in --json)",
         output_caps_label(every_codec_output_caps(by_codec))
-    ));
+    );
     s
 }
 

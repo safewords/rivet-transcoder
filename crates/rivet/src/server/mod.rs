@@ -368,6 +368,10 @@ pub(super) struct ApiError {
     pub(super) message: String,
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the handlers give these to `map_err`, which hands the error over"
+)]
 impl ApiError {
     pub(super) fn bad_request(e: anyhow::Error) -> Self {
         Self {
@@ -444,12 +448,20 @@ pub fn build_router_with(hooks: crate::hooks::Hooks, jobs: Option<usize>) -> Rou
 }
 
 /// Run the server, blocking until shutdown.
+///
+/// # Errors
+///
+/// As [`serve_with`].
 pub async fn serve(addr: SocketAddr) -> Result<()> {
     serve_with_hooks(addr, crate::hooks::Hooks::default()).await
 }
 
 /// [`serve`] with `hooks` available to every job — how an integration that
 /// embeds the server attaches its own [`Hook`](crate::hooks::Hook)s.
+///
+/// # Errors
+///
+/// As [`serve_with`].
 pub async fn serve_with_hooks(addr: SocketAddr, hooks: crate::hooks::Hooks) -> Result<()> {
     serve_with(addr, hooks, None).await
 }
@@ -457,6 +469,10 @@ pub async fn serve_with_hooks(addr: SocketAddr, hooks: crate::hooks::Hooks) -> R
 /// [`serve_with_hooks`] with a job limit (`rivet serve --jobs`): see
 /// [`build_router_with`]. `None` leaves it to [`SERVER_JOBS_ENV`], and with
 /// that unset every accepted job starts at once.
+///
+/// # Errors
+///
+/// `addr` cannot be bound, or the server fails.
 pub async fn serve_with(
     addr: SocketAddr,
     hooks: crate::hooks::Hooks,

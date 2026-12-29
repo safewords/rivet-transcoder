@@ -72,6 +72,10 @@ impl Fit {
     pub const ALL: [Fit; 4] = [Fit::Contain, Fit::Cover, Fit::Pad, Fit::Stretch];
 
     /// Read `contain`, `cover`, `pad` or `stretch`.
+    ///
+    /// # Errors
+    ///
+    /// `s` is none of those words.
     pub fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "contain" => Fit::Contain,
@@ -113,6 +117,10 @@ pub enum Orientation {
 
 impl Orientation {
     /// Read `auto` or `fixed`.
+    ///
+    /// # Errors
+    ///
+    /// `s` is neither word.
     pub fn parse(s: &str) -> Result<Self> {
         Ok(match s.trim().to_ascii_lowercase().as_str() {
             "auto" => Orientation::Auto,
@@ -243,6 +251,11 @@ impl Placement {
     /// transport stream that changes resolution — is fitted into the same
     /// canvas afresh, since the encoder's size is already fixed: `contain`
     /// and `pad` letterbox it, `cover` crops it, `stretch` stretches it.
+    ///
+    /// # Errors
+    ///
+    /// The frame is not 8- or 10-bit planar 4:2:0, or its data is too short for
+    /// its size.
     pub fn apply(&self, frame: &VideoFrame) -> Result<VideoFrame> {
         let p = if (frame.width, frame.height) == self.source {
             *self
@@ -305,6 +318,10 @@ pub fn place(
 /// with `align` 1: a 641x481 photo in a larger box stays 641x481 instead of
 /// being resampled to 640x480.
 #[must_use]
+#[allow(
+    clippy::float_cmp,
+    reason = "exactly 1.0 is the square case; anything else, however near, is not"
+)]
 pub fn place_aligned(
     source: SourceShape,
     (box_w, box_h): (u32, u32),
@@ -512,10 +529,14 @@ pub fn fit_rungs_aligned(
         // Labels name files and HLS renditions, so they stay unique.
         if kept.iter().any(|k| k.label == fitted.label) {
             let base = fitted.label.clone();
-            fitted.label = (2..)
+            #[allow(
+                clippy::maybe_infinite_iter,
+                reason = "the labels taken are finitely many, so some number is free"
+            )]
+            let free = (2..)
                 .map(|n| format!("{base}-{n}"))
-                .find(|l| kept.iter().all(|k| &k.label != l))
-                .unwrap_or(base);
+                .find(|l| kept.iter().all(|k| &k.label != l));
+            fitted.label = free.unwrap_or(base);
         }
         report.push(FittedRung {
             label: fitted.label.clone(),

@@ -67,7 +67,7 @@ pub(crate) struct ImageArgs {
     pub decode_deny: Option<String>,
 }
 
-pub(crate) fn run(args: ImageArgs) -> Result<()> {
+pub(crate) fn run(args: &ImageArgs) -> Result<()> {
     let mut settings = TranscodeSettings::default();
     settings.apply_kv("mode", "image")?;
     settings

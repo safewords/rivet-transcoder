@@ -8,7 +8,7 @@
 //! - Out: a file is played out to `ndi://NAME` by the live path, and a
 //!   receiver on this machine counts what arrives.
 //!
-//! Needs the NDI runtime (<https://ndi.video/tools>/). Without one each test
+//! Needs the NDI runtime (<https://ndi.video/tools/>). Without one each test
 //! prints SKIP and passes; `RIVET_REQUIRE_NDI=1` makes a missing runtime a
 //! failure, for a runner that has one.
 #![cfg(feature = "ndi")]
