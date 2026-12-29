@@ -679,7 +679,7 @@ FFmpeg](#no-ffmpeg).
   [codec-decode.md](docs/codec-decode.md#the-vp9-guard--decodevp9_hw_guardrs)
   and [decision 41](docs/decisions.md).
 - **NVDEC `nvidia`** — a single, in-repo **hand-rolled CUVID FFI** decoder
-  (`decode/nvdec.rs`, dlopen, no external crate). One path for everything NVDEC
+  (`crates/nvenc/src/decode`, dlopen, no external crate). One path for everything NVDEC
   does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4 Part 2, and **10-bit P016**.
   Builds on **both Windows MSVC and Linux**.
 - **CUDA cores `nvidia`, `RIVET_CUDA_DECODE=1`** (`compute`) — H.264,

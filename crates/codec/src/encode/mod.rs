@@ -4,7 +4,7 @@ pub mod amf;
 #[path = "amf_stub.rs"]
 pub mod amf;
 #[cfg(feature = "nvidia")]
-pub mod nvenc;
+pub use ::nvenc::encode as nvenc;
 #[cfg(not(feature = "nvidia"))]
 #[path = "nvenc_stub.rs"]
 pub mod nvenc;

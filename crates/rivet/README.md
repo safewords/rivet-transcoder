@@ -659,7 +659,7 @@ FFmpeg](#no-ffmpeg).
 | MPEG-4 Part 2  | ✅             | —          | —          | ✅ `mpeg4`           |
 | ProRes         | —              | —          | —          | ✅ `prores`          |
 - **NVDEC `nvidia`** — a single, in-repo **hand-rolled CUVID FFI** decoder
-  (`decode/nvdec.rs`, dlopen, no external crate). One path for everything NVDEC
+  (`crates/nvenc/src/decode`, dlopen, no external crate). One path for everything NVDEC
   does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4 Part 2, and **10-bit P016**.
   Builds on **both Windows MSVC and Linux**.
 - **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror

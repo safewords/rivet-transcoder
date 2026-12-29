@@ -52,7 +52,7 @@ serde = ["dep:serde"]
 qsv = ["h26x/gpu", "av1/gpu"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
-# `nvEncodeAPI` / CUVID FFI (`encode/nvenc.rs`, `decode/nvdec.rs`). dlopens the
+# `nvEncodeAPI` / CUVID FFI (`crates/nvenc`, the rivet-nvenc crate). dlopens the
 # NVIDIA runtime at load time — no build-time CUDA link, no bindgen, no header,
 # so unlike the shiguredo crates it builds on **both Windows MSVC and Linux**.
 # NVENC AV1 needs Ada+; NVDEC decodes H.264/HEVC/AV1/VP8/VP9/MPEG-2/MPEG-4 +
@@ -61,7 +61,7 @@ qsv = ["h26x/gpu", "av1/gpu"]
 # With it come the CUDA decoders and encoders (`compute`): H.264, HEVC and AV1
 # on the card's CUDA cores for what its fixed function refuses. Off unless
 # RIVET_CUDA_DECODE=1 / RIVET_CUDA_ENCODE=1.
-nvidia = ["h26x/gpu", "av1/gpu"]
+nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu"]
 
 # `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`encode/amf.rs`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no
@@ -136,6 +136,8 @@ frame.workspace = true
 gpu = { workspace = true, features = ["cards"] }
 # What an encoder and a decoder are, and how they are configured.
 backend.workspace = true
+# The vendors' own video circuits, one crate each.
+nvenc = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -167,8 +169,8 @@ mp4.workspace = true
 # external crate, builds on Windows + Linux. The shiguredo_vpl dep was retired
 # (Windows MSVC); runtime still needs libvpl + the iHD VA-API driver on Linux.
 
-# NVIDIA NVENC/NVDEC are hand-rolled dlopen FFI in-tree (encode/nvenc.rs,
-# decode/nvdec.rs) — no external crate, builds on Windows + Linux. The
+# NVIDIA NVENC/NVDEC are hand-rolled dlopen FFI in this workspace
+# (crates/nvenc) — no external crate, builds on Windows + Linux. The
 # shiguredo_nvcodec dep was retired (it doesn't compile on Windows MSVC).
 
 # AMD AMF is hand-rolled dlopen FFI in-tree (encode/amf.rs) — no external crate,

@@ -2319,6 +2319,7 @@ dependencies = [
  "rivet-mp3",
  "rivet-mpeg2",
  "rivet-mpeg4",
+ "rivet-nvenc",
  "rivet-opus",
  "rivet-png",
  "rivet-prores",
@@ -2437,6 +2438,19 @@ version = "0.1.0"
 dependencies = [
  "libloading 0.8.9",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-nvenc"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
 ]
 
 [[package]]

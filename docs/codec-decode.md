@@ -62,7 +62,7 @@ produced the pixels.
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
 | [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
 | [`src/decode.rs`](../crates/backend/src/decode.rs) in `rivet-backend` | The `Decoder` trait and the shared NV12/P010 deinterleave helpers. Re-exported from `codec::decode`. |
-| [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
+| [`src/decode/nvdec/`](../crates/nvenc/src/decode/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
 | [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
 | [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
 | [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
@@ -376,7 +376,7 @@ vendor API and how much the dev box could verify.
 
 ### NVDEC (NVIDIA) — `decode/nvdec/`
 
-**What.** [`nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) loads `libcuda` +
+**What.** [`nvdec/`](../crates/nvenc/src/decode/mod.rs) loads `libcuda` +
 `libnvcuvid` at runtime and drives the CUVID stateless-parser API:
 `cuInit` → `cuCtxCreate` → `cuvidCreateVideoParser`, then per sample
 `cuCtxPushCurrent` + `cuvidParseVideoData` + `cuCtxPopCurrent`. Three parser
@@ -384,7 +384,7 @@ callbacks do the work: the sequence callback creates the decoder + validates the
 format, the decode callback runs `cuvidDecodePicture`, and the display callback
 maps the frame (`cuvidMapVideoFrame` + `cuMemcpy2D`) and pushes NV12/P016 bytes
 into a shared collector. The production path is the **streaming**
-[`NvdecStreamingDecoder`](../crates/codec/src/decode/nvdec/streaming.rs#L113) ([engaged from `NvdecDecoder::new`](../crates/codec/src/decode/nvdec/eager.rs#L75)):
+[`NvdecStreamingDecoder`](../crates/nvenc/src/decode/streaming.rs#L113) ([engaged from `NvdecDecoder::new`](../crates/nvenc/src/decode/eager.rs#L75)):
 each `push_sample` parses just-pushed bytes, and the display callback enqueues
 into a bounded `VecDeque<DecodedFrame>` that `decode_next` drains one at a time.
 
@@ -400,24 +400,24 @@ vendor ABI" tax is paid in full. The FFI structs mirror NVIDIA Video Codec SDK
 adjacent state — surfacing as a `STATUS_ACCESS_VIOLATION` on long streams or,
 worse, silent wrong frames. So:
 - Compile-time size assertions pin the exact layout: `CUVIDPARSERPARAMS` at
-  [136 bytes](../crates/codec/src/decode/nvdec/ffi.rs#L457), `CUVIDPICPARAMS` at
-  [4280](../crates/codec/src/decode/nvdec/ffi.rs#L485) (its `codec_specific` region is
+  [136 bytes](../crates/nvenc/src/decode/ffi.rs#L457), `CUVIDPICPARAMS` at
+  [4280](../crates/nvenc/src/decode/ffi.rs#L485) (its `codec_specific` region is
   the SDK's 4096-byte `CodecReserved[1024]` envelope), `CUVIDPARSERDISPINFO`,
   `CUVIDDECODECAPS`, and `CUVIDSOURCEDATAPACKET` *per platform* (the `c_ulong`
-  width differs Windows vs Linux — [24 vs 32 bytes](../crates/codec/src/decode/nvdec/ffi.rs#L502)).
+  width differs Windows vs Linux — [24 vs 32 bytes](../crates/nvenc/src/decode/ffi.rs#L502)).
   The comment block lists the real bugs this caught: the parser-params 80→136 fix
   and the pic-params 2048→4280 fix, both of which had produced the segfault-hunt
   class of corruption.
-- **Per-codec "shape witness" structs** ([H264/HEVC/AV1/VP9/VP8/MPEG2/MPEG4](../crates/codec/src/decode/nvdec/ffi.rs#L260-L389))
+- **Per-codec "shape witness" structs** ([H264/HEVC/AV1/VP9/VP8/MPEG2/MPEG4](../crates/nvenc/src/decode/ffi.rs#L260-L389))
   are dead-code mirrors that exist *only* so a `const_assert!` proves each codec's
   pic-params variant fits in the 4096-byte envelope. They're never used at
   runtime; they're a tripwire so a future SDK that grows one variant fails
   compilation instead of silently overflowing the parser state and reproducing the
   original segfault on a different code path.
 
-**Typed rejects.** [`validate_format`](../crates/codec/src/decode/nvdec/convert.rs#L46)
+**Typed rejects.** [`validate_format`](../crates/nvenc/src/decode/convert.rs#L46)
 is a pure function (unit-testable without a GPU) that turns the CUVID-reported
-chroma/bit-depth into a typed [`NvdecError`](../crates/codec/src/decode/nvdec/mod.rs#L74):
+chroma/bit-depth into a typed [`NvdecError`](../crates/nvenc/src/decode/mod.rs#L74):
 `UnsupportedChroma` (only 4:2:0 passes; monochrome/4:2:2/4:4:4 reject),
 `UnsupportedPixelFormat` (>12-bit), `UnsupportedByHardware` (per-GPU caps). Why
 typed: a reviewer note records that these used to surface as an opaque "NVDEC
@@ -426,7 +426,7 @@ produced no frames: <string>", and the pipeline couldn't tell "4:2:2 unsupported
 keeps a fallback/abort decision explainable via `downcast_ref::<NvdecError>()`.
 
 **The frame is the display area, not the coded surface.**
-[`output_geometry`](../crates/codec/src/decode/nvdec/convert.rs#L115) works out,
+[`output_geometry`](../crates/nvenc/src/decode/convert.rs#L115) works out,
 from the parser's `CUVIDEOFORMAT`, the coded (padded) surface and the display
 rectangle inside it — H.264 frame cropping, the HEVC conformance window, the
 AV1 / VP9 frame size — and hands the rectangle to `cuvidCreateDecoder` as its
@@ -438,7 +438,7 @@ surface is used and a warning logged.
 
 **Notes / gotchas.**
 - 10-bit comes back as **P016** (10 bits in the high bits of each u16);
-  [`deinterleave_p016_to_yuv420p10le`](../crates/codec/src/decode/nvdec/convert.rs#L173)
+  [`deinterleave_p016_to_yuv420p10le`](../crates/nvenc/src/decode/convert.rs#L173)
   does the `>> 6` normalize + UV split and handles odd dimensions. 12-bit shares
   the path (the shift clips to 10-bit range, which is what downstream expects).
 - **VP8 / VP9 on an RTX 3090** (2026-10-03, [`tests/hw_vpx_decode.rs`](../crates/codec/tests/hw_vpx_decode.rs),

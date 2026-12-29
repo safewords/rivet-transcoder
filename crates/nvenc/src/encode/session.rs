@@ -85,7 +85,7 @@ impl EncodeSession {
     /// driver documents the call as valid only between frames.
     pub(super) unsafe fn reconfigure_reset(&mut self) -> Result<()> {
         let Some(reconfigure) = self.fn_reconfigure_encoder else {
-            return Err(crate::encode::ResetUnsupported.into());
+            return Err(backend::encode::ResetUnsupported.into());
         };
         unsafe {
             let _scope = self.ctx_scope()?;
@@ -122,7 +122,7 @@ impl EncodeSession {
     /// the reset stream is given the same opening a fresh session has.
     pub(super) unsafe fn sequence_params(&self) -> Result<Vec<u8>> {
         let Some(get) = self.fn_get_sequence_params else {
-            return Err(crate::encode::ResetUnsupported.into());
+            return Err(backend::encode::ResetUnsupported.into());
         };
         unsafe {
             let _scope = self.ctx_scope()?;

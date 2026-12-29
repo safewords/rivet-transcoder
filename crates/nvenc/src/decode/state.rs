@@ -13,7 +13,7 @@ use super::ffi::{
     FnCuvidCreateDecoder, FnCuvidDecodePicture, FnCuvidGetDecoderCaps, FnCuvidMapVideoFrame,
     FnCuvidUnmapVideoFrame,
 };
-use crate::frame::ColorSpace;
+use frame::ColorSpace;
 
 // ─── Decoded frame collector ───────────────────────────────────────
 #[derive(Clone)]

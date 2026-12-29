@@ -1,7 +1,7 @@
 //! NVDEC hardware video decoder via NVIDIA CUDA Video Decoder API
 //! (`nvidia` feature).
 //!
-//! The first tier [`super::create_decoder_on`] tries: ahead of AMF, QSV
+//! The first tier `create_decoder_on` in `rivet-codec` tries: ahead of AMF, QSV
 //! and every software tier. A stream it cannot start on, or refuses after
 //! being chosen, is handed to the software tiers (rivet's own decoders —
 //! h26x, AV1, VP8, VP9, MPEG-2, MPEG-4).
@@ -66,7 +66,7 @@ use std::os::raw::c_int;
 // these rejects surfaced as an opaque "NVDEC produced no frames: <string>"
 // anyhow and the pipeline couldn't tell "4:2:2 unsupported" from
 // "driver OOM". A typed variant keeps the CPU-fallback decision in
-// decode/mod.rs explainable.
+// `rivet-codec` explainable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NvdecError {
     /// Chroma subsampling reported by the CUVID parser is not one of
@@ -116,10 +116,7 @@ impl std::error::Error for NvdecError {}
 
 // ─── Public re-exports ────────────────────────────────────────────
 //
-// Everything exported from `nvdec.rs` before the split is re-exported
-// here so all call sites (`use crate::decode::nvdec::NvdecDecoder`,
-// `use codec::decode::nvdec::validate_format`, etc.) continue to
-// resolve unchanged — the directory split is transparent to consumers.
+// `rivet-codec` has this module as `codec::decode::nvdec`.
 pub use convert::{
     OutputGeometry, deinterleave_p016_to_yuv420p10le, output_geometry, validate_format,
 };

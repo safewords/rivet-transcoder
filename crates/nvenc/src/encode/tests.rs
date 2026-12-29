@@ -8,7 +8,7 @@ use super::ffi::{
 use super::helpers::{
     fps_to_rational, nvenc_buffer_format_for, pixel_bit_depth_minus8_for, transfer_to_h273,
 };
-use crate::frame::{ColorMetadata, PixelFormat, TransferFn};
+use frame::{ColorMetadata, PixelFormat, TransferFn};
 
 #[test]
 fn test_fps_rational_mapping() {
@@ -328,7 +328,7 @@ fn test_constant_rate_sets_cbr_params() {
     use super::constants::{NV_ENC_PARAMS_RC_CBR, NV_ENC_PARAMS_RC_VBR};
     use super::ffi::NvEncRcParams;
     use super::helpers::apply_constant_rate;
-    use crate::encode::tuning::ConstantRate;
+    use backend::tuning::ConstantRate;
 
     // SAFETY: a plain-data `repr(C)` struct of integers; all-zero is valid.
     let mut rc: NvEncRcParams = unsafe { std::mem::zeroed() };
@@ -383,11 +383,11 @@ fn test_constant_rate_sets_cbr_params() {
 /// that names a CRF too is refused in the words of both knobs.
 #[test]
 fn test_rate_request_gate() {
-    use crate::encode::EncoderConfig;
-    use crate::encode::tuning::{EncodeOverrides, RateMode};
+    use backend::encode::EncoderConfig;
+    use backend::tuning::{EncodeOverrides, RateMode};
     let cfg = |overrides| EncoderConfig {
         overrides,
-        codec: crate::frame::VideoCodec::H264,
+        codec: frame::VideoCodec::H264,
         ..EncoderConfig::default()
     };
     let average = EncodeOverrides {

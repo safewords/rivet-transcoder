@@ -16,7 +16,7 @@ use super::ffi::{
     CudaMemcpy2D,
 };
 use super::state::{CallbackState, DecodedFrame};
-use crate::frame::ColorSpace;
+use frame::ColorSpace;
 
 // ─── Callbacks ─────────────────────────────────────────────────────
 //

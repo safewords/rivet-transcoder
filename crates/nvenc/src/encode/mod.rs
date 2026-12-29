@@ -34,7 +34,7 @@
 //! `vendor/nvidia/nvEncodeAPI.h` (SDK 12.2) + the full SDK 12.2
 //! headers. `const_assert!` checks at the bottom of the file fire at
 //! compile time if any struct size drifts — mirroring the pattern in
-//! `decode/nvdec.rs` (see review task #65).
+//! `src/decode` (see review task #65).
 
 mod buffers;
 mod constants;
@@ -51,9 +51,9 @@ use std::ffi::c_void;
 use std::os::raw::{c_int, c_uint};
 use std::ptr;
 
-use super::tuning::{self, NvencRateControl};
-use super::{AUTO_FROM_TARGET, EncodedPacket, Encoder, EncoderConfig, QualityTarget};
-use crate::frame::{PixelFormat, VideoFrame};
+use backend::encode::{AUTO_FROM_TARGET, EncodedPacket, Encoder, EncoderConfig};
+use backend::tuning::{self, NvencRateControl, QualityTarget};
+use frame::{PixelFormat, VideoFrame};
 
 use self::buffers::{
     NvEncCreateBitstreamBuffer, NvEncCreateInputBuffer, NvEncFunctionList, NvEncLockBitstream,
@@ -159,7 +159,7 @@ impl NvencEncoder {
         // A constant rate (`rate=cbr`) is coded as `NV_ENC_PARAMS_RC_CBR`
         // (`helpers::apply_constant_rate`); an average rate is refused by
         // name (software tier only).
-        backend::encode::refuse_unencoded_codec(super::EncoderBackend::Nvenc, config.codec)?;
+        backend::encode::refuse_unencoded_codec(backend::EncoderBackend::Nvenc, config.codec)?;
         let cbr = backend::encode::constant_rate_request("NVENC", &config)?;
         // The codec GUID drives capability validation, preset selection, and
         // session init. AV1 (Ada+ / Ampere datacenter), H.264 (Kepler+), and
@@ -167,7 +167,7 @@ impl NvencEncoder {
         // config is branched below. H.264/H.265 emit Annex-B (the muxer's
         // nal_mux repackages); only the AV1 union is hand-overridden.
         let codec_guid = nvenc_codec_guid(config.codec);
-        let is_av1 = config.codec == crate::frame::VideoCodec::Av1;
+        let is_av1 = config.codec == frame::VideoCodec::Av1;
         // Take the SHARED CUDA-init lock BEFORE any FFI work. This
         // serializes encoder construction not just against other
         // encoders but ALSO against NVDEC streaming-decoder ctor —
@@ -176,7 +176,7 @@ impl NvencEncoder {
         // segfault on Ada silicon even with 1-encoder parallelism.
         // See crates/codec/src/cuda_lock.rs for the full root-cause
         // narrative (prod 2026-05-01 PT 03:12:43 trace).
-        let _init_guard = ::gpu::cuda_lock::lock_for_cuda_init();
+        let _init_guard = gpu::cuda_lock::lock_for_cuda_init();
 
         // Structured trace at entry — operators reading CloudWatch
         // can grep `event=nvenc.init.start` to find every encoder
@@ -857,7 +857,7 @@ impl NvencEncoder {
                 // field (level/tier/VUI/chroma) is left intact. H.264 has no
                 // 10-bit hardware path (capability-rejected upstream), so the
                 // poke is gated to H.265 — its layout differs from H.264's.
-                if config.codec == crate::frame::VideoCodec::H265 && bit_depth_minus8 != 0 {
+                if config.codec == frame::VideoCodec::H265 && bit_depth_minus8 != 0 {
                     let hevc = &mut *(&raw mut enc_config.codec_config_av1)
                         .cast::<NvEncConfigHevcBitDepth>();
                     hevc.output_bit_depth = bit_depth_enum;
@@ -1536,11 +1536,11 @@ impl Encoder for NvencEncoder {
         let Some(session) = self.session.as_ref() else {
             bail!("reset called without live session");
         };
-        let is_av1 = self.config.codec == crate::frame::VideoCodec::Av1;
+        let is_av1 = self.config.codec == frame::VideoCodec::Av1;
         if session.fn_reconfigure_encoder.is_none()
             || (!is_av1 && session.fn_get_sequence_params.is_none())
         {
-            return Err(super::ResetUnsupported.into());
+            return Err(backend::ResetUnsupported.into());
         }
         // Everything the driver still owes us is collected and discarded
         // with the old stream; the ring is idle after this.

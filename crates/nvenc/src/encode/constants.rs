@@ -176,8 +176,8 @@ pub(super) const NV_ENC_HEVC_PROFILE_MAIN10_GUID: Guid = Guid {
 };
 
 /// The NVENC codec GUID for our `VideoCodec`.
-pub(super) fn nvenc_codec_guid(codec: crate::frame::VideoCodec) -> Guid {
-    use crate::frame::VideoCodec;
+pub(super) fn nvenc_codec_guid(codec: frame::VideoCodec) -> Guid {
+    use frame::VideoCodec;
     match codec {
         VideoCodec::Av1 => NV_ENC_CODEC_AV1_GUID,
         VideoCodec::H264 => NV_ENC_CODEC_H264_GUID,
@@ -196,8 +196,8 @@ pub(super) fn nvenc_codec_guid(codec: crate::frame::VideoCodec) -> Guid {
 /// hardware, so 10-bit H.264 falls through to High (8-bit) and the
 /// `SUPPORT_10BIT_ENCODE` capability query rejects it before init. HEVC has a
 /// real Main 10 profile (Pascal+), so 10-bit H.265 selects it.
-pub(super) fn nvenc_profile_guid(codec: crate::frame::VideoCodec, ten_bit: bool) -> Guid {
-    use crate::frame::VideoCodec;
+pub(super) fn nvenc_profile_guid(codec: frame::VideoCodec, ten_bit: bool) -> Guid {
+    use frame::VideoCodec;
     match codec {
         VideoCodec::H264 => NV_ENC_H264_PROFILE_HIGH_GUID,
         VideoCodec::H265 if ten_bit => NV_ENC_HEVC_PROFILE_MAIN10_GUID,

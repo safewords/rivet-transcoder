@@ -46,7 +46,7 @@ Three load-bearing decisions shape this whole side, and they recur below:
 | [`encode/mod.rs`](../crates/codec/src/encode/mod.rs) | `select_encoder` dispatch, `OutputCaps` runtime capability query, the `TRANSCODE_ENCODER_BACKEND` override's `create_backend`. |
 | [`encode.rs`](../crates/backend/src/encode.rs) in `rivet-backend` | The `Encoder` trait, `EncoderConfig`, `EncoderBackend`, the checks every hardware backend begins with (`refuse_rate`, `constant_rate_request`, `refuse_unencoded_codec`). Re-exported from `codec::encode`. |
 | [`tuning/`](../crates/backend/src/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
-| [`encode/nvenc/`](../crates/codec/src/encode/nvenc/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
+| [`encode/nvenc/`](../crates/nvenc/src/encode/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
 | [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
 | [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
 | [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
@@ -640,8 +640,8 @@ backend above (H.264 / H.265 on NVENC, QSV and AMF; AV1 on QSV). AV1 on NVENC
 and AMF has not: the dev box's RTX 3090 (Ampere) and Ryzen iGPU have no AV1
 encode block. The FFI layers carry `const` size assertions that fire at compile
 time if a vendored struct layout drifts
-([nvenc/buffers.rs](../crates/codec/src/encode/nvenc/buffers.rs#L298),
-[nvenc/ffi.rs](../crates/codec/src/encode/nvenc/ffi.rs),
+([nvenc/buffers.rs](../crates/nvenc/src/encode/buffers.rs#L298),
+[nvenc/ffi.rs](../crates/nvenc/src/encode/ffi.rs),
 [qsv/ffi.rs](../crates/codec/src/encode/qsv/ffi.rs#L257),
 [amf_ffi.rs](../crates/codec/src/amf_ffi.rs)).
 
@@ -671,16 +671,16 @@ missing-symbol link failure.
 
 Drives the NVENC API through the `NV_ENCODE_API_FUNCTION_LIST` function-pointer
 table (`NvEncodeAPICreateInstance`) rather than dlsym-ing each symbol — the
-entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/codec/src/encode/nvenc/mod.rs#L6)).
+entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/nvenc/src/encode/mod.rs#L6)).
 Session flow is documented in the module header
-([nvenc/mod.rs:13-28](../crates/codec/src/encode/nvenc/mod.rs#L13)): open session →
+([nvenc/mod.rs:13-28](../crates/nvenc/src/encode/mod.rs#L13)): open session →
 preset config → init → input/bitstream ring buffers → per-frame
 lock/copy/encode/extract → EOS flush → teardown in reverse alloc order.
 
 10-bit uses `NV_ENC_BUFFER_FORMAT_YUV420_10BIT`; the pipeline stores 10-bit in
 the *lower* 10 bits of each `u16`, so `upload_frame_10bit` performs the `<<6`
 shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
-([nvenc/upload.rs:111](../crates/codec/src/encode/nvenc/upload.rs#L111)).
+([nvenc/upload.rs:111](../crates/nvenc/src/encode/upload.rs#L111)).
 
 ### AMF (`amf/`)
 

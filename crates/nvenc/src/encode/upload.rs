@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use std::ptr;
 
-use crate::frame::VideoFrame;
+use frame::VideoFrame;
 
 use super::buffers::NvEncLockInputBuffer;
 use super::constants::{NV_ENC_LOCK_INPUT_BUFFER_VER, NV_ENC_SUCCESS};

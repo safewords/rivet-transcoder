@@ -37,10 +37,10 @@ Remaining: only a nice-to-have.
 
 ## NVIDIA — `nvidia`
 
-- **Decode** (NVDEC / CUVID, `decode/nvdec.rs`): H.264, HEVC, AV1, VP8, VP9,
+- **Decode** (NVDEC / CUVID, `crates/nvenc/src/decode`): H.264, HEVC, AV1, VP8, VP9,
   MPEG-2, MPEG-4 Part 2; 10-bit **P016**. ✅ **Verified on RTX 3090**
   (`nvdec_smoke` 17/17).
-- **Encode** (NVENC AV1, `encode/nvenc.rs`): AV1 8-bit + 10-bit. ⚠ **By-review
+- **Encode** (NVENC AV1, `crates/nvenc/src/encode`): AV1 8-bit + 10-bit. ⚠ **By-review
   only** — the dev box is Ampere (RTX 3090), which has no AV1-encode silicon. The
   capability query *is* hardware-proven on the 3090 (it correctly reports "2
   codecs, none AV1" and rejects).

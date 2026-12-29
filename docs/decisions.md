@@ -1566,7 +1566,7 @@ conversion (`width / 2` where the pipeline takes `ceil`).
 [`decode/vp9_hw_guard.rs`](../crates/codec/src/decode/vp9_hw_guard.rs),
 [`vp9_header.rs`](../crates/backend/src/vp9_header.rs),
 [`decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs),
-[`decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs),
+[`decode/nvdec/`](../crates/nvenc/src/decode/mod.rs),
 [codec-decode.md](codec-decode.md), [codec-encode.md](codec-encode.md).
 
 ### 45. JPEG XL input is jxl-rs, the one codec rivet did not write

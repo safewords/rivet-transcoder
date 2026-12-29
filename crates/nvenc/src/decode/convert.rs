@@ -11,7 +11,7 @@ use super::ffi::{
     CUVID_PKT_ENDOFPICTURE, CUVID_VP8, CUVID_VP9,
 };
 use super::state::DecodedFrame;
-use crate::frame::{PixelFormat, VideoFrame};
+use frame::{PixelFormat, VideoFrame};
 
 /// The packets one demuxed sample goes to the CUVID parser as, with their
 /// flags: a VP9 superframe as its frames, one per packet, and every VP8 /
@@ -23,7 +23,7 @@ use crate::frame::{PixelFormat, VideoFrame};
 /// superframe's hidden frame would be decoded and its shown frame lost.
 pub fn split_frames(codec: c_int, sample: &[u8]) -> Vec<(&[u8], c_ulong)> {
     match codec {
-        CUVID_VP9 => vp9::superframe::split(sample)
+        CUVID_VP9 => backend::vp9_superframe::split(sample)
             .into_iter()
             .map(|f| (f, CUVID_PKT_ENDOFPICTURE))
             .collect(),
@@ -392,7 +392,7 @@ mod split_tests {
     fn vp9_superframes_go_frame_by_frame() {
         let a = vec![0x84u8; 300];
         let b = vec![0x86u8; 20];
-        let sf = vp9::superframe::join(&[&a, &b]);
+        let sf = backend::vp9_superframe::join(&[&a, &b]);
         let parts = split_frames(CUVID_VP9, &sf);
         assert_eq!(
             parts,

@@ -24,8 +24,8 @@ use super::ffi::{
 };
 use super::state::{CallbackState, CtxScope, DecodedFrame, FrameCollector};
 use super::streaming::{NvdecInitErrorDecoder, NvdecStreamingDecoder};
-use crate::decode::Decoder;
-use crate::frame::{ColorMetadata, ColorSpace, StreamInfo, TransferFn, VideoFrame};
+use backend::Decoder;
+use frame::{ColorMetadata, ColorSpace, StreamInfo, TransferFn, VideoFrame};
 
 // ─── Public decoder ────────────────────────────────────────────────
 pub struct NvdecDecoder {

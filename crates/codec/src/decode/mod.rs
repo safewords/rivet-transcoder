@@ -23,7 +23,7 @@
 #[cfg(feature = "amd")]
 pub mod amf_dec;
 #[cfg(feature = "nvidia")]
-pub mod nvdec;
+pub use ::nvenc::decode as nvdec;
 #[cfg(feature = "qsv")]
 pub mod qsv_dec;
 // Native H.264 / HEVC: this workspace's own decoders (`crates/h26x`), pure
