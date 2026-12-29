@@ -12,7 +12,7 @@
 //! `QUALITY_LEVELS=22,27,32,37` the qualities. One line of comma-separated
 //! values comes out for each encode. The time leaves out the driver compiling
 //! the kernels, which it does once for a process.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 

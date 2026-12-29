@@ -446,18 +446,42 @@ fn fit_to_device(
     if codec == VideoCodec::H265 && cfg.aq_strength > 0.0 {
         bail!("the CUDA H.265 encoder has no adaptive quantisation (`aq=`)");
     }
+    if asked.beside_silicon {
+        cfg.h265_level_at_least = arc_h265_level(cfg.width, cfg.height, cfg.bit_depth > 8);
+    }
     cfg.weighted_pred = false;
     cfg.tree_lookahead = 0;
     cfg.lookahead = 0;
     Ok(())
 }
 
+/// The H.265 level an Arc claims at least, whatever the frame rate needs.
+/// Chunks of one rung may come from both encoders, and a rung takes no chunk of
+/// a higher level than its first one's: with the same level here it does not
+/// matter which comes first.
+///
+/// The rule is read off an A310 at 13 sizes, 8 and 10 bits: below level 4 the
+/// level's coded picture buffer (Table A.8, 1100 bits a unit) holds one raw
+/// picture, and from there on a quarter of one. `crates/rivet/tests/cbr_rates.rs`
+/// compares the two encoders.
+fn arc_h265_level(width: u32, height: u32, ten_bit: bool) -> u8 {
+    let raw = u64::from(width) * u64::from(height) * if ten_bit { 15 } else { 12 };
+    match raw {
+        0..=1_650_000 => 0,
+        1_650_001..=3_300_000 => 63,
+        3_300_001..=6_600_000 => 90,
+        6_600_001..=11_000_000 => 93,
+        11_000_001..=110_000_000 => 120,
+        _ => 153,
+    }
+}
+
 /// Makes the device an encoder runs on: once, and again for every reset.
-#[cfg(any(feature = "nvidia", feature = "amd"))]
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 pub type MakeDevice =
     std::sync::Arc<dyn Fn() -> Result<Box<dyn h26x::gpu::device::Device>> + Send + Sync>;
 /// No device, in a build without them.
-#[cfg(not(any(feature = "nvidia", feature = "amd")))]
+#[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
 type MakeDevice = std::convert::Infallible;
 
 impl H26xEncoder {
@@ -479,7 +503,7 @@ impl H26xEncoder {
 
     /// The same encoder with its sample work on a device: what is left here is
     /// the rate control and the entropy coding.
-    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     pub fn on_device(config: EncoderConfig, device: MakeDevice) -> Result<Self> {
         Self::build(config, Some(device))
     }
@@ -564,7 +588,8 @@ impl H26xEncoder {
         let structure = preset_structure(
             config.codec,
             p.tier,
-            config.overrides.bframes,
+            (config.overrides.bframes)
+                .or((device.is_some() && config.overrides.beside_silicon).then_some(0)),
             matches!(rate, h26x::encode::RateControl::ConstantQp(_)),
             o.lookahead_frames,
         );
@@ -667,6 +692,8 @@ impl H26xEncoder {
             pyramid: structure.pyramid,
             tree_lookahead: structure.tree_lookahead,
             legacy_decisions: false,
+            // `fit_to_device` may ask for one.
+            h265_level_at_least: 0,
         };
 
         if device.is_some() {
@@ -675,7 +702,7 @@ impl H26xEncoder {
         let inner = Self::build_inner(config.codec, &cfg, device.as_ref())?;
 
         macro_rules! say {
-            ($level:ident, $what:literal) => {
+            ($level:ident, $($what:tt)*) => {
                 tracing::$level!(
                 codec = ?config.codec,
                 width = config.width,
@@ -698,7 +725,7 @@ impl H26xEncoder {
                 threads,
                 colour = ?cfg.colour,
                 hdr10_static_metadata = cfg.mastering_display.is_some() || cfg.content_light.is_some(),
-                    $what
+                    $($what)*
                 )
             };
         }
@@ -707,8 +734,9 @@ impl H26xEncoder {
         } else {
             say!(
                 warn,
-                "no encode silicon available: falling back to the native software encoder, which is \
-                 far slower than any hardware backend"
+                "no {:?} encode silicon available — falling back to the native software encoder, \
+                 which is far slower than any hardware backend",
+                config.codec
             );
         }
 
@@ -730,7 +758,7 @@ impl H26xEncoder {
         cfg: &h26x::encode::Config,
         device: Option<&MakeDevice>,
     ) -> Result<Inner> {
-        #[cfg(any(feature = "nvidia", feature = "amd"))]
+        #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
         if let Some(make) = device {
             let device = make()?;
             return Ok(match codec {
@@ -744,7 +772,7 @@ impl H26xEncoder {
                 )),
             });
         }
-        #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+        #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
         let _ = device;
         // Nothing here reads the reconstructions, and the encoder would hold
         // every picture of the file.
@@ -890,6 +918,27 @@ impl Encoder for H26xEncoder {
 mod tests {
     use super::*;
     use crate::encode::tuning::{QualityTarget, SpeedTier};
+
+    /// The levels an Arc A310 wrote, where they are more than the size and rate
+    /// need.
+    #[test]
+    fn the_arcs_h265_levels_are_known() {
+        for (w, h, ten_bit, level) in [
+            (1280, 720, false, 120),
+            (1280, 720, true, 120),
+            (1024, 576, false, 93),
+            (1024, 576, true, 93),
+            (960, 540, false, 90),
+            (960, 540, true, 93),
+            (640, 360, false, 63),
+            (640, 360, true, 90),
+            (426, 240, true, 0),
+            (3840, 2160, false, 120),
+            (3840, 2160, true, 153),
+        ] {
+            assert_eq!(arc_h265_level(w, h, ten_bit), level, "{w}x{h} {ten_bit}");
+        }
+    }
 
     /// On a device the table's defaults give way; what a rung asks for, and
     /// the bound on its peaks, does not.

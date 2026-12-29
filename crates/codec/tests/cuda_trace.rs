@@ -10,7 +10,7 @@
 //! and `TRACE_FRAMES=3` say what is encoded, and `TRACE_SKIP=av1_enc_pack`
 //! names kernels whose output may differ in its order. New memory is zeroed on both, so
 //! a kernel that reads what nothing wrote is not what this finds.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 

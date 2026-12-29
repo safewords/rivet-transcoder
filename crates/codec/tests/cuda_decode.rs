@@ -13,7 +13,7 @@
 //!
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
 //! cuda_decode -- --nocapture` also prints how fast each path was.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 
@@ -269,6 +269,9 @@ fn check(streams: Vec<Stream>) {
 
 #[test]
 fn h264() {
+    if !card::wanted("h264") {
+        return;
+    }
     use h26x::ChromaFormat::*;
     check(vec![
         h26x_stream("h264", Yuv420, 8),
@@ -280,6 +283,9 @@ fn h264() {
 
 #[test]
 fn hevc() {
+    if !card::wanted("h265") {
+        return;
+    }
     use h26x::ChromaFormat::*;
     check(vec![
         h26x_stream("hevc", Yuv420, 8),
@@ -291,6 +297,9 @@ fn hevc() {
 
 #[test]
 fn av1() {
+    if !card::wanted("av1") {
+        return;
+    }
     use ::av1::ChromaFormat::*;
     check(vec![
         av1_stream(Yuv420, 8),

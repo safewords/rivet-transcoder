@@ -1,5 +1,6 @@
 //! The card the `cuda_*` tests run on: NVIDIA's through CUDA, or AMD's
-//! through HIP with `RIVET_COMPUTE=hip` (or in a build with only `amd`).
+//! through HIP with `RIVET_COMPUTE=hip`, or Intel's through OpenCL with
+//! `RIVET_COMPUTE=opencl`.
 #![allow(dead_code)]
 
 use codec::compute::{self, ComputeDevice, Runtime};
@@ -10,10 +11,12 @@ use codec::frame::{StreamInfo, VideoCodec};
 pub fn runtime() -> Runtime {
     match std::env::var("RIVET_COMPUTE").as_deref() {
         Ok("hip") => Runtime::Hip,
+        Ok("opencl") => Runtime::OpenCl,
         Ok("cuda") => Runtime::Cuda,
-        Ok(other) => panic!("RIVET_COMPUTE={other}: cuda or hip"),
+        Ok(other) => panic!("RIVET_COMPUTE={other}: cuda, hip or opencl"),
         Err(_) if cfg!(feature = "nvidia") => Runtime::Cuda,
-        Err(_) => Runtime::Hip,
+        Err(_) if cfg!(feature = "amd") => Runtime::Hip,
+        Err(_) => Runtime::OpenCl,
     }
 }
 
@@ -21,6 +24,18 @@ pub fn runtime() -> Runtime {
 pub fn required() -> bool {
     std::env::var_os("RIVET_REQUIRE_CUDA").is_some()
         || std::env::var_os("RIVET_REQUIRE_CARD").is_some()
+        // CI's job on an Arc.
+        || (runtime() == Runtime::OpenCl
+            && std::env::var("RIVET_REQUIRE_QSV").is_ok_and(|v| v == "1"))
+}
+
+/// Whether this run covers `codec` (`av1`, `h264`, `h265`): all of them, or
+/// those in the comma-separated `RIVET_TEST_CODECS`.
+pub fn wanted(codec: &str) -> bool {
+    std::env::var("RIVET_TEST_CODECS").map_or(true, |list| {
+        list.split(',')
+            .any(|c| c.trim().eq_ignore_ascii_case(codec))
+    })
 }
 
 /// A device with the kernels that decode `codec`.

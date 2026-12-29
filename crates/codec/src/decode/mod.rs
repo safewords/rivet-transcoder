@@ -321,6 +321,9 @@ pub fn decode_backends() -> Vec<&'static str> {
     if cfg!(feature = "qsv") {
         v.push("qsv");
     }
+    if compute_decodes(gpu::GpuVendor::Intel) {
+        v.push("opencl");
+    }
     v.push("h26x");
     v.push("prores");
     v.push("vp8");
@@ -376,6 +379,9 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             #[cfg(feature = "qsv")]
             if qsv_dec::probe_decode_caps().contains(&codec) {
                 backends.push("qsv");
+            }
+            if compute_takes(gpu::GpuVendor::Intel, codec) {
+                backends.push("opencl");
             }
             // The software tiers, in the order they are tried. Listed at all
             // because a report that omitted them would understate what this
@@ -536,20 +542,29 @@ pub fn create_decoder_shared(
             vp9_hw_guard::NVDEC_POLICY,
             Box::new(move |i| Ok(nvdec::NvdecDecoder::new(i.clone(), vendor_index))),
         );
-        // What NVDEC refuses goes to the card's CUDA cores, when that tier is
-        // on, before the CPU.
+        // What NVDEC refuses goes to the CPU. With the CUDA tier on: to another
+        // vendor's decode block if there is one and no card was asked for, else
+        // to this card's CUDA cores, else to the CPU.
         let codec = codec_lower.clone();
         let card = dev.clone();
+        let other = compute_decodes(dev.vendor)
+            .then(|| other_silicon(&gpus, gpu_index, &codec_lower))
+            .flatten();
         return Ok(Box::new(HardwareThenSoftware::new(
             "hardware",
             decoder,
-            Box::new(move || create_compute_decoder(&codec, info, share, card)),
+            Box::new(move || match other {
+                Some(_) => create_decoder_shared(&codec, info, other, share),
+                None => create_compute_decoder(&codec, info, share, card),
+            }),
         )));
     }
 
-    // NVDEC is kept from this codec (`DISABLE_NVDEC`): its CUDA cores.
+    // NVDEC is kept from this codec (`DISABLE_NVDEC`): its CUDA cores, unless
+    // the tiers below have a decode block for it.
     #[cfg(feature = "nvidia")]
     if let Some(dev) = nvidia
+        && other_silicon(&gpus, gpu_index, &codec_lower).is_none()
         && compute_takes(dev.vendor, &codec_lower)
     {
         return create_compute_decoder(&codec_lower, info, share, dev.clone());
@@ -659,7 +674,14 @@ pub fn create_decoder_shared(
                                 as Box<dyn Decoder>)
                         }),
                     );
-                    return Ok(guarded(decoder, &codec_lower, info, share));
+                    // What QSV refuses goes to the card's general cores when
+                    // that tier is on.
+                    let (codec, card) = (codec_lower.clone(), dev.clone());
+                    return Ok(Box::new(HardwareThenSoftware::new(
+                        "hardware",
+                        decoder,
+                        Box::new(move || create_compute_decoder(&codec, info, share, card)),
+                    )));
                 }
                 Err(e) => tracing::warn!(
                     error = %e,
@@ -669,16 +691,45 @@ pub fn create_decoder_shared(
                 ),
             }
         }
+        if let Some(dev) = intel
+            && compute_takes(dev.vendor, &codec_lower)
+        {
+            return create_compute_decoder(&codec_lower, info, share, dev.clone());
+        }
     }
 
     create_software_decoder(&codec_lower, info, share)
 }
 
+/// On a host with cards of several vendors, the first AMD or Intel card whose
+/// decode block takes `codec_lower`, for when NVIDIA's does not. `None` when
+/// the caller named a card: its word stands.
+#[cfg(feature = "nvidia")]
+fn other_silicon(
+    gpus: &[gpu::GpuDevice],
+    gpu_index: Option<u32>,
+    codec_lower: &str,
+) -> Option<u32> {
+    if gpu_index.is_some() {
+        return None;
+    }
+    // (Not read in a build with neither tier.)
+    let _ = codec_lower;
+    let takes = |vendor| match vendor {
+        #[cfg(feature = "amd")]
+        gpu::GpuVendor::Amd => amf_dec::host_supports(codec_lower) && amf_takes(codec_lower),
+        #[cfg(feature = "qsv")]
+        gpu::GpuVendor::Intel => qsv_dec::supports(codec_lower),
+        _ => false,
+    };
+    gpus.iter().find(|g| takes(g.vendor)).map(|g| g.index)
+}
+
 /// Whether decoding on the general cores of a vendor's cards is turned on.
 fn compute_decodes(vendor: gpu::GpuVendor) -> bool {
-    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     return crate::compute::Runtime::of(vendor).is_some_and(|r| r.decodes());
-    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
         let _ = vendor;
         false
@@ -687,20 +738,20 @@ fn compute_decodes(vendor: gpu::GpuVendor) -> bool {
 
 /// Whether it is, and takes `codec_lower`.
 fn compute_takes(vendor: gpu::GpuVendor, codec_lower: &str) -> bool {
-    #[cfg(any(feature = "nvidia", feature = "amd"))]
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     return crate::compute::Runtime::of(vendor)
         .is_some_and(|r| r.decodes() && crate::compute::decode_kernels(r, codec_lower).is_some());
-    #[cfg(not(any(feature = "nvidia", feature = "amd")))]
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
         let _ = (vendor, codec_lower);
         false
     }
 }
 
-/// The tiers behind NVDEC and AMF: the card's general cores when they are
+/// The tiers behind NVDEC, AMF and QSV: the card's general cores when they are
 /// turned on and take the codec, guarded like any hardware tier, else the
 /// software decoders.
-#[cfg(any(feature = "nvidia", feature = "amd"))]
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 fn create_compute_decoder(
     codec_lower: &str,
     info: StreamInfo,
@@ -900,7 +951,18 @@ fn vp9_guarded(
     }
 }
 
-/// Wrap a hardware decoder so a refusal degrades instead of failing.
+/// Builds the next decoder tier down, once.
+#[cfg(any(test, feature = "nvidia", feature = "amd", feature = "qsv"))]
+type FallbackBuilder = Box<dyn FnOnce() -> Result<Box<dyn Decoder>> + Send>;
+
+/// The most bytes held for a replay. A primary that has decoded nothing by
+/// then keeps its samples to itself: a fallback past that point would mean
+/// holding the whole file, and the refusals the guard exists for come in the
+/// first few samples.
+#[cfg(any(test, feature = "nvidia", feature = "amd", feature = "qsv"))]
+const REPLAY_LIMIT: usize = 64 << 20;
+
+/// A hardware decoder whose refusal degrades instead of failing.
 ///
 /// A hardware decoder can accept construction and then refuse the stream,
 /// by which point every other tier has been passed over. A real 1920x818
@@ -919,32 +981,6 @@ fn vp9_guarded(
 /// and the fallback is dropped — a decoder that fails on sample nine thousand
 /// is a real failure, not a capability question, and pretending otherwise
 /// would silently re-decode a whole video.
-#[cfg(feature = "qsv")]
-fn guarded(
-    primary: Box<dyn Decoder>,
-    codec_lower: &str,
-    info: StreamInfo,
-    share: usize,
-) -> Box<dyn Decoder> {
-    let codec = codec_lower.to_string();
-    Box::new(HardwareThenSoftware::new(
-        "hardware",
-        primary,
-        Box::new(move || create_software_decoder(&codec, info, share)),
-    ))
-}
-
-/// Builds the next decoder tier down, once.
-#[cfg(any(test, feature = "nvidia", feature = "amd", feature = "qsv"))]
-type FallbackBuilder = Box<dyn FnOnce() -> Result<Box<dyn Decoder>> + Send>;
-
-/// The most bytes held for a replay. A primary that has decoded nothing by
-/// then keeps its samples to itself: a fallback past that point would mean
-/// holding the whole file, and the refusals the guard exists for come in the
-/// first few samples.
-#[cfg(any(test, feature = "nvidia", feature = "amd", feature = "qsv"))]
-const REPLAY_LIMIT: usize = 64 << 20;
-
 #[cfg(any(test, feature = "nvidia", feature = "amd", feature = "qsv"))]
 struct HardwareThenSoftware {
     /// What the primary is, for the log and the error (`hardware`).
@@ -1113,7 +1149,7 @@ fn amd_can_decode(_c: &str) -> bool {
 
 #[cfg(feature = "qsv")]
 fn intel_can_decode(c: &str) -> bool {
-    qsv_dec::supports(c)
+    qsv_dec::supports(c) || compute_takes(gpu::GpuVendor::Intel, c)
 }
 #[cfg(not(feature = "qsv"))]
 fn intel_can_decode(_c: &str) -> bool {
@@ -1124,6 +1160,31 @@ fn intel_can_decode(_c: &str) -> bool {
 mod rotating_decoder_tests {
     use super::*;
     use crate::frame::{ColorSpace, PixelFormat};
+
+    /// An Arc's decode block comes before an NVIDIA card's CUDA cores, unless
+    /// the job named the NVIDIA card.
+    #[cfg(all(feature = "nvidia", feature = "qsv"))]
+    #[test]
+    fn an_arc_beside_an_nvidia_card_takes_what_nvdec_refuses() {
+        let card = |index, vendor| gpu::GpuDevice {
+            index,
+            vendor_index: 0,
+            vendor,
+            name: String::new(),
+            generation: String::new(),
+            pci_id: String::new(),
+            vram_mib: 0,
+            serial: None,
+            host_pci_address: String::new(),
+            vendor_id_hex: String::new(),
+        };
+        let nvidia = card(0, gpu::GpuVendor::Nvidia);
+        let both = [nvidia.clone(), card(1, gpu::GpuVendor::Intel)];
+        assert_eq!(other_silicon(&both, None, "av1"), Some(1));
+        assert_eq!(other_silicon(&both, Some(0), "av1"), None);
+        assert_eq!(other_silicon(&both, None, "prores"), None);
+        assert_eq!(other_silicon(&[nvidia], None, "av1"), None);
+    }
 
     /// NVDEC takes an even-sized VP8 stream only; everything else passes.
     #[cfg(feature = "nvidia")]

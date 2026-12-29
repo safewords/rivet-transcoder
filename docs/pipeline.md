@@ -283,6 +283,16 @@ flowchart LR
   shares the same codec-config contract (`av1C` for AV1, `avcC`/`hvcC` for
   H.264/H.265), so an NVENC + QSV mix on one rendition still decodes cleanly; a
   card that mismatches hands the chunk back and leaves that rung to the others.
+  The level has to be equal too. Only with encoding on general cores turned on
+  for some vendor may a chunk ask for a lower level than the rung's first one
+  did (never a higher one). Where such a card and one that encodes with its
+  silicon take chunks of the same rungs, the scheduler tells the encoder on
+  general cores (`EncodeOverrides::beside_silicon`), and it writes what QSV
+  writes on an Arc: the same levels, and no B pictures for H.264 and H.265
+  unless the rung names some. An Arc's decoder returns the pictures of a chunk
+  with a B pyramid in the wrong order when the chunk before had none. So a rung
+  takes the chunks of both, whichever comes first (`tests/cbr_rates.rs`). The
+  software encoders keep their own levels.
 
 Each unit of work is one chunk of one rung. For HLS the worker encodes its K
 frames and writes one CMAF segment (a fresh `CmafVideoMuxer` per segment,
@@ -314,7 +324,7 @@ rather than a shortcut. On a build without the software tier for the codec, if
 no hardware can encode it, encoder construction is a hard error.
 `build_output_caps()` / `build_output_caps_for(codec)` are the runtime
 capability queries `OutputSpec::validate` consults;
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|h26x|av1` forces a backend
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|h26x|av1` forces a backend
 (`rav1e` is still accepted for `av1`). See
 [codec-encode.md](codec-encode.md).
 

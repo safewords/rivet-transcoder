@@ -11,7 +11,7 @@
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
 //! cuda_encode -- --nocapture` also prints how fast each path was, beside the
 //! software encoder.
-#![cfg(any(feature = "nvidia", feature = "amd"))]
+#![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
 
@@ -153,7 +153,7 @@ fn on_host(config: EncoderConfig) -> anyhow::Result<Box<dyn Encoder>> {
 }
 
 fn check(codec: VideoCodec) {
-    let required = std::env::var("RIVET_REQUIRE_CUDA").is_ok_and(|v| v == "1");
+    let required = card::required();
     for (format, w, h) in [
         (PixelFormat::Yuv420p, 322, 182),
         (PixelFormat::Yuv420p10le, 176, 144),
@@ -196,7 +196,7 @@ fn check(codec: VideoCodec) {
                 let got = encode(e.as_mut(), &frames).unwrap_or_else(|e| panic!("{name}: {e:#}"));
                 Some((got, start.elapsed()))
             }
-            Err(e) if required => panic!("{name}: no CUDA encoder: {e:#}"),
+            Err(e) if required => panic!("{name}: no encoder on the card: {e:#}"),
             Err(e) => {
                 println!("{name}: no card, so nothing was run on one: {e:#}");
                 None
@@ -212,10 +212,43 @@ fn check(codec: VideoCodec) {
     }
 }
 
+/// Sharing rungs with a card's silicon: no B pictures unless the rung names
+/// some, so packets come in the order they are shown. Only then.
+#[test]
+fn beside_silicon_pictures_are_coded_in_order() {
+    let frames = clip(9, 176, 144, PixelFormat::Yuv420p);
+    for codec in [VideoCodec::H264, VideoCodec::H265] {
+        for (beside, bframes, in_order) in [
+            (false, None, false),
+            (true, None, true),
+            (true, Some(2), false),
+            (false, Some(0), true),
+        ] {
+            let mut config = EncoderConfig {
+                width: 176,
+                height: 144,
+                codec,
+                ..Default::default()
+            };
+            config.overrides.beside_silicon = beside;
+            config.overrides.bframes = bframes;
+            let packets = encode(on_host(config).unwrap().as_mut(), &frames).unwrap();
+            assert_eq!(
+                packets.is_sorted_by_key(|p| p.pts),
+                in_order,
+                "{codec:?} {beside} {bframes:?}"
+            );
+        }
+    }
+}
+
 /// On a card: how fast 1080p is, beside the software encoder.
 #[test]
 fn speed_on_a_card() {
     for codec in [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1] {
+        if !card::wanted(codec.label()) {
+            continue;
+        }
         let config = EncoderConfig {
             codec,
             ..Default::default()
@@ -245,15 +278,24 @@ fn speed_on_a_card() {
 
 #[test]
 fn h264() {
+    if !card::wanted("h264") {
+        return;
+    }
     check(VideoCodec::H264);
 }
 
 #[test]
 fn h265() {
+    if !card::wanted("h265") {
+        return;
+    }
     check(VideoCodec::H265);
 }
 
 #[test]
 fn av1() {
+    if !card::wanted("av1") {
+        return;
+    }
     check(VideoCodec::Av1);
 }

@@ -616,3 +616,27 @@ fn the_amd_objects_are_up_to_date() {
         );
     }
 }
+
+/// So was the SPIR-V for Intel's cards, and it is SPIR-V 1.2.
+#[cfg(feature = "qsv")]
+#[test]
+fn the_spirv_is_up_to_date() {
+    let sources = [
+        include_str!("spv/h264.sources"),
+        include_str!("spv/hevc.sources"),
+        include_str!("spv/av1.sources"),
+        include_str!("spv/h264_enc.sources"),
+        include_str!("spv/hevc_enc.sources"),
+        include_str!("spv/av1_enc.sources"),
+    ];
+    for (kernels, sources) in every_kernels(Runtime::OpenCl).into_iter().zip(sources) {
+        let codec = kernels.name;
+        made_from_these_sources(sources, codec, "build-intel.sh");
+        let Image::SpirV(z) = kernels.image else {
+            panic!("{codec}: not SPIR-V")
+        };
+        let raw = rpng::deflate::zlib_decompress(z).unwrap();
+        let word = |i: usize| u32::from_le_bytes(raw[i * 4..i * 4 + 4].try_into().unwrap());
+        assert_eq!((word(0), word(1)), (0x0723_0203, 0x0001_0200), "{codec}");
+    }
+}

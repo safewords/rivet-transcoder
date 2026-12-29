@@ -159,25 +159,11 @@ pub(super) fn ordinal(pci: &str) -> Result<u32> {
             }
             CStr::from_ptr(at.as_ptr()).to_string_lossy()
         };
-        if same_slot(&at, pci) {
+        if super::same_slot(&at, pci) {
             return Ok(card as u32);
         }
     }
     anyhow::bail!("HIP does not run the AMD GPU at {pci}: {count} card(s) it does")
-}
-
-/// Whether two PCI addresses are one slot. HIP writes the domain, and has
-/// been known to leave the function out.
-fn same_slot(hip: &str, pci: &str) -> bool {
-    let slot = |s: &str| {
-        let s = s.trim().to_ascii_lowercase();
-        let s = s.split_once('.').map_or(s.clone(), |(slot, _)| slot.into());
-        match s.matches(':').count() {
-            2 => s,
-            _ => format!("0000:{s}"),
-        }
-    };
-    !pci.is_empty() && slot(hip) == slot(pci)
 }
 
 // A "context" is the card's number plus one, so that none is null.
@@ -229,19 +215,5 @@ unsafe extern "C" fn error_name(rc: CUresult, name: *mut *const c_char) -> CUres
             0
         },
         Err(_) => INVALID_VALUE,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::same_slot;
-
-    #[test]
-    fn cards_are_matched_by_slot() {
-        assert!(same_slot("0000:04:00.0", "04:00.0"));
-        assert!(same_slot("0000:0A:00", "0a:00.0"));
-        assert!(!same_slot("0000:04:00.0", "05:00.0"));
-        assert!(!same_slot("0001:04:00.0", "04:00.0"));
-        assert!(!same_slot("0000:04:00.0", ""));
     }
 }

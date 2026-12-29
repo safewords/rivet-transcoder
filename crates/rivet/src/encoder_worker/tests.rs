@@ -185,3 +185,57 @@ fn h26x_invariant_equality_and_diff() {
     });
     assert_ne!(a, av1);
 }
+
+/// The first packet of a 640x360 AV1 stream from our encoder,
+/// at the level the stream needs.
+fn av1_packet(fps: f64, pixel_format: PixelFormat) -> bytes::Bytes {
+    let mut cfg = av1::Config::new(640, 360);
+    cfg.level = cfg.lowest_level(fps);
+    cfg.altref = 0;
+    let deep = pixel_format == PixelFormat::Yuv420p10le;
+    cfg.bit_depth = if deep { 10 } else { 8 };
+    let samples = 640 * 360 * 3 / 2;
+    let data = if deep {
+        [0u8, 2].repeat(samples)
+    } else {
+        vec![128u8; samples]
+    };
+    av1::Encoder::new(cfg).encode_samples(&data).unwrap().into()
+}
+
+/// Levels have to be equal, as they always had. With encoders on general cores
+/// a rung also takes a chunk that asks for a lower level than its first one
+/// did, and none that asks for a higher one or is otherwise different.
+#[test]
+fn a_rung_takes_a_lower_level_only_beside_encoders_on_general_cores() {
+    let (slow, fast, deep) = (
+        av1_packet(30.0, PixelFormat::Yuv420p),
+        av1_packet(120.0, PixelFormat::Yuv420p),
+        av1_packet(30.0, PixelFormat::Yuv420p10le),
+    );
+    let takes = |first: &[u8], second: &[u8], lower| {
+        let slot = RwLock::new(None);
+        let check = |p| check_rung_invariant(0, None, &slot, p, VideoCodec::Av1, lower).unwrap();
+        assert!(matches!(check(first), InvariantCheck::SetByThisWorker));
+        match check(second) {
+            InvariantCheck::Matched => None,
+            InvariantCheck::Mismatched { diff } => Some(diff),
+            other => panic!("{other:?}"),
+        }
+    };
+    for lower in [false, true] {
+        assert_eq!(takes(&slow, &slow, lower), None);
+        assert!(
+            takes(&slow, &fast, lower)
+                .unwrap()
+                .contains("seq_level_idx_0")
+        );
+        assert!(takes(&fast, &deep, lower).unwrap().contains("bit_depth"));
+    }
+    assert!(
+        takes(&fast, &slow, false)
+            .unwrap()
+            .contains("seq_level_idx_0")
+    );
+    assert_eq!(takes(&fast, &slow, true), None);
+}

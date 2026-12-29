@@ -46,7 +46,10 @@ serde = ["dep:serde"]
 # link, no bindgen, no header, so it builds on **both Windows MSVC and Linux**.
 # Intel Arc / Meteor Lake+.
 #   cargo build --features qsv      (Windows or Linux)
-qsv = []
+# With it come the H.264, HEVC and AV1 decoders and encoders on the card's general
+# cores, through OpenCL (dlopened too). Off unless RIVET_OPENCL_DECODE=1 /
+# RIVET_OPENCL_ENCODE=1.
+qsv = ["h26x/gpu", "av1/gpu"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
 # `nvEncodeAPI` / CUVID FFI (`encode/nvenc.rs`, `decode/nvdec.rs`). dlopens the
