@@ -36,4 +36,4 @@ contrast=0.8       # flatter, lower-contrast look
 - Pairs naturally with [brightness](brightness.md) (offset) and
   [saturation](saturation.md) (colour). 8-bit SDR only.
 
-Source: [`crates/codec/src/filter/contrast.rs`](../../crates/codec/src/filter/contrast.rs).
+Source: [`crates/filter/src/contrast.rs`](../../crates/filter/src/contrast.rs).

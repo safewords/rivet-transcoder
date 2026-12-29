@@ -2270,12 +2270,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-amf"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
+]
+
+[[package]]
+name = "rivet-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-aac",
+ "rivet-ac3",
+ "rivet-cpu",
+ "rivet-dts",
+ "rivet-lossless",
+ "rivet-mp3",
+ "rivet-opus",
+ "rivet-vorbis",
+ "serde",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-av1"
 version = "0.1.0"
 dependencies = [
  "md5",
  "proptest",
+ "rivet-gpu",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-backend"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-frame",
+ "rivet-gpu",
+ "rivet-vp9",
+ "tracing",
 ]
 
 [[package]]
@@ -2288,34 +2331,45 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
- "candle-core",
- "candle-nn",
  "criterion",
  "libloading 0.8.9",
  "mp4",
- "nvml-wrapper",
- "rivet-aac",
- "rivet-ac3",
+ "rivet-amf",
+ "rivet-audio",
  "rivet-av1",
+ "rivet-backend",
+ "rivet-color",
  "rivet-container",
- "rivet-dts",
+ "rivet-cpu",
+ "rivet-cuda",
+ "rivet-filter",
  "rivet-frame",
+ "rivet-gpu",
  "rivet-h26x",
- "rivet-lossless",
- "rivet-mp3",
+ "rivet-hip",
+ "rivet-kernels",
  "rivet-mpeg2",
  "rivet-mpeg4",
- "rivet-opus",
- "rivet-png",
+ "rivet-nvenc",
+ "rivet-opencl",
  "rivet-prores",
- "rivet-vorbis",
+ "rivet-qsv",
  "rivet-vp8",
  "rivet-vp9",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "rivet-color"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "criterion",
+ "rivet-cpu",
+ "rivet-frame",
+ "tracing",
 ]
 
 [[package]]
@@ -2329,6 +2383,7 @@ dependencies = [
  "rivet-codec",
  "rivet-frame",
  "rivet-h26x",
+ "rivet-metadata",
  "rivet-mpeg4",
  "rivet-vorbis",
  "tempfile",
@@ -2337,10 +2392,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-cpu"
+version = "0.1.0"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "rivet-cuda"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+]
+
+[[package]]
 name = "rivet-dts"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-filter"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "candle-core",
+ "candle-nn",
+ "rivet-cpu",
+ "rivet-frame",
+ "rivet-png",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -2355,11 +2443,48 @@ name = "rivet-gif"
 version = "0.1.0"
 
 [[package]]
+name = "rivet-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "nvml-wrapper",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-h26x"
 version = "0.2.0"
 dependencies = [
  "md5",
+ "rivet-gpu",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-hip"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+]
+
+[[package]]
+name = "rivet-hooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "md5",
+ "rivet-audio",
+ "rivet-frame",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -2378,10 +2503,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-kernels"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rivet-png",
+]
+
+[[package]]
 name = "rivet-lossless"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rivet-metadata"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
 ]
 
 [[package]]
@@ -2416,6 +2556,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-nvenc"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "tracing",
+]
+
+[[package]]
+name = "rivet-opencl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading 0.8.9",
+ "rivet-gpu",
+ "rivet-kernels",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-opus"
 version = "0.1.0"
 dependencies = [
@@ -2438,6 +2602,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-qsv"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "libloading 0.8.9",
+ "rivet-backend",
+ "rivet-frame",
+ "rivet-gpu",
+ "rivet-vp9",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-tiff"
 version = "0.1.0"
 dependencies = [
@@ -2453,7 +2631,6 @@ dependencies = [
  "bytes",
  "clap",
  "glob",
- "md5",
  "moxcms",
  "rivet-av1",
  "rivet-bmp",
@@ -2462,6 +2639,7 @@ dependencies = [
  "rivet-dts",
  "rivet-gif",
  "rivet-h26x",
+ "rivet-hooks",
  "rivet-jpeg",
  "rivet-jpegxl",
  "rivet-mpeg2",
@@ -2473,8 +2651,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha1",
- "sha2",
  "tempfile",
  "tokio",
  "tower",

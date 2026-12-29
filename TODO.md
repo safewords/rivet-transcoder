@@ -21,10 +21,10 @@ output codec (4:2:0, Main profile, 8- or 10-bit); H.264 / H.265 are selectable.
 Hardware-verified end-to-end on a **3× Intel Arc** box (A310/A380/A750, Ubuntu
 26.04, iHD 26.1.2), 2026-06-27.
 
-- **Decode** (oneVPL, `decode/qsv_dec.rs`): H.264, HEVC, AV1, VP9; 8-bit **and**
+- **Decode** (oneVPL, `crates/qsv/src/decode.rs`): H.264, HEVC, AV1, VP9; 8-bit **and**
   10-bit P010 (HEVC Main10 → AV1 `yuv420p10le` verified). Uses the oneVPL 2.x
   internal-allocation + `FrameInterface::Map` path.
-- **Encode** (oneVPL AV1, `encode/qsv.rs`): AV1 8-bit + 10-bit P010, verified.
+- **Encode** (oneVPL AV1, `crates/qsv/src/encode`): AV1 8-bit + 10-bit P010, verified.
 - Also verified: **multi-GPU** chunk-and-stitch across all 3 cards, the **HLS ABR
   ladder**, and **non-16-multiple rungs** (572×240, neutral-black padding so no
   green bars).
@@ -37,10 +37,10 @@ Remaining: only a nice-to-have.
 
 ## NVIDIA — `nvidia`
 
-- **Decode** (NVDEC / CUVID, `decode/nvdec.rs`): H.264, HEVC, AV1, VP8, VP9,
+- **Decode** (NVDEC / CUVID, `crates/nvenc/src/decode`): H.264, HEVC, AV1, VP8, VP9,
   MPEG-2, MPEG-4 Part 2; 10-bit **P016**. ✅ **Verified on RTX 3090**
   (`nvdec_smoke` 17/17).
-- **Encode** (NVENC AV1, `encode/nvenc.rs`): AV1 8-bit + 10-bit. ⚠ **By-review
+- **Encode** (NVENC AV1, `crates/nvenc/src/encode`): AV1 8-bit + 10-bit. ⚠ **By-review
   only** — the dev box is Ampere (RTX 3090), which has no AV1-encode silicon. The
   capability query *is* hardware-proven on the 3090 (it correctly reports "2
   codecs, none AV1" and rejects).
@@ -52,8 +52,8 @@ Remaining: only a nice-to-have.
 
 ## AMD — `amd`
 
-Hand-rolled AMF FFI mirroring the AMD AMF SDK headers (`decode/amf_dec.rs`,
-`encode/amf.rs`), plus `amf_device.rs` (Windows DXGI/D3D11 adapter routing).
+Hand-rolled AMF FFI mirroring the AMD AMF SDK headers (`crates/amf/src/decode.rs`,
+`crates/amf/src/encode`), plus `crates/amf/src/device.rs` (Windows DXGI/D3D11 adapter routing).
 
 **Done (2026-06-29, on the RTX 3090 + Ryzen 9 9950X box):**
 - **Windows AMD/Intel GPU detection** (WMI `Win32_VideoController`) — AMD GPUs are
@@ -77,7 +77,7 @@ matched the headers (`AMFInterface` is Acquire/Release/QueryInterface, ten
 `AMFPropertyStorage` slots precede every interface's methods, `InitVulkan` is on
 `AMFContext1`, `AMFVariantStruct` is 24 bytes, `AMF_RESULT` is sequential —
 `AMF_EOF` 23 / `AMF_INPUT_FULL` 25 / `AMF_NEED_MORE_INPUT` 44 — and the AV1
-component id, several property names and enum values were off). `encode/amf/ffi.rs`
+component id, several property names and enum values were off). `crates/amf/src/ffi.rs`
 now lists every slot in header order with compile-time offset assertions, and
 `test_amf_runtime_property_storage_abi` exercises the property-storage ABI on the
 installed `amfrt64.dll`.
@@ -95,8 +95,8 @@ installed `amfrt64.dll`.
 > the flush fix, luma PSNR 41-53 dB vs source, ffmpeg full decode clean.
 
 **Done (2026-09-13, `agent/amf-h26x`): AMF hardware decode, verified bit-exact.**
-`decode/amf_dec.rs` and the runtime/context lifecycle (`amf_runtime.rs`) now sit
-on the shared, header-checked FFI (`amf_ffi.rs`) — the same vtables the encoder
+`crates/amf/src/decode.rs` and the runtime/context lifecycle (`crates/amf/src/runtime.rs`) now sit
+on the shared, header-checked FFI (`crates/amf/src/ffi.rs`) — the same vtables the encoder
 proved. One driver-specific quirk drove the port: **the UVD decoder hands back
 the frames still in flight after `Drain` tagged `AMF_REPEAT` with a live buffer,
 not `AMF_OK`** (only the very last one is `AMF_OK`). A decoder that treated
@@ -140,7 +140,7 @@ Verify:
       here (one frame per packet, `CUVID_PKT_ENDOFPICTURE`); find out whether
       the parser wants it differently, then trust it in `NVDEC_POLICY`.
 - [ ] **AMF AV1 encode** (RDNA3+, RX 7000+) — the AV1 property sequence in
-      `encode/amf/av1.rs` is by-review: names/values from `VideoEncoderAV1.h`,
+      `crates/amf/src/encode/av1.rs` is by-review: names/values from `VideoEncoderAV1.h`,
       the same session flow as the validated H.26x components, the QVBR
       inversion inferred from the H.26x measurement. Needs 8-bit + P010 end to
       end, correct pixels, and a check that `Av1QvbrQualityLevel` really runs
@@ -587,10 +587,10 @@ full since 2026-10-03 (decisions.md §26).
       only) all stop at 5.1, so `audio=eac3` downmixes 7.1 today.
 
 - [x] **In-tree DTS Coherent Acoustics core decoder**
-      (landed 2026-09-13 in `codec/src/audio/decode/dts/`; since 2026-10-02 the
+      (landed 2026-09-13 in `audio/src/decode/dts/`; since 2026-10-02 the
       `rivet-dts` crate,
       [safewords/rivet-dts](https://github.com/safewords/rivet-dts),
-      the `crates/dts` submodule, with `codec/src/audio/decode/dts.rs` its adapter). 5.1 / stereo / mono,
+      the `crates/dts` submodule, with `audio/src/decode/dts.rs` its adapter). 5.1 / stereo / mono,
       every core sample rate, ≤ 24-bit, from MKV `A_DTS` and MP4
       `dtsc`/`dtsh`/`dtsl` or ffmpeg's `mp4a` + esds OTI 0xA9 form (the DTS-HD
       extension substream is skipped, the lossy core decodes). Every normative table is transcribed by
@@ -617,10 +617,10 @@ full since 2026-10-03 (decisions.md §26).
       transients (`TMODE`), joint intensity coding, sum/difference coding —
       all transcribed from the spec text and unit-tested, none conformance-tested.
 
-- [x] **In-tree AC-3 / E-AC-3 decoder** (`codec/src/audio/decode/ac3/`, 2026-08-27;
+- [x] **In-tree AC-3 / E-AC-3 decoder** (`audio/src/decode/ac3/`, 2026-08-27;
       verified and landed 2026-09-13; since 2026-10-02 the `rivet-ac3` crate,
       [safewords/rivet-ac3](https://github.com/safewords/rivet-ac3),
-      the `crates/ac3` submodule, with `codec/src/audio/decode/ac3.rs` its adapter). Written from ATSC A/52:2018; every
+      the `crates/ac3` submodule, with `audio/src/decode/ac3.rs` its adapter). Written from ATSC A/52:2018; every
       normative table transcribed from the spec and pinned by per-table tests
       (`tables.rs`), never taken from another implementation. AC-3 complete
       (block switching, dither, coupling with phase flags, rematrixing, delta
@@ -712,8 +712,8 @@ before commit. The 2k–4.6k-line monoliths are gone (largest remaining is a
 cohesive parser / encoder core or a test file).
 
 - [x] **codec**: `filter` (per-filter + `denoise/` per-algorithm), `colorspace`,
-      `gpu`, `encode/tuning`, `pixel_format` (bitreader/h264/hevc/av1/mpeg2),
-      `encode/{nvenc,amf,qsv}`, `decode/nvdec`, `audio/encode/opus`.
+      `gpu`, `rivet-backend`'s `tuning`, `pixel_format` (bitreader/h264/hevc/av1/mpeg2),
+      `crates/{nvenc,amf,qsv}`, `audio/encode/opus`.
 - [x] **container**: `mux`, `demux`, `ts`, `cmaf`, `avi`.
 - [x] **rivet**: `job`, `multigpu`, `server`, `spec` (policy/rung), `encoder_worker`,
       and `main.rs` (kept as the binary entry; subcommands extracted to `commands/`).
@@ -724,7 +724,7 @@ cohesive parser / encoder core or a test file).
 **No file exceeds ~1300 lines.** The only files still over 1000 are deliberately
 left whole — each is a single cohesive function that can't be split by pure code
 movement (splitting would mean restructuring the function, i.e. a behaviour-risky
-refactor): `encode/nvenc/mod.rs` + `encode/qsv/mod.rs` (the FFI encoder `new()`
+refactor): `crates/nvenc/src/encode/mod.rs` + `crates/qsv/src/encode/mod.rs` (the FFI encoder `new()`
 /encode), `pixel_format/av1/frame.rs` (the AV1 uncompressed-header parser),
 `mux/mod.rs` (the muxer `finalize`). The `nvdec_smoke.rs` integration test is
 also left (a test *binary*, awkward to split without changing the binary layout).

@@ -20,11 +20,12 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # The Linux tests: the groups of .github/ci/tests.sh (shared with the
+  # The Linux tests, integration only: a crate in a repository of its own is
+  # tested by its own CI. The groups of .github/ci/tests.sh (shared with the
   # codec repositories' cache warm-up, which builds the same things with
-  # --no-run), folded into three jobs balanced by measured time. A runner
+  # --no-run), folded into two jobs balanced by measured time. A runner
   # holds a whole ci node (one per node, five in all, shared by the org), so
-  # each job uses every core of its machine and the three run side by side.
+  # each job uses every core of its machine and the two run side by side.
   # MSRV rides with the shortest.
   #
   # The compile cache: `ci-cache-setup` (in the runner image) points cargo at
@@ -43,15 +44,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: audio, images, transcoder lib
-            groups: audio images transcoder-lib
-            deps: faad libdca-utils flac mkvtoolnix alacconvert
           - name: codec integration, end to end, MSRV
             groups: codec-tests transcoder-e2e
             deps: flac mkvtoolnix mediainfo alacconvert
             msrv: true
-          - name: codec lib, video, AV1
-            groups: codec-lib video av1
+          - name: codec lib, container, transcoder lib
+            groups: codec-lib transcoder-lib
     steps:
       - uses: actions/checkout@v4
       - name: Submodules (in parallel)
@@ -75,8 +73,8 @@ jobs:
         if: always()
         run: if command -v ci-cache-stats >/dev/null; then ci-cache-stats; fi
 
-  # Formatting and lints for the whole workspace, the codec submodules
-  # included (each codec repository gates the same in its own CI). Clippy
+  # Formatting and lints for the crates that live here; one in a repository of
+  # its own gates the same in its own CI. Clippy
   # covers every feature that builds without hardware or a CUDA toolkit:
   # the GPU backends are dlopened at run time, so qsv / nvidia / amd compile
   # anywhere; dpir-cuda / dpir-cudnn need nvcc and are left out.
@@ -94,12 +92,13 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: rustfmt
-        run: cargo fmt --all --check
+        run: cargo fmt --check -p rivet-codec -p rivet-container -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
       - name: Compile cache
         run: if command -v ci-cache-setup >/dev/null; then ci-cache-setup; else echo "no compile cache on this runner"; fi
       - name: clippy
         run: >-
-          cargo clippy --workspace --all-targets --locked
+          cargo clippy -p rivet-codec -p rivet-container -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
+          --no-deps --all-targets --locked
           --features rivet-transcoder/server,rivet-transcoder/batch,rivet-transcoder/image,rivet-transcoder/thumbnail,rivet-transcoder/ipc,rivet-transcoder/ndi,rivet-transcoder/qsv,rivet-transcoder/nvidia,rivet-transcoder/amd,rivet-transcoder/av1-sw-fallback,rivet-transcoder/rav1e-fallback,rivet-transcoder/rav1d-fallback,rivet-transcoder/h26x-fallback,rivet-transcoder/dpir
           -- -D warnings
       - name: Compile cache hits

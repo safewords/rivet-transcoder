@@ -34,4 +34,4 @@ invert,contrast=1.1
 - This negates chroma too, so reds become cyans, etc. To only flip tones you'd
   keep chroma and invert luma — not currently a separate filter.
 
-Source: [`crates/codec/src/filter/invert.rs`](../../crates/codec/src/filter/invert.rs).
+Source: [`crates/filter/src/invert.rs`](../../crates/filter/src/invert.rs).

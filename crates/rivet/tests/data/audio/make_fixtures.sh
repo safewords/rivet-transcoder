@@ -5,7 +5,7 @@
 # shows up as a frequency in the wrong place:
 #   FL 400 Hz, FR 600, FC 800, LFE 50, SL (or BL) 1000, SR (or BR) 1200, each at 0.25.
 #
-# - tones_51.ac3: 48 kHz, 0.5 s (`tones51` in crates/ac3/tools/ac3_signals.py),
+# - tones_51.ac3 (kept in crates/audio/tests/data): 48 kHz, 0.5 s (`tones51` in crates/ac3/tools/ac3_signals.py),
 #   encoded by aften (an independent AC-3 encoder) as 3/2 + LFE at 448 kbit/s.
 # - tones_51_ac3.mka: the same stream in an audio-only Matroska file, by
 #   mkvmerge (MKVToolNix).
@@ -21,4 +21,5 @@ PY="${PYTHON:-python3}"
 aften -v 0 -b 448 -chconfig 3/2+LFE tones_51.wav tones_51.ac3
 rm tones_51.wav
 mkvmerge -q -o tones_51_ac3.mka tones_51.ac3
+mv tones_51.ac3 ../../../../audio/tests/data/tones_51.ac3
 cargo run -q --release -p rivet-transcoder --example synth_clip -- tones_51_aac.m4a --tones51-aac

@@ -62,22 +62,22 @@ t() {
 
 # ---- the groups ---------------------------------------------------------
 
-# rivet-codec's and rivet-container's unit tests, and the workspace's debug build.
+# Every crate in a repository of its own is tested there, in its own CI: its
+# units, its vectors, the outside tools it is checked against. What is here needs
+# several of them at once: rivet-codec, which picks a decoder or an encoder, the
+# job engine, and whole jobs. A test of one crate alone belongs in its repository.
+
+# The workspace's debug build, and rivet-codec's and rivet-container's own tests:
+# without a card's drivers, and with all of them (they are dlopened, so they build
+# and run with no card). Among these: AMD's drivers through stand-ins, and that
+# rivet-kernels was compiled from the codecs' source as it is.
 group_codec_lib() {
   echo "::group::cargo build --workspace"
   cargo build --workspace --locked
   echo "::endgroup::"
   .github/ci/linked-with-mold.sh "${CARGO_TARGET_DIR:-target}/debug/rivet"
   t -p rivet-codec --lib --features serde --locked
-  # The GPU backends' pure unit tests (parameter layouts, property
-  # sequences): dlopen FFI, so they build and run with no card.
   t -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
-  # The pipeline kernels (scaler, colour, tonemap, SDR->HDR, denoise,
-  # resampler) once more with every SIMD switch off: the tests above
-  # compare each vector level with the scalar reference explicitly;
-  # this runs everything that dispatches on the scalar paths too.
-  RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
-    t -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
   t -p rivet-container --locked
 }
 
@@ -103,13 +103,6 @@ group_codec_tests() {
   # Its vectorizer is the CPU's own, and most of the time it takes to compile.
   CL_CONFIG_CPU_VECTORIZER_MODE=1 RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
     t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode --test cuda_many -- --nocapture
-  # The 244 AOM test vectors (about 7 MB) through the AV1 decoder's CUDA
-  # kernels, run on the CPU: decoded one by one, and with the device ahead.
-  [ "$NO_RUN" = 1 ] || crates/av1/tools/fetch-vectors.sh
-  AV1_GPU=1 AV1_REQUIRE_VECTORS=1 \
-    t -p rivet-av1 --release --features gpu --locked --test vectors -- --nocapture
-  AV1_GPU=1 AV1_REQUIRE_VECTORS=1 AV1_FRAMES_IN_FLIGHT=4 \
-    t -p rivet-av1 --release --features gpu --locked --test vectors -- --nocapture
 }
 
 # rivet-transcoder's unit tests. Still images included: every format
@@ -117,9 +110,7 @@ group_codec_tests() {
 # decoder, stills from a clip made by rivet's own H.264 encoder.
 group_transcoder_lib() {
   t -p rivet-transcoder --lib --features server,batch,ipc,thumbnail,image,ndi --locked
-  # NDI: the FFI layouts and pixel conversions, and the loopback through the
-  # runtime, which says SKIP on a runner without one.
-  t -p rivet-ndi --locked
+  # The loopback through NDI's runtime, which says SKIP on a runner without one.
   t -p rivet-transcoder --test ndi_loopback --features ndi,batch,server --locked
 }
 
@@ -143,66 +134,21 @@ group_transcoder_e2e() {
       --test fidelity_sanity --test output_overwrite --test server_api
 }
 
-# The audio codecs. AAC (crates/aac): encoder, decoder, shared tables, and
-# both against faad2's decoder (a black box) — required. AC-3 / E-AC-3
-# (crates/ac3): unit tests and the bundled 5.1 vector. DTS (crates/dts): round
-# trips, and the encoder's streams against libdca's decoder — required. Opus,
-# MPEG audio / MP3 and Vorbis: committed vectors, round trips, spec tests.
-# FLAC and ALAC (crates/lossless), both ways, against the flac CLI and
-# Apple's alacconvert — required. The downloaded conformance suites run in
-# each crate's own CI.
-group_audio() {
-  AAC_REQUIRE_FAAD=1 t -p rivet-aac --release --locked
-  t -p rivet-ac3 --release --locked
-  DTS_REQUIRE_DCADEC=1 t -p rivet-dts --release --locked
-  t -p rivet-opus -p rivet-mp3 -p rivet-vorbis --release --locked
-  RIVET_REQUIRE_LOSSLESS_ORACLES=1 t -p rivet-lossless --release --locked
-}
-
-# The clean-room video codecs but AV1: H.264 / H.265 (crates/h26x), ProRes,
-# VP8, VP9, MPEG-2, MPEG-4 Part 2. Committed vectors, round trips, spec
-# tests; the downloaded conformance suites run in each crate's own CI.
-group_video() {
-  t -p rivet-h26x --release --locked
-  t -p rivet-prores -p rivet-vp8 -p rivet-vp9 -p rivet-mpeg2 -p rivet-mpeg4 --release --locked
-}
-
-# AV1 (crates/av1): the committed AOM vectors bit-exact, the encoder against
-# its own reconstruction, the malformed-input property tests. The full AOM
-# set and the Argon suite run in its own CI.
-group_av1() {
-  t -p rivet-av1 --release --locked
-}
-
-# The still-image codecs: WebP, PNG (PngSuite, DEFLATE round trips), JPEG
-# (its committed corpus), and GIF, BMP and TIFF (crates/imagecodecs, a
-# workspace of its own with its own lock file).
-group_images() {
-  t -p rivet-png -p rivet-jpeg -p rivet-webp -p rivet-jpegxl --release --locked
-  t --manifest-path crates/imagecodecs/Cargo.toml --workspace --release --locked
-}
-
-ALL=(codec-lib codec-tests transcoder-lib transcoder-e2e audio video av1 images)
+ALL=(codec-lib codec-tests transcoder-lib transcoder-e2e)
 
 # The packages each group builds, for --affected-by: `*` is every workspace
-# member (codec-lib's `cargo build --workspace`), `@imagecodecs` the
-# imagecodecs workspace.
+# member (codec-lib's `cargo build --workspace`).
 declare -A PKGS=(
   [codec-lib]="*"
   [codec-tests]="rivet-codec"
-  [transcoder-lib]="rivet-transcoder rivet-ndi"
+  [transcoder-lib]="rivet-transcoder"
   [transcoder-e2e]="rivet-transcoder"
-  [audio]="rivet-aac rivet-ac3 rivet-dts rivet-opus rivet-mp3 rivet-vorbis rivet-lossless"
-  [video]="rivet-h26x rivet-prores rivet-vp8 rivet-vp9 rivet-mpeg2 rivet-mpeg4"
-  [av1]="rivet-av1"
-  [images]="rivet-png rivet-jpeg rivet-webp rivet-jpegxl @imagecodecs"
 )
 if [ -n "$AFFECTED_BY" ]; then
   for g in "${ALL[@]}"; do
     for p in ${PKGS[$g]}; do
       case "$p" in
         "*") hit=1 ;;
-        @imagecodecs) cargo tree --manifest-path crates/imagecodecs/Cargo.toml --workspace --locked -e normal,build,dev -i "$AFFECTED_BY" >/dev/null 2>&1 && hit=1 || hit=0 ;;
         *) cargo tree --locked -e normal,build,dev -p "$p" -i "$AFFECTED_BY" >/dev/null 2>&1 && hit=1 || hit=0 ;;
       esac
       if [ "$hit" = 1 ]; then echo "$g"; break; fi

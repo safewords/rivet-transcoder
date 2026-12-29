@@ -2,6 +2,21 @@
 resolver = "2"
 members = [
     "crates/frame",
+    "crates/gpu",
+    "crates/kernels",
+    "crates/cuda",
+    "crates/hip",
+    "crates/opencl",
+    "crates/cpu",
+    "crates/color",
+    "crates/filter",
+    "crates/audio",
+    "crates/metadata",
+    "crates/hooks",
+    "crates/backend",
+    "crates/nvenc",
+    "crates/amf",
+    "crates/qsv",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -31,11 +46,11 @@ members = [
 # kit beside the three codecs: its crates are path dependencies here, built
 # and tested from its own root (`cargo test --manifest-path
 # crates/imagecodecs/Cargo.toml`), not members of this workspace.
-# rivet-cuda-kernels builds for nvptx64-nvidia-cuda only (see its build.sh).
-exclude = ["crates/imagecodecs", "crates/cuda-kernels"]
+# rivet-kernels-device builds for cards only (see its build.sh).
+exclude = ["crates/imagecodecs", "crates/kernels/device"]
 
 # GPU hardware codec FFI (NVENC/NVDEC, AMD AMF, Intel QSV/oneVPL) is hand-rolled
-# in-tree (crates/codec/src/{encode,decode}/) — no external wrapper crates. The
+# in-tree (crates/nvenc, crates/amf, crates/qsv) — no external wrapper crates. The
 # shiguredo_nvcodec / shiguredo_amf / shiguredo_vpl deps were all retired because
 # they don't compile on Windows MSVC; our dlopen FFI builds on Windows + Linux.
 
@@ -92,15 +107,25 @@ tokio              = { version = "1", features = ["rt-multi-thread", "sync", "ma
 
 # Member crates. path = local build; version + package = crates.io publish
 # (published as rivet-codec / rivet-container; imported as codec / container).
+gpu       = { path = "crates/gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
+kernels   = { path = "crates/kernels", version = "0.1.0", package = "rivet-kernels", default-features = false }
+cuda      = { path = "crates/cuda", version = "0.1.0", package = "rivet-cuda" }
+hip       = { path = "crates/hip", version = "0.1.0", package = "rivet-hip" }
+opencl    = { path = "crates/opencl", version = "0.1.0", package = "rivet-opencl" }
+cpu       = { path = "crates/cpu", version = "0.1.0", package = "rivet-cpu" }
+color     = { path = "crates/color", version = "0.1.0", package = "rivet-color" }
+filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter" }
+audio     = { path = "crates/audio", version = "0.1.0", package = "rivet-audio" }
+metadata  = { path = "crates/metadata", version = "0.1.0", package = "rivet-metadata" }
+hooks     = { path = "crates/hooks", version = "0.1.0", package = "rivet-hooks" }
+backend   = { path = "crates/backend", version = "0.1.0", package = "rivet-backend" }
+nvenc     = { path = "crates/nvenc", version = "0.1.0", package = "rivet-nvenc" }
+amf       = { path = "crates/amf", version = "0.1.0", package = "rivet-amf" }
+qsv       = { path = "crates/qsv", version = "0.1.0", package = "rivet-qsv" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
-aac       = { path = "crates/aac", version = "0.1.0", package = "rivet-aac" }
-ac3       = { path = "crates/ac3", version = "0.1.0", package = "rivet-ac3", features = ["tracing"] }
 dts       = { path = "crates/dts", version = "0.1.0", package = "rivet-dts" }
-opus      = { path = "crates/opus", version = "0.1.0", package = "rivet-opus" }
-mp3       = { path = "crates/mp3", version = "0.1.0", package = "rivet-mp3" }
 vorbis    = { path = "crates/vorbis", version = "0.1.0", package = "rivet-vorbis" }
-lossless  = { path = "crates/lossless", version = "0.1.0", package = "rivet-lossless" }
 prores    = { path = "crates/prores", version = "0.1.0", package = "rivet-prores" }
 vp8       = { path = "crates/vp8", version = "0.1.0", package = "rivet-vp8" }
 vp9       = { path = "crates/vp9", version = "0.1.0", package = "rivet-vp9" }
@@ -170,3 +195,34 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.rivet-vp8]
 opt-level = 2
+
+# The crates in repositories of their own name each other by repository. Here
+# they are the submodules.
+[patch."https://github.com/safewords/rivet-gpu"]
+rivet-gpu = { path = "crates/gpu" }
+[patch."https://github.com/safewords/rivet-kernels"]
+rivet-kernels = { path = "crates/kernels" }
+[patch."https://github.com/safewords/rivet-frame"]
+rivet-frame = { path = "crates/frame" }
+[patch."https://github.com/safewords/rivet-cpu"]
+rivet-cpu = { path = "crates/cpu" }
+[patch."https://github.com/safewords/rivet-audio"]
+rivet-audio = { path = "crates/audio" }
+[patch."https://github.com/safewords/rivet-backend"]
+rivet-backend = { path = "crates/backend" }
+[patch."https://github.com/safewords/rivet-aac"]
+rivet-aac = { path = "crates/aac" }
+[patch."https://github.com/safewords/rivet-ac3"]
+rivet-ac3 = { path = "crates/ac3" }
+[patch."https://github.com/safewords/rivet-dts"]
+rivet-dts = { path = "crates/dts" }
+[patch."https://github.com/safewords/rivet-opus"]
+rivet-opus = { path = "crates/opus" }
+[patch."https://github.com/safewords/rivet-mp3"]
+rivet-mp3 = { path = "crates/mp3" }
+[patch."https://github.com/safewords/rivet-vorbis"]
+rivet-vorbis = { path = "crates/vorbis" }
+[patch."https://github.com/safewords/rivet-lossless"]
+rivet-lossless = { path = "crates/lossless" }
+[patch."https://github.com/safewords/rivet-vp9"]
+rivet-vp9 = { path = "crates/vp9" }

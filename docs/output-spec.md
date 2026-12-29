@@ -220,7 +220,7 @@ A ladder wants different knobs at different positions: softer going down (the
 same quantizer at a quarter of the resolution is a far finer quantizer in
 terms of what an eye can resolve), one tile below 4K, more reference frames.
 Rather than hand-setting `overrides` on every rung, give the spec a
-[`RungPolicy`](../crates/codec/src/encode/tuning/overrides.rs) and the engine
+[`RungPolicy`](../crates/backend/src/tuning/overrides.rs) and the engine
 resolves it against each rung's position before encoding, layering the rung's
 own `overrides` on top (the rung-specific knob wins; quality deltas
 accumulate). `spec.with_rung_policy_resolved()` is that spec, with the
@@ -252,7 +252,7 @@ encoder codes in alt-ref groups of 16 frames (its own B-frame pyramid, with
 hidden frames shown later, so no reorder reaches the container) unless the
 rung says `bframes=0`, which codes each frame as it comes for about 16 % more
 bits; live jobs set that on AV1 rungs that do not name `bframes`.
-[`LadderPolicy`](../crates/codec/src/encode/tuning/policy_grammar.rs) is the
+[`LadderPolicy`](../crates/backend/src/tuning/policy_grammar.rs) is the
 recommendation as numbers, for tuning one of them.
 
 - **`QualityTarget`** (re-exported as `PerceptualTarget`): `VisuallyLossless`,
@@ -437,7 +437,7 @@ the track's layout and coding rate fails the encode, saying the range.
 Downmixes are ITU-R BS.775 — centre and surrounds at −3 dB into the fronts,
 the **LFE dropped** — normalised so no output can clip: 5.1 → stereo is
 `L = 0.414·FL + 0.293·FC + 0.293·SL`, mono the stereo downmix folded at −3 dB
-([`codec::audio::remix`](../crates/codec/src/audio/remix.rs)). **rivet never
+([`codec::audio::remix`](../crates/audio/src/remix.rs)). **rivet never
 upmixes**: asking for more channels than the source has is an error (a stereo
 source with `Surround51` fails, rather than coming out as stereo or as six
 channels made up from two). Asking for the width the source already has is a
@@ -995,7 +995,7 @@ with the device not kept a copied AAC or MP3 stream's encoder name is
 cleared too (an AAC fill element's payload, MP3's ancillary bytes; the tag
 frame keeps its delay and padding under rivet's own name, `rivetmp3`),
 without changing the audio. `OutputSpec::metadata_keep` (a
-[`container::metadata::Keep`](../crates/container/src/metadata/mod.rs); there
+[`container::metadata::Keep`](../crates/metadata/src/lib.rs); there
 is no builder, set the field or use `Keep::parse`) names what to carry, per
 category; settings key `metadata-keep` (`--metadata-keep`, manifest and HTTP
 `metadata_keep`):
@@ -1019,7 +1019,7 @@ clips can each say something different.
 
 ## 15. Hooks — `with_hooks(Hooks)`
 
-`OutputSpec::hooks` is a [`rivet::hooks::Hooks`](../crates/rivet/src/hooks/mod.rs):
+`OutputSpec::hooks` is a [`rivet::hooks::Hooks`](../crates/hooks/src/lib.rs):
 caller-supplied code run at fixed points of every job the spec drives — the
 source bytes, the probe, decoded frames, the frames the encoders receive,
 each artifact, and the end. Each hook can annotate the job's report

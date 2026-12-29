@@ -60,14 +60,15 @@ produced the pixels.
 |------|---------|
 | [`src/lib.rs`](../crates/codec/src/lib.rs) | Crate root: module declarations + the `ColorSpace` / `PixelFormat` / `VideoFrame` / `GpuDevice` / `GpuVendor` re-exports, and `pixel_format` re-exported from `rivet-frame`. |
 | [`src/frame.rs`](../crates/codec/src/frame.rs) | A re-export of the [`rivet-frame`](../crates/frame/README.md) crate ([`crates/frame/src/lib.rs`](../crates/frame/src/lib.rs)), which holds the core data types: `VideoFrame`, `PixelFormat`, `ColorSpace`/`TransferFn`, `StreamInfo`, `VideoCodec`, `EncodedPacket`, and the HDR metadata structs (`ColorMetadata`, `MasteringDisplay`, `ContentLightLevel`). They live there so `rivet-container` can use them without this crate's GPU/audio dependencies. |
-| [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | The `Decoder` trait + `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, shared NV12/P010 deinterleave helpers, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
-| [`src/decode/nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
+| [`src/decode/mod.rs`](../crates/codec/src/decode/mod.rs) | `create_decoder` dispatch, the `HardwareThenSoftware` late-fallback guard, `RotatingDecoder`, the `DISABLE_*` / `RIVET_DISABLE_H26X` env knobs, and the capability introspection (`decode_backends`, `decode_capabilities`, `decode_capable_gpu_indices`). |
+| [`src/decode.rs`](../crates/backend/src/decode.rs) in `rivet-backend` | The `Decoder` trait and the shared NV12/P010 deinterleave helpers. Re-exported from `codec::decode`. |
+| [`src/decode/nvdec/`](../crates/nvenc/src/decode/mod.rs) | NVIDIA NVDEC/CUVID streaming decode — hand-rolled libnvcuvid FFI with ABI-pinned structs. Split into `ffi.rs` (structs + size witnesses), `state.rs`, `convert.rs` (format validation, display geometry, P016 deinterleave), `callbacks.rs`, `streaming.rs` (the production decoder), `eager.rs` / `push.rs` (retained library/test paths). |
 | [`src/compute/`](../crates/codec/src/compute/mod.rs) | H.264, HEVC and AV1, decode and encode, on a card's general cores, for what its fixed function refuses: NVIDIA through CUDA (`RIVET_CUDA_DECODE=1`), AMD through HIP (`RIVET_HIP_DECODE=1`) and OpenCL (`RIVET_OPENCL_DECODE=1`), Intel through OpenCL (the same switch). `api.rs` (the driver's entry points, a table), `hip.rs` and `ocl.rs` (HIP and OpenCL in that table), `device.rs` (memory, copies and launches on one stream), `ptx/`, `hip/` and `spv/` (the kernels, generated). See [General cores](#general-cores-cuda-hip-and-opencl--compute). |
-| [`src/decode/qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
-| [`src/decode/amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
-| [`src/amf_ffi.rs`](../crates/codec/src/amf_ffi.rs), [`src/amf_runtime.rs`](../crates/codec/src/amf_runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
-| [`src/amf_device.rs`](../crates/codec/src/amf_device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
-| [`src/amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) | Everywhere but Windows: a Vulkan device on the AMD card in a given PCI slot, for AMF's `InitVulkan` on a host with several AMD cards (`amd` feature). |
+| [`decode.rs`](../crates/qsv/src/decode.rs) | Intel QSV/oneVPL decode — hand-rolled libvpl FFI, internal-allocation + `FrameInterface::Map`. |
+| [`decode.rs`](../crates/amf/src/decode.rs) | AMD AMF decode over the shared AMF FFI. H.264 and HEVC (8-bit and Main 10) verified on hardware; what the host's GPU decodes is probed from the runtime. |
+| [`ffi.rs`](../crates/amf/src/ffi.rs), [`runtime.rs`](../crates/amf/src/runtime.rs) | The AMF SDK v1.4.36 vtable mirrors (slot offsets pinned by `const` asserts) and the runtime / context lifecycle (dlopen, `AMFInit`, context bound to the chosen AMD GPU, property helpers), shared by the AMF decoder and encoder (`amd` feature). |
+| [`device.rs`](../crates/amf/src/device.rs) | Windows-only: hand-rolled DXGI/D3D11 dlopen FFI that makes a D3D11 device on a *specific* AMD adapter, so AMF's `InitDX11` binds to the right GPU on a mixed host (gated `windows` + `amd`). |
+| [`vulkan.rs`](../crates/amf/src/vulkan.rs) | Everywhere but Windows: a Vulkan device on the AMD card in a given PCI slot, for AMF's `InitVulkan` on a host with several AMD cards (`amd` feature). |
 | [`src/decode/h26x_sw.rs`](../crates/codec/src/decode/h26x_sw.rs) | **Native H.264 / HEVC decode** on this workspace's own [`h26x`](../crates/h26x/README.md) crate — pure Rust, always compiled, frame + wavefront threaded, SIMD kernels chosen at run time, bit-exact against the JVT / JCT-VC conformance suites. The software tier for the two codecs it serves; refuses (`Unsupported`) up front what it does not do, so the guard rebuilds the next tier. |
 | [`src/decode/prores_sw.rs`](../crates/codec/src/decode/prores_sw.rs) | **ProRes decode** on the workspace's own [`prores`](../crates/prores/README.md) crate (a git submodule, the rivet-prores repository), written from SMPTE RDD 36. All six profiles; the only decoder in the chain that takes ProRes. See [ProRes](#prores--decodeprores_swrs). |
 | [`src/decode/vp8_sw.rs`](../crates/codec/src/decode/vp8_sw.rs) | **VP8 decode** on the workspace's own [`vp8`](../crates/vp8/README.md) crate (a git submodule, the rivet-vp8 repository), written from RFC 6386. The software tier behind NVDEC. See [VP8](#vp8--decodevp8_swrs). |
@@ -75,17 +76,17 @@ produced the pixels.
 | [`src/decode/mpeg2_sw.rs`](../crates/codec/src/decode/mpeg2_sw.rs) | **MPEG-2 and MPEG-1 video decode** on the workspace's own [`mpeg2`](../crates/mpeg2/README.md) crate (a git submodule, the rivet-mpeg2 repository), written from ITU-T H.262. The software tier behind NVDEC. See [MPEG-1 / MPEG-2](#mpeg-1--mpeg-2--decodempeg2_swrs). |
 | [`src/decode/mpeg4_sw.rs`](../crates/codec/src/decode/mpeg4_sw.rs) | **MPEG-4 Part 2 Visual decode** on the workspace's own [`mpeg4`](../crates/mpeg4/README.md) crate (a git submodule, the rivet-mpeg4 repository), written from ISO/IEC 14496-2. The software tier behind NVDEC. See [MPEG-4 Part 2](#mpeg-4-part-2--decodempeg4_swrs). |
 | [`src/decode/av1_sw.rs`](../crates/codec/src/decode/av1_sw.rs) | **AV1 decode** on the workspace's own [`av1`](../crates/av1/README.md) crate (a git submodule, the rivet-av1 repository), written from the AV1 specification, bit-exact on the AOM test vectors and the Argon conformance streams. Always compiled and always in the chain, behind NVDEC, AMF and QSV; decodes on a worker thread. See [AV1](#av1--decodeav1_swrs). |
-| [`src/audio/decode/`](../crates/codec/src/audio/decode/mod.rs) | Audio decoders behind `audio::create_decoder`, every one an adapter onto a workspace crate: AAC / HE-AAC (`crates/aac`), AC-3 / E-AC-3 (`crates/ac3`), DTS core (`crates/dts`), MP1/MP2/MP3 (`crates/mp3`), Opus (`crates/opus`), Vorbis (`crates/vorbis`), FLAC and ALAC (`crates/lossless`); and linear PCM. See [AC-3 / E-AC-3](#ac-3--e-ac-3-decoder), [AAC](#aac-decoder), [FLAC and ALAC](#flac-and-alac-decoders) and [Other audio decoders](#other-audio-decoders) below. |
-| [`src/audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs) | `Ac3Decoder`: the `AudioDecoder` adapter onto the workspace's own **AC-3 / E-AC-3 decoder**, [`crates/ac3`](../crates/ac3/README.md) (a git submodule, the rivet-ac3 repository) — pure Rust, written from ATSC A/52:2018, cross-checked against liba52 on aften's and Dolby's streams. The adapter resynchronises, buffers partial syncframes, stamps pts and maps errors; see [AC-3 / E-AC-3 decoder](#ac-3--e-ac-3-decoder). |
-| [`src/audio/decode/dts.rs`](../crates/codec/src/audio/decode/dts.rs) | `DtsDecoder`: the adapter onto the **DTS core decoder**, [`crates/dts`](../crates/dts/README.md) (a git submodule, the rivet-dts repository), written from ETSI TS 102 114. See [Other audio decoders](#other-audio-decoders). |
-| [`src/audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs), [`alac.rs`](../crates/codec/src/audio/decode/alac.rs) | `FlacDecoder` / `AlacDecoder`: adapters onto the **FLAC and ALAC decoders** of [`crates/lossless`](../crates/lossless/README.md) (a git submodule, the rivet-lossless repository). See [FLAC and ALAC](#flac-and-alac-decoders). |
-| [`src/gpu/`](../crates/codec/src/gpu/mod.rs) | GPU detection (`detect_gpus`, `detect_gpus_cached`, `vendor_index_of`), `GpuDevice`/`GpuVendor`, per-vendor scans (`nvidia.rs`, `amd.rs`, `intel.rs`) with NVML + sysfs (Linux) / WMI (Windows) enrichment, render-node filtering, the PCI BAR report (`bar.rs`), the live-utilisation reader, `supports_av1_encode`. |
-| [`src/cuda_lock.rs`](../crates/codec/src/cuda_lock.rs) | Process-wide CUDA-init mutex shared by NVENC + NVDEC (`nvidia` feature only). |
+| [`src/audio/decode/`](../crates/audio/src/decode/mod.rs) | Audio decoders behind `audio::create_decoder`, every one an adapter onto a workspace crate: AAC / HE-AAC (`crates/aac`), AC-3 / E-AC-3 (`crates/ac3`), DTS core (`crates/dts`), MP1/MP2/MP3 (`crates/mp3`), Opus (`crates/opus`), Vorbis (`crates/vorbis`), FLAC and ALAC (`crates/lossless`); and linear PCM. See [AC-3 / E-AC-3](#ac-3--e-ac-3-decoder), [AAC](#aac-decoder), [FLAC and ALAC](#flac-and-alac-decoders) and [Other audio decoders](#other-audio-decoders) below. |
+| [`src/audio/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs) | `Ac3Decoder`: the `AudioDecoder` adapter onto the workspace's own **AC-3 / E-AC-3 decoder**, [`crates/ac3`](../crates/ac3/README.md) (a git submodule, the rivet-ac3 repository) — pure Rust, written from ATSC A/52:2018, cross-checked against liba52 on aften's and Dolby's streams. The adapter resynchronises, buffers partial syncframes, stamps pts and maps errors; see [AC-3 / E-AC-3 decoder](#ac-3--e-ac-3-decoder). |
+| [`src/audio/decode/dts.rs`](../crates/audio/src/decode/dts.rs) | `DtsDecoder`: the adapter onto the **DTS core decoder**, [`crates/dts`](../crates/dts/README.md) (a git submodule, the rivet-dts repository), written from ETSI TS 102 114. See [Other audio decoders](#other-audio-decoders). |
+| [`src/audio/decode/flac.rs`](../crates/audio/src/decode/flac.rs), [`alac.rs`](../crates/audio/src/decode/alac.rs) | `FlacDecoder` / `AlacDecoder`: adapters onto the **FLAC and ALAC decoders** of [`crates/lossless`](../crates/lossless/README.md) (a git submodule, the rivet-lossless repository). See [FLAC and ALAC](#flac-and-alac-decoders). |
+| [`crates/gpu`](../crates/gpu/README.md): [`src/cards/`](../crates/gpu/src/cards/mod.rs) | GPU detection (`detect_gpus`, `detect_gpus_cached`, `vendor_index_of`), `GpuDevice`/`GpuVendor`, per-vendor scans (`nvidia.rs`, `amd.rs`, `intel.rs`) with NVML + sysfs (Linux) / WMI (Windows) enrichment, render-node filtering, the PCI BAR report (`bar.rs`), the live-utilisation reader, `supports_av1_encode`. |
+| [`src/cuda_lock.rs`](../crates/gpu/src/cuda_lock.rs) of `rivet-gpu` | Process-wide CUDA-init mutex shared by NVENC + NVDEC (`nvidia` feature only). |
 | [`src/probe.rs`](../crates/codec/src/probe.rs) | Media probing without a full decode (MP4 header walk + container sniff + HDR box extraction). |
 | [`crates/frame/src/pixel_format/`](../crates/frame/src/pixel_format/mod.rs) | Pure-Rust bitstream parsers: SPS/PPS/sequence-header walkers for H.264 / HEVC / AV1 / MPEG-2 (pixel format + dimensions), VP9 colour, keyframe detection. Lives in `rivet-frame`; reached here as `codec::pixel_format`. |
 | [`src/hevc_sei.rs`](../crates/codec/src/hevc_sei.rs) | Re-export of `frame::hdr_sei`: the H.264 / HEVC SEI 137/144 scanner → HDR10 mastering-display + content-light-level metadata. |
 | [`src/codec_strings.rs`](../crates/codec/src/codec_strings.rs) | HLS/DASH `CODECS="…"` string formatters (AV1, H.264, H.265, AAC-LC) parsed from the bitstream. |
-| [`src/qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) | Shared oneVPL `mfx*` struct mirrors used by both the QSV encoder and decoder, pinned with `offsetof`-verified size asserts. |
+| [`ffi.rs`](../crates/qsv/src/ffi.rs) | Shared oneVPL `mfx*` struct mirrors used by both the QSV encoder and decoder, pinned with `offsetof`-verified size asserts. |
 
 ---
 
@@ -150,15 +151,15 @@ verbatim, so renaming them silently breaks HDR round-trip.
 
 ## The decode dispatch & tiers
 
-**What.** [`decode/mod.rs`](../crates/codec/src/decode/mod.rs) defines the
-[`Decoder`](#the-decoder-trait) trait and the
+**What.** [`decode/mod.rs`](../crates/codec/src/decode/mod.rs) holds, for the
+[`Decoder`](#the-decoder-trait) trait, the
 [`create_decoder`](../crates/codec/src/decode/mod.rs#L396) /
 [`create_decoder_on`](../crates/codec/src/decode/mod.rs#L410) factory that picks a
 decoder for a `(codec, StreamInfo)` and an optional GPU index.
 
 ### The `Decoder` trait
 
-[`Decoder`](../crates/codec/src/decode/mod.rs#L205) is three methods plus
+[`Decoder`](../crates/backend/src/decode.rs) is three methods plus
 `stream_info()`:
 
 ```rust
@@ -194,13 +195,13 @@ tries, in order:
    software decoders only if those cannot take it either.
 2. **AMF** (`amd` feature) — the requested AMD device, or the first one whose
    decode block takes the codec, by
-   [`amf_dec::card_supports`](../crates/codec/src/decode/amf_dec.rs#L177): each
+   [`amf_dec::card_supports`](../crates/amf/src/decode.rs#L177): each
    card is asked once per process which decoder components it has. The H.264,
    HEVC and AV1 it refuses go to the same card's compute units next, through
    HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
    `RIVET_OPENCL_DECODE=1`.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
-   [`qsv_dec::supports`](../crates/codec/src/decode/qsv_dec.rs#L118).
+   [`qsv_dec::supports`](../crates/qsv/src/decode.rs#L118).
 
    General cores that are not a fallback of the card's own decode block, because it
    does not take the codec or did not start, come after every card's: Intel's
@@ -295,12 +296,12 @@ decode on the caller's thread rather than its own worker (see
 
 ### Shared deinterleave helpers
 
-Two `pub(crate)` helpers convert vendor surface layouts into the crate's packed
+Two helpers of `rivet-backend` convert vendor surface layouts into the crate's packed
 planar convention, shared so the GPU backends can't drift (NVDEC's 10-bit P016
 path has its own, below):
-- [`nv12_planes_to_yuv420p`](../crates/codec/src/decode/mod.rs#L62) — NV12
+- [`nv12_planes_to_yuv420p`](../crates/backend/src/decode.rs) — NV12
   (Y plane + interleaved UV, each with its own stride) → packed `[Y | U | V]`.
-- [`p010_planes_to_yuv420p10le`](../crates/codec/src/decode/mod.rs#L98) — host
+- [`p010_planes_to_yuv420p10le`](../crates/backend/src/decode.rs) — host
   P010 (10-bit in the **high** bits of each u16) → `Yuv420p10le` (10-bit in the
   **low** bits via `>> 6`).
 
@@ -318,9 +319,9 @@ row lists a software backend in every build, and ProRes lists only
 `rivet capabilities` CLI command, not the runtime dispatch. The software rows
 are listed only for the codecs each tier serves. The AMF and QSV rows are not
 static guesses: they come from **runtime hardware probes** —
-[`amf_dec::probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158)
+[`amf_dec::probe_decode_caps`](../crates/amf/src/decode.rs#L158)
 (one `CreateComponent` per decoder id on each AMD card) and
-[`qsv_dec::probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152) (a
+[`qsv_dec::probe_decode_caps`](../crates/qsv/src/decode.rs#L152) (a
 oneVPL HW session and `MFXVideoDECODE_Query` per codec) — so the report shows
 AMF or QSV decode only on a host where that runtime + adapter actually
 initialise.
@@ -375,7 +376,7 @@ vendor API and how much the dev box could verify.
 
 ### NVDEC (NVIDIA) — `decode/nvdec/`
 
-**What.** [`nvdec/`](../crates/codec/src/decode/nvdec/mod.rs) loads `libcuda` +
+**What.** [`nvdec/`](../crates/nvenc/src/decode/mod.rs) loads `libcuda` +
 `libnvcuvid` at runtime and drives the CUVID stateless-parser API:
 `cuInit` → `cuCtxCreate` → `cuvidCreateVideoParser`, then per sample
 `cuCtxPushCurrent` + `cuvidParseVideoData` + `cuCtxPopCurrent`. Three parser
@@ -383,7 +384,7 @@ callbacks do the work: the sequence callback creates the decoder + validates the
 format, the decode callback runs `cuvidDecodePicture`, and the display callback
 maps the frame (`cuvidMapVideoFrame` + `cuMemcpy2D`) and pushes NV12/P016 bytes
 into a shared collector. The production path is the **streaming**
-[`NvdecStreamingDecoder`](../crates/codec/src/decode/nvdec/streaming.rs#L113) ([engaged from `NvdecDecoder::new`](../crates/codec/src/decode/nvdec/eager.rs#L75)):
+[`NvdecStreamingDecoder`](../crates/nvenc/src/decode/streaming.rs#L113) ([engaged from `NvdecDecoder::new`](../crates/nvenc/src/decode/eager.rs#L75)):
 each `push_sample` parses just-pushed bytes, and the display callback enqueues
 into a bounded `VecDeque<DecodedFrame>` that `decode_next` drains one at a time.
 
@@ -399,24 +400,24 @@ vendor ABI" tax is paid in full. The FFI structs mirror NVIDIA Video Codec SDK
 adjacent state — surfacing as a `STATUS_ACCESS_VIOLATION` on long streams or,
 worse, silent wrong frames. So:
 - Compile-time size assertions pin the exact layout: `CUVIDPARSERPARAMS` at
-  [136 bytes](../crates/codec/src/decode/nvdec/ffi.rs#L457), `CUVIDPICPARAMS` at
-  [4280](../crates/codec/src/decode/nvdec/ffi.rs#L485) (its `codec_specific` region is
+  [136 bytes](../crates/nvenc/src/decode/ffi.rs#L457), `CUVIDPICPARAMS` at
+  [4280](../crates/nvenc/src/decode/ffi.rs#L485) (its `codec_specific` region is
   the SDK's 4096-byte `CodecReserved[1024]` envelope), `CUVIDPARSERDISPINFO`,
   `CUVIDDECODECAPS`, and `CUVIDSOURCEDATAPACKET` *per platform* (the `c_ulong`
-  width differs Windows vs Linux — [24 vs 32 bytes](../crates/codec/src/decode/nvdec/ffi.rs#L502)).
+  width differs Windows vs Linux — [24 vs 32 bytes](../crates/nvenc/src/decode/ffi.rs#L502)).
   The comment block lists the real bugs this caught: the parser-params 80→136 fix
   and the pic-params 2048→4280 fix, both of which had produced the segfault-hunt
   class of corruption.
-- **Per-codec "shape witness" structs** ([H264/HEVC/AV1/VP9/VP8/MPEG2/MPEG4](../crates/codec/src/decode/nvdec/ffi.rs#L260-L389))
+- **Per-codec "shape witness" structs** ([H264/HEVC/AV1/VP9/VP8/MPEG2/MPEG4](../crates/nvenc/src/decode/ffi.rs#L260-L389))
   are dead-code mirrors that exist *only* so a `const_assert!` proves each codec's
   pic-params variant fits in the 4096-byte envelope. They're never used at
   runtime; they're a tripwire so a future SDK that grows one variant fails
   compilation instead of silently overflowing the parser state and reproducing the
   original segfault on a different code path.
 
-**Typed rejects.** [`validate_format`](../crates/codec/src/decode/nvdec/convert.rs#L46)
+**Typed rejects.** [`validate_format`](../crates/nvenc/src/decode/convert.rs#L46)
 is a pure function (unit-testable without a GPU) that turns the CUVID-reported
-chroma/bit-depth into a typed [`NvdecError`](../crates/codec/src/decode/nvdec/mod.rs#L74):
+chroma/bit-depth into a typed [`NvdecError`](../crates/nvenc/src/decode/mod.rs#L74):
 `UnsupportedChroma` (only 4:2:0 passes; monochrome/4:2:2/4:4:4 reject),
 `UnsupportedPixelFormat` (>12-bit), `UnsupportedByHardware` (per-GPU caps). Why
 typed: a reviewer note records that these used to surface as an opaque "NVDEC
@@ -425,7 +426,7 @@ produced no frames: <string>", and the pipeline couldn't tell "4:2:2 unsupported
 keeps a fallback/abort decision explainable via `downcast_ref::<NvdecError>()`.
 
 **The frame is the display area, not the coded surface.**
-[`output_geometry`](../crates/codec/src/decode/nvdec/convert.rs#L115) works out,
+[`output_geometry`](../crates/nvenc/src/decode/convert.rs#L115) works out,
 from the parser's `CUVIDEOFORMAT`, the coded (padded) surface and the display
 rectangle inside it — H.264 frame cropping, the HEVC conformance window, the
 AV1 / VP9 frame size — and hands the rectangle to `cuvidCreateDecoder` as its
@@ -437,7 +438,7 @@ surface is used and a warning logged.
 
 **Notes / gotchas.**
 - 10-bit comes back as **P016** (10 bits in the high bits of each u16);
-  [`deinterleave_p016_to_yuv420p10le`](../crates/codec/src/decode/nvdec/convert.rs#L173)
+  [`deinterleave_p016_to_yuv420p10le`](../crates/nvenc/src/decode/convert.rs#L173)
   does the `>> 6` normalize + UV split and handles odd dimensions. 12-bit shares
   the path (the shift clips to 10-bit range, which is what downstream expects).
 - **VP8 / VP9 on an RTX 3090** (2026-10-03, [`tests/hw_vpx_decode.rs`](../crates/codec/tests/hw_vpx_decode.rs),
@@ -495,14 +496,14 @@ in its own repository (`docs/gpu*.md`).
 **One source, two builds.** A kernel is a Rust function of its parameters and
 one item's index. The codec crates run it on the CPU through `HostDevice`,
 which takes the items in a scrambled order so that a hidden dependence between
-them shows. [`crates/cuda-kernels`](../crates/cuda-kernels/build.sh) compiles
-the same files to PTX, committed under `ptx/`. **Run `build.sh` whenever a
+them shows. [`rivet-kernels`](../crates/kernels/device/build.sh) compiles
+the same files to PTX, committed in its `src/ptx`. **Run `build.sh` whenever a
 kernel changes**; the PTX does not follow by itself. It targets `sm_50`
 (Maxwell), which every later card runs. Building rivet needs no CUDA toolkit,
 and running it needs only the driver, which compiles the PTX for the card when
 a decoder first uses it.
 
-**The device.** [`ComputeDevice`](../crates/codec/src/compute/device.rs) puts
+**The device.** [`ComputeDevice`](../crates/gpu/src/driver/device.rs) puts
 everything on one stream of the driver's, which keeps it in order while the CPU parses the
 next picture. Uploads go through page-locked blocks, because a copy from
 ordinary memory would make the driver wait for the stream. A picture's copy back
@@ -570,8 +571,8 @@ kernels avoid both, and say where.
 **The same codecs and the same device.** Nothing in the kernels or in what
 drives them is NVIDIA's. An AMD card's compute units are reached in two ways,
 each filling the table that `ComputeDevice` calls:
-[`hip.rs`](../crates/codec/src/compute/hip.rs) through HIP, AMD's own runtime and
-CUDA's twin call for call, and [`ocl.rs`](../crates/codec/src/compute/ocl.rs)
+[`rivet-hip`](../crates/hip/src/lib.rs) through HIP, AMD's own runtime and
+CUDA's twin call for call, and [`rivet-opencl`](../crates/opencl/src/lib.rs)
 through OpenCL, which runs on more cards. The order for an AMD card is AMF, HIP,
 OpenCL, then the software decoders. HIP and OpenCL are each off until their
 switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
@@ -579,10 +580,10 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
 **HIP:**
 
 - The kernels are machine code. AMD has no text its driver compiles, so
-  [`build-amd.sh`](../crates/cuda-kernels/build-amd.sh) makes an object for each
+  [`build-amd.sh`](../crates/kernels/device/build-amd.sh) makes an object for each
   family of chips: Polaris (RX 400 and 500, `gfx803`), Vega, MI200, MI300, and
   RX 5000, 6000, 7000 and 9000. They are one compressed file for each codec under
-  `compute/hip/`, from which HIP picks the card's. **Run it with `build.sh`
+  `src/amd` of `rivet-kernels`, from which HIP picks the card's. **Run it with `build.sh`
   whenever a kernel changes**; a test fails until both are done.
 - It needs `libamdhip64` (ROCm on Linux, the Adrenalin driver on Windows) beside
   the AMF runtime. Most of the objects are for LLVM's generic targets, which are
@@ -624,7 +625,7 @@ and again with `RIVET_COMPUTE=opencl`.
 #### Intel cards
 
 **The same again, through OpenCL**, by the same
-[`ocl.rs`](../crates/codec/src/compute/ocl.rs) as for AMD's cards. The kernels'
+[`rivet-opencl`](../crates/opencl/src/lib.rs) as for AMD's cards. The kernels'
 parameter blocks hold plain addresses, so memory is Intel's unified shared memory
 extension. An Arc's
 fixed function already decodes and encodes all three codecs, so this is for what
@@ -632,10 +633,10 @@ QSV refuses: 4:2:2 H.264, for one.
 
 **What is different:**
 
-- The kernels are SPIR-V 1.2, in `compute/spv/`, which Intel's driver compiles
+- The kernels are SPIR-V 1.2, in `src/spirv` of `rivet-kernels`, which Intel's driver compiles
   for the card when a decoder first uses them.
-  [`build-intel.sh`](../crates/cuda-kernels/build-intel.sh) makes them. rustc has
-  no such target, so [`retarget.py`](../crates/cuda-kernels/retarget.py) rewrites
+  [`build-intel.sh`](../crates/kernels/device/build-intel.sh) makes them. rustc has
+  no such target, so [`retarget.py`](../crates/kernels/device/retarget.py) rewrites
   its IR for NVIDIA, and LLVM 22 compiles that. **Run it with the other two
   whenever a kernel changes.** LLVM's back end gets integers of odd widths wrong
   without a word; the script keeps it from making any, and stops if it does.
@@ -669,14 +670,14 @@ RIVET_COMPUTE=opencl RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --
 
 ### QSV (Intel) — `decode/qsv_dec.rs`
 
-**What.** [`qsv_dec.rs`](../crates/codec/src/decode/qsv_dec.rs) `dlopen`s
+**What.** [`qsv_dec.rs`](../crates/qsv/src/decode.rs) `dlopen`s
 `libvpl` and drives oneVPL: a session from the 2.x dispatcher (`MFXLoad` →
 `Impl = HARDWARE` filter → `MFXCreateSession` on the adapter; `MFXInit(HW)`
 only when the dispatcher finds nothing) →
-[`MFXVideoDECODE_DecodeHeader`](../crates/codec/src/decode/qsv_dec.rs#L269) on the
+[`MFXVideoDECODE_DecodeHeader`](../crates/qsv/src/decode.rs#L269) on the
 first buffered samples → `MFXVideoDECODE_Init` → per sample
-[`DecodeFrameAsync` + `SyncOperation`](../crates/codec/src/decode/qsv_dec.rs#L384),
-then [read the surface](../crates/codec/src/decode/qsv_dec.rs#L444) into a
+[`DecodeFrameAsync` + `SyncOperation`](../crates/qsv/src/decode.rs#L384),
+then [read the surface](../crates/qsv/src/decode.rs#L444) into a
 `VideoFrame`. Decodes H.264/HEVC/AV1/VP9 (8-bit NV12 and 10-bit P010). It reuses
 the exact `mfx*` struct layouts from [`qsv_ffi`](#the-qsv_ffi-abi-layer), shared
 with the QSV encoder.
@@ -694,7 +695,7 @@ fourcc/bit-depth/shift — it lets the iHD driver report NV12 for 8-bit and P010
 that forcing those fields ourselves made HEVC Main10 `Init` fail.
 
 **Notes / gotchas.**
-- [`read_surface`](../crates/codec/src/decode/qsv_dec.rs#L444) emits the **crop
+- [`read_surface`](../crates/qsv/src/decode.rs#L444) emits the **crop
   (display)** dims, not the coded dims — 1080p codes as 1088 (16-aligned), and
   feeding 1088-tall frames into a 1080-configured encoder fails
   `EncodeFrameAsync`. `try_init` fills a zero crop from the coded size and
@@ -718,7 +719,7 @@ that forcing those fields ourselves made HEVC Main10 `Init` fail.
   [VP9 guard](#the-vp9-guard--decodevp9_hw_guardrs). VP8 is not wired: Intel's
   tables give no VP8 decode on DG2.
 
-**Capability probe.** [`probe_decode_caps`](../crates/codec/src/decode/qsv_dec.rs#L152)
+**Capability probe.** [`probe_decode_caps`](../crates/qsv/src/decode.rs#L152)
 is the decode side of `rivet capabilities`: it opens one HW `MFXInit` session and
 `MFXVideoDECODE_Query`s each codec. iHD's Query is *advisory* — on the Arc box it
 returns an error for every codec it nonetheless decodes — so a successful
@@ -731,10 +732,10 @@ where it actually runs. This is wired into
 
 ### AMF (AMD) — `decode/amf_dec.rs`
 
-**What.** [`amf_dec.rs`](../crates/codec/src/decode/amf_dec.rs) drives the AMF
+**What.** [`amf_dec.rs`](../crates/amf/src/decode.rs) drives the AMF
 runtime through the COM-style vtables mirrored in
-[`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context
-lifecycle in [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared
+[`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context
+lifecycle in [`runtime.rs`](../crates/amf/src/runtime.rs), both shared
 with the AMF encoder: `AmfRuntime::open` (dlopen → `AMFInit` → `CreateContext` →
 a context bound to the chosen AMD GPU) → `CreateComponent(<decoder id>)` →
 `Init(NV12 | P010, w, h)`, then per sample `AllocBuffer(HOST)` + copy the
@@ -758,9 +759,9 @@ nothing more is submitted to it. The fix applies to every codec AMF decodes
 
 **What each card decodes is asked, not assumed.** One context is opened on each
 AMD GPU, once per process, and `CreateComponent` tried for each decoder id.
-[`card_supports`](../crates/codec/src/decode/amf_dec.rs#L177) answers from that
+[`card_supports`](../crates/amf/src/decode.rs#L177) answers from that
 for the dispatch, and
-[`probe_decode_caps`](../crates/codec/src/decode/amf_dec.rs#L158), what any of
+[`probe_decode_caps`](../crates/amf/src/decode.rs#L158), what any of
 the cards decodes, for `rivet capabilities`. A card without an AV1 block is not
 offered AV1, whatever the card beside it has.
 
@@ -768,7 +769,7 @@ offered AV1, whatever the card beside it has.
 create its device on **DXGI adapter 0** — which on a mixed host (an NVIDIA card in
 slot 0 + an AMD GPU elsewhere) is the wrong, non-AMD adapter, and init fails. So
 on Windows we build the D3D11 device ourselves on the chosen AMD adapter:
-[`amf_device::create_amd_d3d11_device`](../crates/codec/src/amf_device.rs)
+[`device::create_amd_d3d11_device`](../crates/amf/src/device.rs)
 enumerates adapters via DXGI, finds the `vendor_index`-th `0x1002` one, and
 `D3D11CreateDevice`s it with `D3D11_CREATE_DEVICE_VIDEO_SUPPORT` — then hands that
 device to `InitDX11(dev, AMF_DX11_1)` (`AmfRuntime` keeps it alive for the
@@ -778,7 +779,7 @@ index maps to a vendor-local adapter.
 **Several AMD cards (Linux).** The context is `QueryInterface(AMFContext1)` →
 `InitVulkan`. With one AMD card that gets `null`, and AMF opens the card itself.
 AMF's own choice is always the first AMD card, so with several
-[`amf_vulkan.rs`](../crates/codec/src/amf_vulkan.rs) finds the one asked for by
+[`vulkan.rs`](../crates/amf/src/vulkan.rs) finds the one asked for by
 its PCI slot, makes the Vulkan device on it, with the extensions AMF names as far
 as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`;
 if that fails for the first card, AMF is left to open it as before.
@@ -824,7 +825,7 @@ pictures come out at the surface's plane size, cropped to the header's.
 
 **What.** Every hardware VP9 decoder (NVDEC, AMF, QSV) is built behind a
 [`Vp9HardwareGuard`](../crates/codec/src/decode/vp9_hw_guard.rs). It reads
-each packet's uncompressed headers ([`vp9_header`](../crates/codec/src/vp9_header.rs),
+each packet's uncompressed headers ([`vp9_header`](../crates/backend/src/vp9_header.rs),
 written from the VP9 spec §6.2 as far as `segmentation_enabled`, following
 `frame_size_with_refs` through the reference slots) *before* the decoder sees
 the packet, and keeps the packets since the last key frame. A packet the
@@ -1139,7 +1140,7 @@ assembly wanted ([decisions.md §39](decisions.md#39-av1-and-every-still-image-c
 submodule: the [rivet-ac3](https://github.com/safewords/rivet-ac3)
 repository, where it is changed) is the workspace's own pure-Rust Dolby
 Digital / Digital Plus decoder, written from ATSC A/52:2018.
-[`audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs) adapts it
+[`audio/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs) adapts it
 as `Ac3Decoder`, reached through `audio::create_decoder("ac3" | "eac3")` and
 the job layer's decodable list (so 5.1 AC-3 / E-AC-3 → Opus 5.1 goes through
 the normal decode → `channelmap` → Opus path). Files, under
@@ -1152,7 +1153,7 @@ the normal decode → `channelmap` → Opus path). Files, under
 | `bitalloc.rs` | §7.2.2 in the spec's fixed-point integer arithmetic (fbw / LFE / coupling initialisations, delta bit allocation) plus the E-AC-3 `hebap` lookup. Must be bit-exact with the encoder or the mantissa field widths diverge. |
 | `imdct.rs` | §7.9.4 as the spec writes it — pre-twiddle, N/4- or N/8-point complex IFFT, post-twiddle, window, de-interleave, overlap-add — with a radix-2 FFT standing in for the O(N²) sum (a test checks the two agree). |
 | `decoder.rs` | `syncinfo` / `bsi` (AC-3 Table 5.2, E-AC-3 Table E1.2), `audfrm`, `audblk`, exponents (§7.1.3), mantissas incl. the grouped 3/5/11-level quantisers (§7.3), coupling with phase flags (§7.4), spectral extension (Annex E §3.6), rematrixing (§7.5), `dynrng` (§7.7.1), AHT (VQ + GAQ, §3.4). |
-| `lib.rs` | The crate's API: `Decoder` (bytes in any chunking, resynchronising on 0x0B77), `FrameDecoder` (one whole syncframe, with the statistics the harness reports), `parse_header`, `Options::drc_scale`, the speaker names. rivet's adapter, [`codec/src/audio/decode/ac3.rs`](../crates/codec/src/audio/decode/ac3.rs), runs its own stream loop over `FrameDecoder`: resynchronises, buffers partial syncframes, derives pts from the sample count, maps errors to `AudioError`, and re-exports `Options` as `Ac3Options`. |
+| `lib.rs` | The crate's API: `Decoder` (bytes in any chunking, resynchronising on 0x0B77), `FrameDecoder` (one whole syncframe, with the statistics the harness reports), `parse_header`, `Options::drc_scale`, the speaker names. rivet's adapter, [`audio/src/decode/ac3.rs`](../crates/audio/src/decode/ac3.rs), runs its own stream loop over `FrameDecoder`: resynchronises, buffers partial syncframes, derives pts from the sample count, maps errors to `AudioError`, and re-exports `Options` as `Ac3Options`. |
 
 Coverage: **AC-3 (bsid ≤ 8) complete** — block switching, dither, coupling
 with phase flags, rematrixing, delta bit allocation, `dynrng` (applied by
@@ -1254,7 +1255,7 @@ per-frame tool usage),
 
 ## AAC decoder
 
-[`AacDecoder`](../crates/codec/src/audio/decode/aac.rs) adapts the decoder of
+[`AacDecoder`](../crates/audio/src/decode/aac.rs) adapts the decoder of
 the `crates/aac` submodule (the rivet-aac repository; provenance in
 [decisions.md §26](decisions.md#26-aac-lc-is-encoded-and-decoded-here-from-the-standards)).
 Pure Rust, written from ISO/IEC 13818-7 and 14496-3; no other decoder's
@@ -1288,8 +1289,8 @@ source was consulted.
 
 ## FLAC and ALAC decoders
 
-**What.** [`audio/decode/flac.rs`](../crates/codec/src/audio/decode/flac.rs)
-and [`audio/decode/alac.rs`](../crates/codec/src/audio/decode/alac.rs) adapt
+**What.** [`audio/decode/flac.rs`](../crates/audio/src/decode/flac.rs)
+and [`audio/decode/alac.rs`](../crates/audio/src/decode/alac.rs) adapt
 the clean-room, pure-Rust lossless decoders of
 [`crates/lossless`](../crates/lossless/README.md) (the `lossless` crate, a
 git submodule: the
@@ -1308,11 +1309,11 @@ CAF is not read. See [lossless-audio.md](lossless-audio.md).
 ## Other audio decoders
 
 The rest of what `audio::create_decoder` routes to
-([`audio/decode/`](../crates/codec/src/audio/decode/mod.rs)); the Opus, MP3
+([`audio/decode/`](../crates/audio/src/decode/mod.rs)); the Opus, MP3
 and Vorbis adapters are described with the encoders in
 [codec-encode.md](codec-encode.md#the-audio-pipeline-decode--opus--aac--he-aac--mp3--vorbis--ac-3--e-ac-3--dts--flac--alac).
 
-- **DTS core** ([`audio/decode/dts.rs`](../crates/codec/src/audio/decode/dts.rs),
+- **DTS core** ([`audio/decode/dts.rs`](../crates/audio/src/decode/dts.rs),
   an adapter onto [`crates/dts`](../crates/dts/README.md), the `dts` crate, a
   git submodule: the [rivet-dts](https://github.com/safewords/rivet-dts)
   repository; `"dts" | "dca" | "dtsc"`) — written from ETSI TS 102 114: the core
@@ -1329,22 +1330,22 @@ and Vorbis adapters are described with the encoders in
   tables are generated by
   [`crates/dts/tools/dts_gen_tables.py`](../crates/dts/tools/dts_gen_tables.py)
   from the ETSI PDF.
-- **MPEG audio** ([`audio/decode/mp3.rs`](../crates/codec/src/audio/decode/mp3.rs);
+- **MPEG audio** ([`audio/decode/mp3.rs`](../crates/audio/src/decode/mp3.rs);
   `"mp3" | "mp2" | "mp1" | …`) — [`crates/mp3`](../crates/mp3/README.md)
   (rivet-mp3, written from ISO/IEC 11172-3 / 13818-3: Layers I, II and III,
   MPEG-1, LSF and 2.5, at ISO's full accuracy on all 64 conformance
   sequences), gapless trimming left to the container's edit.
-- **Opus** ([`audio/decode/opus.rs`](../crates/codec/src/audio/decode/opus.rs))
+- **Opus** ([`audio/decode/opus.rs`](../crates/audio/src/decode/opus.rs))
   — [`crates/opus`](../crates/opus/README.md) (rivet-opus, written from RFC
   6716 / 8251; bit-exact in final range on every packet of the twelve official
   test vectors), multistream for channel-mapping families 0 and 1 (family 255
   is refused by name), always 48 kHz, pre-skip kept for the container's edit
   to remove.
-- **Vorbis** ([`audio/decode/vorbis.rs`](../crates/codec/src/audio/decode/vorbis.rs))
+- **Vorbis** ([`audio/decode/vorbis.rs`](../crates/audio/src/decode/vorbis.rs))
   — [`crates/vorbis`](../crates/vorbis/README.md) (rivet-vorbis, written from
   the Vorbis I specification: floors 0 and 1, residues 0–2, every mapping;
   checked on Xiph's test vectors).
-- **Linear PCM** ([`audio/decode/pcm.rs`](../crates/codec/src/audio/decode/pcm.rs);
+- **Linear PCM** ([`audio/decode/pcm.rs`](../crates/audio/src/decode/pcm.rs);
   `pcm_u8`, `pcm_s16le`, `pcm_s24le`, `pcm_s32le`, `pcm_f32le`, `pcm_f64le`) —
   AVI's WAVE formats converted to f32; a partial sample frame at a packet's
   end waits for the next packet.
@@ -1358,14 +1359,14 @@ track is passed through or the job refused, never silently decoded) — see
 
 ## GPU detection
 
-**What.** [`gpu/`](../crates/codec/src/gpu/mod.rs) enumerates the host's GPUs and
-exposes live utilisation. [`detect_gpus()`](../crates/codec/src/gpu/mod.rs#L21)
+**What.** [`gpu/`](../crates/gpu/src/cards/mod.rs) enumerates the host's GPUs and
+exposes live utilisation. [`detect_gpus()`](../crates/gpu/src/cards/mod.rs#L21)
 concatenates per-vendor scans (NVIDIA, then AMD, then Intel) into
-`Vec<`[`GpuDevice`](../crates/codec/src/gpu/types.rs#L4)`>` (vendor, name,
+`Vec<`[`GpuDevice`](../crates/gpu/src/cards/types.rs#L4)`>` (vendor, name,
 index, vendor index, generation, PCI id, VRAM, serial, bus address).
-[`detect_gpus_cached()`](../crates/codec/src/gpu/mod.rs#L87) probes once per
+[`detect_gpus_cached()`](../crates/gpu/src/cards/mod.rs#L87) probes once per
 process for callers that would otherwise repeat the NVML / WMI / sysfs walk
-per encoder, and [`vendor_index_of(global)`](../crates/codec/src/gpu/mod.rs#L101)
+per encoder, and [`vendor_index_of(global)`](../crates/gpu/src/cards/mod.rs#L101)
 translates a global index to the vendor-local one.
 
 **Two indices, because a host can be mixed.** Each per-vendor scan numbers its own
@@ -1384,7 +1385,7 @@ DRM render node, and a container is usually handed just some of them (a
 Kubernetes device plugin passes through the allocated cards'
 `/dev/dri/renderD*`). oneVPL and AMF enumerate only the cards whose render node
 they can open, in render-node order. So
-[`usable_by_this_process`](../crates/codec/src/gpu/mod.rs#L50) keeps an AMD or
+[`usable_by_this_process`](../crates/gpu/src/cards/mod.rs#L50) keeps an AMD or
 Intel card only if its `renderD` node opens read-write, sorts the survivors by
 render node and renumbers `vendor_index` to match; a card whose render node
 sysfs does not reveal is kept, in its original order. Before this, the extra
@@ -1392,7 +1393,7 @@ cards gave `vendor_index` values naming the wrong adapter and every session on
 them failed (`MFXCreateSession -9`). NVIDIA devices are numbered by CUDA and
 are not filtered this way; on Windows nothing is filtered.
 
-- **NVIDIA** via [libcuda dlopen](../crates/codec/src/gpu/nvidia.rs#L17) (`cuInit` +
+- **NVIDIA** via [libcuda dlopen](../crates/gpu/src/cards/nvidia.rs#L17) (`cuInit` +
   `cuDeviceGetCount` + `cuDeviceGetName`), enriched by NVML for VRAM/PCI/serial.
   **Why dlopen, not `nvidia-smi`:** minimal container images often lack the
   `nvidia-smi` binary, but the NVIDIA Container Toolkit bind-mounts the driver's
@@ -1400,8 +1401,8 @@ are not filtered this way; on Windows nothing is filtered.
   wouldn't. (NVML init even retries the SONAME-versioned `libnvidia-ml.so.1`
   because the toolkit mounts only that, not the unsuffixed alias.)
 - **AMD / Intel** via, on **Linux**, a sysfs PCI scan
-  ([`amd.rs`](../crates/codec/src/gpu/amd.rs#L5),
-  [`intel.rs`](../crates/codec/src/gpu/intel.rs#L5): `/sys/bus/pci/devices`,
+  ([`amd.rs`](../crates/gpu/src/cards/amd.rs#L5),
+  [`intel.rs`](../crates/gpu/src/cards/intel.rs#L5): `/sys/bus/pci/devices`,
   matching vendor `0x1002` / `0x8086` + the device's class). For AMD that is a VGA
   controller (`0300`, which a desktop Radeon is), a 3D controller (`0302`), a
   display controller (`0380`) or a processing accelerator (`1200`, Instinct).
@@ -1413,10 +1414,10 @@ are not filtered this way; on Windows nothing is filtered.
   empty there, so only the NVML-detected NVIDIA card showed up). WMI reports
   no usable VRAM (`AdapterRAM` is u32-capped), so `vram_mib` is 0 there.
 
-The generation/label tables ([`nvidia_generation_from_name`](../crates/codec/src/gpu/nvidia.rs#L220),
-[`intel_label_from_device_id`](../crates/codec/src/gpu/intel.rs#L163), …) are mostly
+The generation/label tables ([`nvidia_generation_from_name`](../crates/gpu/src/cards/nvidia.rs#L220),
+[`intel_label_from_device_id`](../crates/gpu/src/cards/intel.rs#L163), …) are mostly
 cosmetic (the admin inventory page). AMD's
-([`amd_generation_from_device_id`](../crates/codec/src/gpu/amd.rs#L73)) are
+([`amd_generation_from_device_id`](../crates/gpu/src/cards/amd.rs#L73)) are
 `GCN3`, `Polaris`, `Vega`, `RDNA1` to `RDNA4`, `CDNA`, `CDNA2`, `CDNA3`, or
 `Unknown`; on Linux the card's name is made from it (`AMD Polaris GPU 0x699f`).
 The Intel labeller was added because,
@@ -1424,24 +1425,24 @@ without it, every Intel device was tagged "Integrated GPU" and the AV1
 dispatch's old `contains("arc")` name check missed discrete Arc cards; that
 check is gone (see `supports_av1_encode` below).
 
-[`GpuUtilizationReader`](../crates/codec/src/gpu/utilization.rs#L9) holds an NVML handle
-across reads and returns a per-device [`GpuUtilization`](../crates/codec/src/gpu/types.rs#L73)
+[`GpuUtilizationReader`](../crates/gpu/src/cards/utilization.rs#L9) holds an NVML handle
+across reads and returns a per-device [`GpuUtilization`](../crates/gpu/src/cards/types.rs#L73)
 snapshot (compute/encoder/decoder busy %, VRAM, temperature) on each load tick.
 NVIDIA reads come from NVML; Intel is a coarse sysfs freq-ratio + DRM-fdinfo VRAM
 proxy; AMD is a no-op stand-in (radeontop/amdsmi deferred).
 
 ### PCI BAR report
 
-[`bar_report(&GpuDevice)`](../crates/codec/src/gpu/bar.rs#L102) says whether a
+[`bar_report(&GpuDevice)`](../crates/gpu/src/cards/bar.rs#L102) says whether a
 discrete card's VRAM window — its largest memory BAR — covers its VRAM, i.e.
 whether Resizable BAR is in effect. Linux only, read from sysfs without
 privileges: the BAR's current size from `/sys/bus/pci/devices/<bdf>/resource`,
 whether the card can resize it and to what from `resourceN_resize` (Linux 6.1+;
 `resizable: None` on older kernels), and whether the host is a VM (the CPU's
 `hypervisor` flag). It returns `None` on other platforms, for an integrated GPU,
-or when sysfs does not say. [`BarReport`](../crates/codec/src/gpu/bar.rs#L22)
+or when sysfs does not say. [`BarReport`](../crates/gpu/src/cards/bar.rs#L22)
 carries the fields; `verdict()` gives a
-[`BarVerdict`](../crates/codec/src/gpu/bar.rs#L42) (`Full` when the window is at
+[`BarVerdict`](../crates/gpu/src/cards/bar.rs#L42) (`Full` when the window is at
 least half the VRAM, `Small`, or `Unknown` with no VRAM figure); `describe()` is
 the one-line text with the cause and the firmware fix (Above 4G Decoding +
 Resizable BAR, and passing the full BAR through on a VM); `consequence()` says
@@ -1456,7 +1457,7 @@ prints it as the `PCI BAR` line and `--json` carries it as `pci_bar` (see
 
 ### `supports_av1_encode` admits everything
 
-[`supports_av1_encode`](../crates/codec/src/gpu/mod.rs#L125) returns `true` for every
+[`supports_av1_encode`](../crates/gpu/src/cards/mod.rs#L125) returns `true` for every
 vendor on purpose. It used to carry a brittle board-name substring list, and a
 missed SKU (the RTX 5060, once) would *hard-fail* a job when no software
 fallback is built in. The decision was to defer to the **real driver capability query** in the
@@ -1464,7 +1465,7 @@ encoder constructor (`nvEncGetEncodeCaps` / AMF `CreateComponent` / oneVPL
 `MFXVideoENCODE_Query`), which authoritatively bails if AV1 silicon is absent — so
 detection admits the GPU and lets the real query be the gate.
 
-**Notes / gotchas.** [`manufacturer_label`](../crates/codec/src/gpu/mod.rs#L113)
+**Notes / gotchas.** [`manufacturer_label`](../crates/gpu/src/cards/mod.rs#L113)
 is the one vendor spelling (`NVIDIA` / `AMD` / `Intel`) that `rivet devices`,
 `rivet capabilities` and the GPU policy's messages print; its doc comment
 still asks that it stay in lockstep with a `vendor_label` in
@@ -1658,7 +1659,7 @@ function tells that story in full.
 
 ## The qsv_ffi ABI layer
 
-**What.** [`qsv_ffi.rs`](../crates/codec/src/qsv_ffi.rs) holds the oneVPL `mfx*`
+**What.** [`ffi.rs`](../crates/qsv/src/ffi.rs) holds the oneVPL `mfx*`
 struct mirrors (`MfxFrameInfo`, `MfxInfoMfx`, `MfxVideoParam`, `MfxFrameData`,
 `MfxFrameSurface1`, `MfxBitstream`, …) and shared codec/status constants used by
 **both** the QSV decoder and the QSV encoder.
@@ -1667,7 +1668,7 @@ struct mirrors (`MfxFrameInfo`, `MfxInfoMfx`, `MfxVideoParam`, `MfxFrameData`,
 previously duplicated in `encode/qsv.rs` and `decode/qsv_dec.rs` — "which is how
 the same struct layout bug shipped in two places" (module header). Defining them
 once removes that drift. And because we mirror the C ABI by hand, each struct ends
-with a [compile-time size assertion](../crates/codec/src/qsv_ffi.rs#L170)
+with a [compile-time size assertion](../crates/qsv/src/ffi.rs#L170)
 (`MfxFrameInfo == 68`, `MfxInfoMfx == 136`, `MfxVideoParam == 208`,
 `MfxFrameSurface1 == 184`, `MfxBitstream == 72`, …). The sizes were verified by
 `offsetof` against the installed **oneVPL 2.16** headers on a real Intel Arc box —

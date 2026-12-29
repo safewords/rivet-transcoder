@@ -37,4 +37,4 @@ brightness=-30     # darken
   [contrast](contrast.md); for colour intensity, [saturation](saturation.md).
 - 8-bit SDR only — a 10-bit/HDR frame is rejected.
 
-Source: [`crates/codec/src/filter/brightness.rs`](../../crates/codec/src/filter/brightness.rs).
+Source: [`crates/filter/src/brightness.rs`](../../crates/filter/src/brightness.rs).

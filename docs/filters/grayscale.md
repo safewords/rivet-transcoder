@@ -35,4 +35,4 @@ gray,contrast=1.2      # desaturate, then boost contrast
 - This is the `saturation=0` special case done as a pure rewrite at any bit depth;
   [saturation](saturation.md) (8-bit) lets you partially desaturate instead.
 
-Source: [`crates/codec/src/filter/grayscale.rs`](../../crates/codec/src/filter/grayscale.rs).
+Source: [`crates/filter/src/grayscale.rs`](../../crates/filter/src/grayscale.rs).

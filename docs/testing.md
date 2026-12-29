@@ -41,23 +41,25 @@ makes rivet-webp's git dependency on rivet-vp8 the `crates/vp8` submodule.
 
 ## The gate
 
-Every test target of every crate — unit tests, integration tests and doc
-tests — under each feature set below. No `--lib`, no `--test` lists: every
-target compiles without its hardware feature now, so a plain `cargo test -p`
-runs all of them, and a new test file is in the gate the moment it exists.
+**A crate is tested in its own repository.** Its CI runs its unit tests, its
+vectors and the outside tools it is checked against, so a mistake in a codec or a
+driver shows there, before rivet takes the new commit. Run `cargo test` in the
+crate's folder to do the same here; its workflow
+(`crates/<name>/.github/workflows/ci.yml`) has the rest.
+
+**rivet-transcoder's CI tests how the crates work together:** that `rivet-codec`
+picks the right decoder and encoder and falls back as it should, the job engine,
+whole jobs from file to file, and that `rivet-kernels` was compiled from the
+codecs' source as it is. A test that needs one crate alone goes to that crate.
+
+The integration gate is every test target, unit and integration and doc tests,
+of the crates that live here, under each feature set below. No `--lib`, no
+`--test` lists: every target compiles without its hardware feature, so a plain
+`cargo test -p` runs all of them, and a new test file is in the gate the moment
+it exists.
 
 ```sh
-cargo test --no-fail-fast -p rivet-frame
 cargo test --no-fail-fast -p rivet-container
-cargo test --no-fail-fast -p rivet-aac --release
-cargo test --no-fail-fast -p rivet-ac3 --release
-cargo test --no-fail-fast -p rivet-dts --release
-cargo test --no-fail-fast -p rivet-opus -p rivet-mp3 -p rivet-vorbis --release
-cargo test --no-fail-fast -p rivet-lossless --release
-cargo test --no-fail-fast -p rivet-prores -p rivet-vp8 -p rivet-vp9 -p rivet-mpeg2 -p rivet-mpeg4 --release
-cargo test --no-fail-fast -p rivet-av1 --release
-cargo test --no-fail-fast -p rivet-png -p rivet-jpeg -p rivet-webp --release
-cargo test --no-fail-fast --manifest-path crates/imagecodecs/Cargo.toml --workspace --release
 
 cargo test --no-fail-fast -p rivet-codec
 cargo test --no-fail-fast -p rivet-codec --features serde
@@ -105,11 +107,11 @@ every target after it goes unreported.
 | `nvidia`, `--test cuda_encode` | The CUDA encoders through rivet, their kernels run on the CPU and the packets read back by the software decoders; on a card too when there is one, where the packets must be the same bytes (`RIVET_REQUIRE_CUDA=1` insists). |
 | `nvidia`, `--test cuda_many` | Random sizes, formats, depths and settings through the CUDA decoders and encoders, each case drawn from its number: `RIVET_CUDA_CASES` of them from `RIVET_CUDA_FROM`. `RIVET_CUDA_NOISE=dir` adds rivet-h26x's streams of random bits. `RIVET_CUDA_CARD` picks the card. |
 | `nvidia`, `--test cuda_cards` | Needs a card. Every NVIDIA card at once, each with a decoder and an encoder of every codec, against the CPU's bytes; prints how the cards scale. |
-| `amd`, `--lib -- compute:: gpu:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl`. |
+| `amd`, `--lib -- compute:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl`. |
 | `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1`: the decoders and encoders through OpenCL on whatever device there is; in CI Intel's OpenCL for CPUs. On an Intel card, leave out `RIVET_OPENCL_ANY`. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
-| `serde` (rivet-codec) | The structured (serde) forms of the filter types. |
+| `serde` (rivet-filter, rivet-audio) | The structured (serde) forms of the filter types. |
 | `server,ipc,batch,thumbnail,image` | Compiles and runs `server_api` (`#![cfg(feature = "server")]`) and the unit tests behind the front-end features: the HTTP API, IPC, the batch manifest, thumbnails and still images (`mode=image`, metadata-keep into stills). `ipc` serves only on Unix but compiles and tests everywhere. The image tests (`crates/rivet/src/image/tests.rs`) round-trip every written format — on a 160x120 synthetic picture at quality 90, AVIF 44.70 dB RGB PSNR in 1,032 bytes, WebP 37.29 dB in 520 bytes, JPEG 37.98 dB in 1,907 bytes, PNG and lossless WebP exact — decode every raster input the workspace's own encoders make (PNG, TIFF, BMP and lossless WebP exactly), and write a 4200x72 AVIF as a `grid` and read it back whole. AVIF decodes in every build, so this set needs no AV1 feature. |
 | `rivet-aac`, `--release` | The AAC encoder and decoder (the `crates/aac` submodule), including both against faad2's decoder (a black box). The ISO/IEC 14496-26 conformance streams run in the crate's own CI (`AAC_CONFORMANCE_DIR`). In release, as CI runs it. |
 | `rivet-ac3`, `--release` | The AC-3 / E-AC-3 decoder (the `crates/ac3` submodule): its table and unit tests, and the committed 5.1 vector (made by aften) against liba52's decode of it. The full vector sweep needs `RIVET_AC3_VECTORS` (below). |
@@ -125,19 +127,19 @@ every target after it goes unreported.
 
 ### AMD's stand-ins
 
-No AMD card is in CI, so rivet-codec has stand-ins for AMD's drivers: small
+No AMD card is in CI, so there are stand-ins for AMD's drivers: small
 libraries that the tests compile with `rustc` and load by the drivers' names, in
 a process of their own.
 
 ```sh
-cargo test -p rivet-codec --features amd --lib -- compute:: gpu:: amf
+cargo test -p rivet-codec --features amd --lib -- compute:: amf
 ```
 
-In `crates/codec/src/compute/`, `hip_standin.rs` is `libamdhip64` and
-`ocl_standin.rs` is OpenCL as ROCm and as Mesa have it; `hip_tests.rs` runs the
-three codecs through both, the kernels' bodies on the CPU. In
-`crates/codec/src/`, `amf_standin.rs` is the AMF runtime and `vulkan_standin.rs`
-the Vulkan loader, for the tests in `amf_standin_tests.rs`.
+`crates/hip/src/standin.rs` is `libamdhip64` and
+`crates/opencl/src/standin.rs` is OpenCL as ROCm and as Mesa have it;
+`crates/codec/src/compute/hip_tests.rs` runs the three codecs through both, the kernels' bodies on the CPU. In
+`crates/amf/src/stand_in/`, `amf.rs` is the AMF runtime and `vulkan.rs` the
+Vulkan loader, for the tests in `crates/codec/src/amf_standin_tests.rs`.
 
 They prove rivet's side of the calls: that the right card is opened, in the right
 order, with the right arguments. They do not prove the drivers, or the machine
@@ -238,17 +240,18 @@ None at the moment. Add rows as `| Test | Since | What happens |`.
 ## NEON on ARM hardware
 
 CI runs on x86-64 Linux only (safewords-runners), so the NEON (aarch64) paths
-are not tested there: rivet-codec's pipeline kernels (the resampler, scaler,
-colour conversions, tonemap, denoisers) and the codec crates' kernels. They
+are not tested there: the pipeline kernels (`rivet-audio`'s resampler,
+`rivet-color`'s scaler, colour conversions and tonemap, `rivet-filter`'s
+denoisers) and the codec crates' kernels. They
 are verified by hand on ARM hardware (an aarch64 Linux machine, or Apple
 silicon) after a change to them and before a release:
 
 ```sh
 cargo test -p rivet-h26x --release --locked
 H26X_NO_SIMD=1 cargo test -p rivet-h26x --release --locked
-cargo test -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
+cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
 RIVET_PIPE_MAX_SIMD=none RIVET_DENOISE_MAX_SIMD=none RIVET_TONEMAP_SCALAR=1 \
-  cargo test -p rivet-codec --lib --release --locked -- simd colorspace tonemap filter audio::resample
+  cargo test -p rivet-cpu -p rivet-color -p rivet-filter -p rivet-audio --lib --release --locked
 ```
 
 The kernel tests compare each NEON kernel with its scalar version; the

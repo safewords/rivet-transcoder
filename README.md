@@ -483,7 +483,7 @@ let hooks = Hooks::new()
 let spec = OutputSpec::single_file(rungs).with_hooks(hooks);
 ```
 
-[`rivet::hooks::frame`](crates/rivet/src/hooks/frame.rs) has the pixel
+[`rivet::hooks::frame`](crates/hooks/src/frame.rs) has the pixel
 helpers a model needs (RGB, resized, letterboxed, planar `f32`).
 [`examples/yolo`](examples/yolo) is a separate crate that runs a YOLO detector
 as a decoded-frame and still hook through ONNX Runtime, on the CPU or with
@@ -679,7 +679,7 @@ FFmpeg](#no-ffmpeg).
   [codec-decode.md](docs/codec-decode.md#the-vp9-guard--decodevp9_hw_guardrs)
   and [decision 41](docs/decisions.md).
 - **NVDEC `nvidia`** — a single, in-repo **hand-rolled CUVID FFI** decoder
-  (`decode/nvdec.rs`, dlopen, no external crate). One path for everything NVDEC
+  (`crates/nvenc/src/decode`, dlopen, no external crate). One path for everything NVDEC
   does: H.264/HEVC/AV1/VP8/VP9, MPEG-2, MPEG-4 Part 2, and **10-bit P016**.
   Builds on **both Windows MSVC and Linux**.
 - **CUDA cores `nvidia`, `RIVET_CUDA_DECODE=1`** (`compute`) — H.264,
@@ -705,11 +705,11 @@ FFmpeg](#no-ffmpeg).
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
   default. Checked on an Arc A310. See
   [codec-decode.md](docs/codec-decode.md#intel-cards).
-- **QSV `qsv`** (`decode/qsv_dec.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
+- **QSV `qsv`** (`crates/qsv/src/decode.rs`) — hand-rolled oneVPL FFI (our own SDK-mirror
   code, no external crate). **Hardware-verified on 3× Intel Arc** (H.264 / HEVC /
   AV1 / VP9, including 10-bit P010 via the oneVPL 2.x internal-allocation +
   `FrameInterface::Map` path). Builds on Windows + Linux.
-- **AMF `amd`** (`decode/amf_dec.rs`) — hand-rolled AMF decode FFI. †
+- **AMF `amd`** (`crates/amf/src/decode.rs`) — hand-rolled AMF decode FFI. †
   Verified on a Ryzen 9 9950X iGPU: H.264 and HEVC (8- and 10-bit)
   bit-exact against rivet's own decoders; VP9 (profile 0 and 2, through the
   guard) too, but opt-in (`RIVET_AMF_VP9=1`) after video-engine timeouts

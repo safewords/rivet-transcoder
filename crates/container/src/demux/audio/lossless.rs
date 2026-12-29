@@ -20,6 +20,7 @@ use anyhow::{Context, Result, bail};
 use mp4::Mp4Reader;
 
 use super::super::AudioTrack;
+pub(crate) use ::metadata::native_flac_offset;
 
 /// The fields of a FLAC STREAMINFO a demuxer needs: (sample rate,
 /// channels, bits per sample, block size).
@@ -252,25 +253,6 @@ pub fn read_native_flac(data: &[u8]) -> Result<AudioTrack> {
         timescale: rate,
         durations,
     })
-}
-
-/// Where the `fLaC` marker is: at the start, or after an `ID3v2` tag.
-pub(crate) fn native_flac_offset(data: &[u8]) -> Option<usize> {
-    if data.starts_with(b"fLaC") {
-        return Some(0);
-    }
-    if data.len() >= 10 && data.starts_with(b"ID3") {
-        // Syncsafe size, plus the 10-byte header and a 10-byte footer when
-        // the footer flag is set.
-        let size = data[6..10]
-            .iter()
-            .fold(0usize, |v, &b| (v << 7) | usize::from(b & 0x7F));
-        let at = 10 + size + if data[5] & 0x10 != 0 { 10 } else { 0 };
-        if data.get(at..at + 4) == Some(b"fLaC") {
-            return Some(at);
-        }
-    }
-    None
 }
 
 /// Cut a run of FLAC frames at their sync codes. A candidate boundary is a

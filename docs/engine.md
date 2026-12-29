@@ -66,7 +66,7 @@ facade (see [`lib.rs`](../crates/rivet/src/lib.rs) module docs and
 | [`ladder.rs`](../crates/rivet/src/ladder.rs) | `standard_ladder` — derive an ABR rung set from a source resolution. |
 | [`per_title.rs`](../crates/rivet/src/per_title.rs) | Per-title quality: measure how many bits the content needs. |
 | [`progress.rs`](../crates/rivet/src/progress.rs) | `ProgressSink` / `RungProgress` / `RungStatus` / `JobEvent` + `fn_sink` / `channel_sink`. |
-| [`hooks/`](../crates/rivet/src/hooks/) | Hooks: the kinds and their events (`kinds.rs`), sessions, policies and reports (`mod.rs`), the built-in digest / fingerprint hooks, and the `frame` / `phash` building blocks. See [hooks.md](hooks.md). |
+| [`hooks/`](../crates/hooks/src/) | Hooks: the kinds and their events (`kinds.rs`), sessions, policies and reports (`mod.rs`), the built-in digest / fingerprint hooks, and the `frame` / `phash` building blocks. See [hooks.md](hooks.md). |
 | [`image/`](../crates/rivet/src/image/) | Still images in and out, and stills from a video (`image` feature). |
 | [`probe.rs`](../crates/rivet/src/probe.rs) | `MediaInfo` facade — inspect an input without transcoding. |
 | [`validate.rs`](../crates/rivet/src/validate.rs) | Advisory input-policy gates + `needs_chroma_downsample`. |
@@ -927,7 +927,7 @@ thumbnail) without adding a JPEG/WebP encoder to the dep graph
 
 ## Hooks (`hooks/`)
 
-**What.** A spec carries a [`Hooks`](../crates/rivet/src/hooks/mod.rs) set
+**What.** A spec carries a [`Hooks`](../crates/hooks/src/lib.rs) set
 (`OutputSpec::with_hooks`): caller-supplied code of eight kinds, each a trait
 written for one point of a job and handed exactly what exists there — source,
 probe, decoded frame, encoder frame, still, artifact, completed, failed. Each
@@ -942,7 +942,7 @@ The kinds, their events, sampling, policies and built-ins are in
   the spec has hooks (`Hooks::ensure_session`, unless the caller started one
   with `Hooks::session`), run the **source** hooks on each input's bytes off
   the async runtime, and wrap the rest in `Hooks::run`
-  ([`hooks/mod.rs:1226`](../crates/rivet/src/hooks/mod.rs)), which — if the job
+  ([`hooks/mod.rs:1226`](../crates/hooks/src/lib.rs)), which — if the job
   returned and no hook rejected — builds the **artifact** events (each
   single-file output's bytes, each HLS rendition directory, the master
   playlist) when a hook wants them, then runs the **completed** hooks; on any
@@ -1168,7 +1168,7 @@ worth knowing:
 - **Hooks at fixed points.** Caller code runs where the pipeline already has
   what it needs — the bytes, the header, a decoded or encoder-bound frame, a
   still, an output — and can stop the job; a job without hooks pays nothing.
-  ([`hooks/`](../crates/rivet/src/hooks/mod.rs))
+  ([`hooks/`](../crates/hooks/src/lib.rs))
 - **One knob set, every surface.** CLI, HTTP, IPC and the batch manifest all
   parse into `TranscodeSettings` → `into_spec`, so a new option is added once.
   ([`settings.rs`](../crates/rivet/src/settings.rs))

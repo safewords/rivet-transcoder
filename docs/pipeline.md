@@ -449,7 +449,7 @@ job-status polling.
 
 ## 9. Hooks
 
-A spec's [hooks](hooks.md) ([`crate::hooks`](../crates/rivet/src/hooks/mod.rs))
+A spec's [hooks](hooks.md) ([`crate::hooks`](../crates/hooks/src/lib.rs))
 run at fixed points, each handed what exists there; any can reject the job, and
 what they record comes back as `JobOutput::hooks`. Where each is emitted:
 
@@ -512,7 +512,7 @@ in which case a fresh EXIF block holding only that is written. See
 | Single-file one-shot | `crates/rivet/src/transcode.rs` |
 | Audio, audio-only | `crates/rivet/src/job/audio.rs`, `crates/rivet/src/job/audio_only.rs` |
 | Output spec / presets | `crates/rivet/src/spec/` |
-| Hooks | `crates/rivet/src/hooks/` |
+| Hooks | `crates/hooks/src/` |
 | Still images | `crates/rivet/src/image/` |
 | Demuxers / muxers | `crates/container/src/` |
-| Color / tonemap | `crates/codec/src/colorspace/`, `crates/codec/src/tonemap.rs` |
+| Color / tonemap | `crates/color/src/colorspace/`, `crates/color/src/tonemap.rs` |

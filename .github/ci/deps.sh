@@ -6,10 +6,7 @@
 #
 # flac, mkvtoolnix: Xiph's reference FLAC tool and MKVToolNix, the lossless
 # oracle tests compare against and mux with (they fail rather than skip
-# without them: RIVET_REQUIRE_LOSSLESS_ORACLES). faad: faad2's AAC decoder,
-# a black box the AAC encoder is checked against (AAC_REQUIRE_FAAD).
-# libdca-utils: libdca's `dcadec`, the same for the DTS encoder
-# (DTS_REQUIRE_DCADEC). mediainfo: MediaArea's MediaInfo, an independent
+# without them: RIVET_REQUIRE_LOSSLESS_ORACLES). mediainfo: MediaArea's MediaInfo, an independent
 # reader of rivet's MP4s (RIVET_REQUIRE_MEDIAINFO). ocl-icd-libopencl1: the
 # OpenCL loader (intel-opencl.sh has what it loads). alacconvert: Apple's
 # open-source ALAC release, pinned, built without reading it (exported as
@@ -32,7 +29,7 @@ done
 
 # Already on the runner (the safewords runner image carries them): nothing
 # to install.
-declare -A BIN=([flac]=flac [mkvtoolnix]=mkvmerge [faad]=faad [libdca-utils]=dcadec [mediainfo]=mediainfo)
+declare -A BIN=([flac]=flac [mkvtoolnix]=mkvmerge [mediainfo]=mediainfo)
 missing=()
 for p in "${pkgs[@]}"; do
   command -v "${BIN[$p]:-$p}" >/dev/null || missing+=("$p")

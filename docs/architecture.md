@@ -67,18 +67,18 @@ is in [decisions.md](decisions.md)):
 
 ## The crates
 
-Why the lines run where they do, and what is about to change:
-[crates.md](crates.md).
+Why the lines run where they do: [crates.md](crates.md).
 
-The workspace is eighteen crates (plus the `examples/yolo` example crate).
-Three carry the transcoder; fifteen underneath them hold shared types, the
-codecs written in Rust here and the NDI bindings, fourteen of them git submodules.
+Three crates carry the transcoder: `rivet`, `codec` and `container`. The ones
+underneath them hold shared types, the parts of those three that stand alone,
+the drivers for graphics cards, the codecs written in Rust here and the NDI
+bindings; each of those is a git submodule. (`examples/yolo` is an example crate.)
 
 ```mermaid
 flowchart TD
     subgraph rivet["rivet — orchestration + front-ends"]
         FE["CLI · HTTP API · IPC · library facade"]
-        ENG["job engine · multi-GPU reactive scheduler<br/>decode pump · gpu pool · scalers · encoder workers<br/>hooks · still images · audio-only"]
+        ENG["job engine · multi-GPU reactive scheduler<br/>decode pump · gpu pool · scalers · encoder workers<br/>still images · audio-only"]
         FE --> ENG
     end
     rivet --> codec
@@ -86,22 +86,30 @@ flowchart TD
     subgraph codec["codec — pixels, samples & bitstreams"]
         DEC["decode dispatch (NVDEC/AMF/QSV, then h26x · av1 · vp8 · vp9 · mpeg2 · mpeg4 · prores)"]
         ENC["encode dispatch (NVENC/AMF/QSV, then opt-in av1 / h26x; vp9 · vp8 · mpeg2 · mpeg4 · prores always)"]
-        CLR["colorspace · scale · tonemap · filters · audio · probe · gpu detect"]
+        CLR["probe · quality · bench · codec strings"]
     end
     subgraph container["container — bytes on disk"]
         DMX["demux (MP4/MKV/TS/AVI, streaming; bare MP3/FLAC, Ogg audio)"]
         MUX["mux (MP4 · WebM · CMAF · HLS · .mp3 / .flac / .ogg)"]
-        META["source metadata read / kept-subset write"]
     end
+    rivet --> hooks
+    hooks --> audio
+    codec --> audio
+    codec --> color
+    codec --> filter
+    color --> cpu
+    filter --> cpu
+    audio --> cpu
+    container --> metadata
     codec --> frame
     codec --> h26x
-    codec --> aac
-    codec --> ac3
-    codec --> dts
-    codec --> opus
-    codec --> mp3
-    codec --> vorbis
-    codec --> lossless
+    audio --> aac
+    audio --> ac3
+    audio --> dts
+    audio --> opus
+    audio --> mp3
+    audio --> vorbis
+    audio --> lossless
     codec --> av1
     codec --> prores
     codec --> vp8
@@ -118,6 +126,12 @@ flowchart TD
     container --> h26x
     container --> vorbis
     frame["frame — shared value types"]
+    cpu["cpu — SIMD level, thread budget"]
+    color["color — scaling, colour conversion, tone mapping"]
+    filter["filter — video filters, denoisers"]
+    audio["audio — one interface over the audio codecs, resampling, remixing"]
+    metadata["metadata — source metadata read, kept subset written"]
+    hooks["hooks — what a user plugs into a job"]
     h26x["h26x (submodule) — H.264/H.265 codecs"]
     aac["aac (submodule) — AAC-LC / HE-AAC codec"]
     ac3["ac3 (submodule) — AC-3/E-AC-3 codec"]

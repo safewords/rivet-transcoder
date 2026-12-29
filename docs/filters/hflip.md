@@ -33,4 +33,4 @@ hflip,crop=1280:720    # mirror, then centre-crop
 - The vertical counterpart is [vflip](vflip.md); a 180° rotation
   ([rotate](rotate.md)) is `hflip` + `vflip` composed.
 
-Source: [`crates/codec/src/filter/hflip.rs`](../../crates/codec/src/filter/hflip.rs).
+Source: [`crates/filter/src/hflip.rs`](../../crates/filter/src/hflip.rs).

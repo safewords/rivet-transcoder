@@ -43,22 +43,23 @@ Three load-bearing decisions shape this whole side, and they recur below:
 
 | File | Purpose |
 |------|---------|
-| [`encode/mod.rs`](../crates/codec/src/encode/mod.rs) | The `Encoder` trait, `EncoderConfig`, `select_encoder` dispatch, `OutputCaps` runtime capability query, the rate-request checks (`refuse_rate`, `constant_rate_request`), the `TRANSCODE_ENCODER_BACKEND` override's `create_backend`. |
-| [`encode/tuning/`](../crates/codec/src/encode/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
-| [`encode/nvenc/`](../crates/codec/src/encode/nvenc/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
-| [`encode/amf/`](../crates/codec/src/encode/amf/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`amf_ffi.rs`](../crates/codec/src/amf_ffi.rs) and the runtime / context lifecycle [`amf_runtime.rs`](../crates/codec/src/amf_runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
-| [`encode/qsv/`](../crates/codec/src/encode/qsv/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crate::qsv_ffi`). Stub when `qsv` is off. |
+| [`encode/mod.rs`](../crates/codec/src/encode/mod.rs) | `select_encoder` dispatch, `OutputCaps` runtime capability query, the `TRANSCODE_ENCODER_BACKEND` override's `create_backend`. |
+| [`encode.rs`](../crates/backend/src/encode.rs) in `rivet-backend` | The `Encoder` trait, `EncoderConfig`, `EncoderBackend`, the checks every hardware backend begins with (`refuse_rate`, `constant_rate_request`, `refuse_unencoded_codec`). Re-exported from `codec::encode`. |
+| [`tuning/`](../crates/backend/src/tuning/) | The calibration layer. `QualityTarget` / `SpeedTier` and the libaom anchors in `mod.rs`; per-encoder knobs (CQ, q-index, ICQ, presets, tile grid) in `adapters.rs` / `params.rs`; the per-rung override vocabulary (`EncodeOverrides`, `RungPolicy`) in `overrides.rs` and its text grammar in `policy_grammar.rs`; average vs constant rate (`RateMode`, `default_cbr_bitrate`) in `rate.rs`. |
+| [`encode/nvenc/`](../crates/nvenc/src/encode/mod.rs) + [`nvenc_stub.rs`](../crates/codec/src/encode/nvenc_stub.rs) | NVENC encoder — AV1 (Ada+), H.264, H.265 — hand-rolled `nvEncodeAPI` FFI (`ffi.rs`, `buffers.rs`, `constants.rs`, `session.rs`, `upload.rs`). Stub when `nvidia` is off. |
+| [`encode/amf/`](../crates/amf/src/encode/mod.rs) + [`amf_stub.rs`](../crates/codec/src/encode/amf_stub.rs) | AMF encoders: H.264 (`VCE_AVC`) and H.265 (`HW_HEVC`, Main / Main 10) on every AMF-capable AMD GPU, AV1 (`HW_AV1`) on RDNA3+. One session flow (`mod.rs`) and a property sequence per codec (`av1.rs`, `h26x.rs`); the vtables mirrored slot-for-slot from the SDK v1.4.36 C headers are [`ffi.rs`](../crates/amf/src/ffi.rs) and the runtime / context lifecycle [`runtime.rs`](../crates/amf/src/runtime.rs), both shared with the AMF decoder. Stub when `amd` is off. |
+| [`encode/qsv/`](../crates/qsv/src/encode/mod.rs) + [`qsv_stub.rs`](../crates/codec/src/encode/qsv_stub.rs) | QSV encoder — AV1 (Intel Arc / Meteor Lake+), H.264, H.265 — hand-rolled oneVPL FFI (`ffi.rs`, `config.rs`, `session.rs`, `surface.rs`; the shared `mfx*` structs in `crates/qsv/src/ffi.rs`). Stub when `qsv` is off. |
 | [`compute/`](../crates/codec/src/compute/mod.rs) | H.264, H.265 and AV1 on a card's general cores, for what its fixed function refuses: NVIDIA's CUDA cores (`RIVET_CUDA_ENCODE=1`, or backend `cuda` by name), AMD's compute units (`RIVET_HIP_ENCODE=1`, or `hip`, and behind it `RIVET_OPENCL_ENCODE=1`, or `opencl`), an Intel card's cores (`RIVET_OPENCL_ENCODE=1`, or `opencl`): the software tier's adapters with the crates' encoders on a device. In `nvidia`, `amd` and `qsv` builds, each with its own vendor's. See [General cores](#general-cores-cuda-hip-and-opencl). |
 | [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs) | Software AV1 encoder on the workspace's own [`av1`](../crates/av1/README.md) crate (backend `av1`, `EncoderBackend::Av1`) — pure Rust, profile 0, 8- and 10-bit 4:2:0, any width (tile columns coded in parallel); a quality target (4 × libaom's cq-level, `tuning::av1_sw_params`) or an average bitrate; the colour description in the sequence header and HDR10 metadata OBUs, so SDR and HDR. Always compiled; `av1-sw-fallback` gates only whether the chain falls back to it. See [Software AV1](#software-av1--encodeav1_swrs). |
 | [`encode/h26x_sw.rs`](../crates/codec/src/encode/h26x_sw.rs) | Software H.264 / H.265 encoders via the workspace's own [`h26x`](../crates/h26x) crate — pure Rust, 4:2:0 at 8 and 10 bits (H.264 High / High 10, H.265 Main / Main 10), CABAC, constant QP on the shared H.26x anchor table — or, for a rung that names a bitrate, the encoder's own rate controller with an optional coded picture buffer (see [bitrate rungs](#bitrate-rungs-in-the-software-tier-measured)), or a constant rate with `cbr_flag` and filler data — `force_keyframe_next` honoured. The output colour (`ColorMetadata`) goes into the SPS VUI and the HDR10 static metadata into SEIs 137 / 144, so HDR10 / HLG output validates on a build with no GPU. Always compiled; fallback gated on `h26x-fallback`; always constructible by name. |
 | [`encode/vp9_sw.rs`](../crates/codec/src/encode/vp9_sw.rs), [`vp8_sw.rs`](../crates/codec/src/encode/vp8_sw.rs), [`mpeg2_sw.rs`](../crates/codec/src/encode/mpeg2_sw.rs), [`mpeg4_sw.rs`](../crates/codec/src/encode/mpeg4_sw.rs), [`prores_sw.rs`](../crates/codec/src/encode/prores_sw.rs) + [`native.rs`](../crates/codec/src/encode/native.rs) | The workspace's own VP9 / VP8 / MPEG-2 / MPEG-4 Part 2 / ProRes encoders (`crates/{vp9,vp8,mpeg2,mpeg4,prores}`) behind `Encoder`, and what they share (frame checks, the frame rate as a ratio, the quantiser a rung asks for, reference-first picture timestamps). The only encoders of their codecs: built directly, in every build. See [The other output codecs](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores). |
-| [`colorspace/`](../crates/codec/src/colorspace/mod.rs) | Frame normalization: chroma-layout convert (`chroma_convert.rs`), BT.601→709 matrix (`bt601_to_709*.rs`), 4:4:4→4:2:0 downsample (`downsample_444.rs`, `downsample_fir.rs`), bit-depth narrowing / widening (`depth.rs`), bilinear scaling and `scale_region` crop / resize / pad (`scale.rs`), SDR placed in an HDR signal (`sdr_in_hdr.rs`) — scalar + AVX2 runtime dispatch. |
-| [`tonemap.rs`](../crates/codec/src/tonemap.rs) | HDR→SDR tonemap: PQ/HLG inverse EOTF → BT.2020→709 gamut → Hable filmic curve → 8-bit BT.709. |
-| [`audio/mod.rs`](../crates/codec/src/audio/mod.rs) | Audio framework: traits, wire types, `create_decoder` / `create_encoder`, the MP3 output parameters. |
-| [`audio/decode/`](../crates/codec/src/audio/decode/mod.rs) | Decoders → interleaved f32 PCM, adapters onto the workspace's codec crates: MP3 / MP2 / MP1 (`crates/mp3`), Vorbis (`crates/vorbis`), Opus (`crates/opus`), AC-3 / E-AC-3 and DTS (`crates/ac3`, `crates/dts`), AAC / HE-AAC (`crates/aac`), FLAC and ALAC (`crates/lossless`), linear PCM. [codec-decode.md](codec-decode.md) describes the AC-3 / E-AC-3, AAC, FLAC and ALAC decoders. |
-| [`audio/encode/`](../crates/codec/src/audio/encode/mod.rs) | Encoders, adapters onto the same crates: Opus (`opus.rs`), MP3 (`mp3.rs`), Vorbis (`vorbis.rs`), AAC-LC / HE-AAC / HE-AAC v2 (`aac.rs`), AC-3 / E-AC-3 (`ac3.rs`), DTS (`dts.rs`), FLAC (`flac.rs`) and ALAC (`alac.rs`). |
-| [`audio/remix.rs`](../crates/codec/src/audio/remix.rs) | Layout-to-layout downmix matrices (ITU-R BS.775) and the layout each codec carries a source in. |
-| [`audio/resample.rs`](../crates/codec/src/audio/resample.rs) | Sample-rate conversion: `AlignedResampler`, rivet's own windowed-sinc (Kaiser, 120 dB) resampler, which an encoder puts in front of itself — no delay at all (each output sample is the input at its own time), pass band flat to 90 % of the lower Nyquist frequency, length exact — e.g. 44.1 kHz → 48 kHz Opus, 96 → 48 kHz AAC. |
+| [`colorspace/`](../crates/color/src/colorspace/mod.rs) | Frame normalization: chroma-layout convert (`chroma_convert.rs`), BT.601→709 matrix (`bt601_to_709*.rs`), 4:4:4→4:2:0 downsample (`downsample_444.rs`, `downsample_fir.rs`), bit-depth narrowing / widening (`depth.rs`), bilinear scaling and `scale_region` crop / resize / pad (`scale.rs`), SDR placed in an HDR signal (`sdr_in_hdr.rs`) — scalar + AVX2 runtime dispatch. |
+| [`tonemap.rs`](../crates/color/src/tonemap.rs) | HDR→SDR tonemap: PQ/HLG inverse EOTF → BT.2020→709 gamut → Hable filmic curve → 8-bit BT.709. |
+| [`audio/mod.rs`](../crates/audio/src/lib.rs) | Audio framework: traits, wire types, `create_decoder` / `create_encoder`, the MP3 output parameters. |
+| [`audio/decode/`](../crates/audio/src/decode/mod.rs) | Decoders → interleaved f32 PCM, adapters onto the workspace's codec crates: MP3 / MP2 / MP1 (`crates/mp3`), Vorbis (`crates/vorbis`), Opus (`crates/opus`), AC-3 / E-AC-3 and DTS (`crates/ac3`, `crates/dts`), AAC / HE-AAC (`crates/aac`), FLAC and ALAC (`crates/lossless`), linear PCM. [codec-decode.md](codec-decode.md) describes the AC-3 / E-AC-3, AAC, FLAC and ALAC decoders. |
+| [`audio/encode/`](../crates/audio/src/encode/mod.rs) | Encoders, adapters onto the same crates: Opus (`opus.rs`), MP3 (`mp3.rs`), Vorbis (`vorbis.rs`), AAC-LC / HE-AAC / HE-AAC v2 (`aac.rs`), AC-3 / E-AC-3 (`ac3.rs`), DTS (`dts.rs`), FLAC (`flac.rs`) and ALAC (`alac.rs`). |
+| [`audio/remix.rs`](../crates/audio/src/remix.rs) | Layout-to-layout downmix matrices (ITU-R BS.775) and the layout each codec carries a source in. |
+| [`audio/resample.rs`](../crates/audio/src/resample.rs) | Sample-rate conversion: `AlignedResampler`, rivet's own windowed-sinc (Kaiser, 120 dB) resampler, which an encoder puts in front of itself — no delay at all (each output sample is the input at its own time), pass band flat to 90 % of the lower Nyquist frequency, length exact — e.g. 44.1 kHz → 48 kHz Opus, 96 → 48 kHz AAC. |
 
 ---
 
@@ -252,7 +253,7 @@ Validation:
 ## Software AV1 — `encode/av1_sw.rs`
 
 > Source: [`encode/av1_sw.rs`](../crates/codec/src/encode/av1_sw.rs),
-> [`tuning::av1_sw_params` / `av1_sw_params_with`](../crates/codec/src/encode/tuning/adapters.rs);
+> [`tuning::av1_sw_params` / `av1_sw_params_with`](../crates/backend/src/tuning/adapters.rs);
 > the codec is the submodule `crates/av1` (rivet-av1).
 
 The software AV1 tier is the workspace's own encoder, written clean-room from
@@ -412,7 +413,7 @@ asked by name. `software_backend_for` returns their backend in every build.
 
 **Quality.** A rung's quality target becomes each codec's quantiser through
 the H.26x QP table every software path shares
-([`tuning::native_sw_quantizer`](../crates/codec/src/encode/tuning/adapters.rs)):
+([`tuning::native_sw_quantizer`](../crates/backend/src/tuning/adapters.rs)):
 VP8 `2 × QP`, VP9 `3.8 × QP`, MPEG-2 / MPEG-4 the H.264 step
 `0.625 · 2^(QP/6)` over 2.6 (QP 26 → 5). It is a first mapping, not a VMAF
 calibration. A `crf` is the codec's own scale: VP8 / VP9 the libvpx 0-63
@@ -478,12 +479,13 @@ which file each codec goes in.
 
 ## The encode dispatch & capability query
 
-> Source: [`crates/codec/src/encode/mod.rs`](../crates/codec/src/encode/mod.rs)
+> Source: [`crates/codec/src/encode/mod.rs`](../crates/codec/src/encode/mod.rs),
+> [`crates/backend/src/encode.rs`](../crates/backend/src/encode.rs)
 
 ### What
 
 Every encoder backend implements one trait
-([`Encoder`](../crates/codec/src/encode/mod.rs#L60)):
+([`Encoder`](../crates/backend/src/encode.rs)):
 
 ```rust
 pub trait Encoder: Send {
@@ -506,10 +508,10 @@ The two defaulted methods serve the chunked multi-GPU path:
 after a discarded lead-in), and `reset` restarts a session as a new closed-GOP
 stream while keeping the device context and surface rings, so one session can
 encode many chunks. A backend without them says so (`reset` by the
-[`ResetUnsupported`](../crates/codec/src/encode/mod.rs#L114) type), and the
+[`ResetUnsupported`](../crates/backend/src/encode.rs) type), and the
 caller rebuilds instead.
 
-[`EncoderConfig`](../crates/codec/src/encode/mod.rs#L138) carries everything a
+[`EncoderConfig`](../crates/backend/src/encode.rs) carries everything a
 backend needs: dimensions, frame rate, keyframe interval, the output `codec`,
 the perceptual `target` + `tier` (see [tuning](#quality-tuning-perceptual-target--encoder-knobs))
 and the legacy `quality` / `speed_preset` escape hatches, the per-rung
@@ -525,7 +527,7 @@ detects GPUs at runtime and tries backends **in tier order**:
    before any GPU is looked at
    ([above](#the-other-output-codecs-vp9-vp8-mpeg-2-mpeg-4-part-2-prores)).
    Which hardware backend encodes what is one function,
-   [`hardware_encodes`](../crates/codec/src/encode/mod.rs): the web set on
+   [`hardware_encodes`](../crates/backend/src/encode.rs): the web set on
    NVENC / AMF / QSV, and VP9 on QSV. With `qsv` compiled in, VP9 goes down
    the chain below — QSV only, NVENC and AMF are skipped for it — and, when
    no Intel card takes it, ends in its own encoder (always, not behind a
@@ -638,10 +640,10 @@ backend above (H.264 / H.265 on NVENC, QSV and AMF; AV1 on QSV). AV1 on NVENC
 and AMF has not: the dev box's RTX 3090 (Ampere) and Ryzen iGPU have no AV1
 encode block. The FFI layers carry `const` size assertions that fire at compile
 time if a vendored struct layout drifts
-([nvenc/buffers.rs](../crates/codec/src/encode/nvenc/buffers.rs#L298),
-[nvenc/ffi.rs](../crates/codec/src/encode/nvenc/ffi.rs),
-[qsv/ffi.rs](../crates/codec/src/encode/qsv/ffi.rs#L257),
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs)).
+([nvenc/buffers.rs](../crates/nvenc/src/encode/buffers.rs#L298),
+[nvenc/ffi.rs](../crates/nvenc/src/encode/ffi.rs),
+[qsv/ffi.rs](../crates/qsv/src/encode/ffi.rs#L257),
+[`ffi.rs`](../crates/amf/src/ffi.rs)).
 
 ### The stub pattern (`*_stub.rs`)
 
@@ -669,16 +671,16 @@ missing-symbol link failure.
 
 Drives the NVENC API through the `NV_ENCODE_API_FUNCTION_LIST` function-pointer
 table (`NvEncodeAPICreateInstance`) rather than dlsym-ing each symbol — the
-entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/codec/src/encode/nvenc/mod.rs#L6)).
+entry point the NVENC Programming Guide documents ([nvenc/mod.rs:6-11](../crates/nvenc/src/encode/mod.rs#L6)).
 Session flow is documented in the module header
-([nvenc/mod.rs:13-28](../crates/codec/src/encode/nvenc/mod.rs#L13)): open session →
+([nvenc/mod.rs:13-28](../crates/nvenc/src/encode/mod.rs#L13)): open session →
 preset config → init → input/bitstream ring buffers → per-frame
 lock/copy/encode/extract → EOS flush → teardown in reverse alloc order.
 
 10-bit uses `NV_ENC_BUFFER_FORMAT_YUV420_10BIT`; the pipeline stores 10-bit in
 the *lower* 10 bits of each `u16`, so `upload_frame_10bit` performs the `<<6`
 shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
-([nvenc/upload.rs:111](../crates/codec/src/encode/nvenc/upload.rs#L111)).
+([nvenc/upload.rs:111](../crates/nvenc/src/encode/upload.rs#L111)).
 
 ### AMF (`amf/`)
 
@@ -691,9 +693,9 @@ shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
 Property-driven: every knob is an `AMFComponent::SetProperty(name, value)` call
 with wide-string names copied — with the header line cited beside each — from
 the AMF SDK v1.4.36 `components/VideoEncoderVCE.h` / `VideoEncoderHEVC.h` /
-`VideoEncoderAV1.h` ([h26x.rs](../crates/codec/src/encode/amf/h26x.rs),
-[av1.rs](../crates/codec/src/encode/amf/av1.rs)). The vtables in
-[amf_ffi.rs](../crates/codec/src/amf_ffi.rs) (shared with the AMF decoder) list every slot of every C
+`VideoEncoderAV1.h` ([h26x.rs](../crates/amf/src/encode/h26x.rs),
+[av1.rs](../crates/amf/src/encode/av1.rs)). The vtables in
+[`ffi.rs`](../crates/amf/src/ffi.rs) (shared with the AMF decoder) list every slot of every C
 `…Vtbl` in header order, and a `const` block pins each called slot's byte
 offset and each vtable's size to the header — the AMF C ABI has traps the
 earlier AV1-only binding had fallen into (`AMFInterface` is
@@ -704,9 +706,9 @@ and `AMF_INPUT_FULL` 25). A test against the *installed* runtime
 (`test_amf_runtime_property_storage_abi`) round-trips int / bool / rate
 variants through a real context and `QueryInterface`s it to `AMFContext1`.
 
-Session flow ([mod.rs](../crates/codec/src/encode/amf/mod.rs)): `AMFInit` →
+Session flow ([mod.rs](../crates/amf/src/encode/mod.rs)): `AMFInit` →
 `CreateContext` → on Windows a D3D11 device on the chosen AMD adapter
-(`amf_device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
+(`device`, so a mixed host binds the AMD card and not DXGI adapter 0) to
 `InitDX11(dev, AMF_DX11_1)`, elsewhere `QueryInterface(AMFContext1)` →
 `InitVulkan`, on the first AMD card or, where there are several, on a Vulkan
 device made on the card asked for
@@ -764,10 +766,10 @@ eventual `AMF_OK` does the encoder take its own ref and we release ours.
 
 Struct-driven (everything lives in `mfxVideoParam` fields, no property bag). The
 flow runs a `Query` pass first so the runtime can adjust params, then `Init`,
-then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/codec/src/encode/qsv/surface.rs#L35);
-session flow in [qsv/mod.rs:9-36](../crates/codec/src/encode/qsv/mod.rs#L9)).
-Shared `mfx` struct layouts live in `crate::qsv_ffi` so encode and decode can't
-drift apart ([qsv/mod.rs:62-64](../crates/codec/src/encode/qsv/mod.rs#L62));
+then a 16-surface pool (`POOL_SIZE`, [qsv/surface.rs](../crates/qsv/src/encode/surface.rs#L35);
+session flow in [qsv/mod.rs:9-36](../crates/qsv/src/encode/mod.rs#L9)).
+Shared `mfx` struct layouts live in `crates/qsv/src/ffi.rs` so encode and decode can't
+drift apart ([qsv/mod.rs:62-64](../crates/qsv/src/encode/mod.rs#L62));
 `qsv/ffi.rs` holds only the encode-side constants and ext buffers.
 
 Three QSV decisions are worth calling out:
@@ -775,35 +777,35 @@ Three QSV decisions are worth calling out:
 - **LowPower / VDENC is ON, not OFF.** AV1 QSV encode is **VDENC (low-power)
   only** — it's the only AV1 encode entry point the iHD driver exposes — so
   `LowPower` must be `MFX_CODINGOPTION_ON` or `Query` rejects with
-  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/codec/src/encode/qsv/mod.rs#L530),
-  set by the adapters at [tuning/adapters.rs:351, 501](../crates/codec/src/encode/tuning/adapters.rs#L351)
-  and asserted in [tuning/tests.rs:265](../crates/codec/src/encode/tuning/tests.rs#L265)).
+  `MFX_ERR_UNSUPPORTED` ([qsv/mod.rs:530-534](../crates/qsv/src/encode/mod.rs#L530),
+  set by the adapters at [tuning/adapters.rs:351, 501](../crates/backend/src/tuning/adapters.rs#L351)
+  and asserted in [tuning/tests.rs:265](../crates/backend/src/tuning/tests.rs#L265)).
   *Note:* the `QsvAv1Params.low_power` field doc still reads
   "Always `MFX_CODINGOPTION_OFF`"
-  ([tuning/params.rs:257](../crates/codec/src/encode/tuning/params.rs#L257)) — that comment
+  ([tuning/params.rs:257](../crates/backend/src/tuning/params.rs#L257)) — that comment
   is **stale**; the actual emitted value is ON.
 - **ICQ is rate-control mode 9, not 8.** `MFX_RATECONTROL_ICQ = 9`; **8 is
   `MFX_RATECONTROL_LA`** (lookahead). The original code used 8 and AV1/Arc
   rejected `Query` with `MFX_ERR_UNSUPPORTED`
-  ([qsv/ffi.rs:66-72](../crates/codec/src/encode/qsv/ffi.rs#L66)). ICQ (Intelligent
+  ([qsv/ffi.rs:66-72](../crates/qsv/src/encode/ffi.rs#L66)). ICQ (Intelligent
   Constant Quality) is the QSV equivalent of CRF and the right match for a
   perceptual target; lookahead-bitrate is not used. The numeric value in
   `tuning/`'s `QsvRateControl` enum is documentary — `qsv/ffi.rs` holds the
   authoritative wire constant and `qsv/mod.rs` only consumes the tuning enum to pick the
-  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/codec/src/encode/qsv/mod.rs#L421)).
+  CQP-vs-ICQ *branch* ([qsv/mod.rs:421-440](../crates/qsv/src/encode/mod.rs#L421)).
   A [constant-rate rung](#constant-rate-cbr-rungs) bypasses both:
   `MFX_RATECONTROL_CBR` (1).
 - **16-multiple coded dims + neutral-black NV12 fill (the "green bars" fix).**
   AV1 requires coded dimensions that are a multiple of 16, so e.g. 572×240
   encodes at 576×240 and 1080 at 1088. The surface is allocated at the aligned
   size (`width` → `align_up(.., 16)`, with `crop_w`/`crop_h` set to the real
-  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/codec/src/encode/qsv/mod.rs#L487),
-  [qsv/mod.rs:750-751](../crates/codec/src/encode/qsv/mod.rs#L750)). The per-frame upload
+  dims; pitch aligned to 64 bytes for Arc DMA — [qsv/mod.rs:487-491](../crates/qsv/src/encode/mod.rs#L487),
+  [qsv/mod.rs:750-751](../crates/qsv/src/encode/mod.rs#L750)). The per-frame upload
   only touches the real pixels, so the padding rows/cols would otherwise be
   **zero**, which a browser decodes through BT.709 as the distinctive **green
   bars**. The fix: pre-fill each pool surface with *neutral black* — `Y=16,
   Cb/Cr=128` for 8-bit BT.709 limited (and `<<6` for P010 10-bit) — so the
-  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/codec/src/encode/qsv/mod.rs#L759)).
+  untouched padding decodes as black ([qsv/mod.rs:759-780](../crates/qsv/src/encode/mod.rs#L759)).
 
 **VP9 (`MFX_CODEC_VP9`).** Intel's VP9 encoder is VDEnc only (the
 media-driver feature tables mark it "E", never "Es", on every platform that
@@ -935,7 +937,7 @@ RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia --tes
 
 ## Quality tuning: perceptual target → encoder knobs
 
-> Source: [`crates/codec/src/encode/tuning/`](../crates/codec/src/encode/tuning/)
+> Source: [`crates/backend/src/tuning/`](../crates/backend/src/tuning/)
 
 ### What
 
@@ -943,11 +945,11 @@ The user picks two backend-agnostic things; the adapter translates them into
 each encoder's native parameters so identical inputs yield visually consistent
 output across vendors.
 
-- [`QualityTarget`](../crates/codec/src/encode/tuning/mod.rs#L79) — a **perceptual
+- [`QualityTarget`](../crates/backend/src/tuning/mod.rs#L79) — a **perceptual
   goal** expressed in VMAF/SSIMULACRA2 bands, *not* an encoder CRF:
   `VisuallyLossless` (~VMAF 98) · `High` (~95) · `Standard` (~90, default) ·
   `Low` (~85) · `Vmaf(u8)` (explicit escape hatch).
-- [`SpeedTier`](../crates/codec/src/encode/tuning/mod.rs#L96) — how much wall-clock
+- [`SpeedTier`](../crates/backend/src/tuning/mod.rs#L96) — how much wall-clock
   to spend: `Draft` · `Standard` (default) · `Archive`. Maps to native speed
   presets (NVENC P5/P6/P7, etc.; the software AV1 encoder's speed 8 / 6 / 4
   and motion search range ±8 / ±16 / ±32; VP9's speed and partitioning,
@@ -956,9 +958,9 @@ output across vendors.
   an `encode-policy` `speed=` word for one rung wins.
 
 The `*_av1_params(target, tier, width, height)` functions
-([nvenc_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L61),
-[amf_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L127),
-[qsv_av1_params](../crates/codec/src/encode/tuning/adapters.rs#L447)) each return a
+([nvenc_av1_params](../crates/backend/src/tuning/adapters.rs#L61),
+[amf_av1_params](../crates/backend/src/tuning/adapters.rs#L127),
+[qsv_av1_params](../crates/backend/src/tuning/adapters.rs#L447)) each return a
 concrete params struct the matching encoder splats into its SDK structs; the
 H.26x adapters (`qsv_h26x_params`, `amf_h26x_params`, `h26x_sw_params`) share
 one 0..51 QP anchor table so a job keeps its QP whichever backend runs it.
@@ -966,7 +968,7 @@ Resolution is an input because tile grid and lookahead sizing depend on frame
 size.
 
 These connect to `EncoderConfig` via the `AUTO_FROM_TARGET = u8::MAX` sentinel
-([mod.rs:228](../crates/codec/src/encode/mod.rs#L228)): when `quality` /
+([`AUTO_FROM_TARGET`](../crates/backend/src/encode.rs)): when `quality` /
 `speed_preset` are left at the sentinel, the encoder derives the quantizer/preset
 from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
 (e.g. a literal CQP q-index, used by `ParallelConstQp` chunk seams).
@@ -975,11 +977,11 @@ from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
 
 - **libaom is the cross-encoder reference.** Every backend is equalized *to*
   libaom's VMAF at each quality band
-  ([libaom_cq_for_target](../crates/codec/src/encode/tuning/mod.rs#L151)), then a
+  ([libaom_cq_for_target](../crates/backend/src/tuning/mod.rs#L151)), then a
   per-encoder calibration shift compensates for that encoder's
   compression-efficiency gap (NVENC ~3-4 CQ lower, AMF ~8 q-index lower in
   0..255 space). The `Vmaf(u8)` escape hatch interpolates between calibrated
-  anchor tables ([piecewise_cq](../crates/codec/src/encode/tuning/mod.rs#L193)).
+  anchor tables ([piecewise_cq](../crates/backend/src/tuning/mod.rs#L193)).
   The tuning source comments cite `docs/av1-tuning-research.md` for the
   source tables; that file is not in this repository.
 - **The QP scales genuinely differ per vendor**, and the doc comments encode the
@@ -989,11 +991,11 @@ from `target`/`tier`; a non-sentinel value is a legacy per-encoder override
   is silently mis-quantized or rejected.
 - **Fewer tiles = better compression on HW encoders.** Tile boundaries break
   loop-filter continuity and AV1 tiles are entropy-coded independently, so the
-  shared HW tile grid ([tile_grid_hw](../crates/codec/src/encode/tuning/mod.rs#L291))
+  shared HW tile grid ([tile_grid_hw](../crates/backend/src/tuning/mod.rs#L291))
   caps at 2×2 even at 4K — the HW encoders have enough internal parallelism that
   they don't need a software encoder's aggressive 4×4 grid for throughput. A regression test
   pins every grid inside AV1 Level 5.1 tile limits
-  ([tuning/tests.rs:388](../crates/codec/src/encode/tuning/tests.rs#L388)).
+  ([tuning/tests.rs:388](../crates/backend/src/tuning/tests.rs#L388)).
 - **No low-latency presets.** This is a batch transcode service, so NVENC
   P1–P4 and AMF `Speed` are deliberately never selected, and a rung with no
   rate of its own never gets a bitrate mode — `VisuallyLossless`/`Archive` uses
@@ -1032,7 +1034,7 @@ rungs below the top were 65% of the storage for the upload.
 
 The fix is not a special case for "ICQ +2 per rung" inside an adapter. It is
 that the **caller** — which knows what a rung is *for*, and which rung is the
-top one — gets to say so, and [`tuning::overrides`](../crates/codec/src/encode/tuning/overrides.rs)
+top one — gets to say so, and [`tuning::overrides`](../crates/backend/src/tuning/overrides.rs)
 is the vocabulary it says it in.
 
 - [`EncodeOverrides`] is the knob set. Every field is optional; `None` means
@@ -1826,7 +1828,7 @@ and the per-segment budget bound them.
 
 A bitrate rung spends its rate on average unless it asks for a constant one:
 `EncodeOverrides::rate_mode = Some(RateMode::Constant)`
-([`tuning/rate.rs`](../crates/codec/src/encode/tuning/rate.rs)), spelled
+([`tuning/rate.rs`](../crates/backend/src/tuning/rate.rs)), spelled
 `rate=cbr` (or `constant`; `average` / `abr` is the default) in the policy
 grammar and `rate-mode=cbr` in the settings ([output-spec.md](output-spec.md)).
 The rate is then also the maximum, an HRD buffer is always declared (one
@@ -1864,26 +1866,26 @@ table by short side (H.264 at up to 30 fps: 0.2 Mb/s at 144 to 16 Mb/s at
 H.265, 0.5x for AV1. Those anchors are common streaming-ladder rates, not a
 measurement of these encoders.
 
-[`EncodeOverrides`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungPolicy`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungRule`]: ../crates/codec/src/encode/tuning/overrides.rs
-[`RungSelector`]: ../crates/codec/src/encode/tuning/overrides.rs
+[`EncodeOverrides`]: ../crates/backend/src/tuning/overrides.rs
+[`RungPolicy`]: ../crates/backend/src/tuning/overrides.rs
+[`RungRule`]: ../crates/backend/src/tuning/overrides.rs
+[`RungSelector`]: ../crates/backend/src/tuning/overrides.rs
 
 ---
 
 ## Colorspace: normalizing decoder frames for the encoder
 
-> Source: [`crates/codec/src/colorspace/`](../crates/codec/src/colorspace/mod.rs)
+> Source: [`crates/color/src/colorspace/`](../crates/color/src/colorspace/mod.rs)
 
 ### What
 
 The encoders accept 4:2:0 only (8-bit BT.709 limited, or 10-bit for HDR
 output). Decoders emit a zoo of layouts — NV12/NV21, 4:2:2, 4:4:4, RGB,
 8-, 10- and 12-bit, BT.601/709/2020, studio or full range. This module is the
-funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/codec/src/colorspace/mod.rs):
+funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/color/src/colorspace/mod.rs):
 
-- [`convert_to_yuv420p_bt709`](../crates/codec/src/colorspace/mod.rs#L273) /
-  [`convert_to_yuv420p_bt709_in_range`](../crates/codec/src/colorspace/mod.rs#L282)
+- [`convert_to_yuv420p_bt709`](../crates/color/src/colorspace/mod.rs#L273) /
+  [`convert_to_yuv420p_bt709_in_range`](../crates/color/src/colorspace/mod.rs#L282)
   — the 8-bit-aware normalizer. Dispatches by format: 10- and 12-bit /
   wide-gamut passes through on the matrix axis (chroma layout still normalized
   to 4:2:0, 12-bit narrowed to 10); RGB goes through a BT.709 RGB→YUV matrix;
@@ -1891,33 +1893,33 @@ funnel. Public entry points, all in [`colorspace/mod.rs`](../crates/codec/src/co
   matrix correction runs for any non-709-tagged YUV source, with the
   full-range coefficients when the source declares full range. The full
   input→output coverage table is in the doc comment above
-  `convert_to_sdr_bt709` ([colorspace/mod.rs:109-142](../crates/codec/src/colorspace/mod.rs#L109)).
-- [`convert_to_sdr_bt709`](../crates/codec/src/colorspace/mod.rs#L154) — the
+  `convert_to_sdr_bt709` ([colorspace/mod.rs:109-142](../crates/color/src/colorspace/mod.rs#L109)).
+- [`convert_to_sdr_bt709`](../crates/color/src/colorspace/mod.rs#L154) — the
   **HDR-aware** dispatch the pipeline calls when it has the source
   `ColorMetadata`. PQ/HLG in any layout above 8 bits → normalized to
   `Yuv420p10le` (a full-range source re-coded to studio range first) and
   tonemapped to 8-bit BT.709 (see next section); everything else falls through
   to `convert_to_yuv420p_bt709_in_range` with SDR semantics unchanged.
-- [`normalize_layout_to_420`](../crates/codec/src/colorspace/mod.rs#L247) —
+- [`normalize_layout_to_420`](../crates/color/src/colorspace/mod.rs#L247) —
   layout and depth only, no matrix and no tonemap: what the passthrough / HDR
   output policies use, so the encoder gets a layout it takes and the mux keeps
   the source's colour tags.
-- [`SdrToHdr`](../crates/codec/src/colorspace/sdr_in_hdr.rs#L177) — the
+- [`SdrToHdr`](../crates/color/src/colorspace/sdr_in_hdr.rs#L177) — the
   opposite direction, for an SDR source under `--color hdr10|hlg`: the picture
   placed in a PQ or HLG signal per ITU-R BT.2408 (SDR reference white at
   203 cd/m², BT.1886 EOTF, source primaries → BT.2020, 10-bit limited
   BT.2020 NCL out), rather than re-tagged. A source it cannot map (already
   HDR, linear light, an unmapped matrix or primaries code) is refused by name
   before any frame.
-- [`depth`](../crates/codec/src/colorspace/depth.rs) — rounded right-shift
+- [`depth`](../crates/color/src/colorspace/depth.rs) — rounded right-shift
   narrowing (12 → 10, 12 → 8, 10 → 8, HM's `convertToLowerBitDepth`) and
   `<< 2` widening, scalar + AVX2, bit-exact with each other.
 
-Plus the scalers, in [`scale.rs`](../crates/codec/src/colorspace/scale.rs):
-[`scale_frame`](../crates/codec/src/colorspace/scale.rs#L9) bilinear-scales
+Plus the scalers, in [`scale.rs`](../crates/color/src/colorspace/scale.rs):
+[`scale_frame`](../crates/color/src/colorspace/scale.rs#L9) bilinear-scales
 `Yuv420p` / `Yuv420p10le` to the rung's dimensions (an identity fast-path
 returns a cheap clone when dims already match), and
-[`scale_region`](../crates/codec/src/colorspace/scale.rs#L687) does a crop, a
+[`scale_region`](../crates/color/src/colorspace/scale.rs#L687) does a crop, a
 resize and a pad in one pass: the crop window of the source (snapped to even
 offsets and sizes), scaled, placed at an offset on a canvas of limited-range
 black (luma 16 / 64, chroma 128 / 512). That is what a fitted rung needs —
@@ -1934,8 +1936,8 @@ The hot kernels — BT.601→709 matrix, 4:4:4→4:2:0 downsample (box and
 Lanczos), bit-depth narrowing, bilinear scale — each ship as a **scalar reference** plus an `#[target_feature(enable = "avx2")]`
 SIMD specialization, behind a safe public dispatcher that runtime-detects AVX2
 (`is_x86_feature_detected!("avx2")`) and falls back to scalar otherwise
-([bt601_to_bt709_planes](../crates/codec/src/colorspace/bt601_to_709.rs#L170),
-[bilinear_scale_plane_u16](../crates/codec/src/colorspace/scale.rs#L215)). The CPUID
+([bt601_to_bt709_planes](../crates/color/src/colorspace/bt601_to_709.rs#L170),
+[bilinear_scale_plane_u16](../crates/color/src/colorspace/scale.rs#L215)). The CPUID
 check is the safety boundary for the `unsafe` SIMD fn. This is the project-wide
 AVX dispatch convention (`feedback_avx_runtime_dispatch.md`): runtime-detect,
 keep a scalar fallback, only specialize loops that actually bench hot. The scalar
@@ -1946,17 +1948,17 @@ Notable decisions:
 - **BT.601→709 is a delta-space matrix with no luma-into-chroma coupling.** The
   3×3 is derived by composing BT.601 YUV→RGB with BT.709 RGB→YUV in limited-range
   form; the derivation and a black/white/gray round-trip sanity check are written
-  out in the source ([bt601_to_709.rs:1-36](../crates/codec/src/colorspace/bt601_to_709.rs#L1)).
+  out in the source ([bt601_to_709.rs:1-36](../crates/color/src/colorspace/bt601_to_709.rs#L1)).
   A full-range source takes the same matrix with the luma row's chroma terms
   scaled by 224/219 (`bt601_to_bt709_planes_full_range`).
   The AVX2 kernel uses `_mm256_mulhrs_epi16` for Q15 fixed-point multiplies and
   splits off the identity contribution for the ~1.0 coefficients that overflow
-  i16 ([bt601_to_709.rs:208-220](../crates/codec/src/colorspace/bt601_to_709.rs#L208)).
+  i16 ([bt601_to_709.rs:208-220](../crates/color/src/colorspace/bt601_to_709.rs#L208)).
 - **10-bit BT.601→709 exists but is off the default path.** The 10-bit pipeline
   is HDR-passthrough/tonemap, never matrix-converted (a BT.601 matrix would
   corrupt a wide gamut). The 10-bit converter is wired behind a public entry for
   explicitly-tagged BT.601 10-bit content (some Sony broadcast cameras) but
-  callers must opt in ([bt601_to_709_10bit.rs:17-23](../crates/codec/src/colorspace/bt601_to_709_10bit.rs#L17)).
+  callers must opt in ([bt601_to_709_10bit.rs:17-23](../crates/color/src/colorspace/bt601_to_709_10bit.rs#L17)).
 - **4:4:4 → 4:2:0 is a 2×2 box average by default, with a Lanczos-2 option.**
   The box is sited at the centre of the 2×2 block (JPEG / MPEG-1 siting) and
   keeps every output byte-identical to earlier releases. `chroma-downsample=lanczos`
@@ -1983,40 +1985,40 @@ Notable decisions:
   alias suppression, not a round-trip PSNR gain. Alpha (from `Yuva444p10le`,
   i.e. ProRes 4444) is **dropped** — the 4:2:0 encoder format has no alpha and
   neither the software AV1 encoder nor the hardware ones expose AV1's experimental alpha
-  ([downsample_444.rs:34-40](../crates/codec/src/colorspace/downsample_444.rs#L34)).
+  ([downsample_444.rs:34-40](../crates/color/src/colorspace/downsample_444.rs#L34)).
 - **Matrix is preserved on passthrough, not silently rewritten.** 10-bit/wide-gamut
   frames keep their `color_space`; the encoder signals it in the AV1 sequence
   header and the mux writes `colr nclx`, so a player can reverse the matrix. The
   one exception is 8-bit BT.2020 (rare), which routes through the BT.601 matrix
   with a documented slight hue shift rather than bailing
-  ([colorspace/mod.rs:316-325](../crates/codec/src/colorspace/mod.rs#L316)).
+  ([colorspace/mod.rs:316-325](../crates/color/src/colorspace/mod.rs#L316)).
 
 ---
 
 ## Tonemapping & the single-output policy
 
-> Source: [`crates/codec/src/tonemap.rs`](../crates/codec/src/tonemap.rs)
+> Source: [`crates/color/src/tonemap.rs`](../crates/color/src/tonemap.rs)
 
 ### What
 
-[`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`](../crates/codec/src/tonemap.rs#L396)
+[`tonemap_yuv420p10le_bt2020_to_yuv420p_bt709`](../crates/color/src/tonemap.rs#L396)
 maps a 10-bit BT.2020 PQ/HLG frame down to an 8-bit BT.709 limited-range frame.
 The pipeline (per pixel) is: 10-bit Y'CbCr → R'G'B' (BT.2020 NCL matrix) →
 scene-linear RGB (PQ or HLG inverse EOTF) → BT.709 gamut → **Hable filmic curve**
 → BT.709 OETF → 8-bit BT.709 limited Y'CbCr
-([tonemap.rs:1-5](../crates/codec/src/tonemap.rs#L1)). Chroma is downsampled by
+([tonemap.rs:1-5](../crates/color/src/tonemap.rs#L1)). Chroma is downsampled by
 averaging the four per-pixel post-tonemap chroma values per 2×2 block (rather
 than tonemapping once per chroma site), which avoids hue shifts at high
-luminance ([tonemap.rs:384-395](../crates/codec/src/tonemap.rs#L384)).
+luminance ([tonemap.rs:384-395](../crates/color/src/tonemap.rs#L384)).
 
 `convert_to_sdr_bt709` (above) is the caller; the scene-linear white point comes
 from the source's mastering-display `max_luminance` when present, else a
-1000-nit HDR10 default ([tonemap.rs:292](../crates/codec/src/tonemap.rs#L292)).
+1000-nit HDR10 default ([tonemap.rs:292](../crates/color/src/tonemap.rs#L292)).
 
 ### Why the single-output tonemap-to-SDR policy
 
 Stated in the module header
-([tonemap.rs:7-11](../crates/codec/src/tonemap.rs#L7)) and the
+([tonemap.rs:7-11](../crates/color/src/tonemap.rs#L7)) and the
 [README's web-defaults pitch](../README.md): every HDR upload is tonemapped to
 SDR at transcode time and the encoded ABR ladder is 8-bit BT.709, so **every
 viewer sees a correctly-mapped image regardless of display capability**. Shipping
@@ -2038,9 +2040,9 @@ Two implementation "why"s worth flagging:
   signals are *scene*-referred; without the scene→display OOTF, midtones land in
   the wrong place — this is exactly why iPhone HLG clips famously read ~1 stop
   too bright on naive pipelines (the camera assumes Apple's downstream tonemapper
-  applies it) ([tonemap.rs:78-123](../crates/codec/src/tonemap.rs#L78)).
+  applies it) ([tonemap.rs:78-123](../crates/color/src/tonemap.rs#L78)).
 - **Hable's coefficients + exposure bias 2.0 are the published values
-  verbatim** ([tonemap.rs:139-150](../crates/codec/src/tonemap.rs#L139)):
+  verbatim** ([tonemap.rs:139-150](../crates/color/src/tonemap.rs#L139)):
   A–F = 0.15 / 0.50 / 0.10 / 0.20 / 0.02 / 0.30, `ExposureBias = 2.0` and the
   `Uncharted2Tonemap` rational, from John Hable's "Filmic Tonemapping
   Operators" (filmicworlds.com, 2010), the published form of his GDC 2010
@@ -2069,7 +2071,7 @@ Two implementation "why"s worth flagging:
 
 ## The audio pipeline: decode → Opus / AAC / HE-AAC / MP3 / Vorbis / AC-3 / E-AC-3 / DTS / FLAC / ALAC
 
-> Source: [`crates/codec/src/audio/`](../crates/codec/src/audio/mod.rs)
+> Source: [`crates/audio/src/`](../crates/audio/src/lib.rs)
 
 ### What
 
@@ -2104,12 +2106,12 @@ decodes in full (SBR at the full rate, parametric stereo to two channels); the
 
 This crate owns the decode, remix and encode steps; the routing itself is
 rivet's (`job/audio.rs`). The wire model
-([audio/mod.rs](../crates/codec/src/audio/mod.rs)):
+([audio/mod.rs](../crates/audio/src/lib.rs)):
 
-- [`AudioFrame`](../crates/codec/src/audio/mod.rs) — interleaved f32 PCM in
+- [`AudioFrame`](../crates/audio/src/lib.rs) — interleaved f32 PCM in
   [-1.0, 1.0] (`LRLR…`) + rate/channels + µs PTS. The canonical exchange type.
-- [`AudioDecoder`](../crates/codec/src/audio/mod.rs) /
-  [`AudioEncoder`](../crates/codec/src/audio/mod.rs) — object-safe traits;
+- [`AudioDecoder`](../crates/audio/src/lib.rs) /
+  [`AudioEncoder`](../crates/audio/src/lib.rs) — object-safe traits;
   `create_decoder("mp3"|"mp2"|"vorbis"|"opus"|"ac3"|"eac3"|"dts"|"aac"|"flac"|"alac"|"pcm_s16le"|…, …)` and
   `create_encoder(AudioEncoderConfig { codec: AudioCodec::Opus | Mp3 | Aac | HeAac | HeAacV2 | Vorbis | Ac3 | Eac3 | Dts | Flac { .. } | Alac { .. }, .. })`
   are the routing entry points. `AudioEncoderConfig` carries the input rate and
@@ -2123,7 +2125,7 @@ rivet's (`job/audio.rs`). The wire model
   AudioSpecificConfig, the Vorbis headers in Xiph lacing; empty for MP3, AC-3
   and DTS, whose frames describe themselves) and, for MP3, the bare file's tag
   frame (`file_header`).
-- [`AlignedResampler`](../crates/codec/src/audio/resample.rs) puts an encoder's
+- [`AlignedResampler`](../crates/audio/src/resample.rs) puts an encoder's
   input at a rate it codes: rivet's own band-limited resampler, a Kaiser-
   windowed sinc (120 dB stop band from the lower rate's Nyquist frequency,
   pass band to 90 % of it, flat to well under ±0.01 dB, each polyphase phase
@@ -2142,7 +2144,7 @@ rivet's (`job/audio.rs`). The wire model
   [lossless-audio.md](lossless-audio.md)):
   [`FlacEncoder`](../crates/lossless/src/flac/encode.rs) (`lossless::flac::Encoder`,
   behind `FlacAudioEncoder`, its `AudioEncoder` adapter in
-  [`encode/flac.rs`](../crates/codec/src/audio/encode/flac.rs); ALAC likewise) — 4096-sample
+  [`encode/flac.rs`](../crates/audio/src/encode/flac.rs); ALAC likewise) — 4096-sample
   frames; per subframe the cheapest of constant, verbatim, fixed orders 0–4
   and LPC (Tukey-windowed autocorrelation → Levinson-Durbin → quantised with
   error feedback), with a Rice partition search and raw-bits escapes; stereo
@@ -2150,13 +2152,13 @@ rivet's (`job/audio.rs`). The wire model
   STREAMINFO with the MD5; three efforts (`FlacLevel`).
   [`AlacEncoder`](../crates/lossless/src/alac/encode.rs) (`lossless::alac::Encoder`,
   behind `AlacAudioEncoder` in
-  [`encode/alac.rs`](../crates/codec/src/audio/encode/alac.rs)) — ALAC's
+  [`encode/alac.rs`](../crates/audio/src/encode/alac.rs)) — ALAC's
   sign-LMS adaptive predictor seeded per frame from LPC (orders 4 and 8), the
   adaptive Rice coder, weighted pair mixing, low-byte splitting for 20/24-bit
   (the Rice parameter caps at 14 bits) and an escape to raw samples when
   smaller, keeping the predictor's arithmetic within the 32-bit range a
   reference decoder uses.
-- [`remix`](../crates/codec/src/audio/remix.rs) builds the matrix between two
+- [`remix`](../crates/audio/src/remix.rs) builds the matrix between two
   layouts (ITU-R BS.775 downmix, LFE dropped, side/back surrounds relabelled
   or folded, a back centre split into the surround pair, mono as the folded
   stereo downmix, normalised so nothing clips) and says which layout each
@@ -2170,7 +2172,7 @@ rivet's (`job/audio.rs`). The wire model
 
 Decoders:
 
-- [`Mp3Decoder`](../crates/codec/src/audio/decode/mp3.rs) adapts the
+- [`Mp3Decoder`](../crates/audio/src/decode/mp3.rs) adapts the
   `crates/mp3` decoder (Layers I, II and III; MPEG-1, MPEG-2 LSF, MPEG-2.5) to
   packets: byte runs in any chunking, sync confirmed against the next header,
   ID3 tags and garbage skipped, a Xing / Info / VBRI frame recognised and not
@@ -2178,17 +2180,17 @@ Decoders:
   tag, which `container::mp3::read_file` turns into one) is applied by the job —
   so the output keeps the encoder's delay plus the decoder's 529 samples. MP2
   and MP1 tracks (`"mp2"`, `"mp1"`) go to the same decoder.
-- [`VorbisDecoder`](../crates/codec/src/audio/decode/vorbis.rs) adapts the
+- [`VorbisDecoder`](../crates/audio/src/decode/vorbis.rs) adapts the
   `crates/vorbis` decoder. It takes Matroska's `CodecPrivate` (the three
   Xiph-laced headers; an Ogg file's demuxer laces them the same way) as
   `extra_data`, decodes each packet to the overlapping halves, and permutes
   Vorbis order (5.1 = FL FC FR RL RR LFE) into the native one.
-- [`OpusDecoder`](../crates/codec/src/audio/decode/opus.rs) adapts the
+- [`OpusDecoder`](../crates/audio/src/decode/opus.rs) adapts the
   `crates/opus` multistream decoder for every layout (family 0 as one stream,
   family 1 permuted from the RFC 7845 order back into the native one, the head's
   output gain applied); it keeps the pre-skip, which the container's edit (or
   the `OpusHead`, when the container states none) hides.
-- [`PcmDecoder`](../crates/codec/src/audio/decode/pcm.rs) converts AVI's WAVE
+- [`PcmDecoder`](../crates/audio/src/decode/pcm.rs) converts AVI's WAVE
   linear PCM (`pcm_u8`, `pcm_s16le`, `pcm_s24le`, `pcm_s32le`, `pcm_f32le`,
   `pcm_f64le`) to f32.
 - AC-3 / E-AC-3, DTS, AAC, FLAC and ALAC decode through adapters onto the
@@ -2197,7 +2199,7 @@ Decoders:
 
 Encoders:
 
-- [`OpusEncoder`](../crates/codec/src/audio/encode/opus.rs) adapts the
+- [`OpusEncoder`](../crates/audio/src/encode/opus.rs) adapts the
   `crates/opus` encoder (written from RFC 6716 / 8251 / 7845): one
   `MultistreamEncoder` for every layout — family 0 for mono and stereo, family
   1 for 3.0 to 7.1, whose input is in Vorbis order, so each 20 ms frame is
@@ -2211,7 +2213,7 @@ Encoders:
   The bit rate is the total for all streams, 6–510 kb/s per stream; 0 is 64k
   per mono and 96k per coupled stream (96k stereo, 320k 5.1, 416k 7.1).
   `extra_data` is the `OpusHead` body (the `dOps` box's fields).
-- [`Mp3Encoder`](../crates/codec/src/audio/encode/mp3.rs) adapts the
+- [`Mp3Encoder`](../crates/audio/src/encode/mp3.rs) adapts the
   `crates/mp3` Layer III encoder (written from ISO/IEC 11172-3 / 13818-3):
   CBR on the MPEG-1 ladder (128k stereo / 64k mono by default), joint stereo
   chosen frame by frame, at 32 / 44.1 / 48 kHz (other rates resampled: the
@@ -2224,14 +2226,14 @@ Encoders:
   string ignores the fields under `rivetmp3` (ffmpeg does); the encoder string
   stays honest, and MP3 in an `.m4a` (`audio-container=mp4`) is the gapless
   form for those, its edit list hiding the 1057 samples.
-- [`VorbisEncoder`](../crates/codec/src/audio/encode/vorbis.rs) adapts the
+- [`VorbisEncoder`](../crates/audio/src/encode/vorbis.rs) adapts the
   `crates/vorbis` encoder: quality −1 to 10 (5 by default; no bit rate:
   Vorbis is variable-rate by design), 8 to 192 kHz as the input has it, mono
   to 7.1 permuted into Vorbis order. Packets are timed by their granule
   positions — the first lasts zero samples, the last ends at the input's
   length — so the durations add up to the input exactly; no priming.
   `extra_data` is the three headers in Xiph lacing (WebM's `CodecPrivate`).
-- [`AacEncoder`](../crates/codec/src/audio/encode/aac.rs) adapts the encoder of
+- [`AacEncoder`](../crates/audio/src/encode/aac.rs) adapts the encoder of
   the `crates/aac` submodule (the rivet-aac repository, written from ISO/IEC
   13818-7 / 14496-3; provenance in
   [decisions.md §26](decisions.md#26-aac-lc-is-encoded-and-decoded-here-from-the-standards)),
@@ -2262,7 +2264,7 @@ Encoders:
   data, as ISO/IEC 14496-3 allows), so a decoder has to be ready for stereo, and
   ffmpeg reported rivet's mono HE-AAC as two channels until 2026-10-03. It is
   still `mp4a.40.5`.
-- [`Ac3Encoder`](../crates/codec/src/audio/encode/ac3.rs) adapts the
+- [`Ac3Encoder`](../crates/audio/src/encode/ac3.rs) adapts the
   `crates/ac3` encoder (written from ATSC A/52:2018, Annex E for E-AC-3):
   **AC-3** at Table 5.18's rates (32–640 kb/s; 96k mono, 192k stereo, 384k for
   three or four channels, 448k for 5.1 by default) and **E-AC-3** at 32–6144
@@ -2271,7 +2273,7 @@ Encoders:
   reordered into the encoder's. Whole syncframes, 1536 samples each; 256
   samples of transform delay (`pre_skip`). The muxer derives `dac3` / `dec3`
   from the first syncframe (`AudioInfo::from_ac3_frame`).
-- [`DtsEncoder`](../crates/codec/src/audio/encode/dts.rs) adapts the
+- [`DtsEncoder`](../crates/audio/src/encode/dts.rs) adapts the
   `crates/dts` core encoder (ETSI TS 102 114): the core arrangements (mono,
   stereo, 3.0, 3.0(back), 4.0, quad(side), 5.0(side), each with or without the
   LFE) at 48 / 44.1 / 32 kHz and Table 5-7's rates (1536 / 1411.2 / 1024 kb/s,

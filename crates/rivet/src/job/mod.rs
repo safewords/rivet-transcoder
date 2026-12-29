@@ -400,7 +400,7 @@ async fn run_job_inner(
     }
     spec.hooks.emit_probe(
         0,
-        crate::hooks::MediaSummary::of_header(
+        crate::hooks::summary_of_header(
             container::sniff_container(&input).label(),
             &header,
             audio_track.as_ref().map(|t| t.codec.to_ascii_lowercase()),
@@ -860,7 +860,7 @@ async fn run_splice_job_inner(
             .with_context(|| format!("splice clip {i}"))?;
         spec.hooks.emit_probe(
             i,
-            crate::hooks::MediaSummary::of_header(
+            crate::hooks::summary_of_header(
                 container::sniff_container(&clip.input).label(),
                 &header,
                 demuxer.audio().map(|t| t.codec.to_ascii_lowercase()),

@@ -40,4 +40,4 @@ saturation=0       # grayscale (8-bit)
   filter does the same as a pure rewrite at **any** bit depth.
 - 8-bit SDR only — a 10-bit/HDR frame is rejected.
 
-Source: [`crates/codec/src/filter/saturation.rs`](../../crates/codec/src/filter/saturation.rs).
+Source: [`crates/filter/src/saturation.rs`](../../crates/filter/src/saturation.rs).

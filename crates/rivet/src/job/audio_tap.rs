@@ -15,7 +15,7 @@ use container::demux::AudioTrack;
 use container::edit::{AudioEdit, AudioGap};
 
 use super::audio::{PcmWindow, opus_pre_skip_edit};
-use crate::hooks::{Hooks, Stage, audio::AudioTap};
+use crate::hooks::{Hooks, MediaSniffer, Stage, audio::AudioTap};
 use crate::spec::{AudioDecodeDeny, HeAacPolicy};
 
 /// Whether the hooks were handed the track.
@@ -113,7 +113,7 @@ pub(crate) fn tap_audio(
     let feed = |frame: codec::audio::AudioFrame,
                 window: &mut Option<PcmWindow>,
                 pcm_rate: &mut Option<u32>,
-                tap: &mut AudioTap|
+                tap: &mut AudioTap<MediaSniffer>|
      -> Result<()> {
         if pcm_rate.is_none() {
             *pcm_rate = Some(frame.sample_rate);

@@ -172,4 +172,4 @@ layout there, so a relabel and a downmix compose: `channelmap=…:5.1` then
 - `--audio-decode-deny`, `--he-aac` — which sources may be decoded at all
   ([output-spec.md](output-spec.md#restricting-decoders--audio_decode_deny)).
 
-Source: [`crates/codec/src/audio/filter/`](../crates/codec/src/audio/filter/).
+Source: [`crates/audio/src/filter/`](../crates/audio/src/filter/).

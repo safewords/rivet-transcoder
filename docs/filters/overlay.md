@@ -56,7 +56,7 @@ filter:
 - The PNG's own alpha channel is the blend mask — design the watermark with the
   transparency you want; there is no separate opacity knob.
 - Because it's a resource filter, `apply()` alone errors for `overlay` — it must
-  go through a prepared [`FilterChain`](../../crates/codec/src/filter/mod.rs). The
+  go through a prepared [`FilterChain`](../../crates/filter/src/lib.rs). The
   pipeline always does this, so this only matters to direct library callers.
 
-Source: [`crates/codec/src/filter/overlay.rs`](../../crates/codec/src/filter/overlay.rs).
+Source: [`crates/filter/src/overlay.rs`](../../crates/filter/src/overlay.rs).

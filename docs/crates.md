@@ -4,9 +4,6 @@ A guide for people changing rivet. [architecture.md](architecture.md) says what
 each crate does; this page says why the lines between them run where they do,
 and explains the ones that look odd at first.
 
-**[Today](#today)** is the code as it is. **[Planned](#planned-the-drivers-in-crates-of-their-own)**
-is a split that has been decided and not made; nothing in it exists yet.
-
 An arrow always means "has this crate in its `Cargo.toml`". `A --> B`: A calls
 B, and B knows nothing of A.
 
@@ -15,13 +12,13 @@ B, and B knows nothing of A.
 | `crates/rivet` | `rivet-transcoder` | `rivet` |
 | `crates/codec` | `rivet-codec` | `codec` |
 | `crates/container` | `rivet-container` | `container` |
-| `crates/frame` | `rivet-frame` | `frame` |
 | `crates/png` | `rivet-png` | `rpng` |
 | `crates/<name>` | `rivet-<name>` | `<name>` |
 
-## Today
+The first three are in this repository. Every other crate is a repository of its
+own, a [submodule](#submodules) here.
 
-### From the top
+## From the top
 
 ```mermaid
 flowchart TD
@@ -34,9 +31,9 @@ flowchart TD
     K --> F
     C --> H["rivet-h26x"]
     C --> V["rivet-av1<br/>rivet-vp8<br/>rivet-vp9<br/>rivet-mpeg2<br/>rivet-mpeg4<br/>rivet-prores"]
-    C --> A["rivet-aac<br/>rivet-ac3<br/>rivet-dts<br/>rivet-opus<br/>rivet-mp3<br/>rivet-lossless"]
-    C --> VO["rivet-vorbis"]
-    C --> P["rivet-png"]
+    C --> A["rivet-audio<br/>rivet-color<br/>rivet-filter"]
+    C -. "nvidia, amd, qsv" .-> D["drivers for cards:<br/>see below"]
+    A -- "rivet-audio" --> VO["rivet-vorbis"]
     K -- "SPS parser only" --> H
     K -- "Ogg pages, packet durations" --> VO
 ```
@@ -49,7 +46,7 @@ encodes, `rivet-container` writes the file. `rivet-codec` and
 `rivet-container` never call each other. `rivet-transcoder` passes the data
 between them, as `rivet-frame`'s types.
 
-### Why `rivet-transcoder` calls some codec crates itself
+## Why `rivet-transcoder` calls some codec crates itself
 
 Video and audio go through `rivet-codec`, always. It is there to choose: which
 card, fixed function or general cores or CPU, what to fall back to, and one
@@ -88,11 +85,11 @@ Two more that skip `rivet-codec`, or seem to:
 
 - `rivet-ndi` is not a codec. It receives and sends live pictures over a
   network, so it stands beside `rivet-container`.
-- `rivet-codec` depends on `rivet-png` for two small things: the logo of the
-  `overlay` filter, and unpacking the compiled kernels, which are stored with
-  the same compression PNG uses.
+- `rivet-png` also serves two small things: `rivet-filter` reads the logo of
+  the `overlay` filter with it, and `rivet-kernels` unpacks the compiled kernels,
+  which are stored with the same compression PNG uses.
 
-### Why some crates need `rivet-frame` and others do not
+## Why some crates need `rivet-frame` and others do not
 
 `rivet-frame` holds the types rivet's own layers hand each other: `VideoFrame`,
 `StreamInfo`, `PixelFormat`, `ColorMetadata`, `EncodedPacket`. It depends on
@@ -103,8 +100,12 @@ speaks its own format does not.**
 
 | Crate | `rivet-frame`? | Because |
 |---|:---:|---|
-| `rivet-codec` | yes | Its traits take and return `VideoFrame` and `EncodedPacket` |
+| `rivet-codec`, `rivet-backend` | yes | The traits take and return `VideoFrame` and `EncodedPacket` |
+| `rivet-nvenc`, `rivet-amf`, `rivet-qsv` | yes | The card is given a whole picture |
+| `rivet-cuda`, `rivet-hip`, `rivet-opencl` | no | The card is given buffers and numbers |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
+| `rivet-color`, `rivet-filter`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
+| `rivet-cpu`, `rivet-audio`, `rivet-metadata` | no | They never see a picture |
 | `rivet-av1`, `rivet-h26x`, every other codec | no | Each is a library of its own, with its own types |
 | `rivet-transcoder` | through `rivet-codec` | `codec::frame` is `rivet-frame`, re-exported |
 
@@ -122,7 +123,52 @@ It is a crate, rather than a module of `rivet-codec`, because of
 loads graphics drivers and does not build for WebAssembly. With the types
 outside it, `rivet-container` does not need `rivet-codec`.
 
-### Two ways to use a card
+## What came out of the three big crates
+
+Work that needs no knowledge of the rest is a crate of its own. The crate it
+came from re-exports it, so the old paths still work, and turns on its
+features.
+
+| Crate | Holds | Still found at |
+|---|---|---|
+| `rivet-cpu` | The SIMD level and the thread budget | `codec::simd`, `codec::threads` |
+| `rivet-color` | Scaling, colour conversion, bit depth, tone mapping | `codec::colorspace`, `codec::tonemap` |
+| `rivet-filter` | The video filters and denoisers | `codec::filter` |
+| `rivet-audio` | One interface over the audio codecs; resampling, remixing | `codec::audio` |
+| `rivet-metadata` | Location, device, dates and tags in files | `container::metadata` |
+| `rivet-hooks` | What a user plugs into a job | `rivet::hooks` |
+
+```mermaid
+flowchart TD
+    T["rivet-transcoder"] --> C["rivet-codec"]
+    T --> K["rivet-container"]
+    T --> HO["rivet-hooks"]
+    HO --> A
+    HO --> F
+    C --> CO["rivet-color"]
+    C --> FI["rivet-filter"]
+    C --> A["rivet-audio"]
+    K --> M["rivet-metadata"]
+    CO --> CPU["rivet-cpu"]
+    FI --> CPU
+    A --> CPU
+    C --> CPU
+    CO --> F["rivet-frame"]
+    FI --> F
+    FI -- "logos" --> P["rivet-png"]
+    A --> AC["rivet-aac, rivet-ac3<br/>rivet-dts, rivet-opus<br/>rivet-mp3, rivet-vorbis<br/>rivet-lossless"]
+```
+
+Two things that look odd:
+
+- **The MP3 frame header is in `rivet-metadata`.** Encoders leave their name
+  between MP3 frames, so finding it means reading the headers.
+  `rivet-container`, which reads and writes the files, takes it from there.
+- **`rivet-hooks` does not know a file format.** Its set of hooks is
+  `Hooks<S>`, and `S` says what a file's first bytes look like.
+  `rivet::hooks::Hooks` is that set with rivet's own formats.
+
+## Two ways to use a card
 
 A graphics card offers two separate things, and rivet treats them separately:
 
@@ -135,11 +181,12 @@ A graphics card offers two separate things, and rivet treats them separately:
 ```mermaid
 flowchart TD
     C["rivet-codec<br/>decode/mod.rs<br/>encode/mod.rs"]
-    C -- "1. fixed function" --> N["encode/nvenc<br/>decode/nvdec<br/>encode/amf<br/>decode/amf_dec.rs<br/>encode/qsv<br/>decode/qsv_dec.rs"]
+    C -- "1. fixed function" --> N["rivet-nvenc<br/>rivet-amf<br/>rivet-qsv"]
     N --> D1["the vendor's driver:<br/>the whole codec is in the card"]
-    C -- "2. general cores, if switched on" --> G["compute"]
+    C -- "2. general cores, if switched on" --> G["compute/mod.rs:<br/>puts a codec and a driver together"]
     G --> L["rivet-av1<br/>rivet-h26x<br/>headers and entropy coding, on the CPU"]
-    G --> D2["the vendor's driver:<br/>runs our kernels"]
+    G --> R["rivet-cuda<br/>rivet-hip<br/>rivet-opencl"]
+    R --> D2["the vendor's driver:<br/>runs our kernels"]
     C -- "3. CPU" --> S["*_sw.rs"]
     S --> L2["rivet-av1<br/>rivet-h26x<br/>all on the CPU"]
 ```
@@ -153,132 +200,140 @@ encoder. CUDA does use it, because there the codec is ours. The same split
 explains the types: fixed function takes a whole `VideoFrame`, while the
 general cores only see buffers and numbers.
 
-### Why the codecs do not know about CUDA
-
-`rivet-av1` and `rivet-h26x` do not depend on a driver. Each defines a small
-trait, `Device` (`src/gpu/device.rs`): make a buffer, copy, run this kernel.
-`rivet-codec` hands them something that implements it
-(`compute::ComputeDevice`), over a table of functions filled in for CUDA, HIP
-or OpenCL. The codec's tests hand it `HostDevice`, which runs the same kernels
-on the CPU, so all of it but the vendor's compiler can be tested without a card.
-
-The trait is in both codecs today, nearly word for word. The planned
-`rivet-gpu` ends that.
-
-### Why `cuda-kernels` is the way it is
-
-A **kernel** is a function that runs on the card. Ours are ordinary Rust, in the
-codec they belong to: `crates/av1/src/gpu` and `crates/h26x/src/gpu`.
-`crates/cuda-kernels` is the build that compiles those files for cards. Despite
-the name, it does so for all three vendors:
-
-```mermaid
-flowchart LR
-    SRC["rivet-av1<br/>rivet-h26x<br/>kernel source, src/gpu"] --> B["crates/cuda-kernels"]
-    B -- "build.sh" --> P["ptx/ for NVIDIA"]
-    B -- "build-amd.sh" --> H["hip/ for AMD"]
-    B -- "build-intel.sh" --> I["spv/ for Intel"]
-    P --> C["rivet-codec: src/compute<br/>compiled in"]
-    H --> C
-    I --> C
-```
-
-- **No crate depends on it.** It is run by hand when a kernel changes, and its
-  results are committed under `crates/codec/src/compute`. Building it takes
-  special compiler targets and tools, and nobody who builds rivet should need
-  them.
-- **It is outside the workspace** (`exclude` in the root `Cargo.toml`), since it
-  builds for graphics cards only.
-- **It holds hardly any code.** `src/lib.rs` includes the codecs' files by path
-  and adds the entry points, so the card runs what the tests ran.
-- **A test keeps the results honest.** Next to each is a `.sources` file with
-  the checksums of what it was made from. Change a kernel, even its comments,
-  and `rivet-codec`'s tests fail until the build scripts have been run.
-- **OpenCL uses two of the three.** On Intel it loads the `spv/` files; on AMD,
-  the machine code in `hip/`.
-
-### Submodules
-
-Every codec crate is a repository of its own, a submodule here, on the branch
-`develop`. `rivet-transcoder`, `rivet-codec`, `rivet-container` and
-`rivet-frame` are in this one. A change to a codec is therefore two commits:
-one in its repository, then one here that moves the pointer. A kernel change
-also needs the rebuilt kernels, in that second commit.
-
-`rivet-webp` depends on `rivet-vp8` by its git address, so that it builds
-alone. The root `Cargo.toml` has a `[patch]` that points it to `crates/vp8`,
-or there would be two copies.
-
-### Where does my change go?
-
-| To change | Go to |
-|---|---|
-| How a codec reads or writes its format | That codec's repository |
-| Which decoder or encoder is picked | `crates/codec/src/decode/mod.rs`, `encode/mod.rs` |
-| How NVENC, AMF or QSV is called | `crates/codec/src/encode/{nvenc,amf,qsv}`, `src/decode` |
-| How CUDA, HIP or OpenCL is called | `crates/codec/src/compute` |
-| What runs on a card's general cores | `src/gpu` in `crates/av1` or `crates/h26x`, then rebuild |
-| A file format | `crates/container` |
-| A still-image format | Its crate, then `crates/rivet/src/image` |
-| How work is shared between cards | `crates/rivet/src/multigpu` |
-
-## Planned: the drivers in crates of their own
-
-> **Not built yet.** This is where the crates are going, so that a change today
-> does not lean the other way.
-
-`rivet-codec` holds every vendor's driver code. Each driver becomes a crate,
-and `rivet-codec` only picks. First the general cores:
+## The drivers for fixed function
 
 ```mermaid
 flowchart TD
-    C["rivet-codec"] --> CU["rivet-cuda"]
-    C --> HI["rivet-hip"]
-    C --> OC["rivet-opencl"]
+    C["rivet-codec"] -- "nvidia" --> NV["rivet-nvenc<br/>NVENC and NVDEC"]
+    C -- "amd" --> AM["rivet-amf"]
+    C -- "qsv" --> QS["rivet-qsv"]
+    C --> B["rivet-backend"]
+    NV --> B
+    AM --> B
+    QS --> B
+    NV --> G["rivet-gpu"]
+    AM --> G
+    QS --> G
+    B --> F["rivet-frame"]
+    B --> G
+```
+
+`rivet-backend` says what an encoder and a decoder are: the `Encoder` and
+`Decoder` traits, `EncoderConfig`, and `tuning`, which turns a quality target
+into each vendor's numbers. A driver implements the traits. `rivet-codec`
+implements them for the CPU codecs, and picks.
+
+`rivet-backend` is not a part of `rivet-codec`, because then a driver would
+depend on the crate that depends on it. It is not a part of `rivet-frame`,
+because `rivet-container` needs the types and no encoder.
+
+(The drivers use `rivet-frame` themselves too; the arrow is left out.)
+
+## The drivers for general cores
+
+```mermaid
+flowchart TD
+    C["rivet-codec"] -- "nvidia" --> CU["rivet-cuda"]
+    C -- "amd" --> HI["rivet-hip"]
+    C -- "amd, qsv" --> OC["rivet-opencl"]
     C --> AV["rivet-av1<br/>rivet-h26x"]
-    CU --> KE["rivet-kernels"]
-    HI --> KE
-    OC --> KE
+    CU -- "PTX" --> KE["rivet-kernels"]
+    HI -- "AMD machine code" --> KE
+    OC -- "SPIR-V, AMD machine code" --> KE
     CU --> G["rivet-gpu"]
     HI --> G
     OC --> G
     AV --> G
 ```
 
-And the fixed function:
+**No driver depends on a codec, and no codec on a driver.** They meet in
+`rivet-codec`, through `rivet-gpu`:
+
+- `gpu::Device` is a small trait: make a buffer, copy, run this kernel.
+  `rivet-av1` and `rivet-h26x` are written against it and take whatever
+  implements it. With `rivet-gpu`'s default features off, as they have it, it
+  has no dependencies.
+- `gpu::HostDevice` implements it on the CPU. The codecs' tests use it, so all
+  but the vendor's compiler can be tested without a card.
+- `gpu::driver::ComputeDevice` implements it on a card: memory, staging of
+  copies, pacing of launches. It is one for all vendors, over a table of
+  functions, a `gpu::driver::Driver`.
+- `rivet-cuda`, `rivet-hip` and `rivet-opencl` are each such a table: how the
+  library is loaded, how the cards are numbered, which form of the kernels it
+  takes. That is why they are small. A new way to run kernels is one more.
+- `gpu::cards` is the list of the machine's cards, for everybody.
+
+## Why `rivet-kernels` is the way it is
+
+A **kernel** is a function that runs on the card. Ours are ordinary Rust, in the
+codec they belong to: `crates/av1/src/gpu` and `crates/h26x/src/gpu`.
+`rivet-kernels` has them compiled, for all three vendors, and has the build that
+does it, in `device/`:
 
 ```mermaid
-flowchart TD
-    C["rivet-codec"] --> NV["rivet-nvenc<br/>(NVENC and NVDEC)"]
-    C --> AM["rivet-amf"]
-    C --> QS["rivet-qsv"]
-    C --> F["rivet-frame"]
-    NV --> F
-    AM --> F
-    QS --> F
-    NV --> G["rivet-gpu"]
-    AM --> G
-    QS --> G
-    F --> G
+flowchart LR
+    SRC["rivet-av1<br/>rivet-h26x<br/>kernel source, src/gpu"] -. "read by path,<br/>only to rebuild" .-> B["rivet-kernels<br/>device/"]
+    B -- "build.sh" --> P["src/ptx"]
+    B -- "build-amd.sh" --> H["src/amd"]
+    B -- "build-intel.sh" --> I["src/spirv"]
+    P --> CU["rivet-cuda"]
+    H --> HI["rivet-hip"]
+    H --> OC["rivet-opencl"]
+    I --> OC
 ```
 
-| New crate | Holds |
-|---|---|
-| `rivet-gpu` | The `Device` trait, once; the list of cards; what the drivers share |
-| `rivet-kernels` | The compiled kernels for every vendor, and today's `cuda-kernels` build |
-| `rivet-cuda`, `rivet-hip`, `rivet-opencl` | How to run a kernel through that driver |
-| `rivet-nvenc`, `rivet-amf`, `rivet-qsv` | How to call that vendor's circuits |
+- **The drivers depend on it, not the reverse.** A driver needs something to
+  run; the kernels are files and do not care who runs them.
+- **It is one crate, not a part of each driver,** because every form comes from
+  the same source, and OpenCL needs two of them: SPIR-V for Intel's cards and
+  for AMD's through Mesa, AMD's machine code through ROCm.
+- **It does not depend on the codecs.** Their source is what it compiles, so
+  only a rebuild needs them. What it makes is committed: building it takes
+  special compiler targets and tools, and nobody who builds rivet should need
+  them.
+- **`device/` is a crate for cards only,** outside the workspace (`exclude` in
+  the root `Cargo.toml`). It holds hardly any code: it includes the codecs'
+  files by path and adds the entry points, so the card runs what the tests ran.
+- **A test keeps the results honest, and it is in `rivet-codec`.** Next to each
+  result is a `.sources` file with the checksums of what it was made from.
+  Change a kernel, even its comments, and `compute::tests` of `rivet-codec`
+  fails until the build scripts have been run. It is there because that is where
+  both the codecs and the kernels are.
 
-- **The drivers depend on `rivet-kernels`, not the reverse.** A driver needs
-  something to run; the kernels are files and do not care who runs them.
-- **It is one crate, not a part of `rivet-cuda`,** because the kernels for all
-  vendors come from the same source, and OpenCL needs both Intel's and AMD's.
-- **`rivet-kernels` does not depend on the codecs to be used,** only to be
-  rebuilt: their source is what it compiles.
-- **`rivet-nvenc`, `rivet-amf` and `rivet-qsv` need `rivet-frame`; `rivet-cuda`,
-  `rivet-hip` and `rivet-opencl` do not.** It is the rule from above. The first
-  three are given whole pictures, the others buffers.
-- **No driver depends on a codec, and no codec on a driver.** They meet in
-  `rivet-codec`, through the trait in `rivet-gpu`.
-- `rivet-frame` and `rivet-container` move to repositories of their own as well.
-  `rivet-codec` and `rivet-transcoder` stay here.
+## Submodules
+
+`rivet-transcoder`, `rivet-codec`, `rivet-container` and `rivet-transcribe` are
+in this repository. Every other crate is a repository of its own, a submodule
+here, on the branch `develop`. A change to one is therefore two commits: one in
+its repository, then one here that moves the pointer.
+
+A change to a kernel is three: the codec, then `rivet-kernels` with the rebuilt
+kernels, then the two pointers here, together. The test above fails for one
+without the other.
+
+A crate that needs a sibling names it by its git address, so that it builds and
+is tested alone. The `[patch]` sections at the end of the root `Cargo.toml` point
+all of those to the submodules, or there would be two copies.
+
+**Tests go with the crate.** Each repository's CI tests that crate. The CI here
+tests how they work together; see [testing.md](testing.md#the-gate).
+
+## Where does my change go?
+
+| To change | Go to |
+|---|---|
+| How a codec reads or writes its format | That codec's crate |
+| Which decoder or encoder is picked | `crates/codec/src/decode/mod.rs`, `encode/mod.rs` |
+| What every encoder is told, or how quality becomes a vendor's number | `rivet-backend` |
+| How NVENC, AMF or QSV is called | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` |
+| How CUDA, HIP or OpenCL is called | `rivet-cuda`, `rivet-hip`, `rivet-opencl` |
+| What those three share; how cards are found | `rivet-gpu` |
+| What runs on a card's general cores | `src/gpu` in `rivet-av1` or `rivet-h26x`, then rebuild `rivet-kernels` |
+| Scaling, colour, tone mapping | `rivet-color` |
+| A video filter | `rivet-filter` |
+| Audio decoding, encoding, resampling | `rivet-audio`, or the codec's crate |
+| Tags, dates, EXIF | `rivet-metadata` |
+| A file format | `crates/container` |
+| A still-image format | Its crate, then `crates/rivet/src/image` |
+| What a user can plug into a job | `rivet-hooks` |
+| How work is shared between cards | `crates/rivet/src/multigpu` |

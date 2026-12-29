@@ -41,13 +41,13 @@ pub fn wanted(codec: &str) -> bool {
 /// A device with the kernels that decode `codec`.
 pub fn decode_device(card: u32, codec: &str) -> anyhow::Result<ComputeDevice> {
     let kernels = compute::decode_kernels(runtime(), codec).expect("kernels");
-    ComputeDevice::new(runtime(), card, kernels)
+    runtime().device(card, kernels)
 }
 
 /// A device with the kernels that encode `codec`.
 pub fn encode_device(card: u32, codec: VideoCodec) -> anyhow::Result<ComputeDevice> {
     let kernels = compute::encode_kernels(runtime(), codec).expect("kernels");
-    ComputeDevice::new(runtime(), card, kernels)
+    runtime().device(card, kernels)
 }
 
 pub fn decoder(
