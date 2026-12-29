@@ -8,7 +8,7 @@
 
 use anyhow::{Result, bail};
 
-use codec::frame::{ColorSpace, PixelFormat, VideoFrame};
+use ::frame::{ColorSpace, PixelFormat, VideoFrame};
 
 /// An image encoding of a frame, for an integration that wants a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

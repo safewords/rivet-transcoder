@@ -18,7 +18,7 @@
 //! Each answers with a [`HookOutcome`]: a [`Verdict`] (carry on, or reject the
 //! job) and any [`Annotation`]s it wants recorded. Everything a job's hooks
 //! said is collected into a [`HookReport`], returned with the output
-//! ([`JobOutput::hooks`](crate::job::JobOutput)) and, for a job that was
+//! (rivet's `JobOutput::hooks`) and, for a job that was
 //! stopped, readable from the session the caller started.
 //!
 //! The frame hooks choose which frames they are handed ([`FrameSampling`]): a
@@ -27,7 +27,7 @@
 //! many seconds, at which rate, mixed down to mono or not.
 //!
 //! A job whose only product is what its hooks say about the audio is
-//! [`run_audio_hooks`](crate::job::run_audio_hooks): demux, decode, hooks,
+//! rivet's `run_audio_hooks`: demux, decode, hooks,
 //! and no output written.
 //!
 //! The general [`Hook`] trait — any set of [`Stage`]s, one `call` for all of
@@ -42,6 +42,9 @@
 //! with a digest or a hash is the integration's: the building blocks are
 //! public ([`phash`], [`DigestAlgorithm`], [`frame`]), so a custom hook
 //! computes exactly what a built-in one does and takes it from there.
+//!
+//! This crate runs no job. The engine that does is `rivet-transcoder`, where it
+//! is `rivet::hooks`; it calls the `emit_*` methods of [`Hooks`] at each point.
 //!
 //! ## Blocking, background, and failure
 //!
@@ -67,7 +70,7 @@
 //! [`Hooks::report`] whatever the job returned.
 //!
 //! ```
-//! use rivet::hooks::{
+//! use hooks::{
 //!     DigestAlgorithm, FrameSampling, HookContext, HookOutcome, Hooks, PerceptualAlgorithm,
 //!     PerceptualFingerprint, SourceDigest, SourceEvent, SourceHook,
 //! };
@@ -85,18 +88,19 @@
 //!     }
 //! }
 //!
-//! let hooks = Hooks::new()
+//! let hooks: Hooks = Hooks::new()
 //!     .source("size-limit", SizeLimit(1 << 30))
 //!     .source("source-digest", SourceDigest::new(&[DigestAlgorithm::Sha256]))
 //!     .decoded_frames(
 //!         "source-fingerprint",
 //!         PerceptualFingerprint::new(&[PerceptualAlgorithm::PHash]).sampling(FrameSampling::every_seconds(1.0)),
 //!     );
-//! let spec = rivet::OutputSpec::default().with_hooks(hooks);
-//! # let _ = spec;
+//! // With rivet: `OutputSpec::default().with_hooks(hooks)`.
+//! assert_eq!(hooks.len(), 3);
 //! ```
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -106,7 +110,7 @@ use anyhow::{Result, bail};
 use bytes::Bytes;
 use serde_json::{Value, json};
 
-use codec::frame::VideoFrame;
+use ::frame::VideoFrame;
 
 mod activity_gate;
 pub mod audio;
@@ -306,15 +310,15 @@ impl fmt::Debug for StageSet {
 /// What kind of job a session belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobKind {
-    /// [`run_job`](crate::job::run_job): one input, video out.
+    /// rivet's `run_job`: one input, video out.
     Transcode,
-    /// [`run_splice_job`](crate::job::run_splice_job): several inputs joined.
+    /// rivet's `run_splice_job`: several inputs joined.
     Splice,
     /// An audio-only output.
     AudioOnly,
     /// A still-image job (the `image` feature).
     Image,
-    /// [`run_audio_hooks`](crate::job::run_audio_hooks): the source's audio
+    /// rivet's `run_audio_hooks`: the source's audio
     /// decoded for its hooks, nothing written.
     AudioAnalysis,
 }
@@ -449,19 +453,13 @@ pub struct MediaSummary {
 }
 
 impl MediaSummary {
-    /// From what [`crate::probe`] reports.
+    /// From the engine's own description of a source: anything that makes a
+    /// summary, such as rivet's `MediaInfo`.
     #[must_use]
-    pub fn of_media_info(info: &crate::probe::MediaInfo, still: bool) -> Self {
+    pub fn of_media_info(info: impl Into<MediaSummary>, still: bool) -> Self {
         Self {
-            container: info.container.clone(),
-            video_codec: (info.video_codec != "none").then(|| info.video_codec.clone()),
-            width: info.width,
-            height: info.height,
-            frame_rate: info.frame_rate,
-            duration: info.duration,
-            frames: None,
-            audio_codec: info.audio.as_ref().map(|a| a.codec.clone()),
             still,
+            ..info.into()
         }
     }
 
@@ -478,25 +476,6 @@ impl MediaSummary {
             "audio_codec": self.audio_codec,
             "still": self.still,
         })
-    }
-
-    pub(crate) fn of_header(
-        container: &str,
-        header: &container::streaming::DemuxHeader,
-        audio_codec: Option<String>,
-    ) -> Self {
-        let (width, height) = header.upright_dims();
-        Self {
-            container: container.to_string(),
-            video_codec: Some(header.codec.to_ascii_lowercase()),
-            width,
-            height,
-            frame_rate: header.info.frame_rate,
-            duration: header.info.duration,
-            frames: (header.info.total_frames > 0).then_some(header.info.total_frames),
-            audio_codec,
-            still: false,
-        }
     }
 }
 
@@ -1250,17 +1229,58 @@ struct Entry {
     artifact_kinds: Vec<ArtifactKind>,
 }
 
-/// A set of hooks, and — once a job starts — that job's session of them.
-///
-/// Cheap to clone; carried on [`OutputSpec::hooks`](crate::spec::OutputSpec).
-/// Empty by default, and an empty set costs a job nothing.
-#[derive(Clone, Default)]
-pub struct Hooks {
-    entries: Arc<Vec<Entry>>,
-    session: Option<Arc<Session>>,
+/// Names what the first bytes of a source look like (`mp4`, `matroska`,
+/// `jpeg`, ...): [`SourceEvent::sniffed`]. File formats are the engine's, not
+/// this crate's, so a [`Hooks`] is told which engine it belongs to.
+pub trait Sniffer: 'static {
+    /// The label, or `unknown`. A look at the first bytes, not a parse.
+    fn label(bytes: &[u8]) -> String;
 }
 
-impl fmt::Debug for Hooks {
+/// Knows no file format: every source is `unknown`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NoSniffer;
+
+impl Sniffer for NoSniffer {
+    fn label(_: &[u8]) -> String {
+        "unknown".to_string()
+    }
+}
+
+/// A set of hooks, and — once a job starts — that job's session of them.
+///
+/// Cheap to clone; carried on rivet's `OutputSpec::hooks`.
+/// Empty by default, and an empty set costs a job nothing.
+///
+/// `S` is the engine's [`Sniffer`]. In rivet it is filled in: `rivet::hooks::Hooks`
+/// takes no parameter.
+pub struct Hooks<S = NoSniffer> {
+    entries: Arc<Vec<Entry>>,
+    session: Option<Arc<Session>>,
+    sniffer: PhantomData<fn() -> S>,
+}
+
+impl<S> Clone for Hooks<S> {
+    fn clone(&self) -> Self {
+        Self {
+            entries: Arc::clone(&self.entries),
+            session: self.session.clone(),
+            sniffer: PhantomData,
+        }
+    }
+}
+
+impl<S> Default for Hooks<S> {
+    fn default() -> Self {
+        Self {
+            entries: Arc::default(),
+            session: None,
+            sniffer: PhantomData,
+        }
+    }
+}
+
+impl<S> fmt::Debug for Hooks<S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut d = f.debug_struct("Hooks");
         d.field(
@@ -1278,7 +1298,7 @@ impl fmt::Debug for Hooks {
     }
 }
 
-impl Hooks {
+impl<S: Sniffer> Hooks<S> {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -1321,7 +1341,7 @@ impl Hooks {
     /// Every hook in `other` added to this set (a name in both takes
     /// `other`'s).
     #[must_use]
-    pub fn merged(mut self, other: &Hooks) -> Self {
+    pub fn merged(mut self, other: &Self) -> Self {
         for e in other.entries.iter() {
             self = self.with_policy(e.name.clone(), Arc::clone(&e.hook), e.policy);
         }
@@ -1374,7 +1394,7 @@ impl Hooks {
     /// # Errors
     ///
     /// A name is not that of a registered hook.
-    pub fn select(&self, names: &[String]) -> Result<Hooks> {
+    pub fn select(&self, names: &[String]) -> Result<Self> {
         for n in names {
             if !self.entries.iter().any(|e| &e.name == n) {
                 bail!(
@@ -1389,9 +1409,10 @@ impl Hooks {
             .filter(|e| e.policy.required || names.contains(&e.name))
             .cloned()
             .collect();
-        Ok(Hooks {
+        Ok(Self {
             entries: Arc::new(entries),
             session: None,
+            sniffer: PhantomData,
         })
     }
 
@@ -1406,21 +1427,22 @@ impl Hooks {
     /// This set with a fresh session for job `job_id`. Keep a clone to read
     /// the [`report`](Self::report) whatever the job returns.
     #[must_use]
-    pub fn session(&self, job_id: impl Into<String>, kind: JobKind) -> Hooks {
-        Hooks {
+    pub fn session(&self, job_id: impl Into<String>, kind: JobKind) -> Self {
+        Self {
             entries: Arc::clone(&self.entries),
             session: Some(Arc::new(Session::new(
                 job_id.into(),
                 kind,
                 self.entries.len(),
             ))),
+            sniffer: PhantomData,
         }
     }
 
     /// This set with its session, starting one (with a generated id) when it
     /// has none. What the engine calls at the top of a job.
     #[must_use]
-    pub fn ensure_session(&self, kind: JobKind) -> Hooks {
+    pub fn ensure_session(&self, kind: JobKind) -> Self {
         match &self.session {
             Some(_) => self.clone(),
             None => self.session(generate_job_id(), kind),
@@ -1501,7 +1523,7 @@ impl Hooks {
         if !self.wants(Stage::Source) {
             return self.check();
         }
-        let sniffed = sniff_label(bytes);
+        let sniffed = S::label(bytes);
         self.dispatch(
             HookEvent::Source(SourceEvent {
                 clip,
@@ -1560,7 +1582,8 @@ impl Hooks {
 
     /// The decoded-audio hooks, by position, with how each wants the audio:
     /// what the engine decodes for. Empty when no hook takes audio.
-    pub(crate) fn audio_deliveries(&self) -> Vec<(usize, AudioDelivery)> {
+    #[must_use]
+    pub fn audio_deliveries(&self) -> Vec<(usize, AudioDelivery)> {
         self.entries
             .iter()
             .enumerate()
@@ -1571,7 +1594,11 @@ impl Hooks {
 
     /// A chunk of decoded audio, to the one decoded-audio hook at position
     /// `entry` (each hook gets chunks of its own shape).
-    pub(crate) fn emit_decoded_audio(&self, entry: usize, event: AudioEvent) -> Result<()> {
+    ///
+    /// # Errors
+    ///
+    /// A hook has rejected the job, now or before.
+    pub fn emit_decoded_audio(&self, entry: usize, event: AudioEvent) -> Result<()> {
         if self.session.is_none() {
             return Ok(());
         }
@@ -1719,7 +1746,11 @@ impl Hooks {
     /// caller, its artifacts and completed / failed hooks run here at the end,
     /// and any rejection — however the pipeline reported it — returned as the
     /// job's error.
-    pub(crate) async fn run<T, F>(
+    ///
+    /// # Errors
+    ///
+    /// `job` failed, or a hook rejected it.
+    pub async fn run<T, F>(
         &self,
         artifacts_of: impl FnOnce(&T) -> Vec<ArtifactEvent>,
         job: F,
@@ -1775,8 +1806,11 @@ impl Hooks {
 
     /// [`run`](Self::run) for a synchronous job (the image job, which runs on
     /// a blocking thread already).
-    #[cfg_attr(not(feature = "image"), allow(dead_code))]
-    pub(crate) fn run_blocking<T>(
+    ///
+    /// # Errors
+    ///
+    /// `job` failed, or a hook rejected it.
+    pub fn run_blocking<T>(
         &self,
         artifacts_of: impl FnOnce(&T) -> Vec<ArtifactEvent>,
         job: impl FnOnce() -> Result<T>,
@@ -1810,10 +1844,15 @@ impl Hooks {
     }
 
     /// Run `f` on these hooks off the async runtime (hooks may block: a
-    /// digest of a large source, an integration's network call).
-    pub(crate) async fn offload(
+    /// digest of a large source, an integration's network call). Needs a tokio
+    /// runtime.
+    ///
+    /// # Errors
+    ///
+    /// `f` failed, or panicked.
+    pub async fn offload(
         &self,
-        f: impl FnOnce(&Hooks) -> Result<()> + Send + 'static,
+        f: impl FnOnce(&Self) -> Result<()> + Send + 'static,
     ) -> Result<()> {
         if self.is_empty() || self.session.is_none() {
             return Ok(());
@@ -2022,20 +2061,6 @@ fn generate_job_id() -> String {
         .map_or(0, |d| d.as_nanos() as u64);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     format!("{:016x}-{:04x}-{:x}", nanos, std::process::id() & 0xffff, n)
-}
-
-/// What the first bytes look like: an image format, a container, or `unknown`.
-pub(crate) fn sniff_label(bytes: &[u8]) -> String {
-    #[cfg(feature = "image")]
-    if let Some(f) = crate::image::sniff(bytes) {
-        return f.label().to_string();
-    }
-    let kind = container::sniff_container(bytes);
-    if kind.is_known() {
-        kind.label().to_string()
-    } else {
-        "unknown".to_string()
-    }
 }
 
 // ---------------------------------------------------------------------------

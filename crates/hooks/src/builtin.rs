@@ -145,7 +145,7 @@ impl PerceptualFingerprint {
         self
     }
 
-    fn hash(&self, frame: &codec::frame::VideoFrame) -> Result<HookOutcome> {
+    fn hash(&self, frame: &::frame::VideoFrame) -> Result<HookOutcome> {
         let luma = super::frame::luma8(frame)?;
         let (w, h) = (frame.width as usize, frame.height as usize);
         self.algorithms

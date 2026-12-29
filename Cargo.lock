@@ -2421,6 +2421,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rivet-hooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "md5",
+ "rivet-audio",
+ "rivet-frame",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "rivet-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -2518,7 +2534,6 @@ dependencies = [
  "bytes",
  "clap",
  "glob",
- "md5",
  "moxcms",
  "rivet-av1",
  "rivet-bmp",
@@ -2527,6 +2542,7 @@ dependencies = [
  "rivet-dts",
  "rivet-gif",
  "rivet-h26x",
+ "rivet-hooks",
  "rivet-jpeg",
  "rivet-jpegxl",
  "rivet-mpeg2",
@@ -2538,8 +2554,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha1",
- "sha2",
  "tempfile",
  "tokio",
  "tower",

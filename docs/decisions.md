@@ -933,7 +933,7 @@ its fragments'").
 
 ### 32. Hooks are a designed extension point, typed per point of the job
 **Decision.** A job runs caller-supplied code at fixed points through
-[`rivet::hooks`](../crates/rivet/src/hooks/mod.rs), carried on
+[`rivet::hooks`](../crates/hooks/src/lib.rs), carried on
 `OutputSpec::hooks`: source, probe, decoded frame, encoder frame, still,
 artifact, completed and failed. Each is a kind of its own with its own
 trait, handed only what exists at that point. A hook answers with a verdict
@@ -964,7 +964,7 @@ job nothing: each point checks for hooks of its kind first, and a frame no
 hook selects is never cloned. The background worker's queue is bounded so
 a slow hook slows the pipeline rather than piling frames up in memory.
 
-**Where.** [`hooks/`](../crates/rivet/src/hooks/mod.rs);
+**Where.** [`hooks/`](../crates/hooks/src/lib.rs);
 [hooks.md](hooks.md), [hooks-cookbook.md](hooks-cookbook.md).
 
 ### 33. Model inference lives in its own crate, and ONNX Runtime is loaded at run time

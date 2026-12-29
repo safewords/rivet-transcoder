@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 
 use anyhow::{Result, bail};
 
-use codec::frame::VideoFrame;
+use ::frame::VideoFrame;
 
 /// A perceptual hash algorithm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

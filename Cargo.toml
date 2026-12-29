@@ -8,6 +8,7 @@ members = [
     "crates/filter",
     "crates/audio",
     "crates/metadata",
+    "crates/hooks",
     "crates/h26x",
     "crates/aac",
     "crates/ac3",
@@ -104,6 +105,7 @@ color     = { path = "crates/color", version = "0.1.0", package = "rivet-color" 
 filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter" }
 audio     = { path = "crates/audio", version = "0.1.0", package = "rivet-audio" }
 metadata  = { path = "crates/metadata", version = "0.1.0", package = "rivet-metadata" }
+hooks     = { path = "crates/hooks", version = "0.1.0", package = "rivet-hooks" }
 frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
 h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
 dts       = { path = "crates/dts", version = "0.1.0", package = "rivet-dts" }

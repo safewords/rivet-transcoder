@@ -9,11 +9,11 @@
 
 use std::sync::Arc;
 
+use ::audio::AudioFrame;
+use ::audio::resample::AlignedResampler;
 use anyhow::{Context, Result};
-use codec::audio::AudioFrame;
-use codec::audio::resample::AlignedResampler;
 
-use super::{AudioDelivery, AudioEvent, Hooks};
+use super::{AudioDelivery, AudioEvent, Hooks, Sniffer};
 
 /// `samples` (`channels` interleaved) mixed down to one channel: the
 /// equal-weight average of each frame.
@@ -107,16 +107,17 @@ impl Out {
 }
 
 /// Where the engine sends a source's decoded audio when hooks want it.
-pub(crate) struct AudioTap {
-    hooks: Hooks,
+pub struct AudioTap<S> {
+    hooks: Hooks<S>,
     clip: usize,
     codec: String,
     outs: Vec<Out>,
 }
 
-impl AudioTap {
+impl<S: Sniffer> AudioTap<S> {
     /// A tap for source `clip`, or `None` when no hook takes audio.
-    pub(crate) fn new(hooks: &Hooks, clip: usize, codec: &str) -> Option<Self> {
+    #[must_use]
+    pub fn new(hooks: &Hooks<S>, clip: usize, codec: &str) -> Option<Self> {
         let outs: Vec<Out> = hooks
             .audio_deliveries()
             .into_iter()
@@ -140,8 +141,16 @@ impl AudioTap {
         })
     }
 
-    /// The next decoded `frame`, in order. `Err` when a hook rejected the job.
-    pub(crate) fn push(&mut self, frame: &AudioFrame) -> Result<()> {
+    /// The next decoded `frame`, in order.
+    ///
+    /// # Errors
+    ///
+    /// A hook rejected the job, or the rate cannot be converted.
+    ///
+    /// # Panics
+    ///
+    /// Never: the resampler it expects is made by the line before.
+    pub fn push(&mut self, frame: &AudioFrame) -> Result<()> {
         if frame.samples.is_empty() || frame.sample_rate == 0 {
             return Ok(());
         }
@@ -171,7 +180,11 @@ impl AudioTap {
     }
 
     /// The end of the track: what the resamplers hold, and the last chunks.
-    pub(crate) fn finish(mut self) -> Result<()> {
+    ///
+    /// # Errors
+    ///
+    /// As [`push`](Self::push).
+    pub fn finish(mut self) -> Result<()> {
         for i in 0..self.outs.len() {
             let out = &mut self.outs[i];
             if let Some(r) = out.resampler.as_mut() {

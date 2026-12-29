@@ -1019,7 +1019,7 @@ clips can each say something different.
 
 ## 15. Hooks — `with_hooks(Hooks)`
 
-`OutputSpec::hooks` is a [`rivet::hooks::Hooks`](../crates/rivet/src/hooks/mod.rs):
+`OutputSpec::hooks` is a [`rivet::hooks::Hooks`](../crates/hooks/src/lib.rs):
 caller-supplied code run at fixed points of every job the spec drives — the
 source bytes, the probe, decoded frames, the frames the encoders receive,
 each artifact, and the end. Each hook can annotate the job's report

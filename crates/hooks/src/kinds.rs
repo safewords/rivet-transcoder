@@ -10,7 +10,7 @@ use anyhow::{Result, bail};
 use super::{
     ArtifactEvent, AudioDelivery, AudioEvent, CompletedEvent, FailedEvent, FrameEvent,
     FrameSampling, Hook, HookContext, HookEvent, HookOutcome, HookPolicy, Hooks, ProbeEvent,
-    SourceEvent, Stage, StageSet, StillEvent,
+    Sniffer, SourceEvent, Stage, StageSet, StillEvent,
 };
 
 /// Which kind of hook an entry is.
@@ -362,7 +362,7 @@ macro_rules! register {
     };
 }
 
-impl Hooks {
+impl<S: Sniffer> Hooks<S> {
     register!(
         /// Register a [`SourceHook`]: the source bytes, before parsing.
         source,
