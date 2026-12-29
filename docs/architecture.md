@@ -67,6 +67,9 @@ is in [decisions.md](decisions.md)):
 
 ## The crates
 
+Why the lines run where they do, and what is about to change:
+[crates.md](crates.md).
+
 The workspace is eighteen crates (plus the `examples/yolo` example crate).
 Three carry the transcoder; fifteen underneath them hold shared types, the
 codecs written in Rust here and the NDI bindings, fourteen of them git submodules.
@@ -253,6 +256,7 @@ flowchart TD
 | Doc | What it covers |
 |-----|----------------|
 | **architecture.md** (this) | The system map, the crates, the lifecycle, where to read next. |
+| [crates.md](crates.md) | Why the crates depend on each other the way they do, and the planned split of the GPU drivers. |
 | [pipeline.md](pipeline.md) | The end-to-end data flow with diagrams + a code map. |
 | [decisions.md](decisions.md) | The cross-cutting **why** — the load-bearing design decisions and their rationale. |
 | [codec-decode.md](codec-decode.md) | The `codec` crate's decode side: the dispatch tiers, each GPU decoder, GPU detection, bitstream parsers, probe, HDR/SEI. |
