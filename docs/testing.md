@@ -63,17 +63,17 @@ where they belong.
 
 The formats are a matrix. Every clip with a picture (27: each video codec and
 container rivet reads, and the shapes, rates and depths that need care) goes to
-each of the twelve outputs below, one `every_clip_to_…` test an output, and
+each of the seventeen outputs below, one `every_clip_to_…` test an output, and
 every clip with marked sound goes to each of nine sound files
 (`every_sound_to_every_codec`). One cell is a refusal, and is held to be one: a
 browser's recording has no steady rate, which MPEG-2 cannot state.
 
 | Video | File, and the sound beside it |
 |---|---|
-| AV1 | MP4 with Opus; 10-bit MP4 with FLAC |
-| H.264 | MP4 with AAC; MOV with AAC |
-| H.265 | MP4 with E-AC-3; 10-bit MP4 with AC-3 |
-| VP9 | WebM with Vorbis; MP4 with Opus |
+| AV1 | MP4 with Opus; 10-bit MP4 with FLAC; HLS with Opus |
+| H.264 | MP4 with AAC; MOV with AAC; HLS with AAC; HLS with E-AC-3 |
+| H.265 | MP4 with E-AC-3; 10-bit MP4 with AC-3; HLS with FLAC |
+| VP9 | WebM with Vorbis; MP4 with Opus; HLS with ALAC |
 | VP8 | WebM with Opus |
 | MPEG-4 Part 2 | MP4 with MP3 |
 | MPEG-2 | MOV with AAC |

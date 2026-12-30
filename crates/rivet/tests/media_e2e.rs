@@ -525,7 +525,14 @@ fn every_clip_to(ext: &str, codec: &str, sound: &str, args: &str) {
             assert_refused(name(clip), ext, args, "frame rate");
             return;
         }
-        let film = read(&made(name(clip), ext, args));
+        let film = if ext == "hls" {
+            let dir = tempfile::tempdir().expect("a directory");
+            let out = dir.path().join("hls");
+            transcode(&path(name(clip)), &out, args);
+            read_package(&out)
+        } else {
+            read(&made(name(clip), ext, args))
+        };
         assert_eq!(film.codec, codec);
         let p = &film.pictures[0];
         if clip["video"]["sample_aspect"] == serde_json::json!([1, 1]) {
@@ -580,6 +587,11 @@ every_clip_to! {
     every_clip_to_mpeg4_mp3_mp4: "mp4", "mpeg4", "mp3", "--codec mpeg4 --pixel-format 8bit --audio mp3";
     every_clip_to_mpeg2_aac_mov: "mov", "mpeg2", "aac", "--codec mpeg2 --container mov --pixel-format 8bit --audio aac";
     every_clip_to_prores_alac_mov: "mov", "prores", "alac", "--codec prores-422 --audio alac";
+    every_clip_to_av1_opus_hls: "hls", "av1", "opus", "--mode hls --segment-seconds 1 --codec av1 --audio opus";
+    every_clip_to_h264_aac_hls: "hls", "h264", "aac", "--mode hls --segment-seconds 1 --codec h264 --pixel-format 8bit --audio aac";
+    every_clip_to_h264_eac3_hls: "hls", "h264", "eac3", "--mode hls --segment-seconds 1 --codec h264 --pixel-format 8bit --audio eac3";
+    every_clip_to_h265_flac_hls: "hls", "h265", "flac", "--mode hls --segment-seconds 1 --codec h265 --pixel-format 8bit --audio flac";
+    every_clip_to_vp9_alac_hls: "hls", "vp9", "alac", "--mode hls --segment-seconds 1 --codec vp9 --audio alac";
 }
 
 /// The same for sound: every codec of the clips, alone or beside a picture,
@@ -684,6 +696,42 @@ fn assert_each_segment_stands_alone(files: &[Vec<u8>], lengths: &[f64], fps: f64
         assert_eq!(seen[from..], all[from..seen.len()], "segment {i} alone");
     }
     assert_eq!(seen, all, "the segments together");
+}
+
+/// The one rendition of a package and its sound, put together, with each
+/// segment checked by itself.
+fn read_package(dir: &Path) -> Film {
+    let master = std::fs::read_to_string(dir.join("master.m3u8")).expect("master.m3u8");
+    let sound = master
+        .lines()
+        .find(|l| l.starts_with("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO"))
+        .and_then(|l| l.split("URI=\"").nth(1)?.split('"').next())
+        .and_then(|uri| hear(playlist(&dir.join(uri)).0.concat().into()));
+    let mut uris = master
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty());
+    let uri = uris.next().expect("a rendition");
+    assert!(uris.next().is_none(), "more than one: {master}");
+    let (files, _) = playlist(&dir.join(uri));
+    let (codec, transfer, pictures) = watch(&files.concat());
+    let (init, segments) = files.split_first().expect("an init segment");
+    let alone: Vec<Picture> = segments
+        .iter()
+        .flat_map(|segment| watch(&[init.as_slice(), segment].concat()).2)
+        .collect();
+    assert_eq!(alone.len(), pictures.len(), "pictures in the segments");
+    for (i, (alone, whole)) in alone.iter().zip(&pictures).enumerate() {
+        assert!(
+            alone.luma == whole.luma && alone.chroma == whole.chroma,
+            "picture {i} is another when its segment is decoded alone"
+        );
+    }
+    Film {
+        codec,
+        transfer,
+        pictures,
+        sound,
+    }
 }
 
 /// An HLS ladder: each rendition whole, all of them cut at the same instants,
