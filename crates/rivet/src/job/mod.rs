@@ -922,6 +922,35 @@ async fn run_splice_job_inner(
         });
     }
 
+    let seconds: Vec<f64> = preps
+        .iter()
+        .map(
+            |p| match (p.header.info.total_frames, p.header.info.frame_rate) {
+                (n, fps) if n > 0 && fps > 0.0 => n as f64 / fps,
+                _ => p.header.info.duration,
+            },
+        )
+        .collect();
+    let mains: Vec<_> = preps.iter().map(|p| p.audio.as_ref()).collect();
+    if let Some(alike) = splice::alike(&clips, &mains, &seconds, spec, AudioRequest::of(spec))? {
+        // The downmix beside a surround track is made the same way, or not at
+        // all: a failure is reported with the job, as it is for one clip.
+        let surround = spec.audio_stereo_fallback && alike[0].info.channels > 2;
+        let stereo = surround.then(|| {
+            splice::alike(&clips, &mains, &seconds, spec, stereo_request(spec))
+                .map(Option::unwrap_or_default)
+                .map_err(|e| format!("{e:#}"))
+        });
+        for (i, (prep, audio)) in preps.iter_mut().zip(alike).enumerate() {
+            prep.audio = Some(audio);
+            prep.audio_stereo = match &stereo {
+                None => None,
+                Some(Ok(all)) => all.get(i).cloned().map(Ok),
+                Some(Err(why)) => Some(Err(why.clone())),
+            };
+        }
+    }
+
     let primary = preps[0].header.clone();
     // The rungs fit the first clip, as the rest of the output follows it; a
     // later clip of another shape is fitted into the same outputs frame by

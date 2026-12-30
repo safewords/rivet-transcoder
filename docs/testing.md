@@ -52,6 +52,29 @@ picks the right decoder and encoder and falls back as it should, the job engine,
 whole jobs from file to file, and that `rivet-kernels` was compiled from the
 codecs' source as it is. A test that needs one crate alone goes to that crate.
 
+**Whole jobs run over real files.** `crates/rivet/tests/media_e2e.rs` runs the
+`rivet` program (its command line, `serve`, `pipe`, `batch`, `splice`, `image`)
+over the clips of [rivet-test-media](https://github.com/safewords/rivet-test-media):
+two seconds or less of every container and codec rivet reads. Most clips are
+drawn, with each picture's number in it and a flash that goes with a beep
+(`tests/common/marks.rs`), so an output is held to what the clip *is*: every
+picture once and in order, sound in step to half a frame, channels and colours
+where they belong. Fetch them with
+
+```sh
+.github/ci/test-media.sh          # into test_media/, at the commit in test-media.rev
+cargo test --release -p rivet-transcoder --test media_e2e \
+    --features h26x-fallback,av1-sw-fallback,image,server,batch
+```
+
+Without the clips these tests, and the older ones that want
+`bbb_h264_360p_short.mp4`, say SKIP and pass; CI sets
+`RIVET_REQUIRE_TEST_MEDIA=1`, which makes a missing clip a failure. The Intel
+GPU jobs run the same file with their own build and `--encode family:intel`
+(`RIVET_E2E_BIN`, `RIVET_E2E_ARGS`). A new format goes into
+`examples/make_test_media.rs`, its clip into rivet-test-media, and that commit
+into `.github/ci/test-media.rev`.
+
 The integration gate is every test target, unit and integration and doc tests,
 of the crates that live here, under each feature set below. No `--lib`, no
 `--test` lists: every target compiles without its hardware feature, so a plain

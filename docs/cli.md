@@ -499,7 +499,10 @@ and the kept frames are re-encoded into one continuous, zero-based timeline (the
 muxer numbers frames by count, so the join is gap-free with no PTS rewriting).
 Because everything is re-encoded to a uniform output, the inputs **may differ**
 in codec, resolution, or color — output config follows the **first** clip. Audio
-is trimmed per clip and concatenated to match. Outputs a single MP4
+is trimmed per clip and concatenated to match: copied when every clip's is alike
+(codec, rate, channels), and otherwise decoded and encoded to one codec (Opus
+unless `--audio` names another) in the fewest channels any clip has, with silence
+for a clip that has no sound. Outputs a single MP4
 (`--mode single`, the default) or a CMAF/HLS package (`--mode hls`) — for HLS the
 spliced frame stream feeds the same multi-GPU engine as a normal ladder, so
 segments stay keyframe-aligned across the join.

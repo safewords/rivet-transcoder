@@ -145,7 +145,7 @@ jobs:
           cargo build --release -p rivet-transcoder --features qsv --locked \
             --bin rivet --example synth_clip --example check_decode
           cargo test --release --features qsv --locked --no-run --message-format=json \
-            -p rivet-transcoder --test cbr_rates > tests.json
+            -p rivet-transcoder --test cbr_rates --test media_e2e > tests.json
           cargo test --release --features qsv --locked --no-run --message-format=json \
             -p rivet-codec --test qsv_vp9_encode --test hw_vpx_decode >> tests.json
           .github/ci/linked-with-mold.sh target/release/rivet
@@ -311,6 +311,25 @@ jobs:
           else
             (cd crates/rivet && ../../bin/tests/cbr_rates --nocapture --test-threads=1)
           fi
+
+      - name: Whole jobs over the test clips, encoded on the card
+        # tests/media_e2e.rs with this build's CLI: every clip of
+        # safewords/rivet-test-media in (each container and codec, turned,
+        # anamorphic, odd-sized, HDR), judged in rivet's software decoders by
+        # the marks in its pictures and its sound.
+        env:
+          RIVET_REQUIRE_TEST_MEDIA: "1"
+          RIVET_E2E_ARGS: --encode family:intel
+        run: |
+          .github/ci/test-media.sh
+          export RIVET_TEST_MEDIA="$PWD/test_media" RIVET_E2E_BIN="$PWD/$RIVET"
+          case "$CODEC" in
+            av1) tests="every_clip_to_av1 an_av1_hls_ladder" ;;
+            h264) tests="every_clip_to_h264_and_aac an_h264_hls_ladder a_ladder_of_files a_trim a_frame_rate_cap" ;;
+            h265) tests="a_clip_to_every_codec_and_file hdr_is_kept" ;;
+            vp9) tests="footage_keeps_its_quality" ;;
+          esac
+          bin/tests/media_e2e --nocapture --test-threads=1 $tests
 
       - name: A ladder on every card of the host, through the CLI
         # HLS and single-file, two rungs, `--encode family:intel`: on two or

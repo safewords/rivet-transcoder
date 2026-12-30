@@ -359,10 +359,7 @@ async fn hooks_endpoint_lists_the_configured_hooks() {
 /// A request naming a hook that is not configured is refused.
 #[tokio::test]
 async fn naming_an_unknown_hook_is_a_bad_request() {
-    let Ok(media) = std::fs::read(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../test_media/bbb_h264_360p_short.mp4"
-    )) else {
+    let Some(media) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
         return;
     };
     let req = axum::http::Request::post("/v1/transcode?hooks=nope&sync=true")
@@ -377,10 +374,7 @@ async fn naming_an_unknown_hook_is_a_bad_request() {
 /// 422, and the job's status says `rejected` and carries the hook report.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rejected_job_is_422_and_reports_its_hooks() {
-    let Ok(media) = std::fs::read(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../test_media/bbb_h264_360p_short.mp4"
-    )) else {
+    let Some(media) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
         return;
     };
     let router = hooked_router();
@@ -393,11 +387,7 @@ async fn a_rejected_job_is_422_and_reports_its_hooks() {
 
     // The async form: the status of the job reports the rejection and the
     // required digest hook's record.
-    let media = std::fs::read(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../test_media/bbb_h264_360p_short.mp4"
-    ))
-    .unwrap();
+    let media = crate::test_media::read("bbb_h264_360p_short.mp4").unwrap();
     let req = axum::http::Request::post("/v1/transcode?hooks=gate")
         .body(axum::body::Body::from(media))
         .unwrap();
@@ -578,11 +568,7 @@ async fn sync_with_several_rungs_returns_the_status_json() {
 #[tokio::test(flavor = "multi_thread")]
 async fn sync_transcode_one_rung_is_the_file_and_several_are_the_status() {
     use tower::ServiceExt;
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../test_media/bbb_h264_360p_short.mp4"
-    );
-    let Ok(media) = std::fs::read(path) else {
+    let Some(media) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
         return;
     };
     let router = super::build_router_with_hooks(crate::hooks::Hooks::default());

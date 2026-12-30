@@ -8,6 +8,7 @@
 
 #![allow(dead_code)]
 
+pub mod marks;
 pub mod synth;
 
 use codec::decode::{self, Decoder};
@@ -56,7 +57,13 @@ pub fn test_media_dir() -> std::path::PathBuf {
         .join("test_media")
 }
 
-/// Read a named file from the test-media dir, or `None` if absent.
+/// Read a named file from the test-media dir, or `None` if absent (a failure
+/// under `RIVET_REQUIRE_TEST_MEDIA`, which CI sets).
 pub fn read_test_media(name: &str) -> Option<Vec<u8>> {
-    std::fs::read(test_media_dir().join(name)).ok()
+    let clip = std::fs::read(test_media_dir().join(name)).ok();
+    assert!(
+        clip.is_some() || std::env::var_os("RIVET_REQUIRE_TEST_MEDIA").is_none(),
+        "RIVET_REQUIRE_TEST_MEDIA is set and {name} is not there"
+    );
+    clip
 }

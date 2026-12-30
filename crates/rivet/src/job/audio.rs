@@ -201,6 +201,9 @@ pub(super) struct AudioRequest<'a> {
     /// Clear the source encoder's name from a copied AAC or MP3 stream: the
     /// output keeps none of the source's device metadata.
     pub(super) clear_encoder_names: bool,
+    /// Decode and encode the track even where it could be copied: it joins
+    /// others that are not like it ([`super::splice::alike`]).
+    pub(super) recode: bool,
 }
 
 impl<'a> AudioRequest<'a> {
@@ -228,6 +231,7 @@ impl<'a> AudioRequest<'a> {
             decode_deny: spec.audio_decode_deny,
             clear_encoder_names: spec.metadata_keep.device
                 == container::metadata::DeviceKeep::Strip,
+            recode: false,
         }
     }
 
@@ -246,6 +250,7 @@ impl<'a> AudioRequest<'a> {
             he_aac: HeAacPolicy::Auto,
             decode_deny: AudioDecodeDeny::NONE,
             clear_encoder_names: false,
+            recode: false,
         }
     }
 
@@ -506,7 +511,7 @@ pub(super) fn prepare_audio(
         }
         .carries(track, profile);
 
-    if !filtered && channels_kept && (carried || unreachable) {
+    if !filtered && !req.recode && channels_kept && (carried || unreachable) {
         if unreachable && keep_he_aac {
             tracing::warn!(
                 codec,
@@ -621,6 +626,8 @@ pub(super) fn prepare_audio(
                 req.channels.as_str(),
                 track.channels
             )
+        } else if req.recode {
+            "it joins audio of another codec or layout".to_string()
         } else if req.output == AudioOutput::Mp3File {
             "an .mp3 file holds MP3".to_string()
         } else if req.output == AudioOutput::FlacFile {

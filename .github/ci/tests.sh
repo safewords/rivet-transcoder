@@ -60,6 +60,14 @@ t() {
   echo "::endgroup::"
 }
 
+# The clips of safewords/rivet-test-media, required: without them the tests that
+# read real files pass by skipping.
+test_media() {
+  [ "$NO_RUN" = 1 ] && return
+  .github/ci/test-media.sh
+  export RIVET_REQUIRE_TEST_MEDIA=1
+}
+
 # ---- the groups ---------------------------------------------------------
 
 # Every crate in a repository of its own is tested there, in its own CI: its
@@ -108,6 +116,7 @@ group_codec_tests() {
 # through rivet's own codecs, AVIF through rivet's own AV1 encoder and
 # decoder, stills from a clip made by rivet's own H.264 encoder.
 group_transcoder_lib() {
+  test_media
   t -p rivet-transcoder --lib --features server,batch,ipc,thumbnail,image,ndi --locked
   # The loopback through NDI's runtime, which says SKIP on a runner without one.
   t -p rivet-transcoder --test ndi_loopback --features ndi,batch,server --locked
@@ -123,14 +132,17 @@ group_transcoder_lib() {
 # tests that need no GPU: the AV1 encode / mux / decode chain on a pattern
 # (e2e, fidelity_pattern, fidelity_sanity), the binary never writing over its
 # input and writing each HLS file whole (output_overwrite), the HTTP API
-# (server_api). Only cbr_rates is left out: it is the Intel GPU jobs' (QSV
+# (server_api). And whole jobs through the program, from a file of every
+# container and codec to every codec, judged by what is seen and heard in the
+# output (media_e2e). Only cbr_rates is left out: it is the Intel GPU jobs' (QSV
 # rate control) and skips without the card.
 group_transcoder_e2e() {
+  test_media
   RIVET_REQUIRE_MEDIAINFO=1 RIVET_REQUIRE_MKVTOOLNIX=1 \
     t -p rivet-transcoder --release --locked --features h26x-fallback,av1-sw-fallback,image,server,batch \
       --test fit_e2e --test dts_audio --test hls_rates --test fidelity_mediainfo --test audio_codecs_e2e \
       --test new_codecs_e2e --test fidelity_psnr_ssim --test e2e --test fidelity_pattern \
-      --test fidelity_sanity --test output_overwrite --test server_api
+      --test fidelity_sanity --test output_overwrite --test server_api --test media_e2e
 }
 
 ALL=(codec-lib codec-tests transcoder-lib transcoder-e2e)

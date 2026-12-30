@@ -991,6 +991,94 @@ pub fn mkv(
     [ebml(0x1A45DFA3, &header), ebml(0x18538067, &segment)].concat()
 }
 
+/// An AVI file (RIFF, with an `idx1`) with the H.264 `video` (Annex B, code
+/// `H264`) at `fps` (rate, scale) and 16-bit stereo `pcm` at 48 kHz, each
+/// picture followed by its share of the sound.
+pub fn avi(video: &[Coded], w: u32, h: u32, fps: (u32, u32), pcm: &[i16]) -> Vec<u8> {
+    fn le(v: &[u32]) -> Vec<u8> {
+        v.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+    fn chunk(id: [u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut c = [&id[..], &le(&[body.len() as u32]), body].concat();
+        c.resize(c.len() + (body.len() & 1), 0);
+        c
+    }
+    fn list(id: [u8; 4], parts: &[Vec<u8>]) -> Vec<u8> {
+        chunk(*b"LIST", &[&id[..], &parts.concat()].concat())
+    }
+    const RATE: u32 = 48_000;
+    let frames = video.len() as u32;
+    let (rate, scale) = fps;
+    let bytes: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+    let usec = (1_000_000.0 * f64::from(scale) / f64::from(rate)).round() as u32;
+    // AVIF_HASINDEX | AVIF_ISINTERLEAVED
+    let avih = le(&[usec, 0, 0, 0x110, frames, 0, 2, 0, w, h, 0, 0, 0, 0]);
+    let strh = |kind: [u8; 4], handler: [u8; 4], scale, rate, length, size| {
+        let head = [&kind[..], &handler[..]].concat();
+        let rest = le(&[0, 0, 0, scale, rate, 0, length, 0, u32::MAX, size, 0, 0]);
+        chunk(*b"strh", &[head, rest].concat())
+    };
+    let bitmap = [
+        le(&[40, w, h, 24 << 16 | 1]),
+        b"H264".to_vec(),
+        le(&[w * h * 3, 0, 0, 0, 0]),
+    ]
+    .concat();
+    // WAVEFORMATEX: PCM, stereo, 16 bits, four bytes a sample.
+    let wave = [le(&[2 << 16 | 1, RATE, RATE * 4, 16 << 16 | 4]), vec![0, 0]].concat();
+    let hdrl = list(
+        *b"hdrl",
+        &[
+            chunk(*b"avih", &avih),
+            list(
+                *b"strl",
+                &[
+                    strh(*b"vids", *b"H264", scale, rate, frames, 0),
+                    chunk(*b"strf", &bitmap),
+                ],
+            ),
+            list(
+                *b"strl",
+                &[
+                    strh(*b"auds", [0; 4], 1, RATE, bytes.len() as u32 / 4, 4),
+                    chunk(*b"strf", &wave),
+                ],
+            ),
+        ],
+    );
+    let (mut movi, mut index) = (Vec::new(), Vec::new());
+    let mut put = |id: [u8; 4], key: bool, body: &[u8]| {
+        index.extend_from_slice(&id);
+        // AVIIF_KEYFRAME; offsets count from the `movi` FourCC.
+        index.extend(le(&[
+            u32::from(key) << 4,
+            movi.len() as u32 + 4,
+            body.len() as u32,
+        ]));
+        movi.extend(chunk(id, body));
+    };
+    let mut at = 0;
+    for (i, c) in video.iter().enumerate() {
+        put(*b"00dc", c.key, &c.data);
+        let until = (i as u64 + 1) * u64::from(RATE) * u64::from(scale) / u64::from(rate);
+        let until = if i + 1 == video.len() {
+            bytes.len()
+        } else {
+            (until as usize * 4).min(bytes.len())
+        };
+        put(*b"01wb", true, &bytes[at..until]);
+        at = until;
+    }
+    let body = [
+        b"AVI ".to_vec(),
+        hdrl,
+        list(*b"movi", &[movi]),
+        chunk(*b"idx1", &index),
+    ]
+    .concat();
+    chunk(*b"RIFF", &body)
+}
+
 /// CRC-32/MPEG-2 (ISO/IEC 13818-1 Annex A).
 fn crc32_mpeg(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
