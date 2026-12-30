@@ -449,15 +449,15 @@ fn psnr(a: &[f64], b: &[f64]) -> f64 {
     10.0 * (255.0f64 * 255.0 / mse.max(1e-9)).log10()
 }
 
-/// The worst picture of `film` against the same picture of the clip.
-fn worst_psnr(film: &Film, clip: &str) -> f64 {
+/// Each picture of `film` against the same picture of the clip, in dB.
+fn psnr_of_each(film: &Film, clip: &str) -> Vec<f64> {
     let source = watch(&std::fs::read(path(clip)).expect("the clip")).2;
     assert_eq!(film.pictures.len(), source.len(), "one picture for each");
     film.pictures
         .iter()
         .zip(&source)
         .map(|(a, b)| psnr(&a.luma, &b.luma))
-        .fold(f64::INFINITY, f64::min)
+        .collect()
 }
 
 // ---- every clip in ----------------------------------------------------------
@@ -640,9 +640,14 @@ fn footage_keeps_its_quality() {
         ("h265", "mp4", 34.0),
         ("vp9", "webm", 32.0),
     ] {
-        let film = read(&made(source, ext, &format!("--codec {codec}")));
-        let worst = worst_psnr(&film, source);
-        eprintln!("{codec}: the worst picture is {worst:.2} dB from the source");
+        let file = made(source, ext, &format!("--codec {codec}"));
+        let each = psnr_of_each(&read(&file), source);
+        let worst = each.iter().copied().fold(f64::INFINITY, f64::min);
+        let mean = each.iter().sum::<f64>() / each.len() as f64;
+        eprintln!(
+            "{codec}: {} bytes, {mean:.2} dB, the worst picture {worst:.2} dB; each: {each:.1?}",
+            file.len()
+        );
         if worst < floor {
             failed.push((codec, worst));
         }
