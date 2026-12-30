@@ -90,6 +90,8 @@ pub mod validate;
 #[cfg(test)]
 #[path = "../tests/common/synth.rs"]
 pub(crate) mod synth;
+#[cfg(test)]
+mod test_media;
 
 // Re-export the component crates so downstream consumers can depend on a
 // single `rivet` crate and still reach the full lower-level API.

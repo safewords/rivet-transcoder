@@ -938,7 +938,7 @@ fn handle_frame(
 /// contradicting the VUI (or any BT.601 source on AMF) was a different
 /// picture per decoder, under the same output tags.
 ///
-/// H.264, HEVC, AV1, VP9 and MPEG-2 only
+/// H.264, HEVC, AV1, VP9, VP8 and MPEG-2 only
 /// ([`container::demux::reads_bitstream_colour`]): those are the codecs whose
 /// bitstream colour the demuxer reads, so for them the resolved colour is at
 /// least what a decoder could see — and a standard-definition stream that
@@ -1355,20 +1355,6 @@ mod tests {
     use super::*;
     use codec::frame::VideoFrame;
 
-    /// `RIVET_TEST_MEDIA` env override, else the workspace `test_media/` dir —
-    /// the same lookup the integration tests use. The corpus is fetched on
-    /// demand and never committed, so a missing file is a skip, not a failure.
-    fn read_test_media(name: &str) -> Option<Bytes> {
-        let dir = match std::env::var_os("RIVET_TEST_MEDIA") {
-            Some(dir) => std::path::PathBuf::from(dir),
-            None => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .parent()?
-                .parent()?
-                .join("test_media"),
-        };
-        std::fs::read(dir.join(name)).ok().map(Bytes::from)
-    }
-
     /// Demux only: which sample indices are keyframes, and how many there are.
     fn h264_keyframes(input: &Bytes) -> (Vec<u64>, u64) {
         let mut demuxer = streaming::demux_streaming(input).expect("demux");
@@ -1497,7 +1483,7 @@ mod tests {
         // A codec whose bitstream colour the demuxer does not read keeps the
         // decoder's reading: the default header says nothing about the stream.
         let (out, told) = normalize(
-            &tagging_config("vp8", ColorSpace::Bt709),
+            &tagging_config("mpeg4", ColorSpace::Bt709),
             frame(ColorSpace::Bt601),
         );
         assert_eq!(out.data, want.data);
@@ -1576,7 +1562,7 @@ mod tests {
         // The two properties everything downstream relies on: a range can be
         // decoded from its first sample alone, and its first segment index is
         // `start_frame / frames_per_chunk` exactly.
-        let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+        let Some(input) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
             eprintln!("SKIP: test_media/bbb_h264_360p_short.mp4 not present");
             return;
         };
@@ -1661,7 +1647,7 @@ mod tests {
         // pictures a whole decode makes at those indices — and as many as
         // `output_frames` says, which is what the muxers and the chunk
         // planner count on.
-        let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+        let Some(input) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
             eprintln!("SKIP: test_media/bbb_h264_360p_short.mp4 not present");
             return;
         };
@@ -1804,7 +1790,7 @@ mod tests {
         // source produces — same count, same pixels, in order. This is what
         // the parameter-set replay is for: without it the second range decodes
         // to nothing, and the ladder is missing everything after the split.
-        let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+        let Some(input) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
             eprintln!("SKIP: test_media/bbb_h264_360p_short.mp4 not present");
             return;
         };

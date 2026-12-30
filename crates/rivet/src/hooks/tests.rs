@@ -44,17 +44,6 @@ counts! {
     CompletedHook::on_completed(CompletedEvent) => Completed,
 }
 
-fn read_test_media(name: &str) -> Option<Bytes> {
-    let dir = match std::env::var_os("RIVET_TEST_MEDIA") {
-        Some(dir) => std::path::PathBuf::from(dir),
-        None => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()?
-            .parent()?
-            .join("test_media"),
-    };
-    std::fs::read(dir.join(name)).ok().map(Bytes::from)
-}
-
 // -- the pipeline ------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
@@ -93,7 +82,7 @@ async fn probe_hooks_see_the_demuxed_source() {
         }
     }
 
-    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+    let Some(input) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
         eprintln!("test media missing; skipped");
         return;
     };
@@ -123,7 +112,7 @@ fn the_decode_pump_feeds_decoded_and_encoder_frame_hooks_separately() {
         }
     }
 
-    let Some(input) = read_test_media("bbb_h264_360p_short.mp4") else {
+    let Some(input) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
         eprintln!("test media missing; skipped");
         return;
     };

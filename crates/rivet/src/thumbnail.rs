@@ -941,28 +941,12 @@ mod tests {
     /// decode the same coded frames: only the declared rotation differs,
     /// so a correct implementation must yield one as the 180° turn of the
     /// other with no tolerance at all.
-    /// `RIVET_TEST_MEDIA` env override, else the workspace `test_media/`
-    /// dir — the same lookup the integration tests use. The corpus is
-    /// fetched on demand and never committed, so a missing file is a
-    /// skip, not a failure.
-    fn read_test_media(name: &str) -> Option<Vec<u8>> {
-        let dir = match std::env::var_os("RIVET_TEST_MEDIA") {
-            Some(dir) => std::path::PathBuf::from(dir),
-            None => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .parent()?
-                .parent()?
-                .join("test_media"),
-        };
-        std::fs::read(dir.join(name)).ok()
-    }
-
     #[test]
     fn a_rotated_source_is_captured_upright() {
-        let Some(base) = read_test_media("bbb_h264_360p_short.mp4") else {
+        let Some(base) = crate::test_media::read("bbb_h264_360p_short.mp4") else {
             eprintln!("SKIP: test_media/bbb_h264_360p_short.mp4 not present");
             return;
         };
-        let base = Bytes::from(base);
         let rotated = Bytes::from(with_180_display_matrix(&base));
 
         assert_eq!(
