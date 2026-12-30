@@ -32,10 +32,18 @@ pub(crate) fn run(json: bool) {
             println!("      VRAM       : {} MiB", d.vram_mib);
         }
         println!("      PCI        : {}", d.host_pci_address);
+        if let Some(driver) = codec::gpu::kernel_driver(d) {
+            println!("      driver     : {driver}");
+        }
         if let Some(bar) = codec::gpu::bar_report(d) {
             println!("      PCI BAR    : {}", bar.describe());
-            if let Some(cost) = bar.consequence(d) {
-                println!("                   {cost}");
+            if let Some(reach) = codec::gpu::opencl_reach(d) {
+                let verdict = match reach.works() {
+                    Some(true) => "works",
+                    Some(false) => "does not find this card",
+                    None => "may not find this card",
+                };
+                println!("      OpenCL     : {verdict}: {}", reach.describe());
             }
         }
         if let Some(link) = codec::gpu::pcie_report(d) {
@@ -140,10 +148,23 @@ pub(crate) fn devices_json(devices: &[codec::gpu::GpuDevice]) -> String {
                 String::new()
             };
             let bar = codec::gpu::bar_report(d).map_or_else(|| "null".to_string(), |b| bar_json(&b));
+            let quoted = |v: Option<String>| {
+                v.map_or_else(|| "null".into(), |v| format!("\"{}\"", super::esc(&v)))
+            };
+            // Only a card without Resizable BAR has an answer.
+            let opencl = codec::gpu::opencl_reach(d).map_or_else(|| "null".to_string(), |r| {
+                format!(
+                    "{{\"works\":{},\"runtime\":{},\"room_above_4g\":{}}}",
+                    r.works().map_or_else(|| "null".into(), |w| w.to_string()),
+                    quoted(r.runtime),
+                    r.room.map_or_else(|| "null".into(), |w| w.to_string())
+                )
+            });
+            let driver = quoted(codec::gpu::kernel_driver(d));
             let pcie = codec::gpu::pcie_report(d).map_or_else(|| "null".to_string(), |r| pcie_json(&r));
             format!(
                 "{{\"index\":{},\"vendor\":\"{}\",\"name\":\"{}\",\"generation\":\"{}\",\"vram_mib\":{},\"pci\":\"{}\",\"av1_encode\":{},\
-                 \"encode\":{{\"av1\":{},\"h264\":{},\"h265\":{}}},\"pci_bar\":{},\"pcie\":{}{}}}",
+                 \"encode\":{{\"av1\":{},\"h264\":{},\"h265\":{}}},\"pci_bar\":{},\"kernel_driver\":{},\"opencl_small_bar\":{},\"pcie\":{}{}}}",
                 d.index,
                 codec::gpu::manufacturer_label(d.vendor),
                 super::esc(&d.name),
@@ -155,6 +176,8 @@ pub(crate) fn devices_json(devices: &[codec::gpu::GpuDevice]) -> String {
                 codec::encode::encode_capable(d, VideoCodec::H264),
                 codec::encode::encode_capable(d, VideoCodec::H265),
                 bar,
+                driver,
+                opencl,
                 pcie,
                 load
             )
