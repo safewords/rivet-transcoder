@@ -54,6 +54,21 @@ impl VideoCodecPolicy {
         }
     }
 
+    /// Whether a 10-bit SDR source comes out at 8 bits in this codec when the
+    /// job names no depth ([`BitDepth::Auto`]): VP8, MPEG-2 and MPEG-4 Part 2
+    /// have no other here, and 10-bit H.264 plays in no browser and is encoded
+    /// by no card.
+    #[must_use]
+    pub fn is_eight_bit_by_default(self) -> bool {
+        matches!(
+            self,
+            VideoCodecPolicy::H264
+                | VideoCodecPolicy::Vp8
+                | VideoCodecPolicy::Mpeg2
+                | VideoCodecPolicy::Mpeg4
+        )
+    }
+
     /// The file a single-file output of this codec is when none is named:
     /// a `QuickTime` movie for `ProRes`, `WebM` for VP8 and VP9, MP4 otherwise.
     #[must_use]
@@ -963,8 +978,10 @@ impl ColorPolicy {
 /// You rarely set this by hand: `Auto` derives it from the color policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BitDepth {
-    /// Derive depth from the [`ColorPolicy`]: 8-bit for an SDR tonemap, 10-bit
-    /// for HDR (`Hdr10` / `Hlg`), the source's own depth for `Passthrough`. The
+    /// Derive depth from the [`ColorPolicy`]: 10-bit for HDR (`Hdr10` / `Hlg`),
+    /// the source's own for `Passthrough`; by default 8-bit for an HDR source
+    /// and the source's own for an SDR one, but for the codecs of
+    /// [`VideoCodecPolicy::is_eight_bit_by_default`], which are 8-bit. The
     /// default — the right choice almost always.
     #[default]
     Auto,

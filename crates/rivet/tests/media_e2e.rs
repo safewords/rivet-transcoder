@@ -490,20 +490,9 @@ fn probe_reads_every_clip_as_the_manifest_has_it() {
                 return;
             }
             assert_eq!(got["video_codec"], video["codec"], "{line}");
-            for k in ["width", "height"] {
+            for k in ["width", "height", "pixel_format"] {
                 assert_eq!(got[k], video[k], "{k}: {line}");
             }
-            // Known wrong: the probe says 8-bit 4:2:0 of every ProRes file,
-            // which decodes to 4:2:2 at 10 bits or 4:4:4 at 12, so a job that
-            // names no depth makes 8 bits of it. The manifest has the truth;
-            // when the probe does, this fails and goes.
-            let format = if video["codec"] == "prores" {
-                assert_ne!(video["pixel_format"], "Yuv420p", "the manifest");
-                &Value::from("Yuv420p")
-            } else {
-                &video["pixel_format"]
-            };
-            assert_eq!(&got["pixel_format"], format, "{line}");
             let rate = got["frame_rate"].as_f64().expect("frame_rate");
             let want = video["frame_rate"].as_f64().expect("frame_rate");
             assert!((rate - want).abs() < 0.01, "{line}");
@@ -968,6 +957,50 @@ fn a_frame_rate_cap_drops_every_other_picture() {
     assert_eq!(numbers(&film), (0..60).map(|n| 2 * n).collect::<Vec<_>>());
     assert_even(&film, 30.0);
     assert_in_step(&film);
+}
+
+/// A job that names no depth keeps the source's in AV1, H.265 and VP9, and
+/// makes 8 bits in the codecs whose 10-bit files few play or that have none:
+/// every deep SDR clip (`ProRes` and HEVC, 4:2:0, 4:2:2 and 4:4:4) and an 8-bit
+/// one to each.
+#[test]
+fn a_job_that_names_no_depth_keeps_the_sources_where_it_plays() {
+    let Some(clips) = clips() else { return };
+    let deep = |c: &Value| c["video"]["pixel_format"] != "Yuv420p";
+    let sdr = |c: &&Value| c["hdr"].is_null() && (deep(c) || name(c) == "h264_aac.mp4");
+    assert!(with_video(&clips).filter(sdr).filter(|c| deep(c)).count() >= 5);
+    each(with_video(&clips).filter(sdr), |clip| {
+        for (codec, ext, keeps) in [
+            ("av1", "mp4", true),
+            ("h265", "mp4", true),
+            ("vp9", "webm", true),
+            ("h264", "mp4", false),
+            ("vp8", "webm", false),
+            ("mpeg4", "mp4", false),
+            ("mpeg2", "mov", false),
+        ] {
+            if on_a_card() && !matches!(codec, "av1" | "h264" | "h265" | "vp9") {
+                continue;
+            }
+            let container = if codec == "mpeg2" {
+                " --container mov"
+            } else {
+                ""
+            };
+            let film = read(&made(
+                name(clip),
+                ext,
+                &format!("--codec {codec}{container}"),
+            ));
+            let want = if keeps && deep(clip) {
+                PixelFormat::Yuv420p10le
+            } else {
+                PixelFormat::Yuv420p
+            };
+            assert_eq!(film.pictures[0].format, want, "{} to {codec}", name(clip));
+            assert_whole(&film, clip);
+        }
+    });
 }
 
 /// HDR stays HDR when it is asked to, at ten bits, and is made SDR when not.

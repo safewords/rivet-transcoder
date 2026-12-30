@@ -838,7 +838,7 @@ tonemaps **only** when the policy says so (it never decides on its own).
 
 | `ColorPolicy`  | Tonemap | Output signaling          | Bit depth | Needs |
 |----------------|:-------:|---------------------------|:---------:|-------|
-| `TonemapToSdr` *(default)* | HDR→SDR | BT.709 SDR             | 8-bit     | any encoder |
+| `TonemapToSdr` *(default)* | HDR→SDR | BT.709 SDR             | 8-bit from HDR; an SDR source's own (8-bit in H.264, VP8, MPEG-2 and MPEG-4) | 10-bit encoder if an SDR source is 10-bit and the codec keeps it |
 | `Passthrough`  | no      | source color verbatim     | source    | 10-bit encoder if source is 10-bit |
 | `Hdr10`        | no      | BT.2020 + PQ (ST 2084)    | 10-bit    | a 10-bit encoder (below) |
 | `Hlg`          | no      | BT.2020 + ARIB STD-B67    | 10-bit    | a 10-bit encoder (below) |
@@ -856,8 +856,9 @@ that would serve it; the per-codec capability is queryable at runtime via
 `rivet::spec::CodecOutputCaps::of_this_build(codec)` (or `rivet capabilities`).
 
 For **web compatibility** keep the default — `.web_sdr()` (i.e. `TonemapToSdr` +
-`Auto`) yields 8-bit SDR BT.709 AV1, which every browser and device that
-supports AV1 plays.
+`Auto`) yields SDR BT.709 AV1 in the Main profile, at 8 bits from an 8-bit or an
+HDR source and at 10 from a 10-bit SDR one (ProRes, HEVC Main 10), which every
+browser and device that supports AV1 plays.
 
 #### Containers
 
