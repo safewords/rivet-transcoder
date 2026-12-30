@@ -59,7 +59,35 @@ two seconds or less of every container and codec rivet reads. Most clips are
 drawn, with each picture's number in it and a flash that goes with a beep
 (`tests/common/marks.rs`), so an output is held to what the clip *is*: every
 picture once and in order, sound in step to half a frame, channels and colours
-where they belong. Fetch them with
+where they belong.
+
+The formats are a matrix. Every clip with a picture (27: each video codec and
+container rivet reads, and the shapes, rates and depths that need care) goes to
+each of the seventeen outputs below, one `every_clip_to_…` test an output, and
+every clip with marked sound goes to each of nine sound files
+(`every_sound_to_every_codec`). One cell is a refusal, and is held to be one: a
+browser's recording has no steady rate, which MPEG-2 cannot state.
+
+| Video | File, and the sound beside it |
+|---|---|
+| AV1 | MP4 with Opus; 10-bit MP4 with FLAC; HLS with Opus |
+| H.264 | MP4 with AAC; MOV with AAC; HLS with AAC; HLS with E-AC-3 |
+| H.265 | MP4 with E-AC-3; 10-bit MP4 with AC-3; HLS with FLAC |
+| VP9 | WebM with Vorbis; MP4 with Opus; HLS with ALAC |
+| VP8 | WebM with Opus |
+| MPEG-4 Part 2 | MP4 with MP3 |
+| MPEG-2 | MOV with AAC |
+| ProRes 422 | MOV with ALAC |
+| sound alone | AAC, Opus, ALAC, AC-3 and E-AC-3 in M4A; Opus and Vorbis in Ogg; MP3; FLAC |
+
+Segments and races are looked at too. Every HLS segment is decoded by itself
+behind its init, and must hold the pictures its length says, the next ones and
+no others (`an_…_hls_ladder`). The same ladder made six times at once, as HLS
+and as files, must give the same bytes six times
+(`the_same_job_many_times_at_once_makes_the_same_files`; software only, a
+card's encoder is not held to the same bytes).
+
+Fetch the clips with
 
 ```sh
 .github/ci/test-media.sh          # into test_media/, at the commit in test-media.rev

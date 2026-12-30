@@ -148,6 +148,26 @@ fn made(clip: &str, ext: &str, args: &str) -> Vec<u8> {
     std::fs::read(&out).expect("the output")
 }
 
+/// A clip that cannot become what `args` ask for: said so, with `why`, and
+/// nothing left behind.
+fn assert_refused(clip: &str, ext: &str, args: &str, why: &str) {
+    let dir = tempfile::tempdir().expect("a directory");
+    let out = dir.path().join(format!("out.{ext}"));
+    let o = program()
+        .arg("transcode")
+        .arg(path(clip))
+        .arg("-o")
+        .arg(&out)
+        .args(args.split_whitespace())
+        .args(extra())
+        .output()
+        .expect("rivet runs");
+    assert!(!o.status.success(), "{}", said(&o));
+    assert!(said(&o).contains(why), "{}", said(&o));
+    let left: Vec<_> = std::fs::read_dir(dir.path()).expect("it").collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
 // ---- reading an output back -------------------------------------------------
 
 struct Picture {
@@ -416,9 +436,9 @@ fn assert_whole(film: &Film, clip: &Value) {
 }
 
 /// The size a clip comes out at: its own, upright and in square samples, and
-/// even where the codec's 4:2:0 has to be (AV1 codes an odd size).
+/// even in H.264 and H.265 (and on a card), which rivet writes no odd size in.
 fn size_of(clip: &Value, codec: &str) -> (u32, u32) {
-    let odd = u32::from(codec != "av1" || on_a_card());
+    let odd = u32::from(matches!(codec, "h264" | "h265") || on_a_card());
     let n = |k: &str| clip["video"][k].as_u64().expect(k) as u32 & !odd;
     (n("width"), n("height"))
 }
@@ -485,11 +505,34 @@ fn probe_reads_every_clip_as_the_manifest_has_it() {
     );
 }
 
-/// Each clip to `args`, and the marked ones held to their marks.
-fn every_clip_to(ext: &str, codec: &str, args: &str) {
+// ---- the matrix: every format in, to every format out -----------------------
+
+/// Each clip with a picture (every video codec and container rivet reads) to
+/// `codec` in an `ext` file with `sound`, and the marked ones held to their
+/// marks. One test for each output, so that a failure names its cell: the
+/// output by the test, the inputs by [`each`].
+fn every_clip_to(ext: &str, codec: &str, sound: &str, args: &str) {
+    // On a card only what it encodes: rivet's others have no circuit there.
+    if on_a_card() && !matches!(codec, "av1" | "h264" | "h265" | "vp9") {
+        return;
+    }
     let Some(clips) = clips() else { return };
     each(with_video(&clips), |clip| {
-        let film = read(&made(name(clip), ext, args));
+        // A browser's recording has no steady rate, and MPEG-2 names its
+        // rate from a list of eight: refused, and the only cell that is.
+        let rate = clip["video"]["frame_rate"].as_f64().expect("frame_rate");
+        if codec == "mpeg2" && ![24.0, 29.97, 60.0].contains(&rate) {
+            assert_refused(name(clip), ext, args, "frame rate");
+            return;
+        }
+        let film = if ext == "hls" {
+            let dir = tempfile::tempdir().expect("a directory");
+            let out = dir.path().join("hls");
+            transcode(&path(name(clip)), &out, args);
+            read_package(&out)
+        } else {
+            read(&made(name(clip), ext, args))
+        };
         assert_eq!(film.codec, codec);
         let p = &film.pictures[0];
         if clip["video"]["sample_aspect"] == serde_json::json!([1, 1]) {
@@ -498,6 +541,17 @@ fn every_clip_to(ext: &str, codec: &str, args: &str) {
             // Square samples now: as wide as it was shown, for its height.
             let shape = f64::from(p.w) / f64::from(p.h);
             assert!((shape - 16.0 / 9.0).abs() < 0.02, "{}x{}", p.w, p.h);
+        }
+        for (depth, format) in [
+            ("8bit", PixelFormat::Yuv420p),
+            ("10bit", PixelFormat::Yuv420p10le),
+        ] {
+            if args.contains(depth) {
+                assert_eq!(p.format, format, "the depth");
+            }
+        }
+        if let Some(track) = &film.sound {
+            assert_eq!(track.codec, sound, "the sound's codec");
         }
         if is(clip, "marks") {
             assert_whole(&film, clip);
@@ -509,93 +563,67 @@ fn every_clip_to(ext: &str, codec: &str, args: &str) {
     });
 }
 
-#[test]
-fn every_clip_to_av1() {
-    every_clip_to("mp4", "av1", "");
+macro_rules! every_clip_to {
+    ($($test:ident: $ext:literal, $codec:literal, $sound:literal, $args:literal;)*) => {$(
+        #[test]
+        fn $test() {
+            every_clip_to($ext, $codec, $sound, $args);
+        }
+    )*};
 }
 
-#[test]
-fn every_clip_to_h264_and_aac() {
-    every_clip_to(
-        "mp4",
-        "h264",
-        "--codec h264 --audio aac --pixel-format 8bit",
-    );
+// Every video codec rivet writes, in each file it goes in, and between them
+// every sound codec a video's file takes.
+every_clip_to! {
+    every_clip_to_av1_opus_mp4: "mp4", "av1", "opus", "--codec av1 --audio opus";
+    every_clip_to_av1_10bit_flac_mp4: "mp4", "av1", "flac", "--codec av1 --pixel-format 10bit --audio flac";
+    every_clip_to_h264_aac_mp4: "mp4", "h264", "aac", "--codec h264 --pixel-format 8bit --audio aac";
+    every_clip_to_h264_aac_mov: "mov", "h264", "aac", "--codec h264 --container mov --pixel-format 8bit --audio aac";
+    every_clip_to_h265_eac3_mp4: "mp4", "h265", "eac3", "--codec h265 --pixel-format 8bit --audio eac3";
+    every_clip_to_h265_10bit_ac3_mp4: "mp4", "h265", "ac3", "--codec h265 --pixel-format 10bit --audio ac3";
+    every_clip_to_vp9_vorbis_webm: "webm", "vp9", "vorbis", "--codec vp9 --audio vorbis";
+    every_clip_to_vp9_opus_mp4: "mp4", "vp9", "opus", "--codec vp9 --container mp4 --audio opus";
+    every_clip_to_vp8_opus_webm: "webm", "vp8", "opus", "--codec vp8 --pixel-format 8bit --audio opus";
+    every_clip_to_mpeg4_mp3_mp4: "mp4", "mpeg4", "mp3", "--codec mpeg4 --pixel-format 8bit --audio mp3";
+    every_clip_to_mpeg2_aac_mov: "mov", "mpeg2", "aac", "--codec mpeg2 --container mov --pixel-format 8bit --audio aac";
+    every_clip_to_prores_alac_mov: "mov", "prores", "alac", "--codec prores-422 --audio alac";
+    every_clip_to_av1_opus_hls: "hls", "av1", "opus", "--mode hls --segment-seconds 1 --codec av1 --audio opus";
+    every_clip_to_h264_aac_hls: "hls", "h264", "aac", "--mode hls --segment-seconds 1 --codec h264 --pixel-format 8bit --audio aac";
+    every_clip_to_h264_eac3_hls: "hls", "h264", "eac3", "--mode hls --segment-seconds 1 --codec h264 --pixel-format 8bit --audio eac3";
+    every_clip_to_h265_flac_hls: "hls", "h265", "flac", "--mode hls --segment-seconds 1 --codec h265 --pixel-format 8bit --audio flac";
+    every_clip_to_vp9_alac_hls: "hls", "vp9", "alac", "--mode hls --segment-seconds 1 --codec vp9 --audio alac";
 }
 
-/// Sound alone, in every codec of the clips, to an MP3 and to an M4A.
+/// The same for sound: every codec of the clips, alone or beside a picture,
+/// to every codec rivet writes, each in a file of sound alone.
 #[test]
-fn every_sound_to_mp3_and_aac() {
+fn every_sound_to_every_codec() {
     let Some(clips) = clips() else { return };
     each(clips.iter().filter(|c| is(c, "audio_marks")), |clip| {
-        for (ext, args, codec) in [
-            ("mp3", "--mode audio", "mp3"),
-            ("m4a", "--mode audio --audio aac", "aac"),
+        let mut failed = Vec::new();
+        for (ext, codec) in [
+            ("m4a", "aac"),
+            ("m4a", "opus"),
+            ("ogg", "opus"),
+            ("ogg", "vorbis"),
+            ("mp3", "mp3"),
+            ("flac", "flac"),
+            ("m4a", "alac"),
+            ("m4a", "ac3"),
+            ("m4a", "eac3"),
         ] {
-            let sound = hear(made(name(clip), ext, args).into()).expect("a sound track");
-            assert_eq!(sound.codec, codec);
-            assert_beeps(&sound, &marks::FLASHES);
-        }
-    });
-}
-
-// ---- every codec out --------------------------------------------------------
-
-/// Every video codec rivet writes, in each file it goes in, each with another
-/// sound codec, from one marked clip.
-#[test]
-fn a_clip_to_every_codec_and_file() {
-    let Some(clips) = clips() else { return };
-    let source = "h264_aac.mp4";
-    let clip = clips.iter().find(|c| name(c) == source).expect("the clip");
-    let mut failed = Vec::new();
-    for (ext, codec, sound, args) in [
-        ("mp4", "av1", "opus", "--codec av1 --audio opus"),
-        (
-            "mp4",
-            "av1",
-            "flac",
-            "--codec av1 --pixel-format 10bit --audio flac",
-        ),
-        ("mov", "h264", "aac", "--codec h264 --container mov"),
-        ("mp4", "h265", "eac3", "--codec h265 --audio eac3"),
-        (
-            "mp4",
-            "h265",
-            "ac3",
-            "--codec h265 --pixel-format 10bit --audio ac3",
-        ),
-        ("webm", "vp9", "vorbis", "--codec vp9 --audio vorbis"),
-        (
-            "mp4",
-            "vp9",
-            "opus",
-            "--codec vp9 --container mp4 --audio opus",
-        ),
-        ("webm", "vp8", "opus", "--codec vp8"),
-        ("mp4", "mpeg4", "mp3", "--codec mpeg4 --audio mp3"),
-        ("mov", "mpeg2", "aac", "--codec mpeg2 --container mov"),
-        ("mov", "prores", "alac", "--codec prores-422 --audio alac"),
-    ] {
-        // On a card only what it encodes: rivet's others have no circuit there.
-        if on_a_card() && !matches!(codec, "av1" | "h264" | "h265" | "vp9") {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(|| {
-            let film = read(&made(source, ext, args));
-            assert_eq!(film.codec, codec, "{args}");
-            assert_eq!(film.sound.as_ref().expect("sound").codec, sound, "{args}");
-            let ten = film.pictures[0].format == PixelFormat::Yuv420p10le;
-            if codec != "prores" {
-                assert_eq!(ten, args.contains("10bit"), "{args}: the depth");
+            let ok = std::panic::catch_unwind(|| {
+                let args = format!("--mode audio --audio {codec}");
+                let sound = hear(made(name(clip), ext, &args).into()).expect("a sound track");
+                assert_eq!(sound.codec, codec);
+                assert_beeps(&sound, &marks::FLASHES);
+            });
+            if ok.is_err() {
+                failed.push(format!("{codec} in .{ext}"));
             }
-            assert_whole(&film, clip);
-        });
-        if ok.is_err() {
-            failed.push(args);
         }
-    }
-    assert!(failed.is_empty(), "failed (each above): {failed:?}");
+        assert!(failed.is_empty(), "{} to {failed:?}", name(clip));
+    });
 }
 
 /// Footage keeps its quality, in every codec meant for people to watch.
@@ -624,25 +652,86 @@ fn footage_keeps_its_quality() {
 
 // ---- the job's options ------------------------------------------------------
 
-/// The segments a media playlist names, joined behind its init segment, and
-/// how long it says each is.
-fn playlist(path: &Path) -> (Vec<u8>, Vec<f64>) {
+/// The files a media playlist names, its init segment first, and how long it
+/// says each segment is.
+fn playlist(path: &Path) -> (Vec<Vec<u8>>, Vec<f64>) {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let dir = path.parent().expect("a directory");
     let file = |uri: &str| std::fs::read(dir.join(uri)).unwrap_or_else(|e| panic!("{uri}: {e}"));
     assert!(text.trim_end().ends_with("#EXT-X-ENDLIST"), "{text}");
-    let (mut bytes, mut lengths) = (Vec::new(), Vec::new());
+    let (mut files, mut lengths) = (Vec::new(), Vec::new());
     for line in text.lines() {
         if let Some(map) = line.strip_prefix("#EXT-X-MAP:") {
             let uri = map.split("URI=\"").nth(1).and_then(|u| u.split('"').next());
-            bytes.extend(file(uri.expect("a URI")));
+            files.push(file(uri.expect("a URI")));
         } else if let Some(length) = line.strip_prefix("#EXTINF:") {
             lengths.push(length.split(',').next().unwrap().parse().expect("seconds"));
         } else if !line.is_empty() && !line.starts_with('#') {
-            bytes.extend(file(line));
+            files.push(file(line));
         }
     }
-    (bytes, lengths)
+    (files, lengths)
+}
+
+/// Each segment decoded by itself behind the init, as by a player that starts
+/// there: `lengths` says how many pictures it holds, and together they are
+/// `numbers`, so none was lost, doubled or put in another segment.
+fn assert_each_segment_stands_alone(files: &[Vec<u8>], lengths: &[f64], fps: f64, all: &[u64]) {
+    let (init, segments) = files.split_first().expect("an init segment");
+    assert_eq!(segments.len(), lengths.len(), "a length for each segment");
+    let mut seen = Vec::new();
+    for (i, (segment, length)) in segments.iter().zip(lengths).enumerate() {
+        let (_, _, pictures) = watch(&[init.as_slice(), segment].concat());
+        assert_eq!(
+            pictures.len(),
+            (length * fps).round() as usize,
+            "segment {i}, said to be {length} s"
+        );
+        let from = seen.len();
+        seen.extend(
+            pictures
+                .iter()
+                .map(|p| marks::frame_number(&p.luma, p.w, p.h)),
+        );
+        assert_eq!(seen[from..], all[from..seen.len()], "segment {i} alone");
+    }
+    assert_eq!(seen, all, "the segments together");
+}
+
+/// The one rendition of a package and its sound, put together, with each
+/// segment checked by itself.
+fn read_package(dir: &Path) -> Film {
+    let master = std::fs::read_to_string(dir.join("master.m3u8")).expect("master.m3u8");
+    let sound = master
+        .lines()
+        .find(|l| l.starts_with("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO"))
+        .and_then(|l| l.split("URI=\"").nth(1)?.split('"').next())
+        .and_then(|uri| hear(playlist(&dir.join(uri)).0.concat().into()));
+    let mut uris = master
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty());
+    let uri = uris.next().expect("a rendition");
+    assert!(uris.next().is_none(), "more than one: {master}");
+    let (files, _) = playlist(&dir.join(uri));
+    let (codec, transfer, pictures) = watch(&files.concat());
+    let (init, segments) = files.split_first().expect("an init segment");
+    let alone: Vec<Picture> = segments
+        .iter()
+        .flat_map(|segment| watch(&[init.as_slice(), segment].concat()).2)
+        .collect();
+    assert_eq!(alone.len(), pictures.len(), "pictures in the segments");
+    for (i, (alone, whole)) in alone.iter().zip(&pictures).enumerate() {
+        assert!(
+            alone.luma == whole.luma && alone.chroma == whole.chroma,
+            "picture {i} is another when its segment is decoded alone"
+        );
+    }
+    Film {
+        codec,
+        transfer,
+        pictures,
+        sound,
+    }
 }
 
 /// An HLS ladder: each rendition whole, all of them cut at the same instants,
@@ -664,7 +753,7 @@ fn hls_ladder(codec: &str) {
         .find(|l| l.starts_with("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO"))
         .and_then(|l| l.split("URI=\"").nth(1)?.split('"').next())
         .unwrap_or_else(|| panic!("no audio rendition: {master}"));
-    let sound = playlist(&out.join(sound)).0;
+    let sound = playlist(&out.join(sound)).0.concat();
     let mut cuts = Vec::new();
     let mut sizes = Vec::new();
     let mut lines = master.lines();
@@ -673,8 +762,8 @@ fn hls_ladder(codec: &str) {
             continue;
         }
         let uri = lines.next().expect("a URI after EXT-X-STREAM-INF");
-        let (bytes, lengths) = playlist(&out.join(uri));
-        let (carried, transfer, pictures) = watch(&bytes);
+        let (files, lengths) = playlist(&out.join(uri));
+        let (carried, transfer, pictures) = watch(&files.concat());
         let film = Film {
             codec: carried,
             transfer,
@@ -686,6 +775,8 @@ fn hls_ladder(codec: &str) {
         assert!(line.contains(&format!("RESOLUTION={w}x{h}")), "{line}");
         sizes.push((w, h));
         assert_whole(&film, clip);
+        let fps = clip["video"]["frame_rate"].as_f64().expect("frame_rate");
+        assert_each_segment_stands_alone(&files, &lengths, fps, &numbers(&film));
         assert!(
             (lengths.iter().sum::<f64>() - 2.0).abs() < 0.05,
             "{lengths:?}"
@@ -706,6 +797,62 @@ fn an_av1_hls_ladder() {
 #[test]
 fn an_h264_hls_ladder() {
     hls_ladder("h264");
+}
+
+/// The same jobs many times at once make the same bytes each time. Encoding a
+/// ladder shares decoded pictures between rungs and cuts the work into chunks;
+/// what depended on which thread was first would show as a copy that differs.
+#[test]
+fn the_same_job_many_times_at_once_makes_the_same_files() {
+    // A card's encoder is not held to the same bytes each time.
+    if on_a_card() || clips().is_none() {
+        return;
+    }
+    let files = |dir: &Path| {
+        let (mut found, mut dirs) = (std::collections::BTreeMap::new(), vec![dir.to_owned()]);
+        while let Some(at) = dirs.pop() {
+            for entry in std::fs::read_dir(at).expect("the output") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else {
+                    let bytes = std::fs::read(&path).expect("a file");
+                    found.insert(path.strip_prefix(dir).expect("inside").to_owned(), bytes);
+                }
+            }
+        }
+        found
+    };
+    let input = path("h264_aac_640x360.mp4");
+    let mut failed = Vec::new();
+    for args in [
+        "--mode hls --codec h264 --segment-seconds 1",
+        "--mode hls --codec av1 --segment-seconds 1",
+        "--codec h265",
+        "--codec av1",
+    ] {
+        let args = format!("{args} --rung 640x360 --rung 320x180");
+        let made: Vec<_> = std::thread::scope(|s| {
+            let runs: Vec<_> = (0..6)
+                .map(|_| {
+                    s.spawn(|| {
+                        let dir = tempfile::tempdir().expect("a directory");
+                        let out = dir.path().join("out");
+                        transcode(&input, &out, &args);
+                        files(&out)
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().expect("a run")).collect()
+        });
+        assert!(made[0].len() >= 2, "{args}: {:?}", made[0].keys());
+        for (i, copy) in made.iter().enumerate().skip(1) {
+            if *copy != made[0] {
+                failed.push(format!("{args}: copy {i}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "not the first copy's bytes: {failed:?}");
 }
 
 /// The master playlist's rungs as files of their own.

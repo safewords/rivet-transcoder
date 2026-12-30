@@ -325,9 +325,9 @@ jobs:
           export RIVET_TEST_MEDIA="$PWD/test_media" RIVET_E2E_BIN="$PWD/$RIVET"
           case "$CODEC" in
             av1) tests="every_clip_to_av1 an_av1_hls_ladder" ;;
-            h264) tests="every_clip_to_h264_and_aac an_h264_hls_ladder a_ladder_of_files a_trim a_frame_rate_cap" ;;
-            h265) tests="a_clip_to_every_codec_and_file hdr_is_kept" ;;
-            vp9) tests="footage_keeps_its_quality" ;;
+            h264) tests="every_clip_to_h264 an_h264_hls_ladder a_ladder_of_files a_trim a_frame_rate_cap" ;;
+            h265) tests="every_clip_to_h265 hdr_is_kept" ;;
+            vp9) tests="every_clip_to_vp9 footage_keeps_its_quality" ;;
           esac
           bin/tests/media_e2e --nocapture --test-threads=1 $tests
 
