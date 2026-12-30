@@ -650,7 +650,7 @@ rivet devices --json
 **PCI BAR** (Linux, discrete cards): whether the CPU can reach all of the
 card's VRAM, which is whether Resizable BAR is in effect. Without it the
 window is the PCI default, 256 MiB. Encode and decode don't need it, but
-Intel's compute runtime won't expose an Arc card behind a small window, so
+Intel's compute runtime before 25.27 won't expose an Arc card behind a small window, so
 OpenCL, Level Zero and OpenVINO's GPU plugin can't use the card even though
 QSV can. When the window is small, the line says what's in the way: the card
 can resize it but the platform hasn't, the card offers no Resizable BAR to
@@ -658,7 +658,7 @@ this host, or this is a VM whose hypervisor may hide it.
 
 ```text
       PCI BAR    : small (256 MiB of 6144 MiB VRAM): the card supports Resizable BAR, but the platform hasn't enabled it; enable Above 4G Decoding and Resizable BAR in the firmware
-                   Intel's compute runtime won't expose this card: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)
+                   Intel's compute runtime won't expose this card before version 25.27, nor any on the xe driver: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)
 ```
 
 It's read from sysfs, without privileges. The sizes the card supports come

@@ -425,8 +425,10 @@ may load the older copy Windows keeps in System32.
   directly. A device plugin can give the container's user `renderD128` and
   leave `by-path/` owned by `root` and a host group, and then QSV works while
   OpenVINO sees no GPU. Run `clinfo -l` in the container to check.
-- Intel Arc (discrete) cards also need Resizable BAR. Without it, the compute
-  runtime prints `WARNING: Small BAR detected` and doesn't expose the card.
+- Intel Arc (discrete) cards also need Resizable BAR, or the compute runtime 25.27
+  or later with the kernel's `i915` driver. Otherwise the runtime prints
+  `WARNING: Small BAR detected` and doesn't expose the card
+  ([more](https://github.com/safewords/rivet-opencl#an-arc-card-that-opencl-does-not-find)).
   `rivet devices` reports it on its `PCI BAR` line (Linux), and says whether
   the card or the platform is what's in the way:
 
