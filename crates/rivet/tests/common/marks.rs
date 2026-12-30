@@ -46,9 +46,14 @@ pub fn flashes_at(t: u64, fps: f64) -> bool {
 
 /// Picture `t` (planar 8-bit 4:2:0, limited range).
 pub fn picture(w: u32, h: u32, t: u64, fps: f64) -> Vec<u8> {
-    let mut p = synth::test_pattern(w, h, t, ChromaFormat::Yuv420);
+    picture_in(w, h, t, fps, ChromaFormat::Yuv420)
+}
+
+/// [`picture`] with its colour drawn at `chroma`'s own sampling.
+pub fn picture_in(w: u32, h: u32, t: u64, fps: f64, chroma: ChromaFormat) -> Vec<u8> {
+    let mut p = synth::test_pattern(w, h, t, chroma);
     let (wu, hu) = (w as usize, h as usize);
-    let (cw, ch) = (wu.div_ceil(2), hu.div_ceil(2));
+    let (cw, ch) = synth::chroma_dims(w, h, chroma);
     let top = if flashes_at(t, fps) { 235 } else { 16 };
     for y in (0..hu / 4).chain(hu - hu / 8..hu) {
         for x in 0..wu {

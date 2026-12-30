@@ -61,7 +61,7 @@ drawn, with each picture's number in it and a flash that goes with a beep
 picture once and in order, sound in step to half a frame, channels and colours
 where they belong.
 
-The formats are a matrix. Every clip with a picture (27: each video codec and
+The formats are a matrix. Every clip with a picture (29: each video codec and
 container rivet reads, and the shapes, rates and depths that need care) goes to
 each of the seventeen outputs below, one `every_clip_to_…` test an output, and
 every clip with marked sound goes to each of nine sound files

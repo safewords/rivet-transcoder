@@ -90,6 +90,9 @@ h26x.workspace = true
 # external program makes a test input.
 mpeg2.workspace = true
 dts.workspace = true
+# The ProRes clips with 4:2:2 and 4:4:4 colour and an alpha plane, which the
+# pipeline (4:2:0) cannot write (`examples/make_test_media.rs`).
+prores.workspace = true
 # For the `server` feature's HTTP-layer integration test (ServiceExt::oneshot
 # drives the router without binding a socket). Small; tests only.
 tower = { version = "0.5", features = ["util"] }

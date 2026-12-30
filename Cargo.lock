@@ -2675,6 +2675,7 @@ dependencies = [
  "rivet-mpeg2",
  "rivet-ndi",
  "rivet-png",
+ "rivet-prores",
  "rivet-tiff",
  "rivet-webp",
  "same-file",
