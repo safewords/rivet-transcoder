@@ -1453,7 +1453,7 @@ what a small window costs on an Intel card.
 
 **Why.** Encode and decode do not care, but Intel's compute runtime (OpenCL,
 Level Zero, OpenVINO's GPU plugin) will not expose an Arc card behind a small
-BAR on the upstream `i915` driver and says only `WARNING: Small BAR detected`,
+BAR on the upstream `i915` driver and says only `WARNING: Small BAR detected` (before its version 25.27),
 while QSV carries on — so the cause is otherwise hard to find. `rivet devices`
 prints it as the `PCI BAR` line and `--json` carries it as `pci_bar` (see
 [cli.md](cli.md#rivet-devices)).

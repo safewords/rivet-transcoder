@@ -427,7 +427,8 @@ runtime and its CPU, GPU and NPU plugins, so nothing else needs installing:
   the ownership of both.
 - For an Arc (discrete) card, Resizable BAR. With a small BAR, the compute
   runtime prints `WARNING: Small BAR detected for device ...` and doesn't
-  expose the card, on the upstream `i915` driver at least. That's a BIOS
+  expose the card, before version 25.27 (which uses it on the `i915` driver) and
+  in every version on `xe`. That's a BIOS
   setting, and with the card passed through to a VM, the hypervisor's too.
   `rivet devices` reports it on its `PCI BAR` line: the window's size against
   the card's VRAM, and what's in the way when it's small.
