@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bytes::Bytes;
+use codec::frame::ProresProfile;
 use rivet::job::RungArtifact;
 use rivet::settings::TranscodeSettings;
 use serde_json::{Value, json};
@@ -51,7 +52,7 @@ impl Out {
                 "rotation": info.rotation_degrees,
                 "frame_rate": (info.frame_rate * 1000.0).round() / 1000.0,
                 "frames": count_frames(bytes),
-                "pixel_format": info.pixel_format,
+                "pixel_format": format!("{:?}", decoded_format(bytes)),
             })
         });
         let audio = info.audio.as_ref().map(
@@ -87,6 +88,25 @@ fn count_frames(bytes: &[u8]) -> u64 {
         n += 1;
     }
     n
+}
+
+/// The format the first picture decodes to: what the clip holds, whatever its
+/// container or rivet's probe says.
+fn decoded_format(bytes: &[u8]) -> codec::frame::PixelFormat {
+    let mut demux = container::streaming::demux_streaming(bytes).expect("demux");
+    let header = demux.header().clone();
+    let mut dec = codec::decode::create_decoder(&header.codec, header.info).expect("a decoder");
+    while let Some(sample) = demux.next_video_sample().expect("a sample") {
+        dec.push_sample(&sample.data).expect("decodes");
+        if let Some(picture) = dec.decode_next().expect("decodes") {
+            return picture.format;
+        }
+    }
+    dec.finish().expect("decodes");
+    dec.decode_next()
+        .expect("decodes")
+        .expect("a picture")
+        .format
 }
 
 /// The one file `settings` make of `source`.
@@ -232,6 +252,67 @@ fn program_stream(video: &[synth::Coded]) -> Vec<u8> {
     out
 }
 
+/// The marked clip as `ProRes` in a `QuickTime` movie, its colour drawn at the
+/// profile's own 4:2:2 or 4:4:4. A 4444 clip has an alpha plane too, opaque on
+/// the left half and clear on the right, over a picture that is whole under it.
+fn prores_mov(profile: ProresProfile, w: u32, h: u32, fps: u32, sound: &str) -> Vec<u8> {
+    let kind = match profile {
+        ProresProfile::Hq => prores::Profile::Hq,
+        ProresProfile::P4444 => prores::Profile::P4444,
+        other => panic!("{other:?} is not among the clips"),
+    };
+    let (chroma, drawn) = match kind.chroma() {
+        prores::ChromaFormat::Yuv422 => (prores::ChromaFormat::Yuv422, h26x::ChromaFormat::Yuv422),
+        prores::ChromaFormat::Yuv444 => (prores::ChromaFormat::Yuv444, h26x::ChromaFormat::Yuv444),
+    };
+    let encoder = prores::Encoder::new(prores::Config::new(kind));
+    let codec = codec::frame::VideoCodec::ProRes(profile);
+    let mut mux = container::mux::Av1Mp4Muxer::new_with_codec(w, h, f64::from(fps), codec)
+        .expect("the muxer");
+    mux.set_quicktime(true);
+    let file = job(&avi(32, 32, 24, 30), &format!("mode=audio audio={sound}"));
+    let edit = container::streaming::demux_audio(Bytes::from(file.clone()))
+        .expect("demux")
+        .and_then(|a| a.edit);
+    let audio = track(file);
+    mux.with_audio(audio.info).expect("the audio track");
+    // AAC's lead-in, which the movie's edit list hides as the file's did.
+    if let Some(e) = edit {
+        mux.set_audio_edit(container::edit::TrackEdit {
+            delay: e.delay,
+            media_time: e.media_start,
+            duration: e.media_end.map(|end| end - e.media_start),
+        });
+    }
+    let mut at = 0u64;
+    for (data, duration) in &audio.frames {
+        mux.add_audio_sample(data, at, *duration)
+            .expect("an audio sample");
+        at += u64::from(*duration);
+    }
+    for t in 0..(SECONDS * f64::from(fps)) as u64 {
+        let mut frame = prores::Frame::new(w, h, chroma, 8).expect("a frame");
+        let picture = marks::picture_in(w, h, t, f64::from(fps), drawn);
+        frame.data = picture.into_iter().map(u16::from).collect();
+        frame.metadata.color_primaries = 1;
+        frame.metadata.transfer_characteristic = 1;
+        frame.metadata.matrix_coefficients = 1;
+        if profile == ProresProfile::P4444 {
+            // Eight columns of soft edge: alpha is coded without loss, and a
+            // slope across the picture is ten times the picture itself.
+            let row = (0..w).map(|x| (w / 2 + 4).saturating_sub(x).min(8) as u16 * 255 / 8);
+            frame.alpha = Some((0..h).flat_map(|_| row.clone()).collect());
+        }
+        mux.add_packet(codec::encode::EncodedPacket {
+            data: Bytes::from(encoder.encode(&frame).expect("a picture")),
+            pts: t,
+            is_keyframe: true,
+        })
+        .expect("a video sample");
+    }
+    mux.finalize().expect("finalize the movie").to_vec()
+}
+
 /// The clips that carry the marks, one per format rivet reads.
 fn formats(out: &mut Out) {
     let (w, h, fps) = (320, 180, 24);
@@ -309,6 +390,20 @@ fn formats(out: &mut Out) {
         ("h265", "none"),
         "HEVC Main 10, BT.2020 and PQ, no sound",
         &json!({ "marks": true, "hdr": "pq" }),
+    );
+    out.add(
+        "prores_hq_aac.mov",
+        &prores_mov(ProresProfile::Hq, w, h, fps, "aac"),
+        ("prores", "aac"),
+        "ProRes 422 HQ, 4:2:2 at 10 bits, and AAC-LC: what an editor exports",
+        &marks(),
+    );
+    out.add(
+        "prores_4444_alac.mov",
+        &prores_mov(ProresProfile::P4444, w, h, fps, "alac"),
+        ("prores", "alac"),
+        "ProRes 4444, 4:4:4 at 12 bits with an alpha plane, and ALAC",
+        &json!({ "marks": true, "audio_marks": true, "alpha": true }),
     );
     out.add(
         "h264_pcm.avi",

@@ -58,7 +58,7 @@ impl Rng {
 }
 
 /// Chroma plane size for `chroma`.
-fn chroma_dims(w: u32, h: u32, chroma: ChromaFormat) -> (usize, usize) {
+pub fn chroma_dims(w: u32, h: u32, chroma: ChromaFormat) -> (usize, usize) {
     match chroma {
         ChromaFormat::Yuv444 => (w as usize, h as usize),
         ChromaFormat::Yuv422 => (w.div_ceil(2) as usize, h as usize),

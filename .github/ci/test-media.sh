@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The clips of the end-to-end tests (safewords/rivet-test-media), at the commit
-# in test-media.rev, into test_media/ (or the directory given). Three
-# megabytes; does nothing when they are there already.
+# in test-media.rev, into test_media/ (or the directory given). Under
+# five megabytes; does nothing when they are there already.
 #
 # Not a submodule: cargo fetches a git dependency's submodules, and what builds
 # on rivet has no use for them.
