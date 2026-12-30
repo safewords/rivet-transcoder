@@ -856,6 +856,35 @@ fn encode_policy_parses_the_whole_plan() {
     assert!(!EncodePolicy::AllGpus.pins_rungs());
 }
 
+/// A 10-bit SDR source keeps its depth in the codecs that have one that plays,
+/// and comes out at 8 bits in the rest, unless the job says otherwise.
+#[test]
+fn a_ten_bit_source_is_eight_bits_in_the_codecs_that_need_it() {
+    use VideoCodecPolicy::{Av1, H264, H265, Mpeg2, Mpeg4, ProRes, Vp8, Vp9};
+    let sdr = ColorMetadata::default();
+    let depth = |codec, color, bits| {
+        OutputSpec::single_file(vec![Rung::new(640, 360)])
+            .with_video_codec(codec)
+            .with_color(color)
+            .with_bit_depth(bits)
+            .resolve_output(sdr, PixelFormat::Yuv422p10le)
+            .1
+    };
+    let (eight, ten) = (PixelFormat::Yuv420p, PixelFormat::Yuv420p10le);
+    let web = ColorPolicy::TonemapToSdr;
+    for codec in [H264, Vp8, Mpeg2, Mpeg4] {
+        assert_eq!(depth(codec, web, BitDepth::Auto), eight, "{codec:?}");
+        assert_eq!(depth(codec, web, BitDepth::TenBit), ten, "{codec:?}");
+    }
+    for codec in [Av1, H265, Vp9, ProRes(ProresProfile::Hq)] {
+        assert_eq!(depth(codec, web, BitDepth::Auto), ten, "{codec:?}");
+        assert_eq!(depth(codec, web, BitDepth::EightBit), eight, "{codec:?}");
+    }
+    for color in [ColorPolicy::Passthrough, ColorPolicy::Hdr10] {
+        assert_eq!(depth(H264, color, BitDepth::Auto), ten, "{color:?}");
+    }
+}
+
 #[test]
 fn resolve_output_folds_every_source_layout_onto_the_encoder_formats() {
     use crate::spec::encoder_input_format;
@@ -1076,12 +1105,22 @@ fn a_ten_bit_or_hdr_source_is_checked_against_the_codecs_encoders() {
     let eight = PixelFormat::Yuv420p;
     let auto = |codec| spec(codec, ColorPolicy::TonemapToSdr, BitDepth::Auto);
 
-    // The develop failure: a 10-bit SDR source, `--codec h264`, NVENC only.
-    let err = auto(VideoCodecPolicy::H264)
-        .check_source_against(sdr, ten, &[Nvenc], None)
-        .expect_err("NVENC H.264 is 8-bit")
-        .to_string();
-    assert!(err.starts_with("h264 at 10 bits (color=TonemapToSdr, bit_depth=Auto) cannot be encoded: this build encodes h264 with nvenc (8-bit SDR)."), "{err}");
+    // A 10-bit SDR source, `--codec h264`, NVENC only: 8 bits by default, and
+    // refused only when passthrough asks for the source's own depth.
+    assert!(
+        auto(VideoCodecPolicy::H264)
+            .check_source_against(sdr, ten, &[Nvenc], None)
+            .is_ok()
+    );
+    let err = spec(
+        VideoCodecPolicy::H264,
+        ColorPolicy::Passthrough,
+        BitDepth::Auto,
+    )
+    .check_source_against(sdr, ten, &[Nvenc], None)
+    .expect_err("NVENC H.264 is 8-bit")
+    .to_string();
+    assert!(err.starts_with("h264 at 10 bits (color=Passthrough, bit_depth=Auto) cannot be encoded: this build encodes h264 with nvenc (8-bit SDR)."), "{err}");
     assert!(
         err.contains("h264 at 10 bits needs the software tier (build with `h26x-fallback`)"),
         "{err}"

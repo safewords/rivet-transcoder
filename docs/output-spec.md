@@ -529,10 +529,16 @@ There is intentionally **no** `with_gamut` / `with_transfer` / `with_color_space
 
 | `ColorPolicy` | Gamut | Transfer | Bit depth (with `Auto`) | Tonemap |
 |---------------|-------|----------|:-----------------------:|:-------:|
-| `TonemapToSdr` | BT.709 | gamma | 8-bit | HDR → SDR |
+| `TonemapToSdr` | BT.709 | gamma | 8-bit from HDR; an SDR source's own, but 8-bit in H.264, VP8, MPEG-2 and MPEG-4 | HDR → SDR |
 | `Passthrough`  | source | source | source | no |
 | `Hdr10`        | BT.2020 | PQ | 10-bit | no |
 | `Hlg`          | BT.2020 | HLG | 10-bit | no |
+
+A 10-bit SDR source (ProRes, HEVC Main 10) that names no depth stays 10-bit in
+AV1, H.265, VP9 and ProRes. In H.264 it comes out at 8 bits: no browser plays
+10-bit H.264 and no card encodes it. VP8, MPEG-2 and MPEG-4 Part 2 have only 8.
+`TenBit` asks for High 10 by name, and `Passthrough` keeps the source's depth in
+every codec or refuses.
 
 The on-disk pixel format follows from bit depth: 8-bit → `yuv420p`, 10-bit →
 `yuv420p10le` (4:2:0). 10-bit and HDR need a 10-bit encoder **for the output

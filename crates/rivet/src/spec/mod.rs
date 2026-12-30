@@ -723,8 +723,9 @@ impl OutputSpec {
     /// source — which is also what the output is *tagged* as (SPS VUI, `colr`),
     /// so it describes the picture after the pump, not the source. The default
     /// (`TonemapToSdr` + `Auto`) reproduces the legacy source-driven fold: HDR
-    /// sources collapse to 8-bit SDR; SDR sources keep their own bit depth and
-    /// colour, except that an 8-bit BT.601 / BT.2020 matrix is re-derived to
+    /// sources collapse to 8-bit SDR; SDR sources keep their own bit depth
+    /// (but for H.264, VP8, MPEG-2 and MPEG-4, which are 8-bit unless told
+    /// otherwise) and colour, except that an 8-bit BT.601 / BT.2020 matrix is re-derived to
     /// BT.709 on the way and is tagged as such. `Hdr10`/`Hlg` force BT.2020
     /// 10-bit; `Passthrough` keeps the source; `pixel_format` overrides the
     /// bit depth.
@@ -738,11 +739,6 @@ impl OutputSpec {
             source_color.transfer,
             TransferFn::St2084 | TransferFn::AribStdB67
         );
-        // The pump normalises every source onto 4:2:0 at 8 or 10 bits
-        // (`colorspace::normalize_layout_to_420`), so that is what the
-        // encoder is configured for — never the source's own 4:4:4 / 4:2:2
-        // / 12-bit format, which no encoder in the tree accepts.
-        let source_pixel_format = encoder_input_format(source_pixel_format);
         // The pump normalises every source onto 4:2:0 at 8 or 10 bits
         // (`colorspace::normalize_layout_to_420`), so that is what the
         // encoder is configured for — never the source's own 4:4:4 / 4:2:2
@@ -807,7 +803,15 @@ impl OutputSpec {
             }
         };
         match self.bit_depth {
-            BitDepth::Auto => {}
+            // Only the policy that is for the web, not one that asks to keep
+            // the source or for HDR.
+            BitDepth::Auto => {
+                if self.color == ColorPolicy::TonemapToSdr
+                    && self.video_codec.is_eight_bit_by_default()
+                {
+                    pix = PixelFormat::Yuv420p;
+                }
+            }
             BitDepth::EightBit => pix = PixelFormat::Yuv420p,
             BitDepth::TenBit => pix = PixelFormat::Yuv420p10le,
         }
