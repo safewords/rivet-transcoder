@@ -101,6 +101,8 @@ jobs:
           --no-deps --all-targets --locked
           --features rivet-transcoder/server,rivet-transcoder/batch,rivet-transcoder/image,rivet-transcoder/thumbnail,rivet-transcoder/ipc,rivet-transcoder/ndi,rivet-transcoder/qsv,rivet-transcoder/nvidia,rivet-transcoder/amd,rivet-transcoder/av1-sw-fallback,rivet-transcoder/rav1e-fallback,rivet-transcoder/rav1d-fallback,rivet-transcoder/h26x-fallback,rivet-transcoder/dpir
           -- -D warnings
+      - name: rivet as another project's dependency
+        run: .github/ci/as-a-dependency.sh
       - name: Compile cache hits
         if: always()
         run: if command -v ci-cache-stats >/dev/null; then ci-cache-stats; fi

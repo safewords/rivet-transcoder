@@ -110,38 +110,41 @@ tokio              = { version = "1", features = ["rt-multi-thread", "sync", "ma
 
 # Member crates. path = local build; version + package = crates.io publish
 # (published as rivet-codec / rivet-container; imported as codec / container).
-gpu       = { path = "crates/gpu", version = "0.1.0", package = "rivet-gpu", default-features = false }
-kernels   = { path = "crates/kernels", version = "0.1.0", package = "rivet-kernels", default-features = false }
+# A crate that another crate's repository names by its git address is named by
+# it here too, and `[patch]` below makes it the submodule: a project that uses
+# rivet does not get the `[patch]`, and would build two copies.
+gpu       = { git = "https://github.com/safewords/rivet-gpu", branch = "develop", version = "0.1.0", package = "rivet-gpu", default-features = false }
+kernels   = { git = "https://github.com/safewords/rivet-kernels", branch = "develop", version = "0.1.0", package = "rivet-kernels", default-features = false }
 cuda      = { path = "crates/cuda", version = "0.1.0", package = "rivet-cuda" }
 hip       = { path = "crates/hip", version = "0.1.0", package = "rivet-hip" }
 opencl    = { path = "crates/opencl", version = "0.1.0", package = "rivet-opencl" }
-cpu       = { path = "crates/cpu", version = "0.1.0", package = "rivet-cpu" }
+cpu       = { git = "https://github.com/safewords/rivet-cpu", branch = "develop", version = "0.1.0", package = "rivet-cpu" }
 color     = { path = "crates/color", version = "0.1.0", package = "rivet-color" }
 filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter" }
-audio     = { path = "crates/audio", version = "0.1.0", package = "rivet-audio" }
-metadata  = { path = "crates/metadata", version = "0.1.0", package = "rivet-metadata" }
+audio     = { git = "https://github.com/safewords/rivet-audio", branch = "develop", version = "0.1.0", package = "rivet-audio" }
+metadata  = { git = "https://github.com/safewords/rivet-metadata", branch = "develop", version = "0.1.0", package = "rivet-metadata" }
 hooks     = { path = "crates/hooks", version = "0.1.0", package = "rivet-hooks" }
 quality   = { path = "crates/quality", version = "0.1.0", package = "rivet-quality" }
-bitstream = { path = "crates/bitstream", version = "0.1.0", package = "rivet-bitstream" }
-cmaf      = { path = "crates/cmaf", version = "0.1.0", package = "rivet-cmaf" }
-backend   = { path = "crates/backend", version = "0.1.0", package = "rivet-backend" }
+bitstream = { git = "https://github.com/safewords/rivet-bitstream", branch = "develop", version = "0.1.0", package = "rivet-bitstream" }
+cmaf      = { git = "https://github.com/safewords/rivet-cmaf", branch = "develop", version = "0.1.0", package = "rivet-cmaf" }
+backend   = { git = "https://github.com/safewords/rivet-backend", branch = "develop", version = "0.1.0", package = "rivet-backend" }
 nvenc     = { path = "crates/nvenc", version = "0.1.0", package = "rivet-nvenc" }
 amf       = { path = "crates/amf", version = "0.1.0", package = "rivet-amf" }
 qsv       = { path = "crates/qsv", version = "0.1.0", package = "rivet-qsv" }
-frame     = { path = "crates/frame", version = "0.2.0", package = "rivet-frame" }
-h26x      = { path = "crates/h26x", version = "0.2.0", package = "rivet-h26x" }
-dts       = { path = "crates/dts", version = "0.1.0", package = "rivet-dts" }
-vorbis    = { path = "crates/vorbis", version = "0.1.0", package = "rivet-vorbis" }
+frame     = { git = "https://github.com/safewords/rivet-frame", branch = "develop", version = "0.2.0", package = "rivet-frame" }
+h26x      = { git = "https://github.com/safewords/rivet-h26x-codecs", branch = "develop", version = "0.2.0", package = "rivet-h26x" }
+dts       = { git = "https://github.com/safewords/rivet-dts", branch = "develop", version = "0.1.0", package = "rivet-dts" }
+vorbis    = { git = "https://github.com/safewords/rivet-vorbis", branch = "develop", version = "0.1.0", package = "rivet-vorbis" }
 prores    = { path = "crates/prores", version = "0.1.0", package = "rivet-prores" }
-vp8       = { path = "crates/vp8", version = "0.1.0", package = "rivet-vp8" }
-vp9       = { path = "crates/vp9", version = "0.1.0", package = "rivet-vp9" }
+vp8       = { git = "https://github.com/safewords/rivet-vp8", branch = "develop", version = "0.1.0", package = "rivet-vp8" }
+vp9       = { git = "https://github.com/safewords/rivet-vp9", branch = "develop", version = "0.1.0", package = "rivet-vp9" }
 mpeg2     = { path = "crates/mpeg2", version = "0.1.0", package = "rivet-mpeg2" }
 mpeg4     = { path = "crates/mpeg4", version = "0.1.0", package = "rivet-mpeg4" }
 av1       = { path = "crates/av1", version = "0.1.0", package = "rivet-av1" }
 # Still-image codecs. The library names (`rpng`, `jpeg`, `gif`, `bmp`, `tiff`)
 # are this workspace's own crates, not the crates.io ones of the same names,
 # none of which is in the dependency tree.
-rpng      = { path = "crates/png", version = "0.1.0", package = "rivet-png" }
+rpng      = { git = "https://github.com/safewords/rivet-png", branch = "develop", version = "0.1.0", package = "rivet-png" }
 jpeg      = { path = "crates/jpeg", version = "0.1.0", package = "rivet-jpeg" }
 gif       = { path = "crates/imagecodecs/crates/rivet-gif", version = "0.1.0", package = "rivet-gif" }
 bmp       = { path = "crates/imagecodecs/crates/rivet-bmp", version = "0.1.0", package = "rivet-bmp" }

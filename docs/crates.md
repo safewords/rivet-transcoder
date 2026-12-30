@@ -331,6 +331,14 @@ A crate that needs a sibling names it by its git address, so that it builds and
 is tested alone. The `[patch]` sections at the end of the root `Cargo.toml` point
 all of those to the submodules, or there would be two copies.
 
+`[patch]` counts only in the workspace that is being built. A project that
+depends on rivet gets none of it, so `[workspace.dependencies]` names each of
+those crates by its git address too, and never by its path: with a path, the
+project gets the submodule and the repository side by side, and does not
+compile. `.github/ci/as-a-dependency.sh` builds such a project. That project
+takes those crates from the head of `develop` when it first resolves them and
+keeps them by its `Cargo.lock`, not by the submodule pointers here.
+
 **Tests go with the crate.** Each repository's CI tests that crate. The CI here
 tests how they work together; see [testing.md](testing.md#the-gate).
 
