@@ -148,6 +148,26 @@ fn made(clip: &str, ext: &str, args: &str) -> Vec<u8> {
     std::fs::read(&out).expect("the output")
 }
 
+/// A clip that cannot become what `args` ask for: said so, with `why`, and
+/// nothing left behind.
+fn assert_refused(clip: &str, ext: &str, args: &str, why: &str) {
+    let dir = tempfile::tempdir().expect("a directory");
+    let out = dir.path().join(format!("out.{ext}"));
+    let o = program()
+        .arg("transcode")
+        .arg(path(clip))
+        .arg("-o")
+        .arg(&out)
+        .args(args.split_whitespace())
+        .args(extra())
+        .output()
+        .expect("rivet runs");
+    assert!(!o.status.success(), "{}", said(&o));
+    assert!(said(&o).contains(why), "{}", said(&o));
+    let left: Vec<_> = std::fs::read_dir(dir.path()).expect("it").collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
 // ---- reading an output back -------------------------------------------------
 
 struct Picture {
@@ -416,9 +436,9 @@ fn assert_whole(film: &Film, clip: &Value) {
 }
 
 /// The size a clip comes out at: its own, upright and in square samples, and
-/// even where the codec's 4:2:0 has to be (AV1 codes an odd size).
+/// even in H.264 and H.265 (and on a card), which rivet writes no odd size in.
 fn size_of(clip: &Value, codec: &str) -> (u32, u32) {
-    let odd = u32::from(codec != "av1" || on_a_card());
+    let odd = u32::from(matches!(codec, "h264" | "h265") || on_a_card());
     let n = |k: &str| clip["video"][k].as_u64().expect(k) as u32 & !odd;
     (n("width"), n("height"))
 }
@@ -485,10 +505,26 @@ fn probe_reads_every_clip_as_the_manifest_has_it() {
     );
 }
 
-/// Each clip to `args`, and the marked ones held to their marks.
-fn every_clip_to(ext: &str, codec: &str, args: &str) {
+// ---- the matrix: every format in, to every format out -----------------------
+
+/// Each clip with a picture (every video codec and container rivet reads) to
+/// `codec` in an `ext` file with `sound`, and the marked ones held to their
+/// marks. One test for each output, so that a failure names its cell: the
+/// output by the test, the inputs by [`each`].
+fn every_clip_to(ext: &str, codec: &str, sound: &str, args: &str) {
+    // On a card only what it encodes: rivet's others have no circuit there.
+    if on_a_card() && !matches!(codec, "av1" | "h264" | "h265" | "vp9") {
+        return;
+    }
     let Some(clips) = clips() else { return };
     each(with_video(&clips), |clip| {
+        // A browser's recording has no steady rate, and MPEG-2 names its
+        // rate from a list of eight: refused, and the only cell that is.
+        let rate = clip["video"]["frame_rate"].as_f64().expect("frame_rate");
+        if codec == "mpeg2" && ![24.0, 29.97, 60.0].contains(&rate) {
+            assert_refused(name(clip), ext, args, "frame rate");
+            return;
+        }
         let film = read(&made(name(clip), ext, args));
         assert_eq!(film.codec, codec);
         let p = &film.pictures[0];
@@ -498,6 +534,17 @@ fn every_clip_to(ext: &str, codec: &str, args: &str) {
             // Square samples now: as wide as it was shown, for its height.
             let shape = f64::from(p.w) / f64::from(p.h);
             assert!((shape - 16.0 / 9.0).abs() < 0.02, "{}x{}", p.w, p.h);
+        }
+        for (depth, format) in [
+            ("8bit", PixelFormat::Yuv420p),
+            ("10bit", PixelFormat::Yuv420p10le),
+        ] {
+            if args.contains(depth) {
+                assert_eq!(p.format, format, "the depth");
+            }
+        }
+        if let Some(track) = &film.sound {
+            assert_eq!(track.codec, sound, "the sound's codec");
         }
         if is(clip, "marks") {
             assert_whole(&film, clip);
@@ -509,93 +556,62 @@ fn every_clip_to(ext: &str, codec: &str, args: &str) {
     });
 }
 
-#[test]
-fn every_clip_to_av1() {
-    every_clip_to("mp4", "av1", "");
+macro_rules! every_clip_to {
+    ($($test:ident: $ext:literal, $codec:literal, $sound:literal, $args:literal;)*) => {$(
+        #[test]
+        fn $test() {
+            every_clip_to($ext, $codec, $sound, $args);
+        }
+    )*};
 }
 
-#[test]
-fn every_clip_to_h264_and_aac() {
-    every_clip_to(
-        "mp4",
-        "h264",
-        "--codec h264 --audio aac --pixel-format 8bit",
-    );
+// Every video codec rivet writes, in each file it goes in, and between them
+// every sound codec a video's file takes.
+every_clip_to! {
+    every_clip_to_av1_opus_mp4: "mp4", "av1", "opus", "--codec av1 --audio opus";
+    every_clip_to_av1_10bit_flac_mp4: "mp4", "av1", "flac", "--codec av1 --pixel-format 10bit --audio flac";
+    every_clip_to_h264_aac_mp4: "mp4", "h264", "aac", "--codec h264 --pixel-format 8bit --audio aac";
+    every_clip_to_h264_aac_mov: "mov", "h264", "aac", "--codec h264 --container mov --pixel-format 8bit --audio aac";
+    every_clip_to_h265_eac3_mp4: "mp4", "h265", "eac3", "--codec h265 --pixel-format 8bit --audio eac3";
+    every_clip_to_h265_10bit_ac3_mp4: "mp4", "h265", "ac3", "--codec h265 --pixel-format 10bit --audio ac3";
+    every_clip_to_vp9_vorbis_webm: "webm", "vp9", "vorbis", "--codec vp9 --audio vorbis";
+    every_clip_to_vp9_opus_mp4: "mp4", "vp9", "opus", "--codec vp9 --container mp4 --audio opus";
+    every_clip_to_vp8_opus_webm: "webm", "vp8", "opus", "--codec vp8 --pixel-format 8bit --audio opus";
+    every_clip_to_mpeg4_mp3_mp4: "mp4", "mpeg4", "mp3", "--codec mpeg4 --pixel-format 8bit --audio mp3";
+    every_clip_to_mpeg2_aac_mov: "mov", "mpeg2", "aac", "--codec mpeg2 --container mov --pixel-format 8bit --audio aac";
+    every_clip_to_prores_alac_mov: "mov", "prores", "alac", "--codec prores-422 --audio alac";
 }
 
-/// Sound alone, in every codec of the clips, to an MP3 and to an M4A.
+/// The same for sound: every codec of the clips, alone or beside a picture,
+/// to every codec rivet writes, each in a file of sound alone.
 #[test]
-fn every_sound_to_mp3_and_aac() {
+fn every_sound_to_every_codec() {
     let Some(clips) = clips() else { return };
     each(clips.iter().filter(|c| is(c, "audio_marks")), |clip| {
-        for (ext, args, codec) in [
-            ("mp3", "--mode audio", "mp3"),
-            ("m4a", "--mode audio --audio aac", "aac"),
+        let mut failed = Vec::new();
+        for (ext, codec) in [
+            ("m4a", "aac"),
+            ("m4a", "opus"),
+            ("ogg", "opus"),
+            ("ogg", "vorbis"),
+            ("mp3", "mp3"),
+            ("flac", "flac"),
+            ("m4a", "alac"),
+            ("m4a", "ac3"),
+            ("m4a", "eac3"),
         ] {
-            let sound = hear(made(name(clip), ext, args).into()).expect("a sound track");
-            assert_eq!(sound.codec, codec);
-            assert_beeps(&sound, &marks::FLASHES);
-        }
-    });
-}
-
-// ---- every codec out --------------------------------------------------------
-
-/// Every video codec rivet writes, in each file it goes in, each with another
-/// sound codec, from one marked clip.
-#[test]
-fn a_clip_to_every_codec_and_file() {
-    let Some(clips) = clips() else { return };
-    let source = "h264_aac.mp4";
-    let clip = clips.iter().find(|c| name(c) == source).expect("the clip");
-    let mut failed = Vec::new();
-    for (ext, codec, sound, args) in [
-        ("mp4", "av1", "opus", "--codec av1 --audio opus"),
-        (
-            "mp4",
-            "av1",
-            "flac",
-            "--codec av1 --pixel-format 10bit --audio flac",
-        ),
-        ("mov", "h264", "aac", "--codec h264 --container mov"),
-        ("mp4", "h265", "eac3", "--codec h265 --audio eac3"),
-        (
-            "mp4",
-            "h265",
-            "ac3",
-            "--codec h265 --pixel-format 10bit --audio ac3",
-        ),
-        ("webm", "vp9", "vorbis", "--codec vp9 --audio vorbis"),
-        (
-            "mp4",
-            "vp9",
-            "opus",
-            "--codec vp9 --container mp4 --audio opus",
-        ),
-        ("webm", "vp8", "opus", "--codec vp8"),
-        ("mp4", "mpeg4", "mp3", "--codec mpeg4 --audio mp3"),
-        ("mov", "mpeg2", "aac", "--codec mpeg2 --container mov"),
-        ("mov", "prores", "alac", "--codec prores-422 --audio alac"),
-    ] {
-        // On a card only what it encodes: rivet's others have no circuit there.
-        if on_a_card() && !matches!(codec, "av1" | "h264" | "h265" | "vp9") {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(|| {
-            let film = read(&made(source, ext, args));
-            assert_eq!(film.codec, codec, "{args}");
-            assert_eq!(film.sound.as_ref().expect("sound").codec, sound, "{args}");
-            let ten = film.pictures[0].format == PixelFormat::Yuv420p10le;
-            if codec != "prores" {
-                assert_eq!(ten, args.contains("10bit"), "{args}: the depth");
+            let ok = std::panic::catch_unwind(|| {
+                let args = format!("--mode audio --audio {codec}");
+                let sound = hear(made(name(clip), ext, &args).into()).expect("a sound track");
+                assert_eq!(sound.codec, codec);
+                assert_beeps(&sound, &marks::FLASHES);
+            });
+            if ok.is_err() {
+                failed.push(format!("{codec} in .{ext}"));
             }
-            assert_whole(&film, clip);
-        });
-        if ok.is_err() {
-            failed.push(args);
         }
-    }
-    assert!(failed.is_empty(), "failed (each above): {failed:?}");
+        assert!(failed.is_empty(), "{} to {failed:?}", name(clip));
+    });
 }
 
 /// Footage keeps its quality, in every codec meant for people to watch.
