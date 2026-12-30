@@ -80,6 +80,13 @@ browser's recording has no steady rate, which MPEG-2 cannot state.
 | ProRes 422 | MOV with ALAC |
 | sound alone | AAC, Opus, ALAC, AC-3 and E-AC-3 in M4A; Opus and Vorbis in Ogg; MP3; FLAC |
 
+Segments and races are looked at too. Every HLS segment is decoded by itself
+behind its init, and must hold the pictures its length says, the next ones and
+no others (`an_…_hls_ladder`). The same ladder made six times at once, as HLS
+and as files, must give the same bytes six times
+(`the_same_job_many_times_at_once_makes_the_same_files`; software only, a
+card's encoder is not held to the same bytes).
+
 Fetch the clips with
 
 ```sh

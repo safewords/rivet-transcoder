@@ -640,25 +640,50 @@ fn footage_keeps_its_quality() {
 
 // ---- the job's options ------------------------------------------------------
 
-/// The segments a media playlist names, joined behind its init segment, and
-/// how long it says each is.
-fn playlist(path: &Path) -> (Vec<u8>, Vec<f64>) {
+/// The files a media playlist names, its init segment first, and how long it
+/// says each segment is.
+fn playlist(path: &Path) -> (Vec<Vec<u8>>, Vec<f64>) {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let dir = path.parent().expect("a directory");
     let file = |uri: &str| std::fs::read(dir.join(uri)).unwrap_or_else(|e| panic!("{uri}: {e}"));
     assert!(text.trim_end().ends_with("#EXT-X-ENDLIST"), "{text}");
-    let (mut bytes, mut lengths) = (Vec::new(), Vec::new());
+    let (mut files, mut lengths) = (Vec::new(), Vec::new());
     for line in text.lines() {
         if let Some(map) = line.strip_prefix("#EXT-X-MAP:") {
             let uri = map.split("URI=\"").nth(1).and_then(|u| u.split('"').next());
-            bytes.extend(file(uri.expect("a URI")));
+            files.push(file(uri.expect("a URI")));
         } else if let Some(length) = line.strip_prefix("#EXTINF:") {
             lengths.push(length.split(',').next().unwrap().parse().expect("seconds"));
         } else if !line.is_empty() && !line.starts_with('#') {
-            bytes.extend(file(line));
+            files.push(file(line));
         }
     }
-    (bytes, lengths)
+    (files, lengths)
+}
+
+/// Each segment decoded by itself behind the init, as by a player that starts
+/// there: `lengths` says how many pictures it holds, and together they are
+/// `numbers`, so none was lost, doubled or put in another segment.
+fn assert_each_segment_stands_alone(files: &[Vec<u8>], lengths: &[f64], fps: f64, all: &[u64]) {
+    let (init, segments) = files.split_first().expect("an init segment");
+    assert_eq!(segments.len(), lengths.len(), "a length for each segment");
+    let mut seen = Vec::new();
+    for (i, (segment, length)) in segments.iter().zip(lengths).enumerate() {
+        let (_, _, pictures) = watch(&[init.as_slice(), segment].concat());
+        assert_eq!(
+            pictures.len(),
+            (length * fps).round() as usize,
+            "segment {i}, said to be {length} s"
+        );
+        let from = seen.len();
+        seen.extend(
+            pictures
+                .iter()
+                .map(|p| marks::frame_number(&p.luma, p.w, p.h)),
+        );
+        assert_eq!(seen[from..], all[from..seen.len()], "segment {i} alone");
+    }
+    assert_eq!(seen, all, "the segments together");
 }
 
 /// An HLS ladder: each rendition whole, all of them cut at the same instants,
@@ -680,7 +705,7 @@ fn hls_ladder(codec: &str) {
         .find(|l| l.starts_with("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO"))
         .and_then(|l| l.split("URI=\"").nth(1)?.split('"').next())
         .unwrap_or_else(|| panic!("no audio rendition: {master}"));
-    let sound = playlist(&out.join(sound)).0;
+    let sound = playlist(&out.join(sound)).0.concat();
     let mut cuts = Vec::new();
     let mut sizes = Vec::new();
     let mut lines = master.lines();
@@ -689,8 +714,8 @@ fn hls_ladder(codec: &str) {
             continue;
         }
         let uri = lines.next().expect("a URI after EXT-X-STREAM-INF");
-        let (bytes, lengths) = playlist(&out.join(uri));
-        let (carried, transfer, pictures) = watch(&bytes);
+        let (files, lengths) = playlist(&out.join(uri));
+        let (carried, transfer, pictures) = watch(&files.concat());
         let film = Film {
             codec: carried,
             transfer,
@@ -702,6 +727,8 @@ fn hls_ladder(codec: &str) {
         assert!(line.contains(&format!("RESOLUTION={w}x{h}")), "{line}");
         sizes.push((w, h));
         assert_whole(&film, clip);
+        let fps = clip["video"]["frame_rate"].as_f64().expect("frame_rate");
+        assert_each_segment_stands_alone(&files, &lengths, fps, &numbers(&film));
         assert!(
             (lengths.iter().sum::<f64>() - 2.0).abs() < 0.05,
             "{lengths:?}"
@@ -722,6 +749,62 @@ fn an_av1_hls_ladder() {
 #[test]
 fn an_h264_hls_ladder() {
     hls_ladder("h264");
+}
+
+/// The same jobs many times at once make the same bytes each time. Encoding a
+/// ladder shares decoded pictures between rungs and cuts the work into chunks;
+/// what depended on which thread was first would show as a copy that differs.
+#[test]
+fn the_same_job_many_times_at_once_makes_the_same_files() {
+    // A card's encoder is not held to the same bytes each time.
+    if on_a_card() || clips().is_none() {
+        return;
+    }
+    let files = |dir: &Path| {
+        let (mut found, mut dirs) = (std::collections::BTreeMap::new(), vec![dir.to_owned()]);
+        while let Some(at) = dirs.pop() {
+            for entry in std::fs::read_dir(at).expect("the output") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else {
+                    let bytes = std::fs::read(&path).expect("a file");
+                    found.insert(path.strip_prefix(dir).expect("inside").to_owned(), bytes);
+                }
+            }
+        }
+        found
+    };
+    let input = path("h264_aac_640x360.mp4");
+    let mut failed = Vec::new();
+    for args in [
+        "--mode hls --codec h264 --segment-seconds 1",
+        "--mode hls --codec av1 --segment-seconds 1",
+        "--codec h265",
+        "--codec av1",
+    ] {
+        let args = format!("{args} --rung 640x360 --rung 320x180");
+        let made: Vec<_> = std::thread::scope(|s| {
+            let runs: Vec<_> = (0..6)
+                .map(|_| {
+                    s.spawn(|| {
+                        let dir = tempfile::tempdir().expect("a directory");
+                        let out = dir.path().join("out");
+                        transcode(&input, &out, &args);
+                        files(&out)
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().expect("a run")).collect()
+        });
+        assert!(made[0].len() >= 2, "{args}: {:?}", made[0].keys());
+        for (i, copy) in made.iter().enumerate().skip(1) {
+            if *copy != made[0] {
+                failed.push(format!("{args}: copy {i}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "not the first copy's bytes: {failed:?}");
 }
 
 /// The master playlist's rungs as files of their own.
