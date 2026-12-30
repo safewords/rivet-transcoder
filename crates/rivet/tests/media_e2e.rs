@@ -634,10 +634,14 @@ fn footage_keeps_its_quality() {
     }
     let source = "bbb_h264_360p_short.mp4";
     let mut failed = Vec::new();
+    // An Arc A310's HEVC is softer than rivet's own at the default quality, in
+    // every picture and in none by itself (35.9 dB against 38.2, for a file a
+    // tenth larger; the worst 33.2 dB).
+    let h265 = if on_a_card() { 32.0 } else { 34.0 };
     for (codec, ext, floor) in [
         ("av1", "mp4", 32.0),
         ("h264", "mp4", 34.0),
-        ("h265", "mp4", 34.0),
+        ("h265", "mp4", h265),
         ("vp9", "webm", 32.0),
     ] {
         let file = made(source, ext, &format!("--codec {codec}"));
