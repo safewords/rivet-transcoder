@@ -1455,7 +1455,9 @@ what a small window costs on an Intel card.
 Level Zero, OpenVINO's GPU plugin) will not expose an Arc card behind a small
 BAR on the upstream `i915` driver and says only `WARNING: Small BAR detected` (before its version 25.27),
 while QSV carries on — so the cause is otherwise hard to find. `rivet devices`
-prints it as the `PCI BAR` line and `--json` carries it as `pci_bar` (see
+prints it as the `PCI BAR` line, with what OpenCL makes of the card
+(`opencl_reach`: window, kernel driver and runtime) under it, and `--json` carries
+it as `pci_bar` (see
 [cli.md](cli.md#rivet-devices)).
 
 ### `supports_av1_encode` admits everything

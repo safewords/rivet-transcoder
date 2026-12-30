@@ -640,7 +640,7 @@ address, PCI BAR, which of AV1 / H.264 / H.265 each card can encode in this
 build, and (NVIDIA only, via NVML) a live load snapshot (GPU / encoder /
 decoder utilization, memory, temperature). `--json` emits
 `{ "gpus": [ { index, vendor, name, generation, vram_mib, pci, av1_encode,
-encode: { av1, h264, h265 }, pci_bar, load? } ] }`.
+encode: { av1, h264, h265 }, pci_bar, kernel_driver, opencl_small_bar, pcie, load? } ] }`.
 
 ```sh
 rivet devices
@@ -658,15 +658,24 @@ this host, or this is a VM whose hypervisor may hide it.
 
 ```text
       PCI BAR    : small (256 MiB of 6144 MiB VRAM): the card supports Resizable BAR, but the platform hasn't enabled it; enable Above 4G Decoding and Resizable BAR in the firmware
-                   Intel's compute runtime won't expose this card before version 25.27, nor any on the xe driver: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)
+      OpenCL     : does not find this card: the card is without Resizable BAR (256 MiB of its 6144 MiB are within reach), which needs intel-opencl-icd 25.27 or later, and 25.18.33578.15 is installed: update it, or enable Above 4G Decoding and Resizable BAR in the firmware
 ```
+
+The `OpenCL` line is there for an Intel card with a small window. It takes in the
+kernel's driver for the card (the `driver` line: `i915` takes a small window, `xe`
+does not), the installed `intel-opencl-icd` (from `dpkg`'s list, so on Debian and
+Ubuntu) and, run as root, whether the firmware leaves PCI addresses above 4 GiB,
+without which the window can't grow. All of it is read at each run, so a change of
+kernel, driver, runtime or firmware shows the next time.
 
 It's read from sysfs, without privileges. The sizes the card supports come
 from the kernel's `resourceN_resize`, which exists since Linux 6.1. In
 `--json`, `pci_bar` is `{ bar, bytes, vram_mib, full, resizable, max_bytes,
 virtualised }`, or `null` (an integrated GPU, or not Linux). `full` is `null`
 when the VRAM is unknown, and `resizable` is `null` on kernels older than 6.1,
-which don't say.
+which don't say. `kernel_driver` is the driver's name or `null`.
+`opencl_small_bar` is `{ works, runtime, room_above_4g }` for such an Intel card,
+each `null` when not known, and `null` for every other card.
 
 This is **hardware inventory** — what's plugged in. What this *build* can actually
 do with it is [`rivet capabilities`](#rivet-capabilities-alias-caps) (it depends on which
