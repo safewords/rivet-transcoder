@@ -220,10 +220,14 @@ fn write_mp3(prepared: &PreparedAudio) -> Result<Vec<u8>> {
         }
         return Ok(out);
     }
-    // A passthrough: the source tag's delay and padding (the edit cut to the
-    // source's presentation), under its encoder's name. A source that stated
-    // none gets none.
-    let gapless = prepared.encoder.as_ref().and_then(|_| {
+    // A passthrough: the source's delay and padding (the edit cut to its
+    // presentation), under the encoder's name its tag gave — or, from a
+    // container that states them in an edit list and names nobody, this
+    // writer's. A source that stated none gets none.
+    let encoder = prepared.encoder.as_deref().or_else(|| {
+        (prepared.edit.media_time > 0).then_some(codec::audio::encode::mp3::ENCODER_NAME)
+    });
+    let gapless = encoder.and_then(|_| {
         let delay = prepared
             .edit
             .media_time
@@ -234,6 +238,5 @@ fn write_mp3(prepared: &PreparedAudio) -> Result<Vec<u8>> {
         })
     });
     let frames: Vec<Vec<u8>> = prepared.samples.iter().map(|(f, _)| f.clone()).collect();
-    container::mp3::write_file(&frames, gapless, prepared.encoder.as_deref())
-        .context("writing the .mp3")
+    container::mp3::write_file(&frames, gapless, encoder).context("writing the .mp3")
 }
