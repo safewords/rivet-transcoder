@@ -202,6 +202,8 @@ tries, in order:
    HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
    `RIVET_OPENCL_DECODE=1`. [Vulkan](#vulkan), with `RIVET_VULKAN_DECODE=1`, is
    the last of any card's.
+   Before all of those, on any vendor's card, comes the card's own decoder by
+   another way: [Vulkan Video](#vulkan-video), with `RIVET_VULKAN_VIDEO_DECODE=1`.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
    [`qsv_dec::supports`](../crates/qsv/src/decode.rs#L118).
 
@@ -666,6 +668,47 @@ card yet. There, run the tests first:
 RIVET_COMPUTE=vulkan RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
     --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
 ```
+
+#### Vulkan Video
+
+**A card's own H.264 and H.265 decoder without its vendor's library.**
+[`rivet-vulkan-video`](../crates/vulkan-video/src/lib.rs), in `nvidia`, `amd` and
+`qsv` builds alike, off unless `RIVET_VULKAN_VIDEO_DECODE=1`. It comes behind
+NVDEC, AMF and QSV, which it does not replace, and before a card's general cores.
+Where AMF is not installed, which on Linux is nearly everywhere, it is the way to
+an AMD card's decoder. It needs `libvulkan1` and the card's ordinary driver.
+
+`rivet-h26x` reads the headers and keeps the reference pictures, as it does for the
+general cores, but the card gets the slices as they are
+([`gpu::fixed`](../crates/h26x/src/gpu/fixed.rs)): the CPU does no entropy decoding.
+A picture is two commands on one timeline, the decoder's and a copy to memory that
+the host reads. Up to four are on their way at a time.
+
+It takes 4:2:0 frames: H.264 of 8 bits, H.265 of 8 and 10. Interlaced H.264, other
+formats and sizes beyond the card's are refused before the first picture, and the
+stream goes to the general cores if they are on, else to the CPU. A stream that
+the card fails on later is an error, as with every hardware decoder. AV1 and VP9
+are not here: there was no card to try them on.
+
+It has run on the RX 550 (RADV, Mesa 25.2.8). 600 streams with settings drawn at
+random give the software decoder's pictures, bit for bit. It is not a gain in
+speed there: 55 to 77 frames of 1080p a second at the card's full clock, where the
+software decoder on 8 threads makes 65 to 84. The decoder is busy for 6 ms or more
+with any picture, however small, and two streams at once get half each. What it
+saves is the CPU. For a card before the RX 6000, Mesa wants
+`RADV_PERFTEST=video_decode` in the environment; the error says so. It has not run
+on an Intel or an NVIDIA card yet. There, run the tests first:
+
+```bash
+RIVET_REQUIRE_CARD=1 RIVET_VULKAN_CASES=100 cargo test --release -p rivet-vulkan-video -- --nocapture
+RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd --test vulkan_video -- --nocapture
+```
+
+Two things that the card needs and the standard leaves unsaid, both found with
+those tests. It must be told of every picture that the stream still keeps, not
+only of those that this one refers to: without them, some H.265 pictures with
+weights come out wrong. And a list in a parameter set that is empty must be a null
+pointer, or RADV reads it.
 
 #### Mesa's OpenCL
 
@@ -1624,7 +1667,7 @@ MP4/MKV (which already have dims).
 expose far more fields than dimension detection needs — constraint flags, POC
 branch predicates, tile info, quantization, loop-filter/CDEF/segmentation. The
 struct doc comments say why: these were built to construct the Vulkan Video `Std*`
-parameter/picture-info structs for a hand-rolled Vulkan decoder (since removed).
+parameter/picture-info structs for an earlier Vulkan decoder (since removed; [today's](#vulkan-video) takes `rivet-h26x`'s).
 They remain in use: [`Av1SequenceHeader`](../crates/frame/src/pixel_format/av1/sequence.rs#L13)
 is the input to the [AV1 codec-string formatter](#hlsdash-codecs-strings),
 `H264SpsInfo` / `HevcSpsInfo` feed the H.264 / H.265 ones, and

@@ -167,6 +167,29 @@ impl H26xDecoder {
         Ok(Self::with_inner(inner, info))
     }
 
+    /// The same decoders in front of a card's own, which gets the slices as they
+    /// are; what is left here is the headers and the order of the pictures.
+    ///
+    /// # Errors
+    ///
+    /// When `info` names a codec other than H.264 and HEVC.
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    pub fn on_fixed_function(
+        info: StreamInfo,
+        card: Box<dyn h26x::gpu::fixed::FixedFunction>,
+    ) -> Result<Self> {
+        let inner = match info.codec.to_ascii_lowercase().as_str() {
+            "h264" | "avc1" | "avc" => {
+                Inner::H264(h26x::h264::H264Decoder::with_fixed_function(card))
+            }
+            "h265" | "hevc" | "hvc1" | "hev1" | "hvc2" | "hev2" => {
+                Inner::Hevc(h26x::hevc::HevcDecoder::with_fixed_function(card))
+            }
+            other => bail!("h26x decodes H.264 and HEVC, not '{other}'"),
+        };
+        Ok(Self::with_inner(inner, info))
+    }
+
     fn with_inner(inner: Inner, info: StreamInfo) -> Self {
         Self {
             inner,
@@ -301,7 +324,7 @@ impl Decoder for H26xDecoder {
                 // The card, not the stream: nothing after it decodes either.
                 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
                 Err(e @ h26x::Error::Device(_)) => {
-                    return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
+                    return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on the card");
                 }
                 // Malformed data. Not fatal once the decoder is running: a
                 // stream that starts mid-GOP, or carries a damaged NAL, errors
@@ -325,7 +348,7 @@ impl Decoder for H26xDecoder {
         if let Err(e) = self.inner.flush() {
             #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
             if matches!(e, h26x::Error::Device(_)) {
-                return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on CUDA");
+                return Err(anyhow::Error::new(e)).context("H.264/HEVC decode on the card");
             }
             tracing::warn!(error = %e, "h26x flush reported an error; the tail may be short");
         }

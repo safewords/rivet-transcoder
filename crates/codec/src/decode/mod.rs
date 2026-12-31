@@ -8,6 +8,10 @@
 //!      H.264, HEVC and AV1 that its NVDEC refuses ([`compute`](crate::compute))
 //!   2. AMF   (AMD, hand-rolled AMF FFI; `amd` feature)
 //!   3. QSV   (Intel, hand-rolled oneVPL FFI; `qsv` feature)
+//!
+//!      Behind each of the three, with `RIVET_VULKAN_VIDEO_DECODE=1`: the same
+//!      decode block for H.264 and HEVC through Vulkan Video, which needs none of
+//!      the vendors' own libraries (`vulkan_video`)
 //!   4. rivet's own pure-Rust decoders, always compiled: `h26x` for H.264 /
 //!      HEVC (`RIVET_DISABLE_H26X=1` skips it), and AV1, VP8, VP9, MPEG-1/2,
 //!      MPEG-4 Part 2 and `ProRes`
@@ -135,7 +139,7 @@ impl Decoder for RotatingDecoder {
 /// Truthy-string parse for env-var opt-outs. `1` / `true` / `yes` / `on`
 /// / `y` / `t` (case-insensitive) all resolve true; anything else is
 /// false. Mirrors the encode-side helper for symmetry.
-#[cfg(feature = "nvidia")]
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 fn env_flag_truthy(name: &str) -> bool {
     match std::env::var(name) {
         Ok(v) => {
@@ -214,7 +218,8 @@ pub fn decode_backends() -> Vec<&'static str> {
     }
     let add = |v: &mut Vec<_>, vendor| {
         // Vulkan is every vendor's, and OpenCL is two's.
-        for tier in compute_tiers(vendor) {
+        let video = vulkan_video_on().then_some(VULKAN_VIDEO);
+        for tier in video.into_iter().chain(compute_tiers(vendor)) {
             if !v.contains(&tier) {
                 v.push(tier);
             }
@@ -261,6 +266,9 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
         .map(|&codec| {
             let mut backends: Vec<&'static str> = Vec::new();
             let compute = |backends: &mut Vec<_>, vendor| {
+                if !backends.contains(&VULKAN_VIDEO) && vulkan_video_of(vendor, codec) {
+                    backends.push(VULKAN_VIDEO);
+                }
                 if compute_takes(vendor, codec) {
                     for tier in compute_tiers(vendor) {
                         if !backends.contains(&tier) {
@@ -466,7 +474,8 @@ pub fn create_decoder_shared(
         );
         // What NVDEC refuses goes to the CPU. With the CUDA tier on: to another
         // vendor's decode block if there is one and no card was asked for, else
-        // to this card's CUDA cores, else to the CPU.
+        // to this card's CUDA cores, else to the CPU. (Vulkan's way to NVDEC is
+        // tried before the cores.)
         let codec = codec_lower.clone();
         let card = dev.clone();
         let other = compute_decodes(dev.vendor)
@@ -477,19 +486,19 @@ pub fn create_decoder_shared(
             decoder,
             Box::new(move || match other {
                 Some(_) => create_decoder_shared(&codec, info, other, share),
-                None => create_compute_decoder(&codec, info, share, &card),
+                None => create_card_decoder(&codec, info, share, &card),
             }),
         )));
     }
 
-    // NVDEC is kept from this codec (`DISABLE_NVDEC`): its CUDA cores, unless
-    // the tiers below have a decode block for it.
+    // NVDEC is kept from this codec (`DISABLE_NVDEC`): what else the card has for
+    // it, unless the tiers below have a decode block.
     #[cfg(feature = "nvidia")]
     if let Some(dev) = nvidia
         && other_silicon(&gpus, gpu_index, &codec_lower).is_none()
-        && compute_takes(dev.vendor, &codec_lower)
+        && (vulkan_video_takes(dev, &codec_lower) || compute_takes(dev.vendor, &codec_lower))
     {
-        return create_compute_decoder(&codec_lower, info, share, dev);
+        return create_card_decoder(&codec_lower, info, share, dev);
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
@@ -536,7 +545,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
+                        Box::new(move || create_card_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -599,7 +608,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_compute_decoder(&codec, info, share, &card)),
+                        Box::new(move || create_card_decoder(&codec, info, share, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -612,13 +621,13 @@ pub fn create_decoder_shared(
         }
     }
 
-    // The general cores of a card, where they are turned on, once no card's
-    // decode block has taken it.
+    // The decode block through Vulkan and the general cores of a card, where they
+    // are turned on, once no vendor's own library has taken it.
     #[cfg(any(feature = "amd", feature = "qsv"))]
     for vendor in [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd] {
         let asked = |g: &&gpu::GpuDevice| gpu_index.is_none_or(|index| g.index == index);
         for card in gpus.iter().filter(|g| g.vendor == vendor).filter(asked) {
-            if let Some(d) = try_compute_decoder(&codec_lower, &info, share, card) {
+            if let Some(d) = try_card_decoder(&codec_lower, &info, share, card) {
                 return Ok(d);
             }
         }
@@ -644,10 +653,13 @@ fn other_silicon(
     let takes = |card: &gpu::GpuDevice| match card.vendor {
         #[cfg(feature = "amd")]
         gpu::GpuVendor::Amd => {
-            amf_dec::card_supports(codec_lower, card.vendor_index) && amf_takes(codec_lower)
+            (amf_dec::card_supports(codec_lower, card.vendor_index) && amf_takes(codec_lower))
+                || vulkan_video_takes(card, codec_lower)
         }
         #[cfg(feature = "qsv")]
-        gpu::GpuVendor::Intel => qsv_dec::supports(codec_lower),
+        gpu::GpuVendor::Intel => {
+            qsv_dec::supports(codec_lower) || vulkan_video_takes(card, codec_lower)
+        }
         _ => false,
     };
     gpus.iter().find(|g| takes(g)).map(|g| g.index)
@@ -687,8 +699,117 @@ fn compute_takes(vendor: gpu::GpuVendor, codec_lower: &str) -> bool {
     }
 }
 
-/// The tiers behind NVDEC, AMF and QSV: the card's general cores when they are
-/// turned on and take the codec, else the software decoders.
+/// The name of the tier that reaches a card's decode block through Vulkan.
+const VULKAN_VIDEO: &str = "vulkan-video";
+
+/// Whether that tier is turned on, with `RIVET_VULKAN_VIDEO_DECODE=1`.
+fn vulkan_video_on() -> bool {
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    return env_flag_truthy("RIVET_VULKAN_VIDEO_DECODE");
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
+    false
+}
+
+/// Whether it is, and a card of `vendor` in this machine takes `codec_lower`.
+fn vulkan_video_of(vendor: gpu::GpuVendor, codec_lower: &str) -> bool {
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    return vulkan_video_on()
+        && (gpu::detect_gpus().iter())
+            .any(|card| card.vendor == vendor && vulkan_video_takes(card, codec_lower));
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
+    {
+        let _ = (vendor, codec_lower);
+        false
+    }
+}
+
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn vulkan_video_codec(codec_lower: &str) -> Option<vulkan_video::Codec> {
+    match codec_lower {
+        "h264" | "avc1" | "avc" => Some(vulkan_video::Codec::H264),
+        c if h26x_sw::supports(c) => Some(vulkan_video::Codec::Hevc),
+        _ => None,
+    }
+}
+
+/// Whether it is, and `card` takes `codec_lower`.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn vulkan_video_takes(card: &gpu::GpuDevice, codec_lower: &str) -> bool {
+    vulkan_video_on()
+        && vulkan_video_codec(codec_lower)
+            .is_some_and(|codec| vulkan_video::supports(card, codec).is_ok())
+}
+
+/// The card's decode block through Vulkan, if that is turned on, takes the codec,
+/// and starts. What it then refuses goes to the tiers behind it.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn try_vulkan_video(
+    codec_lower: &str,
+    info: &StreamInfo,
+    share: usize,
+    card: &gpu::GpuDevice,
+) -> Option<Box<dyn Decoder>> {
+    let codec = vulkan_video_codec(codec_lower).filter(|_| vulkan_video_on())?;
+    let made = vulkan_video::open(card, codec)
+        .and_then(|own| h26x_sw::H26xDecoder::on_fixed_function(info.clone(), own));
+    match made {
+        Ok(decoder) => {
+            tracing::info!(
+                backend = VULKAN_VIDEO,
+                codec = %codec_lower,
+                gpu_index = card.index,
+                gpu_name = %card.name,
+                "decoding on the card's decode block through Vulkan"
+            );
+            let (codec, info, card) = (codec_lower.to_string(), info.clone(), card.clone());
+            Some(Box::new(HardwareThenSoftware::new(
+                VULKAN_VIDEO,
+                Box::new(decoder),
+                Box::new(move || create_compute_decoder(&codec, info, share, &card)),
+            )))
+        }
+        Err(e) => {
+            tracing::warn!(
+                backend = VULKAN_VIDEO,
+                error = %format!("{e:#}"),
+                codec = %codec_lower,
+                gpu_index = card.index,
+                "decoding through Vulkan Video could not start; trying the next tier"
+            );
+            None
+        }
+    }
+}
+
+/// What a card has beside its vendor's own library: its decode block through
+/// Vulkan, and its general cores. Each only where it is turned on.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn try_card_decoder(
+    codec_lower: &str,
+    info: &StreamInfo,
+    share: usize,
+    card: &gpu::GpuDevice,
+) -> Option<Box<dyn Decoder>> {
+    try_vulkan_video(codec_lower, info, share, card)
+        .or_else(|| try_compute_decoder(codec_lower, info, share, card))
+}
+
+/// The tiers behind NVDEC, AMF and QSV: that, else the software decoders.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn create_card_decoder(
+    codec_lower: &str,
+    info: StreamInfo,
+    share: usize,
+    card: &gpu::GpuDevice,
+) -> Result<Box<dyn Decoder>> {
+    match try_card_decoder(codec_lower, &info, share, card) {
+        Some(decoder) => Ok(decoder),
+        None => create_software_decoder(codec_lower, info, share),
+    }
+}
+
+/// The tiers behind that: the card's general cores when they are turned on and
+/// take the codec, else the software decoders.
 #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 fn create_compute_decoder(
     codec_lower: &str,
@@ -1078,20 +1199,22 @@ pub fn decode_capable_gpu_indices(codec: &str) -> Vec<u32> {
     gpu::detect_gpus()
         .iter()
         .filter(|g| match g.vendor {
-            gpu::GpuVendor::Nvidia => nvidia_can_decode(&codec_lower),
+            gpu::GpuVendor::Nvidia => nvidia_can_decode(&codec_lower, g),
             gpu::GpuVendor::Amd => amd_can_decode(&codec_lower, g),
-            gpu::GpuVendor::Intel => intel_can_decode(&codec_lower),
+            gpu::GpuVendor::Intel => intel_can_decode(&codec_lower, g),
         })
         .map(|g| g.index)
         .collect()
 }
 
 #[cfg(feature = "nvidia")]
-fn nvidia_can_decode(c: &str) -> bool {
-    (nvdec_supports(c) && !nvdec_disabled_for(c)) || compute_takes(gpu::GpuVendor::Nvidia, c)
+fn nvidia_can_decode(c: &str, card: &gpu::GpuDevice) -> bool {
+    (nvdec_supports(c) && !nvdec_disabled_for(c))
+        || vulkan_video_takes(card, c)
+        || compute_takes(gpu::GpuVendor::Nvidia, c)
 }
 #[cfg(not(feature = "nvidia"))]
-fn nvidia_can_decode(_c: &str) -> bool {
+fn nvidia_can_decode(_c: &str, _card: &gpu::GpuDevice) -> bool {
     false
 }
 
@@ -1102,6 +1225,7 @@ fn amd_can_decode(c: &str, card: &gpu::GpuDevice) -> bool {
         r.decodes() && crate::compute::decode_kernels(*r, c).is_some() && r.ordinal(card).is_ok()
     };
     (amf_dec::card_supports(c, card.vendor_index) && amf_takes(c))
+        || vulkan_video_takes(card, c)
         || crate::compute::Runtime::of(card.vendor).iter().any(runs)
 }
 #[cfg(not(feature = "amd"))]
@@ -1110,11 +1234,11 @@ fn amd_can_decode(_c: &str, _card: &gpu::GpuDevice) -> bool {
 }
 
 #[cfg(feature = "qsv")]
-fn intel_can_decode(c: &str) -> bool {
-    qsv_dec::supports(c) || compute_takes(gpu::GpuVendor::Intel, c)
+fn intel_can_decode(c: &str, card: &gpu::GpuDevice) -> bool {
+    qsv_dec::supports(c) || vulkan_video_takes(card, c) || compute_takes(gpu::GpuVendor::Intel, c)
 }
 #[cfg(not(feature = "qsv"))]
-fn intel_can_decode(_c: &str) -> bool {
+fn intel_can_decode(_c: &str, _card: &gpu::GpuDevice) -> bool {
     false
 }
 
