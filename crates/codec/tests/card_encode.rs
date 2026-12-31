@@ -2,14 +2,14 @@
 //!
 //! Every clip is encoded with the sample work on the codec crates'
 //! `HostDevice` (the kernels run on the CPU, in this process, on any machine)
-//! and on NVIDIA card 0. The two must give the same packets, byte for byte,
+//! and on card 0. The two must give the same packets, byte for byte,
 //! and the software decoder must read them back as something close to the
 //! source. (That it reads exactly what the encoder reconstructed is tested in
 //! the codec crates.) Without a card the second is skipped and says so;
-//! `RIVET_REQUIRE_CUDA=1` makes that a failure.
+//! `RIVET_REQUIRE_CARD=1` makes that a failure.
 //!
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
-//! cuda_encode -- --nocapture` also prints how fast each path was, beside the
+//! card_encode -- --nocapture` also prints how fast each path was, beside the
 //! software encoder.
 #![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 

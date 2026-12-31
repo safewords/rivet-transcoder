@@ -25,7 +25,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
 use bytes::Bytes;
-use codec::frame::{PixelFormat, VideoFrame};
+use codec::encode::codes_odd_sizes;
+use codec::frame::{PixelFormat, VideoCodec, VideoFrame};
 use common::marks;
 use container::streaming::{demux_audio, demux_streaming};
 use serde_json::Value;
@@ -438,7 +439,14 @@ fn assert_whole(film: &Film, clip: &Value) {
 /// The size a clip comes out at: its own, upright and in square samples, and
 /// even in H.264 and H.265 (and on a card), which rivet writes no odd size in.
 fn size_of(clip: &Value, codec: &str) -> (u32, u32) {
-    let odd = u32::from(matches!(codec, "h264" | "h265") || on_a_card());
+    // A build for a card evens what the card may encode, with or without one.
+    let evened = match codec {
+        "h264" | "h265" => true,
+        "av1" => !codes_odd_sizes(VideoCodec::Av1),
+        "vp9" => !codes_odd_sizes(VideoCodec::Vp9),
+        _ => false,
+    };
+    let odd = u32::from(evened || on_a_card());
     let n = |k: &str| clip["video"][k].as_u64().expect(k) as u32 & !odd;
     (n("width"), n("height"))
 }

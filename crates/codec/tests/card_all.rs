@@ -3,7 +3,7 @@
 //!
 //! What each gives must be what the kernels give on the CPU. `--nocapture`
 //! prints how much more the cards do together than the first alone. Without a
-//! card it says so and passes; `RIVET_REQUIRE_CUDA=1` makes that a failure.
+//! card it says so and passes; `RIVET_REQUIRE_CARD=1` makes that a failure.
 #![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;

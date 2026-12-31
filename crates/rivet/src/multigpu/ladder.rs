@@ -2253,7 +2253,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_encoding_on_its_cuda_cores_gets_the_workers_there_is_room_for() {
+    fn a_card_encoding_on_its_general_cores_gets_the_workers_there_is_room_for() {
         let workers = |change: fn(&mut ComputeCard)| {
             let mut card = ComputeCard {
                 plan: EncodePolicy::AllGpus,

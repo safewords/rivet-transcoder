@@ -95,9 +95,9 @@ group_codec_lib() {
 # alacconvert through rivet's MP4 and Matroska code (mkvmerge) — required.
 group_codec_tests() {
   RIVET_REQUIRE_LOSSLESS_ORACLES=1 t -p rivet-codec --release --features serde --locked --tests
-  # The CUDA decoders and encoders against the software decoders, their
-  # kernels run on the CPU (no runner has an NVIDIA card).
-  t -p rivet-codec --release --features serde,nvidia,amd --locked --test cuda_decode --test cuda_encode
+  # The decoders and encoders of a card's general cores against the software
+  # decoders, their kernels run on the CPU (no runner here has a card).
+  t -p rivet-codec --release --features serde,nvidia,amd --locked --test card_decode --test card_encode
   # The same through OpenCL and the kernels' SPIR-V, on Intel's OpenCL for
   # CPUs. It compiles the kernels first, which takes it a while.
   if [ "$NO_RUN" != 1 ]; then
@@ -109,13 +109,13 @@ group_codec_tests() {
   fi
   # Its vectorizer is the CPU's own, and most of the time it takes to compile.
   CL_CONFIG_CPU_VECTORIZER_MODE=1 RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
-    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode --test cuda_many -- --nocapture
+    t -p rivet-codec --release --features serde,qsv --locked --test card_decode --test card_encode --test card_many -- --nocapture
   # And through Vulkan and its shaders, on Mesa's software device.
   if [ "$NO_RUN" != 1 ]; then
     .github/ci/deps.sh libvulkan1 mesa-vulkan-drivers
   fi
   RIVET_COMPUTE=vulkan RIVET_VULKAN_ANY=1 RIVET_REQUIRE_CARD=1 \
-    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
+    t -p rivet-codec --release --features serde,qsv --locked --test card_decode --test card_encode -- --nocapture
 }
 
 # rivet-transcoder's unit tests. Still images included: every format
