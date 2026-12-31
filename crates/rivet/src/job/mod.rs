@@ -160,6 +160,7 @@ pub async fn run_job(
     // Counted for as long as it runs: the encoders that would otherwise
     // take every core share them with the other jobs running now.
     let _slot = crate::thread_budget::enter_job();
+    warn_of_drivers().await;
     if spec.hooks.is_empty() {
         return run_job_inner(input, spec, output_dir, sink).await;
     }
@@ -725,6 +726,13 @@ fn remap_rung_indices(
     })
 }
 
+/// Says in the log what is wrong with the graphics drivers, before the first job
+/// that would go without them.
+async fn warn_of_drivers() {
+    // It starts an encoder on each card, once per process.
+    let _ = tokio::task::spawn_blocking(codec::setup::warn).await;
+}
+
 /// Synchronous wrapper that builds a multi-threaded Tokio runtime.
 ///
 /// # Errors
@@ -800,6 +808,7 @@ pub async fn run_splice_job(
     sink: Arc<dyn ProgressSink>,
 ) -> Result<JobOutput> {
     let _slot = crate::thread_budget::enter_job();
+    warn_of_drivers().await;
     if spec.hooks.is_empty() {
         return run_splice_job_inner(clips, spec, output_dir, sink).await;
     }

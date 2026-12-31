@@ -384,7 +384,7 @@ rivet splice -o out.mp4 a.mp4@0-5 b.mp4@10-20 c.mp4
 rivet probe input.mkv [--json]
 
 # Inspect the host + build
-rivet devices [--json]        # detected GPUs: vendor, VRAM, live load, PCI BAR / Resizable BAR (Linux)
+rivet devices [--json]        # detected GPUs: vendor, VRAM, live load, PCI BAR / Resizable BAR (Linux), and what is wrong with its driver
 rivet capabilities [--json]   # what this build can encode/decode (alias: caps)
 
 # Stream media in and out (no temp files)
