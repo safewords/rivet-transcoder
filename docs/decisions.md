@@ -1878,6 +1878,12 @@ nothing else need be installed. Measured on an RX 550 it is faster than Mesa's
 OpenCL. It is last because the vendors' own ways have run on more cards; where it
 is the only one turned on, it is the one that is used.
 
+**Why Vulkan Video as well, for decoding.** AMD's own library is proprietary and
+seldom installed on Linux, so an AMD card's decoder went unused there. Vulkan
+reaches it with the driver that is there anyway. Its crate, `rivet-vulkan-video`,
+is beside `rivet-vulkan` as `rivet-nvdec` is beside `rivet-cuda`: a fixed-function
+block takes slices, not kernels. It is off unless `RIVET_VULKAN_VIDEO_DECODE=1`.
+
 **What is not proven.** On AMD's cards, HIP and ROCm's OpenCL have only met
 stand-ins: the machine code has not run on a card. The SPIR-V has, on an Arc A310
 and, in Mesa's form and Vulkan's, on an RX 550.

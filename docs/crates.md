@@ -106,6 +106,7 @@ speaks its own format does not.**
 | `rivet-codec`, `rivet-backend` | yes | The traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` | yes | The card is given a whole picture |
 | `rivet-cuda`, `rivet-hip`, `rivet-opencl`, `rivet-vulkan` | no | The card is given buffers and numbers |
+| `rivet-vulkan-video` | no | The card is given slices, by `rivet-h26x`, which has the picture |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
 | `rivet-bitstream`, `rivet-cmaf` | yes | A sample entry states the colour, as `ColorMetadata` |
 | `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
@@ -190,7 +191,9 @@ Three things that look odd:
 A graphics card offers two separate things, and rivet treats them separately:
 
 - **Fixed function:** the card has a circuit for the codec. We hand it a
-  picture or a stream and get the result. NVENC, NVDEC, AMF and QSV.
+  picture or a stream and get the result. NVENC, NVDEC, AMF and QSV, each the
+  vendor's own library; and Vulkan Video, which reaches the same decoder with the
+  card's ordinary driver, if a switch asks for it.
 - **General cores:** we run our own codec's code on the card, for what the
   circuit does not take. CUDA, HIP, OpenCL and Vulkan. Off unless a `RIVET_*` switch,
   or the encoder's name, asks for it.
@@ -200,6 +203,9 @@ flowchart TD
     C["rivet-codec<br/>decode/mod.rs<br/>encode/mod.rs"]
     C -- "1. fixed function" --> N["rivet-nvenc<br/>rivet-amf<br/>rivet-qsv"]
     N --> D1["the vendor's driver:<br/>the whole codec is in the card"]
+    C -- "1b. the same decoder through Vulkan, if switched on" --> H["rivet-h26x<br/>headers and references, on the CPU"]
+    H --> V["rivet-vulkan-video"]
+    V --> D1
     C -- "2. general cores, if switched on" --> G["compute/mod.rs:<br/>puts a codec and a driver together"]
     G --> L["rivet-av1<br/>rivet-h26x<br/>headers and entropy coding, on the CPU"]
     G --> R["rivet-cuda<br/>rivet-hip<br/>rivet-opencl<br/>rivet-vulkan"]
@@ -356,6 +362,7 @@ tests how they work together; see [testing.md](testing.md#the-gate).
 | Which decoder or encoder is picked | `crates/codec/src/decode/mod.rs`, `encode/mod.rs` |
 | What every encoder is told, or how quality becomes a vendor's number | `rivet-backend` |
 | How NVENC, AMF or QSV is called | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` |
+| How a card's own decoder is called through Vulkan | `rivet-vulkan-video`; what it is told, `src/gpu/fixed.rs` in `rivet-h26x` |
 | How CUDA, HIP, OpenCL or Vulkan is called | `rivet-cuda`, `rivet-hip`, `rivet-opencl`, `rivet-vulkan` |
 | What those three share; how cards are found | `rivet-gpu` |
 | What runs on a card's general cores | `src/gpu` in `rivet-av1` or `rivet-h26x`, then rebuild `rivet-kernels` |

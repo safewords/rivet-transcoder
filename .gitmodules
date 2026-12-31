@@ -162,3 +162,7 @@
 	path = crates/vulkan
 	url = https://github.com/safewords/rivet-vulkan.git
 	branch = develop
+[submodule "crates/vulkan-video"]
+	path = crates/vulkan-video
+	url = https://github.com/safewords/rivet-vulkan-video.git
+	branch = develop

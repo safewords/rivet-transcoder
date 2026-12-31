@@ -707,6 +707,10 @@ FFmpeg](#no-ffmpeg).
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
   default. Checked on an Arc A310. See
   [codec-decode.md](docs/codec-decode.md#intel-cards).
+- **A card's own decoder through Vulkan, `nvidia`, `amd` or `qsv`,
+  `RIVET_VULKAN_VIDEO_DECODE=1`** (`vulkan-video`) — H.264 and H.265, behind the
+  vendor's library. Off by default. Checked on an RX 550. See
+  [codec-decode.md](docs/codec-decode.md#vulkan-video).
 - **General cores of any card through Vulkan, `nvidia`, `amd` or `qsv`,
   `RIVET_VULKAN_DECODE=1` / `RIVET_VULKAN_ENCODE=1`** (`compute`) — the same, last
   of a card's; `vulkan` by name. Off by default. Checked on an RX 550, where it is
@@ -1031,7 +1035,7 @@ source encoder's name cleared without its audio changing.
 | `cmaf`      | CMAF segments, HLS playlists and segmented WebVTT. A **git submodule** of [safewords/rivet-cmaf](https://github.com/safewords/rivet-cmaf). |
 | `quality`   | PSNR and SSIM between two pictures. A **git submodule** of [safewords/rivet-quality](https://github.com/safewords/rivet-quality). |
 | `cpu`, `color`, `filter`, `audio`, `metadata`, `hooks` | SIMD and thread budget; scaling and colour; video filters; audio codecs as one interface; source metadata; job hooks. Each is a **git submodule** (`rivet-cpu`, `rivet-color`, `rivet-filter`, `rivet-audio`, `rivet-metadata`, `rivet-hooks`). |
-| `backend`, `nvenc`, `amf`, `qsv` | Encoder and decoder traits; NVENC/NVDEC; AMF; QSV. Fixed-function GPU drivers. Each is a **git submodule**. |
+| `backend`, `nvenc`, `amf`, `qsv`, `vulkan-video` | Encoder and decoder traits; NVENC/NVDEC; AMF; QSV; H.264 and H.265 decoding through Vulkan. Fixed-function GPU drivers. Each is a **git submodule**. |
 | `gpu`, `kernels`, `cuda`, `hip`, `opencl`, `vulkan` | Shared GPU device and card list; compiled kernels; CUDA, HIP, OpenCL and Vulkan drivers for a card's general cores. Each is a **git submodule**. General-core decode and encode stay off unless a `RIVET_*` switch (or the encoder's name) asks for them. |
 | `rivet`     | The configurable job engine (`run_job`), the output `spec`, the `progress` sink, the multi-GPU engine, the ABR `ladder` helper, rung `fit`ting, the shared `decode_pump`, `hooks`, still `image` jobs (feature `image`) with its own AVIF (HEIF) writer, plus simple `transcode`/`probe` helpers, the `rivet` CLI and the HTTP server. Re-exports `codec` + `container`. Lives in this repository. |
 | `transcribe` | Speech to timed text on a decoded-audio hook. Lives in this repository. |

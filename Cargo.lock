@@ -2388,6 +2388,7 @@ dependencies = [
  "rivet-vp8",
  "rivet-vp9",
  "rivet-vulkan",
+ "rivet-vulkan-video",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2748,6 +2749,17 @@ dependencies = [
  "ash",
  "rivet-gpu",
  "rivet-kernels",
+ "tracing",
+]
+
+[[package]]
+name = "rivet-vulkan-video"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ash",
+ "rivet-gpu",
+ "rivet-h26x",
  "tracing",
 ]
 
