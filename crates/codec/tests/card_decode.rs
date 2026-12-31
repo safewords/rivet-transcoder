@@ -2,17 +2,17 @@
 //!
 //! Every stream is decoded three ways: in software; with the reconstruction
 //! on the codec crates' `HostDevice` (the kernels run on the CPU, in this
-//! process, on any machine); and on NVIDIA card 0. All three must give the
+//! process, on any machine); and on card 0. All three must give the
 //! same bytes. Without a card the third is skipped and says so;
-//! `RIVET_REQUIRE_CUDA=1` makes that a failure.
+//! `RIVET_REQUIRE_CARD=1` makes that a failure.
 //!
 //! The streams come from this workspace's own encoders, chosen for what
 //! NVDEC refuses (10-bit, 4:2:2 and 4:4:4 H.264, 4:2:2 HEVC, AV1 on a card
-//! before Ampere). `RIVET_CUDA_STREAMS=dir` adds every `.264`, `.265` and
+//! before Ampere). `RIVET_TEST_STREAMS=dir` adds every `.264`, `.265` and
 //! `.ivf` file of a directory, such as the conformance suites.
 //!
 //! On a card, `cargo test --release -p rivet-codec --features nvidia --test
-//! cuda_decode -- --nocapture` also prints how fast each path was.
+//! card_decode -- --nocapture` also prints how fast each path was.
 #![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
 mod card;
@@ -143,11 +143,11 @@ fn av1_stream(chroma: av1::ChromaFormat, depth: u32) -> Stream {
 }
 
 fn from_files() -> Vec<Stream> {
-    let Some(dir) = std::env::var_os("RIVET_CUDA_STREAMS") else {
+    let Some(dir) = std::env::var_os("RIVET_TEST_STREAMS") else {
         return Vec::new();
     };
     let mut paths: Vec<_> = std::fs::read_dir(&dir)
-        .expect("RIVET_CUDA_STREAMS")
+        .expect("RIVET_TEST_STREAMS")
         .map(|e| e.expect("directory entry").path())
         .collect();
     paths.sort();

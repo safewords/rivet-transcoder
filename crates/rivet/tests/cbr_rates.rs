@@ -545,13 +545,13 @@ mod shared_rung {
 /// a card without OpenCL is a failure.
 #[cfg(feature = "qsv")]
 #[allow(clippy::duplicate_mod)] // `card`, which all three have
-#[path = "../../codec/tests/cuda_decode.rs"]
+#[path = "../../codec/tests/card_decode.rs"]
 mod general_cores_decode;
 #[cfg(feature = "qsv")]
 #[allow(clippy::duplicate_mod)] // `card`, which all three have
-#[path = "../../codec/tests/cuda_encode.rs"]
+#[path = "../../codec/tests/card_encode.rs"]
 mod general_cores_encode;
 #[cfg(feature = "qsv")]
 #[allow(clippy::duplicate_mod)] // `card`, which all three have
-#[path = "../../codec/tests/cuda_many.rs"]
+#[path = "../../codec/tests/card_many.rs"]
 mod general_cores_many;

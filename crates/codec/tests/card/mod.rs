@@ -1,7 +1,6 @@
-//! The card the `cuda_*` tests run on: NVIDIA's through CUDA, or AMD's
-//! through HIP with `RIVET_COMPUTE=hip`, or Intel's and AMD's through `OpenCL`
-//! with `RIVET_COMPUTE=opencl`, or any through Vulkan with `RIVET_COMPUTE=vulkan`.
-//! The names are from when CUDA was all there was.
+//! The card the `card_*` tests run on, through what `RIVET_COMPUTE` names:
+//! `cuda` (NVIDIA's), `hip` (AMD's), `opencl` (Intel's and AMD's) or `vulkan`
+//! (any). Without it, the first of the first three that the build has.
 #![allow(dead_code)]
 
 use codec::compute::{self, ComputeDevice, Runtime};
@@ -24,8 +23,7 @@ pub fn runtime() -> Runtime {
 
 /// Whether a run without a card is a failure.
 pub fn required() -> bool {
-    std::env::var_os("RIVET_REQUIRE_CUDA").is_some()
-        || std::env::var_os("RIVET_REQUIRE_CARD").is_some()
+    std::env::var_os("RIVET_REQUIRE_CARD").is_some()
         // CI's job on an Arc.
         || (runtime() == Runtime::OpenCl
             && std::env::var("RIVET_REQUIRE_QSV").is_ok_and(|v| v == "1"))

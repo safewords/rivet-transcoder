@@ -26,7 +26,7 @@
 //! function and ahead of the software codecs; `TRANSCODE_ENCODER_BACKEND`
 //! `cuda`, `hip`, `opencl` or `vulkan` asks for the encoder by name. `docs/codec-decode.md` and
 //! `docs/codec-encode.md` have what it is worth on real cards. HIP is the
-//! only one that has not run on a real card yet. `tests/cuda_*.rs` are the checks to
+//! only one that has not run on a real card yet. `tests/card_*.rs` are the checks to
 //! run on a card after a kernel changes (`RIVET_COMPUTE=hip`, `opencl` or `vulkan`
 //! for another driver than CUDA): the CPU cannot show what the vendor's compiler makes of it.
 

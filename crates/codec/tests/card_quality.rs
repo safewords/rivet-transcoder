@@ -2,7 +2,7 @@
 //! bytes, PSNR, SSIM and speed at four quality levels. A tool, not a test:
 //!
 //! ```sh
-//! QUALITY_CLIP=clip.mp4 cargo test --release -p rivet-codec --features nvidia --test cuda_quality -- --ignored --nocapture
+//! QUALITY_CLIP=clip.mp4 cargo test --release -p rivet-codec --features nvidia --test card_quality -- --ignored --nocapture
 //! ```
 //!
 //! `QUALITY_CODEC` is `h264`, `hevc` or `av1` (all three by default);

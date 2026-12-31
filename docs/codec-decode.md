@@ -522,7 +522,7 @@ decode H.264, HEVC and AV1 when the tier is on, so a job's decode ranges are
 dealt to all of them, as they are for NVDEC. On a host with two RTX 2060 SUPERs,
 a decoder and an encoder of every codec on each card at once did 1.6 to 1.75
 times the work of the same on one card, every byte as from the CPU
-(`tests/cuda_cards.rs`); the host's 19 cores were the limit.
+(`tests/card_all.rs`); the host's 19 cores were the limit.
 
 **What to expect.** The card takes the sample work; reading the symbols stays on
 the CPU and sets the pace. Against rivet's own software decoders, on a host with
@@ -546,21 +546,21 @@ least. That is why the tier stays off unless asked for.
 an RTX 3070 (Ampere) and an RTX 5060 (Blackwell), every frame is compared with the software
 decoders':
 
-- `tests/cuda_decode.rs`: a stream of each format NVDEC tends to refuse, and any
-  files in `RIVET_CUDA_STREAMS`. It prints both speeds.
-- `tests/cuda_many.rs`: random sizes, formats, depths and encoder settings, by
-  number (`RIVET_CUDA_CASES`, `RIVET_CUDA_FROM`). With `RIVET_CUDA_NOISE`, also
+- `tests/card_decode.rs`: a stream of each format NVDEC tends to refuse, and any
+  files in `RIVET_TEST_STREAMS`. It prints both speeds.
+- `tests/card_many.rs`: random sizes, formats, depths and encoder settings, by
+  number (`RIVET_TEST_CASES`, `RIVET_TEST_FROM`). With `RIVET_TEST_NOISE`, also
   the streams of random bits that rivet-h26x's tests keep (`H26X_KEEP`), which
   reach what no encoder writes.
-- `tests/cuda_cards.rs`: every card of the machine at once.
-- `tests/cuda_quality.rs` (ignored by default) times whole clips.
+- `tests/card_all.rs`: every card of the machine at once.
+- `tests/card_quality.rs` (ignored by default) times whole clips.
 
 Without a card they run the kernels on the CPU. `compute/tests.rs` checks the
 device against a stand-in driver that does no work until something waits.
 
 ```bash
-RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia \
-    --test cuda_decode --test cuda_many --test cuda_cards -- --nocapture
+RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features nvidia \
+    --test card_decode --test card_many --test card_all -- --nocapture
 ```
 
 AV1: the 244 AOM vectors decode exactly through these kernels on the CPU, in CI.
@@ -611,7 +611,7 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
   for a chip that Mesa's compiles for, or may refuse to load it. If none can, the error says why for each.
 
 **OpenCL through Mesa has run on a card**, an RX 550 (Polaris 12, `gfx803`), with
-Mesa 25.2.8 on Linux 6.18: the four `cuda_*` tests, and 40 random cases of each
+Mesa 25.2.8 on Linux 6.18: the four `card_*` tests, and 40 random cases of each
 codec both ways, give the same bytes as the CPU. A 1080p encode of 24 frames, beside
 the software on the host's Xeon with 8 threads: H.264 3.4 s (4.9 s), H.265 4.9 s
 (13.5 s), AV1 18.1 s (20.8 s). Decoding 12 frames of 640x368 it is 3 to 13 times
@@ -632,7 +632,7 @@ the same tests as for NVIDIA before turning either on:
 
 ```bash
 RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
-    --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
+    --test card_decode --test card_encode --test card_many --test card_all -- --nocapture
 ```
 
 and again with `RIVET_COMPUTE=opencl` (and `RUSTICL_ENABLE=radeonsi` for Mesa).
@@ -650,7 +650,7 @@ The kernels are shaders of their own, `src/vulkan` of `rivet-kernels`, made by
 [`vulkan.py`](../crates/kernels/device/vulkan.py) from the form for Mesa's OpenCL.
 
 It has run on the RX 550 (RADV, Mesa 25.2.8) and on Mesa's software device
-(lavapipe). On the card the `cuda_*` tests and 40 random cases of each codec both
+(lavapipe). On the card the `card_*` tests and 40 random cases of each codec both
 ways give the CPU's bytes, and Khronos's validation layer has nothing to say. It is
 faster there than OpenCL:
 
@@ -666,7 +666,7 @@ card yet. There, run the tests first:
 
 ```bash
 RIVET_COMPUTE=vulkan RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
-    --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
+    --test card_decode --test card_encode --test card_many --test card_all -- --nocapture
 ```
 
 #### Vulkan Video
@@ -784,7 +784,7 @@ On a card:
 
 ```bash
 RIVET_COMPUTE=opencl RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features qsv \
-    --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
+    --test card_decode --test card_encode --test card_many --test card_all -- --nocapture
 ```
 
 ### QSV (Intel) — `decode/qsv_dec.rs`

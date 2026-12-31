@@ -1,14 +1,14 @@
 //! Many random streams and settings through the tiers on a card's general cores.
 //!
 //! Each case is drawn from its number, so a failure names what to run again:
-//! `RIVET_CUDA_FROM=<case>`, with `RIVET_CUDA_CASES` (default 3) of them. A
+//! `RIVET_TEST_FROM=<case>`, with `RIVET_TEST_CASES` (default 3) of them. A
 //! decode case compares the card with the software decoder; an encode case
 //! compares the card's packets with those of the same kernels run on the CPU,
 //! and reads them back in software. Without a card the kernels run on the CPU
-//! alone; `RIVET_REQUIRE_CUDA=1` makes that a failure. `RIVET_CUDA_CARD`
+//! alone; `RIVET_REQUIRE_CARD=1` makes that a failure. `RIVET_TEST_CARD`
 //! picks the card.
 //!
-//! `RIVET_CUDA_NOISE=dir` adds streams of random bits, which reach what no
+//! `RIVET_TEST_NOISE=dir` adds streams of random bits, which reach what no
 //! encoder writes: the files that rivet-h26x's tests leave with `H26X_KEEP`.
 #![cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 
@@ -27,8 +27,8 @@ fn var(name: &str, or: u64) -> u64 {
 }
 
 fn cases() -> std::ops::Range<u64> {
-    let from = var("RIVET_CUDA_FROM", 0);
-    from..from + var("RIVET_CUDA_CASES", 3)
+    let from = var("RIVET_TEST_FROM", 0);
+    from..from + var("RIVET_TEST_CASES", 3)
 }
 
 struct Random(u64);
@@ -145,7 +145,7 @@ fn software(codec: &str) -> Box<dyn Decoder> {
 
 /// The decoder on the card, or on the CPU where there is none.
 fn device(codec: &str) -> Box<dyn Decoder> {
-    let card = var("RIVET_CUDA_CARD", 0) as u32;
+    let card = var("RIVET_TEST_CARD", 0) as u32;
     match card::decoder(codec, info(codec), 1, card) {
         Ok(d) => d,
         Err(e) if card::required() => panic!("no card: {e:#}"),
@@ -268,12 +268,12 @@ fn hevc_streams() {
 
 #[test]
 fn streams_of_noise() {
-    let Some(dir) = std::env::var_os("RIVET_CUDA_NOISE") else {
+    let Some(dir) = std::env::var_os("RIVET_TEST_NOISE") else {
         return;
     };
-    let card = var("RIVET_CUDA_CARD", 0) as u32;
+    let card = var("RIVET_TEST_CARD", 0) as u32;
     let mut paths: Vec<_> = std::fs::read_dir(dir)
-        .expect("RIVET_CUDA_NOISE")
+        .expect("RIVET_TEST_NOISE")
         .map(|e| e.expect("directory entry").path())
         .collect();
     paths.sort();
@@ -466,7 +466,7 @@ fn encodes(codec: VideoCodec) {
         };
         let shown = decoded(software(label), &want).unwrap_or_else(|e| panic!("{name}: {e:#}"));
         assert_eq!(shown.len(), count, "{name}: pictures read back");
-        match card::encoder(config, var("RIVET_CUDA_CARD", 0) as u32) {
+        match card::encoder(config, var("RIVET_TEST_CARD", 0) as u32) {
             Ok(e) => {
                 let got = encoded(e, &frames).unwrap_or_else(|e| panic!("{name}, card: {e:#}"));
                 let differs = want.iter().zip(&got).position(|(a, b)| a != b);

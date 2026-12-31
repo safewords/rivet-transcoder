@@ -875,7 +875,7 @@ settings and measurements are with each encoder:
 
 **Speed and compression**, beside the software encoders, on *Big Buck Bunny* at
 a constant quantiser: 22 to 37, a GTX 1080 and 24 threads of an old Xeon, nothing
-else running (`tests/cuda_quality.rs`). BD-rate is by luma PSNR and by SSIM,
+else running (`tests/card_quality.rs`). BD-rate is by luma PSNR and by SSIM,
 positive being more bits on the CUDA cores.
 
 | | Frames a second: card, draft, standard | BD-rate against draft | against standard |
@@ -924,16 +924,16 @@ has too few of them to spread.
 **What has been checked.** In the codec crates, every stream
 of thousands of random configurations is decoded and compared, sample for
 sample, with what the kernels reconstructed; devices that fail, and devices
-that return altered data, give an error or a stream. `tests/cuda_encode.rs`
+that return altered data, give an error or a stream. `tests/card_encode.rs`
 runs the three through rivet with the kernels on the CPU. On a card it demands
 the same packets, byte for byte (the PTX rounds each `f32` operation by itself,
 so there is no room to differ), and prints the speed beside the software
 encoder's. A GTX 1080 (Pascal), an RTX 2060 SUPER (Turing), an RTX 3070 (Ampere)
-and an RTX 5060 (Blackwell) pass it, and `tests/cuda_many.rs` (random sizes, depths and
-settings) and `tests/cuda_cards.rs` (every card and codec at once) as well:
+and an RTX 5060 (Blackwell) pass it, and `tests/card_many.rs` (random sizes, depths and
+settings) and `tests/card_all.rs` (every card and codec at once) as well:
 
 ```sh
-RIVET_REQUIRE_CUDA=1 cargo test --release -p rivet-codec --features nvidia --test cuda_encode -- --nocapture
+RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features nvidia --test card_encode -- --nocapture
 ```
 
 ## Quality tuning: perceptual target → encoder knobs

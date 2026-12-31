@@ -1,9 +1,9 @@
 //! Finds the first launch after which a card's memory is not what the same
-//! kernels make on the CPU: what to run when `cuda_encode` says that a packet
+//! kernels make on the CPU: what to run when `card_encode` says that a packet
 //! is not the host's.
 //!
 //! ```sh
-//! TRACE=av1 cargo test --release -p rivet-codec --features nvidia --test cuda_trace -- --ignored --nocapture
+//! TRACE=av1 cargo test --release -p rivet-codec --features nvidia --test card_trace -- --ignored --nocapture
 //! ```
 //!
 //! `TRACE` is `h264`, `hevc` or `av1`; `TRACE_SIZE=322x182`, `TRACE_DEEP=1`
