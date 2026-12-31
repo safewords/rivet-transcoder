@@ -476,7 +476,46 @@ fn on_an_old_runtime() {
     assert!(refused.unwrap().to_string().contains("1.4.32"));
     assert!(encode::encode_capable_at(&one[0], VideoCodec::H264, false));
     drop(AmfEncoder::new(config(VideoCodec::H264, EIGHT, 176, 144), 0).unwrap());
+    // And the setup check says so, with what to do about it.
+    let said = crate::setup::problems();
+    let about = (said.iter())
+        .find(|p| p.problem.contains("1.4.32"))
+        .unwrap();
+    assert!(
+        about.warning && about.gpu == Some(one[0].index),
+        "{about:?}"
+    );
+    assert!(
+        about.fix.contains("RIVET_VULKAN_VIDEO_DECODE=1"),
+        "{about:?}"
+    );
+    assert!(
+        !said.iter().any(|p| p.problem.contains("no encoder")),
+        "{said:?}"
+    );
     s.clean();
+}
+
+#[test]
+fn a_card_without_a_runtime_is_a_problem_with_a_fix() {
+    let name = "amf_standin_tests::on_a_host_without_a_runtime";
+    with_stand_ins(&[], name, &[("RIVET_OPENCL_DECODE", "1")]);
+}
+#[test]
+#[ignore = "run by a_card_without_a_runtime_is_a_problem_with_a_fix"]
+fn on_a_host_without_a_runtime() {
+    let one = cards(&[(GpuVendor::Amd, "0000:04:00.0")]);
+    STAND_IN_CARDS.set(one).unwrap();
+    let said = crate::setup::problems();
+    if !::amf::is_installed() {
+        let amf = (said.iter()).find(|p| p.problem.contains("AMF is not installed"));
+        assert!(
+            amf.is_some_and(|p| p.warning && p.fix.contains("install AMF")),
+            "{said:?}"
+        );
+    }
+    let on = (said.iter()).find(|p| p.problem.contains("RIVET_OPENCL_DECODE is on"));
+    assert!(on.is_some_and(|p| p.warning), "{said:?}");
 }
 
 #[test]

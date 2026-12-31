@@ -1,5 +1,7 @@
 //! Implementation of `rivet devices`.
 
+use std::fmt::Write as _;
+
 use codec::frame::VideoCodec;
 
 pub(crate) fn run(json: bool) {
@@ -16,6 +18,7 @@ pub(crate) fn run(json: bool) {
              This build: {}.",
             software_summary()
         );
+        print!("{}", problems_text(codec::setup::problems()));
         return;
     }
     let util = codec::gpu::GpuUtilizationReader::new();
@@ -80,7 +83,43 @@ pub(crate) fn run(json: bool) {
         );
         println!();
     }
+    print!("{}", problems_text(codec::setup::problems()));
     println!("Run `rivet capabilities` for what this build can encode/decode.");
+}
+
+/// What is wrong with the drivers, and what to do about it; nothing when all is
+/// well.
+pub(crate) fn problems_text(problems: &[codec::setup::SetupProblem]) -> String {
+    if problems.is_empty() {
+        return String::new();
+    }
+    let mut s = String::from("\nDriver setup:\n");
+    for p in problems {
+        let kind = if p.warning { "warning" } else { "note" };
+        let at = p.gpu.map_or_else(String::new, |i| format!("[{i}] "));
+        let _ = writeln!(s, "  {kind}: {at}{}: {}", p.card, p.problem);
+        let _ = writeln!(s, "      fix: {}", p.fix);
+    }
+    s.push('\n');
+    s
+}
+
+/// The same as JSON, beside the cards.
+fn problems_json(problems: &[codec::setup::SetupProblem]) -> String {
+    let items: Vec<String> = problems
+        .iter()
+        .map(|p| {
+            format!(
+                "{{\"gpu\":{},\"card\":\"{}\",\"problem\":\"{}\",\"fix\":\"{}\",\"warning\":{}}}",
+                p.gpu.map_or_else(|| "null".into(), |i| i.to_string()),
+                super::esc(&p.card),
+                super::esc(&p.problem),
+                super::esc(&p.fix),
+                p.warning
+            )
+        })
+        .collect();
+    format!("[{}]", items.join(","))
 }
 
 /// The output codecs a device is asked about, in display order.
@@ -183,7 +222,11 @@ pub(crate) fn devices_json(devices: &[codec::gpu::GpuDevice]) -> String {
             )
         })
         .collect();
-    format!("{{\"gpus\":[{}]}}", items.join(","))
+    format!(
+        "{{\"gpus\":[{}],\"problems\":{}}}",
+        items.join(","),
+        problems_json(codec::setup::problems())
+    )
 }
 
 /// `{"bar":2,"bytes":268435456,"vram_mib":6144,"full":false,"resizable":true,
@@ -229,4 +272,39 @@ fn pcie_json(r: &codec::gpu::PcieReport) -> String {
         r.bottleneck.gbytes_per_s(),
         chain.join(",")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_problem_is_shown_with_its_fix() {
+        let one = codec::setup::SetupProblem {
+            gpu: Some(0),
+            card: "AMD Radeon RX 550".into(),
+            problem: "AMF is \"old\"".into(),
+            fix: "install a newer one".into(),
+            warning: true,
+        };
+        let beside = codec::setup::SetupProblem {
+            gpu: None,
+            warning: false,
+            ..one.clone()
+        };
+        let text = problems_text(&[one.clone(), beside.clone()]);
+        assert!(
+            text.contains("warning: [0] AMD Radeon RX 550: AMF is"),
+            "{text}"
+        );
+        assert!(
+            text.contains("note: AMD") && text.contains("fix: install"),
+            "{text}"
+        );
+        assert_eq!(problems_text(&[]), "");
+        let json: serde_json::Value = serde_json::from_str(&problems_json(&[one, beside])).unwrap();
+        assert_eq!(json[0]["gpu"], 0);
+        assert_eq!(json[0]["problem"], "AMF is \"old\"");
+        assert!(json[1]["gpu"].is_null() && json[1]["warning"] == false);
+    }
 }

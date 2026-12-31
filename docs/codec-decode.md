@@ -1609,6 +1609,12 @@ encoder constructor (`nvEncGetEncodeCaps` / AMF `CreateComponent` / oneVPL
 `MFXVideoENCODE_Query`), which authoritatively bails if AV1 silicon is absent — so
 detection admits the GPU and lets the real query be the gate.
 
+**What is wrong with the drivers** is looked for once per process by
+[`codec::setup`](../crates/codec/src/setup.rs): `problems()` lists it, `warn()`
+logs it. It starts each vendor's own encoder on each card, and asks
+`gpu::unusable_gpus()` for the cards that `detect_gpus()` leaves out. See
+[cli.md](cli.md#driver-setup-warnings).
+
 **Notes / gotchas.** [`manufacturer_label`](../crates/gpu/src/cards/mod.rs#L113)
 is the one vendor spelling (`NVIDIA` / `AMD` / `Intel`) that `rivet devices`,
 `rivet capabilities` and the GPU policy's messages print; its doc comment

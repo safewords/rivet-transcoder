@@ -643,7 +643,9 @@ address, PCI BAR, which of AV1 / H.264 / H.265 each card can encode in this
 build, and (NVIDIA only, via NVML) a live load snapshot (GPU / encoder /
 decoder utilization, memory, temperature). `--json` emits
 `{ "gpus": [ { index, vendor, name, generation, vram_mib, pci, av1_encode,
-encode: { av1, h264, h265 }, pci_bar, kernel_driver, opencl_small_bar, pcie, load? } ] }`.
+encode: { av1, h264, h265 }, pci_bar, kernel_driver, opencl_small_bar, pcie, load? } ],
+"problems": [ { gpu, card, problem, fix, warning } ] }`; what is wrong with a driver
+is under [Driver setup warnings](#driver-setup-warnings).
 
 ```sh
 rivet devices
@@ -922,6 +924,29 @@ rivet ndi sources --json --wait 5
 
 ---
 
+## Driver setup warnings
+
+A card whose driver is missing, wrong or incomplete does not stop a job: another
+card or the CPU takes it. So that it does not go unnoticed, rivet looks at every
+card once per process, before the first job or when `rivet serve` starts, and
+puts what is wrong in the log as a warning, with what to do about it. `rivet
+devices` and `rivet capabilities` show the same under "Driver setup", and
+`--json` has it as `problems`: `gpu` (the card's index, or `null` for one that
+cannot be used at all), `card`, `problem`, `fix` and `warning`.
+
+| Found | On |
+|---|---|
+| No kernel driver, or one that is no use for video (`nouveau`, `radeon`) | Linux |
+| A device file that a container was not given, or that this user may not open | Linux |
+| `libcuda`, `libnvidia-encode` or `libnvcuvid` missing (a container without the `video` capability), or no card found by the library | NVIDIA |
+| AMF missing; not starting (AMD's Vulkan driver listed before Mesa's is one cause); without an encoder for the card; or too old to decode with | AMD |
+| `libvpl` missing, or no GPU runtime behind it for the card | Intel |
+| A switch that is on (`RIVET_OPENCL_ENCODE`, `RIVET_VULKAN_VIDEO_DECODE`, ...) and does not reach the card | all |
+| A build without the card's vendor | all |
+
+A card that this process does not have while it uses another is a note, not a
+warning: it may well be meant that way. What is turned off is not looked at.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -940,6 +965,7 @@ rivet ndi sources --json --wait 5
 | `RIVET_HIP_ENCODE` | `1`: the same on an AMD card's compute units, for what AMF refuses (`amd` builds, with ROCm's `libamdhip64`; `TRANSCODE_ENCODER_BACKEND=hip` asks for them by name). Off by default, and not yet tried on a card. See [codec-decode.md](codec-decode.md#amd-cards). |
 | `RIVET_HIP_DECODE` | `1`: decode what AMF refuses there. Off by default, and not yet tried on a card. |
 | `RIVET_OPENCL_ENCODE`, `RIVET_OPENCL_DECODE` | `1`: the same through OpenCL, on an Intel card for what QSV refuses (`qsv` builds, with `intel-opencl-icd`) and on an AMD card for what AMF refuses, behind HIP if that is on too (`amd` builds, with `rocm-opencl-runtime` or `mesa-opencl-icd`). `TRANSCODE_ENCODER_BACKEND=opencl` asks for the encoder by name. Off by default. Tried on an Arc A310, and on an RX 550 with Mesa's. See [codec-decode.md](codec-decode.md#intel-cards), and [for AMD](codec-decode.md#amd-cards). |
+| `RIVET_DRIVER_WARNINGS` | `0` keeps what is wrong with the graphics drivers out of the log ([Driver setup warnings](#driver-setup-warnings)); `rivet devices` still shows it. |
 | `RIVET_VULKAN_VIDEO_DECODE` | `1`: H.264 and H.265 on a card's own decoder through Vulkan, behind the vendor's library (`nvidia`, `amd` and `qsv` builds, with `libvulkan1` and the card's graphics driver; for AMD's cards before the RX 6000 also `RADV_PERFTEST=video_decode`). See [codec-decode.md](codec-decode.md#vulkan-video) |
 | `RIVET_VULKAN_ENCODE`, `RIVET_VULKAN_DECODE` | `1`: the same through Vulkan, on any vendor's card (`nvidia`, `amd` and `qsv` builds, with `libvulkan1` and the card's graphics driver), behind the card's other drivers. `TRANSCODE_ENCODER_BACKEND=vulkan` asks for the encoder by name. Off by default. Tried on an RX 550. See [codec-decode.md](codec-decode.md#vulkan). |
 | `RUSTICL_ENABLE` | Mesa's own: `radeonsi` makes its OpenCL (`mesa-opencl-icd`, 25.2 or later) show AMD cards, which it does not by default. |

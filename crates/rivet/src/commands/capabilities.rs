@@ -134,6 +134,10 @@ pub(crate) fn run(json: bool) {
             println!(" · encode: {}", super::devices::encode_verdicts(dv));
         }
     }
+    print!(
+        "{}",
+        super::devices::problems_text(codec::setup::problems())
+    );
 }
 
 /// The text report's encode section, down to the codec-agnostic line: the

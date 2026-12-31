@@ -483,6 +483,8 @@ pub async fn serve_with(
         .await
         .with_context(|| format!("binding {addr}"))?;
     tracing::info!(%addr, "rivet transcode API listening");
+    // Beside the first requests: it starts an encoder on each card.
+    tokio::task::spawn_blocking(codec::setup::warn);
     axum::serve(listener, app).await.context("axum serve")?;
     Ok(())
 }

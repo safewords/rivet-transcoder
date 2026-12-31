@@ -161,6 +161,7 @@ pub async fn run_live_job<S: LiveSource + 'static>(
     let hooks = spec.hooks.clone();
     let run = async move {
         tokio::task::spawn_blocking(move || {
+            codec::setup::warn();
             run_live_inner(source, &spec, &target, sink, stop.as_deref())
         })
         .await
