@@ -21,7 +21,7 @@ use crate::decode::{self, Decoder};
 use crate::encode::amf::AmfEncoder;
 use crate::encode::tuning::RateMode;
 use crate::encode::{self, EncodedPacket, Encoder, EncoderConfig};
-use crate::frame::{ColorSpace, PixelFormat, StreamInfo, VideoCodec, VideoFrame};
+use crate::frame::{ColorSpace, PixelFormat, StreamInfo, TransferFn, VideoCodec, VideoFrame};
 use crate::gpu::{GpuDevice, GpuVendor, STAND_IN_CARDS};
 
 /// As `rivet-amf`'s `stand_in/amf.rs` has it.
@@ -401,6 +401,20 @@ fn on_an_old_card() {
     ] {
         assert!(AmfEncoder::new(config(codec, format, 176, 144), 0).is_err());
     }
+    // Its H.264 encoder writes the range and no other colour: SDR may go
+    // without, and HDR may not.
+    let coloured = |transfer, full_range| {
+        let mut c = config(VideoCodec::H264, EIGHT, 176, 144);
+        c.color_metadata.colour_primaries = 6;
+        c.color_metadata.matrix_coefficients = 6;
+        c.color_metadata.transfer = transfer;
+        c.color_metadata.full_range = full_range;
+        AmfEncoder::new(c, 0).map(drop)
+    };
+    coloured(TransferFn::Bt709, true).unwrap();
+    assert!(coloured(TransferFn::St2084, false).is_err());
+    // It makes a decoder for what the chip lacks, which would take nothing.
+    assert!(AmfDecoder::new(info("av1", EIGHT, 176, 144), 0).is_err());
     s.clean();
     assert_eq!(amf_dec::probe_decode_caps(), ["h264", "hevc"]);
 
@@ -442,6 +456,26 @@ fn on_an_old_card() {
     let shown = decode::create_decoder_on("av1", info, Some(0)).unwrap();
     assert_eq!(pictures(shown, &samples), want);
     assert_eq!(count() > before, on, "AV1 is OpenCL's");
+    s.clean();
+}
+
+#[test]
+fn a_runtime_that_decodes_wrongly_is_not_decoded_with() {
+    let name = "amf_standin_tests::on_an_old_runtime";
+    let env = [("STANDIN_AMF", "polaris12"), ("STANDIN_AMF_RELEASE", "32")];
+    with_stand_ins(&[AMF], name, &env);
+}
+#[test]
+#[ignore = "run by a_runtime_that_decodes_wrongly_is_not_decoded_with"]
+fn on_an_old_runtime() {
+    let s = StandIn::new();
+    let one = cards(&[(GpuVendor::Amd, "0000:04:00.0")]);
+    STAND_IN_CARDS.set(one.clone()).unwrap();
+    assert_eq!(amf_dec::probe_decode_caps(), [""; 0]);
+    let refused = AmfDecoder::new(info("h264", EIGHT, 176, 144), 0).err();
+    assert!(refused.unwrap().to_string().contains("1.4.32"));
+    assert!(encode::encode_capable_at(&one[0], VideoCodec::H264, false));
+    drop(AmfEncoder::new(config(VideoCodec::H264, EIGHT, 176, 144), 0).unwrap());
     s.clean();
 }
 
