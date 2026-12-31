@@ -904,10 +904,32 @@ as the card has them, and hands that to `InitVulkan`. It needs `libvulkan.so.1`;
 if that fails for the first card, AMF is left to open it as before.
 **This has not run on a host with several AMD cards.**
 
-**Older cards on Linux.** Whether AMF drives a Polaris card there, such as the
-RX 550, is not confirmed: the cards AMD lists for it start at the RX 5300. One it
-does not drive is left to the next tier, which with `RIVET_OPENCL_DECODE=1` and
-`RIVET_OPENCL_ENCODE=1` is [OpenCL](#amd-cards), and that does run there.
+**Older cards on Linux.** AMF drives a Polaris card there, though the cards AMD
+lists for it start at the RX 5300. On an RX 550 (Polaris 12) no one version does
+all of it, and a process loads one:
+
+| AMF | Vulkan driver | Decode | Encode |
+|---|---|---|---|
+| 26.20 (runtime 1.5.3) | Mesa 25.2.8 | H.264, H.265 8 and 10 bits, exact | none |
+| 1.4.29, 1.4.32 | AMD's own, 22.40 and 23.30 | wrong pictures, so not used | H.264 |
+| 1.4.33, 1.4.37 | either | does not start | does not start |
+
+AMD's own driver from 23.40 on does not drive the card at all.
+
+- **A runtime older than 1.4.34 is not decoded with on Linux**
+  (`AmfRuntime::decodes`). 1.4.29 and 1.4.32 returned every H.264 picture and no
+  error, and the pictures were wrong; of H.265 they returned nothing.
+- **To have both on such a card**, install AMF 1.4.32 with AMD's 23.30 driver for
+  the encoder and Mesa for the decoder, which rivet then reaches through
+  [Vulkan Video](#vulkan-video): `RIVET_VULKAN_VIDEO_DECODE=1`,
+  `RADV_PERFTEST=video_decode`, and both drivers in `VK_DRIVER_FILES`, Mesa's
+  first. With AMD's first, AMF does not start.
+- **What a card has is asked of the component's caps** (`GetCaps`,
+  `GetAccelerationType`). AMF makes an AV1 and a VP9 decoder for this card, which
+  has neither, and they would take no input.
+
+A card that AMF does not drive is left to the next tier, which with
+`RIVET_OPENCL_DECODE=1` and `RIVET_OPENCL_ENCODE=1` is [OpenCL](#amd-cards).
 
 **`QueryOutput` is read by its data pointer, not its result code.** After
 `Drain`, the UVD decoder on this driver hands back the frames still in flight

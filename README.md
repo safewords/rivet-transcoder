@@ -723,7 +723,9 @@ FFmpeg](#no-ffmpeg).
   Verified on a Ryzen 9 9950X iGPU: H.264 and HEVC (8- and 10-bit)
   bit-exact against rivet's own decoders; VP9 (profile 0 and 2, through the
   guard) too, but opt-in (`RIVET_AMF_VP9=1`) after video-engine timeouts
-  during the VP9 vector runs.
+  during the VP9 vector runs. On an RX 550 with Linux too, H.264 and HEVC, with
+  AMF 26.20 over Mesa. See
+  [docs/codec-decode.md](docs/codec-decode.md#amf-amd--decodeamf_decrs).
 - **rivet's own** (`decode/{h26x,av1,prores,vp8,vp9,mpeg2,mpeg4}_sw.rs`,
   always compiled, no feature) — adapters onto this workspace's codec
   submodules (see [Crates](#crates)). `h26x` gives 4:2:0 / 4:2:2 / 4:4:4 up to
@@ -780,7 +782,7 @@ with a HDR `ColorPolicy` for HDR10/HLG; on its own, higher-precision SDR).
 | Codec | 8-bit 4:2:0 | 10-bit 4:2:0 |
 |-------|:-----------:|:------------:|
 | AV1   | ⚠ by-review (RDNA3+) | ⚠ by-review (`P010`, RDNA3+) |
-| H.264 | ✅ (`VCE_AVC`, Ryzen 9 9950X iGPU-validated) | ❌ (no AMF Hi10P profile) |
+| H.264 | ✅ (`VCE_AVC`, validated on a Ryzen 9 9950X iGPU and an RX 550) | ❌ (no AMF Hi10P profile) |
 | H.265 | ✅ (`HW_HEVC`, iGPU-validated) | ✅ (Main 10, iGPU-validated) |
 
 **QSV — Intel Arc / Meteor Lake+ (`qsv`)**

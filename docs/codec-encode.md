@@ -687,7 +687,8 @@ shift on copy to satisfy NVENC's P010-style *upper-10-bits* convention
 > Any AMD GPU the AMF runtime drives for H.264 (`AMFVideoEncoderVCE_AVC`) and
 > H.265 (`AMFVideoEncoderHW_HEVC`); RDNA3+ (Radeon RX 7000+) for AV1
 > (`AMFVideoEncoderHW_AV1`). **H.264 / H.265 are hardware-validated** on the
-> dev box's Ryzen 9 9950X iGPU (2026-08-27); AV1 is by-review (that iGPU answers
+> dev box's Ryzen 9 9950X iGPU (2026-08-27), and H.264 on an RX 550 too
+> ([below](#amf-on-an-rx-550)); AV1 is by-review (that iGPU answers
 > `AMF_CODEC_NOT_SUPPORTED` for the AV1 component, as it should).
 
 Property-driven: every knob is an `AMFComponent::SetProperty(name, value)` call
@@ -753,8 +754,36 @@ Three things measured on hardware that the headers do not say:
   already submitted are still in flight; stopping at the first `AMF_REPEAT`
   lost the tail (114 of 120 frames). The flush now polls (bounded at 10 s).
 
+#### AMF on an RX 550
+
+Linux, 2026-12-31, AMF 1.4.29 and 1.4.32 with AMD's own Vulkan driver (22.40,
+23.30); later versions have no encoder for the card
+([which does what](codec-decode.md#amf-amd--decodeamf_decrs)). H.264 only: its
+H.265 encoder is not offered through AMF on Linux.
+[`tests/amf_encode_pixels.rs`](../crates/codec/tests/amf_encode_pixels.rs) decodes
+what the card wrote and compares it with what went in:
+
+| | Worst picture | Rate | Speed |
+|---|---|---|---|
+| 320x180 | 39.3 dB | | 548 fps |
+| 1280x720 | 39.6 dB | 3.09 Mbit/s | 43 fps |
+| 1280x720, 8 Mbit/s constant | 40.9 dB | 7.92 Mbit/s | 42 fps |
+| 1920x1080 | 39.6 dB | 6.97 Mbit/s | 19 fps |
+
+What such an encoder does otherwise, and rivet allows for:
+
+- It has no quality VBR, so it runs at a constant QP. It writes Main profile.
+- It does not know `OutputMode` or `ColorBitDepth`, whose values are the defaults,
+  and it writes the range of the colours and nothing else about them. That is
+  accepted for SDR, which the container describes, and refused for HDR.
+- **Two sessions of one process can get the same handle** from AMD's driver, and
+  the kernel refuses the second ("Handle already in use!"): its first picture
+  comes back `AMF_FAIL`, and that component never works. The encoder is then
+  started again, up to 20 times; in tests the second start always worked.
+
 The **`AMF_INPUT_FULL` retry policy** still applies: it is a *transient*
-status, not a failure. **Don't** release the surface (releasing it makes the
+status, not a failure. A queue may stay full for up to 10 seconds, since other
+jobs on the card keep it busy. **Don't** release the surface (releasing it makes the
 retry a use-after-free); drain output via `QueryOutput` to free an input slot,
 then retry `SubmitInput` with the *same* surface pointer. Only after the
 eventual `AMF_OK` does the encoder take its own ref and we release ours.
