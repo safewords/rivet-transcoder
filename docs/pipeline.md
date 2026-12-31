@@ -26,7 +26,7 @@ standalone `rivet` CLI/server built on top);
 | `frame` (submodule) | Value types `codec` and `container` share (`StreamInfo`, `VideoFrame`, `EncodedPacket`, colour metadata). | — |
 | `cmaf`, `bitstream`, `quality`, `color`, `filter`, `audio`, `cpu`, `metadata`, `hooks` (submodules) | CMAF/HLS; parameter sets and sample entries; PSNR/SSIM; scaling and colour; video filters; audio; SIMD and threads; source metadata; job hooks. | — |
 | `nvenc`, `amf`, `qsv`, `backend` (submodules) | Fixed-function GPU encode/decode and the traits they implement. | — |
-| `gpu`, `kernels`, `cuda`, `hip`, `opencl` (submodules) | Card list and compute device; compiled kernels; general-core drivers. Off unless a `RIVET_*` switch asks. | — |
+| `gpu`, `kernels`, `cuda`, `hip`, `opencl`, `vulkan` (submodules) | Card list and compute device; compiled kernels; general-core drivers. Off unless a `RIVET_*` switch asks. | — |
 | `h26x` (submodule) | Native H.264 / H.265 decoders and encoders. | — |
 | `aac` (submodule) | AAC-LC encoder and decoder. | — |
 | `ac3` (submodule) | AC-3 / E-AC-3 decoder. | — |
@@ -330,7 +330,7 @@ rather than a shortcut. On a build without the software tier for the codec, if
 no hardware can encode it, encoder construction is a hard error.
 `build_output_caps()` / `build_output_caps_for(codec)` are the runtime
 capability queries `OutputSpec::validate` consults;
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|h26x|av1` forces a backend
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|vulkan|h26x|av1` forces a backend
 (`rav1e` is still accepted for `av1`). See
 [codec-encode.md](codec-encode.md).
 
@@ -522,4 +522,4 @@ in which case a fresh EXIF block holding only that is written. See
 | Still images | `crates/rivet/src/image/` |
 | Demuxers / muxers | `crates/container/src/` (submodule); CMAF / HLS in `crates/cmaf/src/` |
 | Color / tonemap | `crates/color/src/colorspace/`, `crates/color/src/tonemap.rs` |
-| General-core decode / encode | `crates/codec/src/compute/mod.rs`; drivers in `crates/{cuda,hip,opencl}` |
+| General-core decode / encode | `crates/codec/src/compute/mod.rs`; drivers in `crates/{cuda,hip,opencl,vulkan}` |

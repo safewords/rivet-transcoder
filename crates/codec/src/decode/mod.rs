@@ -212,20 +212,23 @@ pub fn decode_backends() -> Vec<&'static str> {
     if cfg!(feature = "nvidia") {
         v.push("nvdec");
     }
-    v.extend(compute_tiers(gpu::GpuVendor::Nvidia));
+    let add = |v: &mut Vec<_>, vendor| {
+        // Vulkan is every vendor's, and OpenCL is two's.
+        for tier in compute_tiers(vendor) {
+            if !v.contains(&tier) {
+                v.push(tier);
+            }
+        }
+    };
+    add(&mut v, gpu::GpuVendor::Nvidia);
     if cfg!(feature = "amd") {
         v.push("amf");
     }
-    v.extend(compute_tiers(gpu::GpuVendor::Amd));
+    add(&mut v, gpu::GpuVendor::Amd);
     if cfg!(feature = "qsv") {
         v.push("qsv");
     }
-    for tier in compute_tiers(gpu::GpuVendor::Intel) {
-        // AMD's cards may have it listed already.
-        if !v.contains(&tier) {
-            v.push(tier);
-        }
-    }
+    add(&mut v, gpu::GpuVendor::Intel);
     v.push("h26x");
     v.push("prores");
     v.push("vp8");
@@ -257,13 +260,20 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
         .iter()
         .map(|&codec| {
             let mut backends: Vec<&'static str> = Vec::new();
+            let compute = |backends: &mut Vec<_>, vendor| {
+                if compute_takes(vendor, codec) {
+                    for tier in compute_tiers(vendor) {
+                        if !backends.contains(&tier) {
+                            backends.push(tier);
+                        }
+                    }
+                }
+            };
             #[cfg(feature = "nvidia")]
             if nvdec_supports(codec) {
                 backends.push("nvdec");
             }
-            if compute_takes(gpu::GpuVendor::Nvidia, codec) {
-                backends.extend(compute_tiers(gpu::GpuVendor::Nvidia));
-            }
+            compute(&mut backends, gpu::GpuVendor::Nvidia);
             // AMF: what this host's AMD GPU actually has a decoder component
             // for (`CreateComponent` per codec, probed once), not just what
             // the build binds — a VCN without an AV1 block must not be
@@ -272,9 +282,7 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             if amf_dec::host_supports(codec) && amf_takes(codec) {
                 backends.push("amf");
             }
-            if compute_takes(gpu::GpuVendor::Amd, codec) {
-                backends.extend(compute_tiers(gpu::GpuVendor::Amd));
-            }
+            compute(&mut backends, gpu::GpuVendor::Amd);
             // QSV: ask the driver what this host's silicon can actually decode
             // (MFXVideoDECODE_Query), not just what the build handles — so the
             // report reflects the real adapter (e.g. an older iGPU without AV1
@@ -283,9 +291,7 @@ pub fn decode_capabilities() -> Vec<DecodeSupport> {
             if qsv_dec::probe_decode_caps().contains(&codec) {
                 backends.push("qsv");
             }
-            if compute_takes(gpu::GpuVendor::Intel, codec) && !backends.contains(&"opencl") {
-                backends.push("opencl");
-            }
+            compute(&mut backends, gpu::GpuVendor::Intel);
             // The software tiers, in the order they are tried. Listed at all
             // because a report that omitted them would understate what this
             // build can do on a host with no decode silicon — and listed only

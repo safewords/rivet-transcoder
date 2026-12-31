@@ -558,7 +558,7 @@ detects GPUs at runtime and tries backends **in tier order**:
 4. **Hard fail** — no encode silicon for the codec, no software fallback
    compiled in; the error names the feature that would have caught it.
 
-`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|h26x|av1|prores|vp8|vp9|mpeg2|mpeg4` (the README CLI note; `rav1e` is still accepted for `av1`) maps
+`TRANSCODE_ENCODER_BACKEND=nvenc|amf|qsv|cuda|hip|opencl|vulkan|h26x|av1|prores|vp8|vp9|mpeg2|mpeg4` (the README CLI note; `rav1e` is still accepted for `av1`) maps
 to the `preferred: Option<EncoderBackend>` argument, which routes through
 [`create_backend`](../crates/codec/src/encode/mod.rs#L955) and bypasses the
 chain entirely — including the fallback features, which gate only the *unasked*
@@ -842,9 +842,10 @@ units do the same behind AMF, through HIP with `RIVET_HIP_ENCODE=1` or by the na
 `hip`, and then through OpenCL with `RIVET_OPENCL_ENCODE=1` or by the name
 `opencl`. An Intel card's cores do it behind QSV, with the same OpenCL switch and
 name; by name, an Intel card is taken before an AMD one unless the job names its
-card. **It has not run on an AMD card**: see
-[AMD cards](codec-decode.md#amd-cards), and
-[Intel cards](codec-decode.md#intel-cards) for what was checked on an Arc. The
+card. [Vulkan](codec-decode.md#vulkan) does it on any of these cards, last, with
+`RIVET_VULKAN_ENCODE=1` or by the name `vulkan`. What has been checked on an RX 550
+is under [AMD cards](codec-decode.md#amd-cards), and on an Arc under
+[Intel cards](codec-decode.md#intel-cards). The
 measurements here are NVIDIA's.
 
 **The split.** Everything that touches a sample is a kernel: motion search

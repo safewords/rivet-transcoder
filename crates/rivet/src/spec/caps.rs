@@ -22,13 +22,14 @@ use super::{BitDepth, ColorPolicy};
 /// Every encode backend rivet has, in dispatch-preference order — hardware
 /// first, then software; the order `codec::encode::encode_backends` lists the
 /// compiled ones in.
-pub const ENCODE_BACKENDS: [EncoderBackend; 13] = [
+pub const ENCODE_BACKENDS: [EncoderBackend; 14] = [
     EncoderBackend::Nvenc,
     EncoderBackend::Amf,
     EncoderBackend::Qsv,
     EncoderBackend::Cuda,
     EncoderBackend::Hip,
     EncoderBackend::OpenCl,
+    EncoderBackend::Vulkan,
     EncoderBackend::Av1,
     EncoderBackend::H26x,
     EncoderBackend::ProRes,
@@ -78,6 +79,7 @@ pub fn encode_backend_name(backend: EncoderBackend) -> &'static str {
         EncoderBackend::Cuda => "cuda",
         EncoderBackend::Hip => "hip",
         EncoderBackend::OpenCl => "opencl",
+        EncoderBackend::Vulkan => "vulkan",
         EncoderBackend::H26x => "h26x",
         EncoderBackend::Av1 => "av1",
         EncoderBackend::ProRes => "prores",
@@ -119,7 +121,10 @@ pub fn encode_backend_feature(backend: EncoderBackend) -> &'static str {
         EncoderBackend::Amf | EncoderBackend::Hip => "amd",
         // Intel's cards and AMD's have it.
         EncoderBackend::OpenCl if cfg!(feature = "amd") && !cfg!(feature = "qsv") => "amd",
-        EncoderBackend::Qsv | EncoderBackend::OpenCl => "qsv",
+        // Every vendor's have it.
+        EncoderBackend::Vulkan if cfg!(feature = "nvidia") => "nvidia",
+        EncoderBackend::Vulkan if cfg!(feature = "amd") => "amd",
+        EncoderBackend::Qsv | EncoderBackend::OpenCl | EncoderBackend::Vulkan => "qsv",
         EncoderBackend::H26x => "h26x-fallback",
         EncoderBackend::Av1 => "av1-sw-fallback",
         // In every build: the only encoder of its codec.
@@ -148,7 +153,10 @@ pub fn encode_backend_serves(backend: EncoderBackend, codec: VideoCodec) -> bool
         EncoderBackend::Nvenc | EncoderBackend::Amf | EncoderBackend::Qsv => {
             codec::encode::hardware_encodes(backend, codec)
         }
-        EncoderBackend::Cuda | EncoderBackend::Hip | EncoderBackend::OpenCl => codec.is_web_set(),
+        EncoderBackend::Cuda
+        | EncoderBackend::Hip
+        | EncoderBackend::OpenCl
+        | EncoderBackend::Vulkan => codec.is_web_set(),
         EncoderBackend::Av1 => codec == VideoCodec::Av1,
         EncoderBackend::H26x => matches!(codec, VideoCodec::H264 | VideoCodec::H265),
         native => codec::encode::native_backend_for(codec) == Some(native),
@@ -459,7 +467,10 @@ fn refusal(
         .filter(|&b| {
             !matches!(
                 b,
-                EncoderBackend::Cuda | EncoderBackend::Hip | EncoderBackend::OpenCl
+                EncoderBackend::Cuda
+                    | EncoderBackend::Hip
+                    | EncoderBackend::OpenCl
+                    | EncoderBackend::Vulkan
             )
         })
         .collect();

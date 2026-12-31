@@ -105,7 +105,7 @@ speaks its own format does not.**
 |---|:---:|---|
 | `rivet-codec`, `rivet-backend` | yes | The traits take and return `VideoFrame` and `EncodedPacket` |
 | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` | yes | The card is given a whole picture |
-| `rivet-cuda`, `rivet-hip`, `rivet-opencl` | no | The card is given buffers and numbers |
+| `rivet-cuda`, `rivet-hip`, `rivet-opencl`, `rivet-vulkan` | no | The card is given buffers and numbers |
 | `rivet-container` | yes | It returns `StreamInfo` and is given packets to write |
 | `rivet-bitstream`, `rivet-cmaf` | yes | A sample entry states the colour, as `ColorMetadata` |
 | `rivet-color`, `rivet-filter`, `rivet-quality`, `rivet-hooks` | yes | They work on, or hand out, a `VideoFrame` |
@@ -192,7 +192,7 @@ A graphics card offers two separate things, and rivet treats them separately:
 - **Fixed function:** the card has a circuit for the codec. We hand it a
   picture or a stream and get the result. NVENC, NVDEC, AMF and QSV.
 - **General cores:** we run our own codec's code on the card, for what the
-  circuit does not take. CUDA, HIP and OpenCL. Off unless a `RIVET_*` switch,
+  circuit does not take. CUDA, HIP, OpenCL and Vulkan. Off unless a `RIVET_*` switch,
   or the encoder's name, asks for it.
 
 ```mermaid
@@ -202,7 +202,7 @@ flowchart TD
     N --> D1["the vendor's driver:<br/>the whole codec is in the card"]
     C -- "2. general cores, if switched on" --> G["compute/mod.rs:<br/>puts a codec and a driver together"]
     G --> L["rivet-av1<br/>rivet-h26x<br/>headers and entropy coding, on the CPU"]
-    G --> R["rivet-cuda<br/>rivet-hip<br/>rivet-opencl"]
+    G --> R["rivet-cuda<br/>rivet-hip<br/>rivet-opencl<br/>rivet-vulkan"]
     R --> D2["the vendor's driver:<br/>runs our kernels"]
     C -- "3. CPU" --> S["*_sw.rs"]
     S --> L2["rivet-av1<br/>rivet-h26x<br/>all on the CPU"]
@@ -253,6 +253,7 @@ flowchart TD
     C["rivet-codec"] -- "nvidia" --> CU["rivet-cuda"]
     C -- "amd" --> HI["rivet-hip"]
     C -- "amd, qsv" --> OC["rivet-opencl"]
+    C -- "amd, nvidia, qsv" --> VK["rivet-vulkan"]
     C --> AV["rivet-av1<br/>rivet-h26x"]
     CU -- "PTX" --> KE["rivet-kernels"]
     HI -- "AMD machine code" --> KE
@@ -275,7 +276,7 @@ flowchart TD
 - `gpu::driver::ComputeDevice` implements it on a card: memory, staging of
   copies, pacing of launches. It is one for all vendors, over a table of
   functions, a `gpu::driver::Driver`.
-- `rivet-cuda`, `rivet-hip` and `rivet-opencl` are each such a table: how the
+- `rivet-cuda`, `rivet-hip`, `rivet-opencl` and `rivet-vulkan` are each such a table: how the
   library is loaded, how the cards are numbered, which form of the kernels it
   takes. That is why they are small. A new way to run kernels is one more.
 - `gpu::cards` is the list of the machine's cards, for everybody.
@@ -294,11 +295,13 @@ flowchart LR
     B -- "build-amd.sh" --> H["src/amd"]
     B -- "build-intel.sh" --> I["src/spirv"]
     B -- "build-intel.sh" --> M["src/mesa"]
+    B -- "build-intel.sh" --> V["src/vulkan"]
     P --> CU["rivet-cuda"]
     H --> HI["rivet-hip"]
     H --> OC["rivet-opencl"]
     I --> OC
     M --> OC
+    V --> VK["rivet-vulkan"]
 ```
 
 - **The drivers depend on it, not the reverse.** A driver needs something to
@@ -353,7 +356,7 @@ tests how they work together; see [testing.md](testing.md#the-gate).
 | Which decoder or encoder is picked | `crates/codec/src/decode/mod.rs`, `encode/mod.rs` |
 | What every encoder is told, or how quality becomes a vendor's number | `rivet-backend` |
 | How NVENC, AMF or QSV is called | `rivet-nvenc`, `rivet-amf`, `rivet-qsv` |
-| How CUDA, HIP or OpenCL is called | `rivet-cuda`, `rivet-hip`, `rivet-opencl` |
+| How CUDA, HIP, OpenCL or Vulkan is called | `rivet-cuda`, `rivet-hip`, `rivet-opencl`, `rivet-vulkan` |
 | What those three share; how cards are found | `rivet-gpu` |
 | What runs on a card's general cores | `src/gpu` in `rivet-av1` or `rivet-h26x`, then rebuild `rivet-kernels` |
 | Scaling, colour, tone mapping | `rivet-color` |

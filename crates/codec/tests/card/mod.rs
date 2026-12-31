@@ -1,6 +1,7 @@
 //! The card the `cuda_*` tests run on: NVIDIA's through CUDA, or AMD's
 //! through HIP with `RIVET_COMPUTE=hip`, or Intel's and AMD's through `OpenCL`
-//! with `RIVET_COMPUTE=opencl`. The names are from when CUDA was all there was.
+//! with `RIVET_COMPUTE=opencl`, or any through Vulkan with `RIVET_COMPUTE=vulkan`.
+//! The names are from when CUDA was all there was.
 #![allow(dead_code)]
 
 use codec::compute::{self, ComputeDevice, Runtime};
@@ -12,8 +13,9 @@ pub fn runtime() -> Runtime {
     match std::env::var("RIVET_COMPUTE").as_deref() {
         Ok("hip") => Runtime::Hip,
         Ok("opencl") => Runtime::OpenCl,
+        Ok("vulkan") => Runtime::Vulkan,
         Ok("cuda") => Runtime::Cuda,
-        Ok(other) => panic!("RIVET_COMPUTE={other}: cuda, hip or opencl"),
+        Ok(other) => panic!("RIVET_COMPUTE={other}: cuda, hip, opencl or vulkan"),
         Err(_) if cfg!(feature = "nvidia") => Runtime::Cuda,
         Err(_) if cfg!(feature = "amd") => Runtime::Hip,
         Err(_) => Runtime::OpenCl,

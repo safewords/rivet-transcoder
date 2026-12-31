@@ -123,10 +123,11 @@ pub fn backend_codes_constant_rate(backend: EncoderBackend) -> bool {
         EncoderBackend::Qsv | EncoderBackend::Nvenc | EncoderBackend::Amf => true,
         EncoderBackend::H26x => h26x_sw::CODES_CONSTANT_RATE,
         // The software AV1, VP9, MPEG-2 and MPEG-4 encoders code an average
-        // rate, as do the CUDA, HIP and OpenCL tiers; ProRes and VP8 code no rate at all.
+        // rate, as do the CUDA, HIP, OpenCL and Vulkan tiers; ProRes and VP8 code no rate at all.
         EncoderBackend::Cuda
         | EncoderBackend::Hip
         | EncoderBackend::OpenCl
+        | EncoderBackend::Vulkan
         | EncoderBackend::Av1
         | EncoderBackend::ProRes
         | EncoderBackend::Vp8
@@ -180,7 +181,10 @@ pub fn backend_output_caps(backend: EncoderBackend) -> OutputCaps {
             hdr: true,
         },
         // The h26x and av1 encoders, with their depths and colour signalling.
-        EncoderBackend::Cuda | EncoderBackend::Hip | EncoderBackend::OpenCl => OutputCaps {
+        EncoderBackend::Cuda
+        | EncoderBackend::Hip
+        | EncoderBackend::OpenCl
+        | EncoderBackend::Vulkan => OutputCaps {
             max_bit_depth: 10,
             hdr: true,
         },
@@ -449,8 +453,9 @@ fn compute_backends() -> Vec<(EncoderBackend, &'static str)> {
                 Runtime::Cuda => EncoderBackend::Cuda,
                 Runtime::Hip => EncoderBackend::Hip,
                 Runtime::OpenCl => EncoderBackend::OpenCl,
+                Runtime::Vulkan => EncoderBackend::Vulkan,
             };
-            // OpenCL is for the cards of two vendors.
+            // OpenCL is for the cards of two vendors, Vulkan for all.
             if r.encodes() && !on.contains(&(backend, r.name())) {
                 on.push((backend, r.name()));
             }
@@ -535,6 +540,7 @@ fn make_named_compute_encoder(
         let runtime = match backend {
             EncoderBackend::Cuda => Runtime::Cuda,
             EncoderBackend::Hip => Runtime::Hip,
+            EncoderBackend::Vulkan => Runtime::Vulkan,
             _ => Runtime::OpenCl,
         };
         let card = vendors
@@ -1249,6 +1255,14 @@ fn create_backend(
         }
         EncoderBackend::OpenCl => {
             let vendors = [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd];
+            make_named_compute_encoder(backend, &vendors, &config, gpus)
+        }
+        EncoderBackend::Vulkan => {
+            let vendors = [
+                gpu::GpuVendor::Nvidia,
+                gpu::GpuVendor::Amd,
+                gpu::GpuVendor::Intel,
+            ];
             make_named_compute_encoder(backend, &vendors, &config, gpus)
         }
         // The two software tiers, by name. No feature check: the features
