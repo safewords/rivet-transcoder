@@ -11,9 +11,12 @@
 
 use std::sync::OnceLock;
 
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 use ::gpu::driver::env_is_on;
 
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 use crate::encode::{EncoderBackend, EncoderConfig, select_encoder};
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 use crate::frame::VideoCodec;
 use crate::gpu::{self, GpuDevice, GpuVendor, Unusable, UnusableGpu};
 
@@ -180,6 +183,7 @@ fn of_card(card: &GpuDevice, all: &[GpuDevice], found: &mut Vec<SetupProblem>) {
 type Say<'a> = dyn FnMut(String, String, bool) + 'a;
 
 /// Starts the card's own encoder on a codec, and lets it go.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
 fn starts(card: &GpuDevice, backend: EncoderBackend, codec: VideoCodec) -> anyhow::Result<()> {
     let config = EncoderConfig {
         width: 640,
