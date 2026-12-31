@@ -293,17 +293,20 @@ flowchart LR
     B -- "build.sh" --> P["src/ptx"]
     B -- "build-amd.sh" --> H["src/amd"]
     B -- "build-intel.sh" --> I["src/spirv"]
+    B -- "build-intel.sh" --> M["src/mesa"]
     P --> CU["rivet-cuda"]
     H --> HI["rivet-hip"]
     H --> OC["rivet-opencl"]
     I --> OC
+    M --> OC
 ```
 
 - **The drivers depend on it, not the reverse.** A driver needs something to
   run; the kernels are files and do not care who runs them.
 - **It is one crate, not a part of each driver,** because every form comes from
-  the same source, and OpenCL needs two of them: SPIR-V for Intel's cards and
-  for AMD's through Mesa, AMD's machine code through ROCm.
+  the same source, and OpenCL needs three of them: SPIR-V for Intel's cards,
+  [another form of it](codec-decode.md#mesas-opencl) for AMD's through Mesa, and
+  AMD's machine code through ROCm.
 - **It does not depend on the codecs.** Their source is what it compiles, so
   only a rebuild needs them. What it makes is committed: building it takes
   special compiler targets and tools, and nobody who builds rivet should need

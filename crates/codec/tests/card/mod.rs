@@ -1,6 +1,6 @@
 //! The card the `cuda_*` tests run on: NVIDIA's through CUDA, or AMD's
-//! through HIP with `RIVET_COMPUTE=hip`, or Intel's through `OpenCL` with
-//! `RIVET_COMPUTE=opencl`.
+//! through HIP with `RIVET_COMPUTE=hip`, or Intel's and AMD's through `OpenCL`
+//! with `RIVET_COMPUTE=opencl`. The names are from when CUDA was all there was.
 #![allow(dead_code)]
 
 use codec::compute::{self, ComputeDevice, Runtime};

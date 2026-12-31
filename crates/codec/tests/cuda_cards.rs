@@ -1,4 +1,4 @@
-//! Every NVIDIA card of the machine at once, each with a decoder and an
+//! Every card of the machine that the driver runs at once, each with a decoder and an
 //! encoder of every codec, as a ladder spread over the cards has them.
 //!
 //! What each gives must be what the kernels give on the CPU. `--nocapture`
@@ -185,7 +185,7 @@ fn every_card_works_at_once() {
         .map(|g| card::runtime().ordinal(g).expect("a card the driver runs"))
         .collect();
     if cards.is_empty() {
-        assert!(std::env::var_os("RIVET_REQUIRE_CUDA").is_none(), "no card");
+        assert!(!card::required(), "no card");
         eprintln!("no card: nothing was checked");
         return;
     }

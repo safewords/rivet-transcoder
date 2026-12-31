@@ -1,4 +1,4 @@
-//! The CUDA encoders, checked by the software decoders.
+//! The encoders on a card's general cores, checked by the software decoders.
 //!
 //! Every clip is encoded with the sample work on the codec crates'
 //! `HostDevice` (the kernels run on the CPU, in this process, on any machine)

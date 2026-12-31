@@ -597,17 +597,26 @@ switch is on, and `RIVET_OPENCL_DECODE=1` turns OpenCL on for Intel's cards too.
 
 - There are two drivers, and either will do. ROCm's (`rocm-opencl-runtime`)
   takes no SPIR-V, so it gets the machine code for the card's chip out of the
-  same file that HIP reads. Mesa's rusticl (`mesa-opencl-icd`) takes the SPIR-V
-  that [Intel's cards](#intel-cards) get, and shows AMD cards only with
-  `RUSTICL_ENABLE=radeonsi` in the environment.
+  same file that HIP reads. Mesa's rusticl (`mesa-opencl-icd`, from Mesa 25.2)
+  takes SPIR-V, in [a form of its own](#mesas-opencl), and shows AMD cards only
+  with `RUSTICL_ENABLE=radeonsi` in the environment. Distributions have stopped
+  building ROCm for Polaris, so for an RX 400 or 500 it is Mesa.
 - Memory is the shared virtual memory of OpenCL 2.0. Intel's extension, which
   the Intel path uses, is not in AMD's drivers.
 - The card is found by its PCI address. One that both drivers show is used
   through the first that can run it: ROCm's, say, may have no machine code here
   for a chip that Mesa's compiles for, or may refuse to load it. If none can, the error says why for each.
 
-**Neither has run on an AMD card.** What has been checked is rivet's side of the
-calls. `compute/hip_tests.rs` compiles stand-ins for `libamdhip64`
+**OpenCL through Mesa has run on a card**, an RX 550 (Polaris 12, `gfx803`), with
+Mesa 25.2.8 on Linux 6.18: the four `cuda_*` tests, and 40 random cases of each
+codec both ways, give the same bytes as the CPU. A 1080p encode of 24 frames, beside
+the software on the host's Xeon with 8 threads: H.264 3.4 s (4.9 s), H.265 4.9 s
+(13.5 s), AV1 18.1 s (20.8 s). Decoding 12 frames of 640x368 it is 3 to 13 times
+slower than the software. So on such a card turn on encoding for H.265, and leave
+decoding off.
+
+**HIP and ROCm's OpenCL have not run on an AMD card.** What has been checked is
+rivet's side of the calls. `compute/hip_tests.rs` compiles stand-ins for `libamdhip64`
 ([`crates/hip/src/standin.rs`](../crates/hip/src/standin.rs)) and for the
 OpenCL of ROCm and of Mesa
 ([`crates/opencl/src/standin.rs`](../crates/opencl/src/standin.rs)).
@@ -623,7 +632,38 @@ RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --fea
     --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
 ```
 
-and again with `RIVET_COMPUTE=opencl`.
+and again with `RIVET_COMPUTE=opencl` (and `RUSTICL_ENABLE=radeonsi` for Mesa).
+
+#### Mesa's OpenCL
+
+It is the same API and the same kernels, but Mesa does not do all that it says.
+All of this was found on the RX 550, with Mesa 25.2.8; the code at fault is the
+same in 26.1. What is done about it is in two places:
+[`definite.py`](../crates/kernels/device/definite.py), which makes the form of
+the kernels in `src/mesa` of `rivet-kernels`, and
+[`mesa.rs`](../crates/opencl/src/mesa.rs) of `rivet-opencl`.
+
+- **Its reader knows less SPIR-V.** No generic pointers, no tables in global
+  memory, no constant expressions: it stops, or never ends. Each pointer is given
+  the kind of memory it points to, and the build stops where that cannot be
+  proven.
+- **Unrolling a loop loses pointers.** One that is worked out in the loop and that
+  a later loop starts from becomes undefined, without a word: the HEVC encoder's
+  packer lost words. So addresses are worked out as integers, and are pointers
+  only where memory is read or written.
+- **Division is not exact,** and it says so (it lacks
+  `CL_FP_CORRECTLY_ROUNDED_DIVIDE_SQRT`). The AV1 encoder then wrote other
+  levels than on every other card. The kernels finish each division in integers.
+- **Its cache of buffers mixes up addresses.** It gives a freed buffer to a request
+  of two thirds of its size or more, and shared virtual memory has its address set
+  apart from the buffer. One address then covers two buffers, and the best outcome is
+  `CL_OUT_OF_RESOURCES`: with the wrong sizes the card read from address 0,
+  hung, and took the machine with it. Buffers are therefore only of sizes that cannot
+  be taken for one another, nor for Mesa's own.
+
+To look for more of the kind, run a launch on the card and again on the CPU from
+the same memory, and compare. The order of a work list may differ, since each
+launch appends to it atomically; nothing else may.
 
 #### Intel cards
 
@@ -638,7 +678,7 @@ QSV refuses: 4:2:2 H.264, for one.
 
 - The kernels are SPIR-V 1.2, in `src/spirv` of `rivet-kernels`, which Intel's driver compiles
   for the card when a decoder first uses them.
-  [`build-intel.sh`](../crates/kernels/device/build-intel.sh) makes them. rustc has
+  [`build-intel.sh`](../crates/kernels/device/build-intel.sh) makes them, and Mesa's with them. rustc has
   no such target, so [`retarget.py`](../crates/kernels/device/retarget.py) rewrites
   its IR for NVIDIA, and LLVM 22 compiles that. **Run it with the other two
   whenever a kernel changes.** LLVM's back end gets integers of odd widths wrong
@@ -789,8 +829,9 @@ if that fails for the first card, AMF is left to open it as before.
 **This has not run on a host with several AMD cards.**
 
 **Older cards on Linux.** Whether AMF drives a Polaris card there, such as the
-RX 550, is not confirmed: the cards AMD lists for it start later. One it does not
-drive is left to the next tier.
+RX 550, is not confirmed: the cards AMD lists for it start at the RX 5300. One it
+does not drive is left to the next tier, which with `RIVET_OPENCL_DECODE=1` and
+`RIVET_OPENCL_ENCODE=1` is [OpenCL](#amd-cards), and that does run there.
 
 **`QueryOutput` is read by its data pointer, not its result code.** After
 `Drain`, the UVD decoder on this driver hands back the frames still in flight

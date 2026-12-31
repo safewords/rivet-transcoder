@@ -1,4 +1,4 @@
-//! Many random streams and settings through the CUDA tiers.
+//! Many random streams and settings through the tiers on a card's general cores.
 //!
 //! Each case is drawn from its number, so a failure names what to run again:
 //! `RIVET_CUDA_FROM=<case>`, with `RIVET_CUDA_CASES` (default 3) of them. A
@@ -143,7 +143,7 @@ fn software(codec: &str) -> Box<dyn Decoder> {
     }
 }
 
-/// The CUDA decoder on the card, or on the CPU where there is none.
+/// The decoder on the card, or on the CPU where there is none.
 fn device(codec: &str) -> Box<dyn Decoder> {
     let card = var("RIVET_CUDA_CARD", 0) as u32;
     match card::decoder(codec, info(codec), 1, card) {

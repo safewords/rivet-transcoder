@@ -156,7 +156,7 @@ every target after it goes unreported.
 | `nvidia`, `--test cuda_encode` | The CUDA encoders through rivet, their kernels run on the CPU and the packets read back by the software decoders; on a card too when there is one, where the packets must be the same bytes (`RIVET_REQUIRE_CUDA=1` insists). |
 | `nvidia`, `--test cuda_many` | Random sizes, formats, depths and settings through the CUDA decoders and encoders, each case drawn from its number: `RIVET_CUDA_CASES` of them from `RIVET_CUDA_FROM`. `RIVET_CUDA_NOISE=dir` adds rivet-h26x's streams of random bits. `RIVET_CUDA_CARD` picks the card. |
 | `nvidia`, `--test cuda_cards` | Needs a card. Every NVIDIA card at once, each with a decoder and an encoder of every codec, against the CPU's bytes; prints how the cards scale. |
-| `amd`, `--lib -- compute:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl`. |
+| `amd`, `--lib -- compute:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl` (with `RUSTICL_ENABLE=radeonsi`, for Mesa's). |
 | `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1`: the decoders and encoders through OpenCL on whatever device there is; in CI Intel's OpenCL for CPUs. On an Intel card, leave out `RIVET_OPENCL_ANY`. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
@@ -192,8 +192,9 @@ Vulkan loader, for the tests in `crates/codec/src/amf_standin_tests.rs`.
 
 They prove rivet's side of the calls: that the right card is opened, in the right
 order, with the right arguments. They do not prove the drivers, or the machine
-code. HIP, OpenCL and the Vulkan device for one of several AMD cards have not run
-on an AMD card.
+code. OpenCL through Mesa has since run on an RX 550, where the stand-in turned out
+to accept what Mesa does not; it now refuses the same. HIP, ROCm's OpenCL and
+the Vulkan device for one of several AMD cards have not run on an AMD card.
 
 ### Tests that skip, and why the software set is not optional
 

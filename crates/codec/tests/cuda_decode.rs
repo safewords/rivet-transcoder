@@ -1,4 +1,4 @@
-//! The CUDA decoders against the software ones, frame by frame.
+//! The decoders on a card's general cores against the software ones, frame by frame.
 //!
 //! Every stream is decoded three ways: in software; with the reconstruction
 //! on the codec crates' `HostDevice` (the kernels run on the CPU, in this
@@ -257,12 +257,13 @@ fn check(streams: Vec<Stream>) {
         same(&s.name, "the card", &want, &got);
         let fps = |t: f64| want.len() as f64 / t;
         eprintln!(
-            "{}: {} frames of {}x{}, software {:.1} fps, CUDA {:.1} fps",
+            "{}: {} frames of {}x{}, software {:.1} fps, {:?} {:.1} fps",
             s.name,
             want.len(),
             want[0].width,
             want[0].height,
             fps(sw),
+            card::runtime(),
             fps(gpu)
         );
     }
