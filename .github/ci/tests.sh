@@ -110,6 +110,12 @@ group_codec_tests() {
   # Its vectorizer is the CPU's own, and most of the time it takes to compile.
   CL_CONFIG_CPU_VECTORIZER_MODE=1 RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1 \
     t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode --test cuda_many -- --nocapture
+  # And through Vulkan and its shaders, on Mesa's software device.
+  if [ "$NO_RUN" != 1 ]; then
+    .github/ci/deps.sh libvulkan1 mesa-vulkan-drivers
+  fi
+  RIVET_COMPUTE=vulkan RIVET_VULKAN_ANY=1 RIVET_REQUIRE_CARD=1 \
+    t -p rivet-codec --release --features serde,qsv --locked --test cuda_decode --test cuda_encode -- --nocapture
 }
 
 # rivet-transcoder's unit tests. Still images included: every format

@@ -545,6 +545,9 @@ fn backend_label(backend: codec::encode::EncoderBackend, codec: VideoCodec) -> S
         EncoderBackend::OpenCl => {
             "the encoder on a card's general cores through OpenCL (`opencl`)".into()
         }
+        EncoderBackend::Vulkan => {
+            "the encoder on a card's general cores through Vulkan (`vulkan`)".into()
+        }
         EncoderBackend::H26x => {
             format!("the native software {} encoder (`h26x`)", codec_name(codec))
         }

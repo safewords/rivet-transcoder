@@ -1846,13 +1846,13 @@ rivet-h26x and rivet-av1,
 **Decision.** Decoding and encoding on a card's general cores is in three layers.
 The codecs and their kernels are in rivet-h26x and rivet-av1 and name no vendor.
 They work on a `Device`, a trait of a dozen calls. A vendor is an implementation
-of that: `rivet-cuda`, `rivet-hip` and `rivet-opencl` each fill in a driver
+of that: `rivet-cuda`, `rivet-hip`, `rivet-opencl` and `rivet-vulkan` each fill in a driver
 table; `rivet-gpu`'s `ComputeDevice` is the shared memory, copies and launches,
 and `rivet-codec`'s `compute` puts a codec and a driver together. HIP is CUDA's
 twin call for call; OpenCL, for Intel's cards and AMD's, has a counterpart for
 each call. Each is **off unless turned on** (`RIVET_CUDA_DECODE=1`,
 `RIVET_CUDA_ENCODE=1`, `RIVET_HIP_DECODE=1`, `RIVET_OPENCL_ENCODE=1` and so on)
-or asked for by name (`cuda`, `hip`, `opencl`), behind the vendor's fixed
+or asked for by name (`cuda`, `hip`, `opencl`, `vulkan`), behind the vendor's fixed
 function.
 
 **Why not a kernel language that every vendor takes.** The kernels are the same
@@ -1873,8 +1873,14 @@ whole path without a card.
 OpenCL reaches more, through ROCm's driver or Mesa's. HIP goes first, being AMD's
 own.
 
-**What is not proven.** On AMD's cards, HIP and OpenCL have only met stand-ins:
-the machine code has not run on a card. The SPIR-V has, on an Arc A310.
+**Why Vulkan for every card, and last.** A card's graphics driver has it, and
+nothing else need be installed. Measured on an RX 550 it is faster than Mesa's
+OpenCL. It is last because the vendors' own ways have run on more cards; where it
+is the only one turned on, it is the one that is used.
+
+**What is not proven.** On AMD's cards, HIP and ROCm's OpenCL have only met
+stand-ins: the machine code has not run on a card. The SPIR-V has, on an Arc A310
+and, in Mesa's form and Vulkan's, on an RX 550.
 
 **Where.** [`compute`](../crates/codec/src/compute/mod.rs),
 [`rivet-kernels`](../crates/kernels/device/src/lib.rs),

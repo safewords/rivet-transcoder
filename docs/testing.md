@@ -158,6 +158,7 @@ every target after it goes unreported.
 | `nvidia`, `--test cuda_cards` | Needs a card. Every NVIDIA card at once, each with a decoder and an encoder of every codec, against the CPU's bytes; prints how the cards scale. |
 | `amd`, `--lib -- compute:: amf` | AMD without a card (Unix): see [AMD's stand-ins](#amds-stand-ins). On an AMD card, the `cuda_*` tests above with `RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1`, and again with `RIVET_COMPUTE=opencl` (with `RUSTICL_ENABLE=radeonsi`, for Mesa's). |
 | `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=opencl RIVET_OPENCL_ANY=1 RIVET_REQUIRE_CARD=1`: the decoders and encoders through OpenCL on whatever device there is; in CI Intel's OpenCL for CPUs. On an Intel card, leave out `RIVET_OPENCL_ANY`. |
+| `amd`, `nvidia` or `qsv`, the `cuda_*` tests | `RIVET_COMPUTE=vulkan RIVET_REQUIRE_CARD=1`: the same through Vulkan on a card. With `RIVET_VULKAN_ANY=1` on whatever device there is; in CI that is Mesa's software one. |
 | `nvidia` + software | NVDEC decoding what the software AV1 encoder encoded: the dispatch order a GPU host with the fallbacks on really runs. The only set that caught NVDEC decoding no AV1 at all (the parser was told the stream was AV1 Annex B); no other set reaches that path, because without `nvidia` rivet's own AV1 decoder decodes and without `av1-sw-fallback` the AV1 tests skip. |
 | `amd` | Compiles `amf_decode_pixels` and the AMF arms. |
 | `serde` (rivet-filter, rivet-audio) | The structured (serde) forms of the filter types. |

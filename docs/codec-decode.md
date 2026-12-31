@@ -200,7 +200,8 @@ tries, in order:
    card is asked once per process which decoder components it has. The H.264,
    HEVC and AV1 it refuses go to the same card's compute units next, through
    HIP with `RIVET_HIP_DECODE=1` and then through OpenCL with
-   `RIVET_OPENCL_DECODE=1`.
+   `RIVET_OPENCL_DECODE=1`. [Vulkan](#vulkan), with `RIVET_VULKAN_DECODE=1`, is
+   the last of any card's.
 3. **QSV** (`qsv` feature) — first Intel device (or the requested one) +
    [`qsv_dec::supports`](../crates/qsv/src/decode.rs#L118).
 
@@ -311,7 +312,7 @@ path has its own, below):
 [`decode_backends()`](../crates/codec/src/decode/mod.rs#L285) (the compiled
 backends in dispatch order: `nvdec`, `amf`, `qsv`, `h26x`, `prores`, `vp8`,
 `vp9`, `mpeg2`, `mpeg4`, `av1`, `openh264`, filtered by feature — the seven
-native ones are in every build; `cuda`, `hip` and `opencl` are listed behind
+native ones are in every build; `cuda`, `hip`, `opencl` and `vulkan` are listed behind
 their vendor's own when they are turned on) and
 [`decode_capabilities()`](../crates/codec/src/decode/mod.rs#L323) (which of them
 decodes each of H.264, HEVC, VP8, VP9, AV1, MPEG-2, MPEG-4 and ProRes; every
@@ -633,6 +634,38 @@ RIVET_COMPUTE=hip RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --fea
 ```
 
 and again with `RIVET_COMPUTE=opencl` (and `RUSTICL_ENABLE=radeonsi` for Mesa).
+
+#### Vulkan
+
+**The same decoders and encoders again, through Vulkan**, on the cards of all three
+vendors: [`rivet-vulkan`](../crates/vulkan/src/lib.rs), in `nvidia`, `amd` and `qsv`
+builds alike. `RIVET_VULKAN_DECODE=1` and `RIVET_VULKAN_ENCODE=1` turn it on, or
+the name `vulkan` for an encoder, and a card's other drivers come before it. It
+needs `libvulkan1` and the card's ordinary graphics driver, so it is the way to a
+card for which there is no CUDA, ROCm or OpenCL.
+
+The kernels are shaders of their own, `src/vulkan` of `rivet-kernels`, made by
+[`vulkan.py`](../crates/kernels/device/vulkan.py) from the form for Mesa's OpenCL.
+
+It has run on the RX 550 (RADV, Mesa 25.2.8) and on Mesa's software device
+(lavapipe). On the card the `cuda_*` tests and 40 random cases of each codec both
+ways give the CPU's bytes, and Khronos's validation layer has nothing to say. It is
+faster there than OpenCL:
+
+| 24 frames of 1080p on the RX 550 | Vulkan | OpenCL | software, 8 threads |
+|---|---|---|---|
+| H.264 | 2.2 s | 3.5 s | 4.8 s |
+| H.265 | 4.3 s | 4.9 s | 13.8 s |
+| AV1 | 14.6 s | 18.2 s | 20.9 s |
+
+The first encoder on a card waits a second or two more for its kernels to be
+compiled; the driver keeps them on disk. It has not run on an Intel or an NVIDIA
+card yet. There, run the tests first:
+
+```bash
+RIVET_COMPUTE=vulkan RIVET_REQUIRE_CARD=1 cargo test --release -p rivet-codec --features amd \
+    --test cuda_decode --test cuda_encode --test cuda_many --test cuda_cards -- --nocapture
+```
 
 #### Mesa's OpenCL
 

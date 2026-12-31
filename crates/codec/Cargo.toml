@@ -49,7 +49,7 @@ serde = ["filter/serde", "audio/serde"]
 # With it come the H.264, HEVC and AV1 decoders and encoders on the card's general
 # cores, through OpenCL (dlopened too). Off unless RIVET_OPENCL_DECODE=1 /
 # RIVET_OPENCL_ENCODE=1.
-qsv = ["dep:qsv", "h26x/gpu", "av1/gpu", "dep:opencl"]
+qsv = ["dep:qsv", "h26x/gpu", "av1/gpu", "dep:opencl", "dep:vulkan"]
 
 # `nvidia`: NVENC AV1 encode + NVDEC decode via our own hand-rolled
 # `nvEncodeAPI` / CUVID FFI (`crates/nvenc`, the rivet-nvenc crate). dlopens the
@@ -61,7 +61,7 @@ qsv = ["dep:qsv", "h26x/gpu", "av1/gpu", "dep:opencl"]
 # With it come the CUDA decoders and encoders (`compute`): H.264, HEVC and AV1
 # on the card's CUDA cores for what its fixed function refuses. Off unless
 # RIVET_CUDA_DECODE=1 / RIVET_CUDA_ENCODE=1.
-nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu", "dep:cuda"]
+nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu", "dep:cuda", "dep:vulkan"]
 
 # `amd`: AMF AV1 encoder via our own hand-rolled AMF FFI (`crates/amf`).
 # dlopens amfrt64.dll / libamfrt64.so.1 — no build-time link, no bindgen, no
@@ -69,7 +69,10 @@ nvidia = ["dep:nvenc", "h26x/gpu", "av1/gpu", "dep:cuda"]
 #   cargo build --features amd      (Windows or Linux)
 # With it come the same decoders and encoders on the card's compute units,
 # through HIP (dlopened too). Off unless RIVET_HIP_DECODE=1 / RIVET_HIP_ENCODE=1.
-amd = ["dep:amf", "h26x/gpu", "av1/gpu", "dep:hip", "dep:opencl", "opencl/amd"]
+#
+# Each of the three also brings them through Vulkan, which every vendor's card
+# has: off unless RIVET_VULKAN_DECODE=1 / RIVET_VULKAN_ENCODE=1.
+amd = ["dep:amf", "h26x/gpu", "av1/gpu", "dep:hip", "dep:opencl", "opencl/amd", "dep:vulkan"]
 
 # `av1-sw-fallback`: software AV1 ENCODE, always COMPILED, gated for FALLBACK.
 #
@@ -148,6 +151,7 @@ gpu = { workspace = true, features = ["cards"] }
 cuda = { workspace = true, optional = true }
 hip = { workspace = true, optional = true }
 opencl = { workspace = true, optional = true }
+vulkan = { workspace = true, optional = true }
 # What an encoder and a decoder are, and how they are configured.
 backend.workspace = true
 # PSNR and SSIM, re-exported as `quality`.

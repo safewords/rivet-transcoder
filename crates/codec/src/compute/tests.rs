@@ -53,4 +53,5 @@ fn the_amd_objects_are_up_to_date() {
 fn the_spirv_is_up_to_date() {
     up_to_date(kernels::sources::spirv, "build-intel.sh");
     up_to_date(kernels::sources::mesa, "build-intel.sh");
+    up_to_date(kernels::sources::vulkan, "build-intel.sh");
 }

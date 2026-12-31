@@ -7,6 +7,7 @@ members = [
     "crates/cuda",
     "crates/hip",
     "crates/opencl",
+    "crates/vulkan",
     "crates/cpu",
     "crates/color",
     "crates/filter",
@@ -118,6 +119,7 @@ kernels   = { git = "https://github.com/safewords/rivet-kernels", branch = "deve
 cuda      = { path = "crates/cuda", version = "0.1.0", package = "rivet-cuda" }
 hip       = { path = "crates/hip", version = "0.1.0", package = "rivet-hip" }
 opencl    = { path = "crates/opencl", version = "0.1.0", package = "rivet-opencl" }
+vulkan    = { path = "crates/vulkan", version = "0.1.0", package = "rivet-vulkan" }
 cpu       = { git = "https://github.com/safewords/rivet-cpu", branch = "develop", version = "0.1.0", package = "rivet-cpu" }
 color     = { path = "crates/color", version = "0.1.0", package = "rivet-color" }
 filter    = { path = "crates/filter", version = "0.1.0", package = "rivet-filter" }

@@ -1,6 +1,6 @@
 //! H.264, HEVC and AV1 decode and encode on a graphics card's general cores:
 //! an NVIDIA card's through CUDA, an AMD card's through HIP or `OpenCL`, an Intel
-//! card's through `OpenCL`.
+//! card's through `OpenCL`, and any of them through Vulkan.
 //!
 //! A card's fixed-function decoder and encoder take what its generation takes:
 //! no AV1 encode before Ada or RDNA 3, no 10-bit H.264 on most. This is for
@@ -13,22 +13,22 @@
 //! - The kernels are the codec crates' own (`src/gpu` in each): plain Rust
 //!   with nothing of a vendor's in it, which also runs on the CPU, in tests.
 //!   `rivet-kernels` has them compiled: PTX for NVIDIA's cards, machine code
-//!   for each family of AMD's, SPIR-V for Intel's.
+//!   for each family of AMD's, SPIR-V for Intel's and Mesa's, shaders for Vulkan.
 //! - [`ComputeDevice`], of `rivet-gpu`, is the `Device` the codecs work on. It
-//!   calls the card through a [`Driver`]: `rivet-cuda`'s, `rivet-hip`'s or
-//!   `rivet-opencl`'s. [`Runtime`] says which.
+//!   calls the card through a [`Driver`]: `rivet-cuda`'s, `rivet-hip`'s,
+//!   `rivet-opencl`'s or `rivet-vulkan`'s. [`Runtime`] says which.
 //! - [`decoder`] and [`encoder`] put a codec and a device together.
 //!
 //! # When it is used
 //!
 //! Only when asked for: `RIVET_CUDA_DECODE`, `RIVET_CUDA_ENCODE`,
-//! the same with `HIP` and with `OPENCL`, put it behind the vendor's fixed
+//! the same with `HIP`, `OPENCL` and `VULKAN`, put it behind the vendor's fixed
 //! function and ahead of the software codecs; `TRANSCODE_ENCODER_BACKEND`
-//! `cuda`, `hip` or `opencl` asks for the encoder by name. `docs/codec-decode.md` and
-//! `docs/codec-encode.md` have what it is worth on real cards. **None of
-//! it has run on an AMD card yet.** `tests/cuda_*.rs` are the checks to run on a
-//! card after a kernel changes (`RIVET_COMPUTE=hip` or `opencl` for one that is
-//! not NVIDIA's): the CPU cannot show what the vendor's compiler makes of it.
+//! `cuda`, `hip`, `opencl` or `vulkan` asks for the encoder by name. `docs/codec-decode.md` and
+//! `docs/codec-encode.md` have what it is worth on real cards. HIP is the
+//! only one that has not run on a real card yet. `tests/cuda_*.rs` are the checks to
+//! run on a card after a kernel changes (`RIVET_COMPUTE=hip`, `opencl` or `vulkan`
+//! for another driver than CUDA): the CPU cannot show what the vendor's compiler makes of it.
 
 #[cfg(all(test, feature = "amd"))]
 pub(crate) mod hip_tests;
@@ -56,18 +56,23 @@ pub enum Runtime {
     Hip,
     /// Intel's, and AMD's.
     OpenCl,
+    /// Anyone's.
+    Vulkan,
 }
 
 impl Runtime {
     /// The runtimes of a vendor's cards that this build has, in the order they
     /// are tried. AMD's cards have two: HIP is AMD's own, but runs few of the
-    /// cards that people have; `OpenCL` runs more, through ROCm or Mesa.
+    /// cards that people have; `OpenCL` runs more, through ROCm or Mesa. Vulkan
+    /// is last: every card has it, and the others know more of the card.
     #[must_use]
     pub fn of(vendor: GpuVendor) -> &'static [Self] {
         match vendor {
-            GpuVendor::Nvidia if cfg!(feature = "nvidia") => &[Runtime::Cuda],
-            GpuVendor::Amd if cfg!(feature = "amd") => &[Runtime::Hip, Runtime::OpenCl],
-            GpuVendor::Intel if cfg!(feature = "qsv") => &[Runtime::OpenCl],
+            GpuVendor::Nvidia if cfg!(feature = "nvidia") => &[Runtime::Cuda, Runtime::Vulkan],
+            GpuVendor::Amd if cfg!(feature = "amd") => {
+                &[Runtime::Hip, Runtime::OpenCl, Runtime::Vulkan]
+            }
+            GpuVendor::Intel if cfg!(feature = "qsv") => &[Runtime::OpenCl, Runtime::Vulkan],
             _ => &[],
         }
     }
@@ -82,6 +87,8 @@ impl Runtime {
             Runtime::Hip => Some(&hip::DRIVER),
             #[cfg(any(feature = "qsv", feature = "amd"))]
             Runtime::OpenCl => Some(&opencl::DRIVER),
+            #[cfg(any(feature = "nvidia", feature = "qsv", feature = "amd"))]
+            Runtime::Vulkan => Some(&vulkan::DRIVER),
             #[allow(unreachable_patterns, reason = "a build with every driver")]
             _ => None,
         }
@@ -99,6 +106,7 @@ impl Runtime {
             Runtime::Cuda => "cuda",
             Runtime::Hip => "hip",
             Runtime::OpenCl => "opencl",
+            Runtime::Vulkan => "vulkan",
         }
     }
 
@@ -109,6 +117,7 @@ impl Runtime {
             Runtime::Cuda => "RIVET_CUDA_DECODE",
             Runtime::Hip => "RIVET_HIP_DECODE",
             Runtime::OpenCl => "RIVET_OPENCL_DECODE",
+            Runtime::Vulkan => "RIVET_VULKAN_DECODE",
         })
     }
 
@@ -122,6 +131,7 @@ impl Runtime {
             Runtime::Cuda => "RIVET_CUDA_ENCODE",
             Runtime::Hip => "RIVET_HIP_ENCODE",
             Runtime::OpenCl => "RIVET_OPENCL_ENCODE",
+            Runtime::Vulkan => "RIVET_VULKAN_ENCODE",
         }) || std::env::var("TRANSCODE_ENCODER_BACKEND")
             .is_ok_and(|v| v.trim().eq_ignore_ascii_case(self.name()))
     }
