@@ -700,8 +700,8 @@ FFmpeg](#no-ffmpeg).
 - **Compute units of AMD cards, `amd`, `RIVET_HIP_DECODE=1` / `RIVET_HIP_ENCODE=1`,
   `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`** (`compute`) — the same
   decoders and encoders behind AMF, through HIP and then through OpenCL (ROCm's
-  or Mesa's); `hip` and `opencl` by name. Off by default and **not yet run on an
-  AMD card**. See
+  or Mesa's); `hip` and `opencl` by name. Off by default. OpenCL through Mesa is
+  checked on an RX 550, byte for byte; **HIP has not run on an AMD card yet**. See
   [codec-decode.md](docs/codec-decode.md#amd-cards).
 - **General cores of Intel cards, `qsv`, `RIVET_OPENCL_DECODE=1` / `RIVET_OPENCL_ENCODE=1`**
   (`compute`) — the same through OpenCL, behind QSV; `opencl` by name. Off by
