@@ -339,17 +339,17 @@ fn amd(card: &GpuDevice, say: &mut Say<'_>) {
 }
 
 /// Whether a list of Vulkan's drivers has AMD's own before Mesa's. AMF then
-/// does not start.
+/// does not start. A file is told by the library it names, or by its own name.
 #[cfg(any(feature = "amd", test))]
 fn amds_driver_is_first(list: &str) -> bool {
-    let at = |names: &[&str]| {
-        list.split([':', ';'])
-            .position(|file| names.iter().any(|n| file.contains(n)))
+    let is = |file: &str, names: &[&str]| {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        (names.iter()).any(|n| file.contains(n) || text.contains(n))
     };
-    match (at(&["amd_icd", "amdvlk", "amd_pro"]), at(&["radeon_icd"])) {
-        (Some(amd), Some(mesa)) => amd < mesa,
-        _ => false,
-    }
+    let files = || list.split(if cfg!(windows) { ';' } else { ':' });
+    let amd = files().position(|f| is(f, &["amdvlk", "amd_icd", "amd_pro"]));
+    let mesa = files().position(|f| is(f, &["radeon_icd", "vulkan_radeon"]));
+    matches!((amd, mesa), (Some(amd), Some(mesa)) if amd < mesa)
 }
 
 /// What was turned on for a card, and does not find it.
@@ -465,8 +465,14 @@ mod tests {
             "/etc/vulkan/icd.d/amd_icd64.json",
             "/x/radeon_icd.x86_64.json",
         );
-        assert!(amds_driver_is_first(&format!("{amd}:{mesa}")));
-        assert!(!amds_driver_is_first(&format!("{mesa}:{amd}")));
+        let list = |files: [&str; 2]| files.join(if cfg!(windows) { ";" } else { ":" });
+        assert!(amds_driver_is_first(&list([amd, mesa])));
+        assert!(!amds_driver_is_first(&list([mesa, amd])));
+        // One whose name says nothing is told by what is in it.
+        let named = std::env::temp_dir().join(format!("rivet-{}-1.json", std::process::id()));
+        std::fs::write(&named, r#"{"ICD":{"library_path":"/opt/x/amdvlk64.so"}}"#).unwrap();
+        assert!(amds_driver_is_first(&list([named.to_str().unwrap(), mesa])));
+        std::fs::remove_file(named).unwrap();
         assert!(!amds_driver_is_first(amd));
         assert!(!amds_driver_is_first(mesa));
         assert!(!amds_driver_is_first(""));
