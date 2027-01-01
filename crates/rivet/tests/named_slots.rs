@@ -5,6 +5,9 @@ mod common;
 
 use std::sync::Arc;
 
+use rivet::codec::encode::EncoderConfig;
+use rivet::codec::frame::VideoCodec;
+use rivet::measure::{Clip, decode_speed, try_encoder};
 use rivet::{EncodeSlot, OutputSpec, Rung, RungArtifact, VideoCodecPolicy, fn_sink};
 
 #[test]
@@ -40,4 +43,23 @@ fn shares_of_the_cpu_encode_a_ladder_and_a_file() {
             }
         }
     }
+}
+
+/// A source is tried on a card that is not there, and the CPU, which would
+/// decode it, does not answer for it.
+#[test]
+fn only_the_card_asked_about_answers() {
+    let input = common::synth::clip(320, 180, 24, 2.0, 8, 0, false);
+    let clip = Clip::start_of(&input.clone().into(), 12).unwrap();
+    assert_eq!(clip.codec(), "h264");
+    assert!(decode_speed(&clip, 250).is_err());
+    assert!(Clip::start_of(&bytes::Bytes::from_static(b"no video"), 12).is_err());
+
+    let config = EncoderConfig {
+        width: 322,
+        height: 182,
+        codec: VideoCodec::H265,
+        ..EncoderConfig::default()
+    };
+    try_encoder(&EncodeSlot::Software { threads: 2 }, &config).unwrap();
 }

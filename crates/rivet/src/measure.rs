@@ -6,7 +6,13 @@
 //! cards one may be better at decoding while the other encodes. Nothing that
 //! can be read off the parts says which, so this runs them: [`encode_speed`]
 //! times any set of [`EncodeSlot`]s together, as the ladder would run them, and
-//! [`decode_speed`] times one decoder.
+//! [`decode_speed`] times one card's decoder.
+//!
+//! What a card takes is as little to be read off it: its blocks have limits of
+//! size, depth, profile and chroma format, and no two vendors report them alike.
+//! [`try_encoder`] starts an encoder with the very settings of a job, and
+//! [`decode_speed`] of [`Clip::start_of`] a source decodes that source. Neither
+//! lets another device step in.
 //!
 //! It also says whether a card's general cores work at all. What runs there is a
 //! program that the card's driver compiles, and some compile it wrongly, without
@@ -179,6 +185,34 @@ pub fn check_general_cores(
     Ok(())
 }
 
+/// Whether `slot` encodes with `config`, its size, depth and colour included:
+/// two pictures are encoded on it, and on nothing else.
+///
+/// # Errors
+///
+/// When it does not, with what it said.
+pub fn try_encoder(slot: &EncodeSlot, config: &EncoderConfig) -> Result<()> {
+    let place = crate::multigpu::encoder_of(slot, config.codec);
+    let mut config = EncoderConfig {
+        gpu_index: place.gpu_index,
+        gpu_vendor: place.gpu_vendor,
+        ..config.clone()
+    };
+    if let EncodeSlot::Software { threads } = slot {
+        config.threads = *threads;
+    }
+    let frames = test_frames(config.width, config.height, config.pixel_format, 2);
+    let packets = encode_all(&config, place.backend, &frames)?;
+    if packets.len() != frames.len() {
+        bail!(
+            "{} packets came out of {} pictures",
+            packets.len(),
+            frames.len()
+        );
+    }
+    Ok(())
+}
+
 /// Frames a second that `slots` encode together, each as the ladder runs it:
 /// one encoder at a time on a card's encode block and on a share of the CPU,
 /// several on a card's general cores.
@@ -262,7 +296,8 @@ pub fn encode_speed(
     rates.into_iter().sum()
 }
 
-/// A short stream in `codec` to time decoders with: [`encode_clip`] makes it.
+/// A short stream to time decoders with: the start of a source
+/// ([`Clip::start_of`]), or one that [`encode_clip`] makes.
 #[derive(Debug, Clone)]
 pub struct Clip {
     info: StreamInfo,
@@ -274,6 +309,26 @@ impl Clip {
     #[must_use]
     pub fn codec(&self) -> &str {
         &self.info.codec
+    }
+
+    /// The first `pictures` of the video in `source`, or all of a shorter one.
+    /// Shares its bytes: nothing of the rest is read.
+    ///
+    /// # Errors
+    ///
+    /// When it is no video this crate reads.
+    pub fn start_of(source: &Bytes, pictures: usize) -> Result<Self> {
+        let mut demuxer = container::streaming::demux_streaming_shared(source.clone())?;
+        let header = demuxer.header();
+        let mut info = header.info.clone();
+        info.codec.clone_from(&header.codec);
+        let mut samples = Vec::with_capacity(pictures);
+        while samples.len() < pictures
+            && let Some(sample) = demuxer.next_video_sample()?
+        {
+            samples.push(Bytes::from(sample.data));
+        }
+        Ok(Self { info, samples })
     }
 }
 
@@ -313,17 +368,16 @@ pub fn encode_clip(codec: VideoCodec, frames: &[VideoFrame]) -> Result<Clip> {
 
 /// Frames a second of `clip` that the card with global index `gpu_index`
 /// decodes, its first few not counted. The decoder is the one a job with that
-/// card named would get
-/// ([`create_decoder_on`](codec::decode::create_decoder_on)): ask
-/// [`decode_capable_gpu_indices`](codec::decode::decode_capable_gpu_indices)
-/// first whether the card decodes the codec. Blocks while it runs.
+/// card named would get, without the CPU behind it
+/// ([`create_decoder_on_card_only`](codec::decode::create_decoder_on_card_only)).
+/// Blocks while it runs.
 ///
 /// # Errors
 ///
-/// When no decoder starts, one fails, or the clip is too short to time.
+/// When the card does not decode this stream, or the clip is too short to time.
 pub fn decode_speed(clip: &Clip, gpu_index: u32) -> Result<f64> {
     let mut decoder =
-        decode::create_decoder_on(&clip.info.codec, clip.info.clone(), Some(gpu_index))
+        decode::create_decoder_on_card_only(&clip.info.codec, clip.info.clone(), gpu_index)
             .context("starting a decoder to measure")?;
     let (mut frames, mut started) = (0usize, None);
     let mut take = |decoder: &mut Box<dyn decode::Decoder>| -> Result<()> {

@@ -452,6 +452,9 @@ fn on_an_old_card() {
     assert_eq!(count() > before, on, "AV1 is OpenCL's");
     let info = info("av1", EIGHT, 176, 144);
     let want = pictures(software_decoder(info.clone()), &samples);
+    // Asked for the card and nothing else, the CPU does not step in.
+    let alone = decode::create_decoder_on_card_only("av1", info.clone(), 0);
+    assert_eq!(alone.is_ok(), on, "{:?}", alone.err());
     let before = count();
     let shown = decode::create_decoder_on("av1", info, Some(0)).unwrap();
     assert_eq!(pictures(shown, &samples), want);

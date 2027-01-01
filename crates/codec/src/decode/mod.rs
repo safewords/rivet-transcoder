@@ -417,6 +417,51 @@ pub fn create_decoder_on(
 pub fn create_decoder_shared(
     codec: &str,
     info: StreamInfo,
+    gpu_index: Option<u32>,
+    share: usize,
+) -> Result<Box<dyn Decoder>> {
+    create(codec, info, gpu_index, Cpu::Share(share))
+}
+
+/// [`create_decoder_on`] without the CPU behind it: what nothing on the card
+/// decodes is an error, from here or from the decoder before its first frame.
+/// For asking whether, and how fast, a card decodes a stream; a job wants its
+/// fallback.
+///
+/// # Errors
+///
+/// When the card decodes nothing of the codec, or refuses the stream.
+pub fn create_decoder_on_card_only(
+    codec: &str,
+    info: StreamInfo,
+    gpu_index: u32,
+) -> Result<Box<dyn Decoder>> {
+    create(codec, info, Some(gpu_index), Cpu::No)
+}
+
+/// What the decoders that need no card may take.
+#[derive(Debug, Clone, Copy)]
+enum Cpu {
+    /// One part in this many of the machine's threads.
+    Share(usize),
+    /// Nothing: a card decodes or nobody does.
+    No,
+}
+
+impl Cpu {
+    /// For a card's decoder, whose entropy decoding is on the CPU either way.
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    fn share(self) -> usize {
+        match self {
+            Cpu::Share(share) => share,
+            Cpu::No => 1,
+        }
+    }
+}
+
+fn create(
+    codec: &str,
+    info: StreamInfo,
     // Only the hardware tiers read the pin; a build with none of them has
     // nothing to pin it to, and the parameter stays for callers' sake.
     #[cfg_attr(
@@ -424,7 +469,7 @@ pub fn create_decoder_shared(
         allow(unused_variables)
     )]
     gpu_index: Option<u32>,
-    share: usize,
+    cpu: Cpu,
 ) -> Result<Box<dyn Decoder>> {
     let codec_lower = codec.to_ascii_lowercase();
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
@@ -485,8 +530,8 @@ pub fn create_decoder_shared(
             "hardware",
             decoder,
             Box::new(move || match other {
-                Some(_) => create_decoder_shared(&codec, info, other, share),
-                None => create_card_decoder(&codec, info, share, &card),
+                Some(_) => create(&codec, info, other, cpu),
+                None => create_card_decoder(&codec, info, cpu, &card),
             }),
         )));
     }
@@ -498,7 +543,7 @@ pub fn create_decoder_shared(
         && other_silicon(&gpus, gpu_index, &codec_lower).is_none()
         && (vulkan_video_takes(dev, &codec_lower) || compute_takes(dev.vendor, &codec_lower))
     {
-        return create_card_decoder(&codec_lower, info, share, dev);
+        return create_card_decoder(&codec_lower, info, cpu, dev);
     }
 
     // AMD / AMF hardware decode — hand-rolled AMF FFI (`amd` feature).
@@ -545,7 +590,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_card_decoder(&codec, info, share, &card)),
+                        Box::new(move || create_card_decoder(&codec, info, cpu, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -608,7 +653,7 @@ pub fn create_decoder_shared(
                     return Ok(Box::new(HardwareThenSoftware::new(
                         "hardware",
                         decoder,
-                        Box::new(move || create_card_decoder(&codec, info, share, &card)),
+                        Box::new(move || create_card_decoder(&codec, info, cpu, &card)),
                     )));
                 }
                 Err(e) => tracing::warn!(
@@ -627,13 +672,13 @@ pub fn create_decoder_shared(
     for vendor in [gpu::GpuVendor::Intel, gpu::GpuVendor::Amd] {
         let asked = |g: &&gpu::GpuDevice| gpu_index.is_none_or(|index| g.index == index);
         for card in gpus.iter().filter(|g| g.vendor == vendor).filter(asked) {
-            if let Some(d) = try_card_decoder(&codec_lower, &info, share, card) {
+            if let Some(d) = try_card_decoder(&codec_lower, &info, cpu, card) {
                 return Ok(d);
             }
         }
     }
 
-    create_software_decoder(&codec_lower, info, share)
+    create_software_decoder(&codec_lower, info, cpu)
 }
 
 /// On a host with cards of several vendors, the first AMD or Intel card whose
@@ -746,7 +791,7 @@ fn vulkan_video_takes(card: &gpu::GpuDevice, codec_lower: &str) -> bool {
 fn try_vulkan_video(
     codec_lower: &str,
     info: &StreamInfo,
-    share: usize,
+    cpu: Cpu,
     card: &gpu::GpuDevice,
 ) -> Option<Box<dyn Decoder>> {
     let codec = vulkan_video_codec(codec_lower).filter(|_| vulkan_video_on())?;
@@ -765,7 +810,7 @@ fn try_vulkan_video(
             Some(Box::new(HardwareThenSoftware::new(
                 VULKAN_VIDEO,
                 Box::new(decoder),
-                Box::new(move || create_compute_decoder(&codec, info, share, &card)),
+                Box::new(move || create_compute_decoder(&codec, info, cpu, &card)),
             )))
         }
         Err(e) => {
@@ -787,11 +832,11 @@ fn try_vulkan_video(
 fn try_card_decoder(
     codec_lower: &str,
     info: &StreamInfo,
-    share: usize,
+    cpu: Cpu,
     card: &gpu::GpuDevice,
 ) -> Option<Box<dyn Decoder>> {
-    try_vulkan_video(codec_lower, info, share, card)
-        .or_else(|| try_compute_decoder(codec_lower, info, share, card))
+    try_vulkan_video(codec_lower, info, cpu, card)
+        .or_else(|| try_compute_decoder(codec_lower, info, cpu, card))
 }
 
 /// The tiers behind NVDEC, AMF and QSV: that, else the software decoders.
@@ -799,12 +844,12 @@ fn try_card_decoder(
 fn create_card_decoder(
     codec_lower: &str,
     info: StreamInfo,
-    share: usize,
+    cpu: Cpu,
     card: &gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
-    match try_card_decoder(codec_lower, &info, share, card) {
+    match try_card_decoder(codec_lower, &info, cpu, card) {
         Some(decoder) => Ok(decoder),
-        None => create_software_decoder(codec_lower, info, share),
+        None => create_software_decoder(codec_lower, info, cpu),
     }
 }
 
@@ -814,12 +859,12 @@ fn create_card_decoder(
 fn create_compute_decoder(
     codec_lower: &str,
     info: StreamInfo,
-    share: usize,
+    cpu: Cpu,
     card: &gpu::GpuDevice,
 ) -> Result<Box<dyn Decoder>> {
-    match try_compute_decoder(codec_lower, &info, share, card) {
+    match try_compute_decoder(codec_lower, &info, cpu, card) {
         Some(decoder) => Ok(decoder),
-        None => create_software_decoder(codec_lower, info, share),
+        None => create_software_decoder(codec_lower, info, cpu),
     }
 }
 
@@ -829,7 +874,7 @@ fn create_compute_decoder(
 fn try_compute_decoder(
     codec_lower: &str,
     info: &StreamInfo,
-    share: usize,
+    cpu: Cpu,
     card: &gpu::GpuDevice,
 ) -> Option<Box<dyn Decoder>> {
     for &runtime in crate::compute::Runtime::of(card.vendor) {
@@ -837,7 +882,7 @@ fn try_compute_decoder(
             continue;
         }
         let made = runtime.start(card, |ordinal| {
-            crate::compute::decoder(runtime, codec_lower, info.clone(), share, ordinal)
+            crate::compute::decoder(runtime, codec_lower, info.clone(), cpu.share(), ordinal)
         });
         match made {
             Ok(decoder) => {
@@ -852,7 +897,7 @@ fn try_compute_decoder(
                 return Some(Box::new(HardwareThenSoftware::new(
                     runtime.name(),
                     decoder,
-                    Box::new(move || create_software_decoder(&codec, info, share)),
+                    Box::new(move || create_software_decoder(&codec, info, cpu)),
                 )));
             }
             Err(e) => tracing::warn!(
@@ -875,8 +920,11 @@ fn try_compute_decoder(
 fn create_software_decoder(
     codec_lower: &str,
     info: StreamInfo,
-    share: usize,
+    cpu: Cpu,
 ) -> Result<Box<dyn Decoder>> {
+    let Cpu::Share(share) = cpu else {
+        bail!("nothing on the card decodes this {codec_lower} stream");
+    };
     // ProRes: no hardware tier takes it, and nothing below decodes it.
     if prores_sw::supports(codec_lower) {
         let mut prores_info = info;
