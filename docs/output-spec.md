@@ -757,6 +757,7 @@ decode across every card" are not both sayable).
 |--------|--------|
 | `encode_policy(EncodePolicy)` | The encode plan (below). |
 | `with_gpu_index(u32)` | Shorthand for `encode_policy(SingleGpu(Some(idx)))`. |
+| `encode_on(Vec<EncodeSlot>)` | Exactly what encodes, for a caller that has decided ([below](#naming-what-encodes--encode_on)). |
 | `decode_policy(DecodePolicy)` | The decode plan (below). |
 
 `EncodePolicy` — which cards encode, and how the work is laid across them:
@@ -794,6 +795,39 @@ spec.encode_policy(EncodePolicy::Family(rivet::GpuFamily::Nvidia))
 spec.encode_policy(EncodePolicy::PerRung)              // one rung, one GPU
     .decode_policy(DecodePolicy::Whole);              // one decoder, e.g. to A/B the split
 ```
+
+### Naming what encodes — `encode_on`
+
+The policies above let the engine pick: a card's encode block where it takes
+the codec, its general cores where those are switched on, the CPU when no card
+encodes. A program that knows better says what it wants, and the engine encodes
+on exactly that and tries nothing else:
+
+```rust
+spec.encode_on(vec![
+    EncodeSlot::Card { card: arc, backend: Some(EncoderBackend::Qsv) },       // its encode block
+    EncodeSlot::Card { card: radeon, backend: Some(EncoderBackend::Vulkan) }, // its general cores
+    EncodeSlot::Software { threads: 8 },                                      // a share of the CPU
+])
+.decode_policy(DecodePolicy::SpecificGpu(radeon_index))
+```
+
+- An encoder named here runs whether or not its switch (`RIVET_VULKAN_ENCODE`
+  and the others) or the software fallback feature is on.
+  `TRANSCODE_ENCODER_BACKEND` does not change it.
+- `encode_policy` still says how the work is laid across the slots. A job that
+  runs one encoder takes the first.
+- Slots of different speeds share a ladder as different cards do: each takes
+  the next chunk when it is free, and a slow one leaves the last chunks to a
+  fast one.
+- A slot whose encoder does not start fails the job, by name.
+
+Which is faster, the card's general cores or the CPU beside it, depends on both,
+on the codec, and on the effort (`SpeedTier`): the CPU gains most from less of it. [`rivet::measure`](../crates/rivet/src/measure.rs) times them:
+`encode_speed` a set of slots, as the ladder would run them, and `decode_speed`
+one card's decoder. A card's general cores are compared with the same kernels on
+the CPU first, and not timed when their driver gets them wrong. It only reports. `cargo run --release --example speeds`
+prints the table for a machine.
 
 ---
 
@@ -1077,6 +1111,7 @@ let spec = spec.with_hooks(
 | `with_trim` | `(Option<f64>, Option<f64>) -> Self` | [13](#13-trim--with_trimstart-end) |
 | `with_gpu_index` | `(u32) -> Self` | [7](#7-gpu-selection--encode_policy-decode_policy) |
 | `encode_policy` | `(EncodePolicy) -> Self` | [7](#7-gpu-selection--encode_policy-decode_policy) |
+| `encode_on` | `(Vec<EncodeSlot>) -> Self` | [7](#naming-what-encodes--encode_on) |
 | `decode_policy` | `(DecodePolicy) -> Self` | [7](#7-gpu-selection--encode_policy-decode_policy) |
 | `chunk_seam_mode` | `(ChunkSeamMode) -> Self` | [8](#8-chunk-seams--chunk_seam_modechunkseammode) |
 | `with_rung_policy` | `(RungPolicy) -> Self` | [2](#per-rung-policy--with_rung_policyrungpolicy) |
@@ -1102,7 +1137,7 @@ All `OutputSpec` fields are `pub`, so anything above can also be set directly
 `audio_channels`, `audio_stereo_fallback`, `audio_bit_depth`, `he_aac`,
 `audio_decode_deny`, `metadata_keep`, `flac_level`, `subtitles`, `audio_filters`,
 `container`, `muxer`, `rungs`, `fit`, `orientation`, `upscale`, `max_frame_rate`,
-`gpu_index`, `encode_policy`, `decode_policy`, `gop`, `gop_seconds`, `rung_policy`,
+`gpu_index`, `encode_policy`, `encode_slots`, `decode_policy`, `gop`, `gop_seconds`, `rung_policy`,
 `color`, `chroma_downsample`, `bit_depth`, `chunk_seam_mode`, `filters`,
 `trim_start`, `trim_end`, `hooks`. The builders are the recommended path
 (they keep linked fields — e.g. `gpu_index` and `encode_policy` — in sync).

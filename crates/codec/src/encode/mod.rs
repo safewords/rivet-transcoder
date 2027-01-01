@@ -436,6 +436,18 @@ pub fn software_feature_for(codec: VideoCodec) -> &'static str {
     }
 }
 
+/// The encoder that runs through `runtime`.
+#[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+fn runtime_backend(runtime: crate::compute::Runtime) -> EncoderBackend {
+    use crate::compute::Runtime;
+    match runtime {
+        Runtime::Cuda => EncoderBackend::Cuda,
+        Runtime::Hip => EncoderBackend::Hip,
+        Runtime::OpenCl => EncoderBackend::OpenCl,
+        Runtime::Vulkan => EncoderBackend::Vulkan,
+    }
+}
+
 /// The backends on general cores that are turned on for some vendor's cards,
 /// with their names, in the order they are tried.
 fn compute_backends() -> Vec<(EncoderBackend, &'static str)> {
@@ -449,12 +461,7 @@ fn compute_backends() -> Vec<(EncoderBackend, &'static str)> {
         ];
         let mut on = Vec::new();
         for &r in vendors.into_iter().flat_map(Runtime::of) {
-            let backend = match r {
-                Runtime::Cuda => EncoderBackend::Cuda,
-                Runtime::Hip => EncoderBackend::Hip,
-                Runtime::OpenCl => EncoderBackend::OpenCl,
-                Runtime::Vulkan => EncoderBackend::Vulkan,
-            };
+            let backend = runtime_backend(r);
             // OpenCL is for the cards of two vendors, Vulkan for all.
             if r.encodes() && !on.contains(&(backend, r.name())) {
                 on.push((backend, r.name()));
@@ -687,6 +694,71 @@ pub fn encodes_on_compute(gpu_index: u32, codec: VideoCodec, ten_bit: bool) -> b
         .contains(&(gpu_index, codec, ten_bit))
 }
 
+/// rivet's own encoder for `codec` on the CPU, to ask for by name: there
+/// whether or not this build falls back to it unasked
+/// ([`software_backend_for`]).
+#[must_use]
+pub fn own_encoder(codec: VideoCodec) -> Option<EncoderBackend> {
+    match codec {
+        VideoCodec::H264 | VideoCodec::H265 => Some(EncoderBackend::H26x),
+        VideoCodec::Av1 => Some(EncoderBackend::Av1),
+        other => native_backend_for(other),
+    }
+}
+
+/// Whether `backend` encodes on a card's general cores, whoever's card it is.
+#[must_use]
+pub fn on_general_cores(backend: EncoderBackend) -> bool {
+    matches!(
+        backend,
+        EncoderBackend::Cuda
+            | EncoderBackend::Hip
+            | EncoderBackend::OpenCl
+            | EncoderBackend::Vulkan
+    )
+}
+
+/// The encoders this build has for a card, its encode block first and then its
+/// general cores in the order they are tried. Whether one starts, and how fast
+/// it is, only building it shows.
+#[must_use]
+pub fn card_backends(vendor: gpu::GpuVendor, codec: VideoCodec) -> Vec<EncoderBackend> {
+    let mut all = Vec::new();
+    let block = vendor_backend(vendor);
+    let built = match vendor {
+        gpu::GpuVendor::Nvidia => cfg!(feature = "nvidia"),
+        gpu::GpuVendor::Amd => cfg!(feature = "amd"),
+        gpu::GpuVendor::Intel => cfg!(feature = "qsv"),
+    };
+    if built && hardware_encodes(block, codec) {
+        all.push(block);
+    }
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    all.extend(
+        crate::compute::Runtime::of(vendor)
+            .iter()
+            .filter(|&&r| crate::compute::encode_kernels(r, codec).is_some())
+            .map(|&r| runtime_backend(r)),
+    );
+    all
+}
+
+/// The encoder that a card's general cores run, run on the CPU instead
+/// ([`compute::encoder_on_the_cpu`](crate::compute::encoder_on_the_cpu)).
+///
+/// # Errors
+///
+/// As there, and in a build that drives no card.
+pub fn general_cores_on_the_cpu(config: EncoderConfig, threads: usize) -> Result<Box<dyn Encoder>> {
+    #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
+    return crate::compute::encoder_on_the_cpu(config, threads);
+    #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
+    anyhow::bail!(
+        "this build drives no card, so has no kernels to encode {} with on {threads} threads",
+        config.codec.label()
+    )
+}
+
 /// Keeps a card's compute context, with the kernels loaded in it, open between
 /// encoders for as long as it lives.
 pub struct ComputeOpen {
@@ -695,10 +767,11 @@ pub struct ComputeOpen {
 }
 
 /// Holds the compute context of the card with global index `gpu_index` open,
-/// for a job that will make one encoder after another on it. `None` when it
-/// has none or cannot be opened; the encoders say why.
+/// for a job that will make one encoder after another on it: the one `named`
+/// runs through, or those that are turned on. `None` when it has none or
+/// cannot be opened; the encoders say why.
 #[must_use]
-pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
+pub fn hold_compute_open(gpu_index: u32, named: Option<EncoderBackend>) -> Option<ComputeOpen> {
     #[cfg(any(feature = "nvidia", feature = "amd", feature = "qsv"))]
     {
         let dev = gpu::detect_gpus_cached()
@@ -706,7 +779,9 @@ pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
             .find(|d| d.index == gpu_index)?;
         let runtimes = crate::compute::Runtime::of(dev.vendor);
         // Each that is on, since one that opens may still not take the codec.
-        let on = runtimes.iter().filter(|r| r.encodes());
+        let on = runtimes
+            .iter()
+            .filter(|&&r| named.map_or_else(|| r.encodes(), |n| runtime_backend(r) == n));
         let open = |&r: &crate::compute::Runtime| r.start(dev, |at| r.context(at)).ok();
         let contexts: Vec<_> = on.filter_map(open).collect();
         (!contexts.is_empty()).then_some(ComputeOpen {
@@ -715,7 +790,7 @@ pub fn hold_compute_open(gpu_index: u32) -> Option<ComputeOpen> {
     }
     #[cfg(not(any(feature = "nvidia", feature = "amd", feature = "qsv")))]
     {
-        let _ = gpu_index;
+        let _ = (gpu_index, named);
         None
     }
 }

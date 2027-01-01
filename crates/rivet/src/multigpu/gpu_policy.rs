@@ -26,7 +26,7 @@ use anyhow::Result;
 use codec::frame::{PixelFormat, VideoCodec};
 use codec::gpu::{GpuDevice, GpuVendor};
 
-use crate::gpu_pool::GpuPool;
+use crate::gpu_pool::{EncodeSlot, GpuPool};
 use crate::spec::{EncodePolicy, GpuFamily};
 
 /// Build a [`GpuPool`] from the host's detected GPU inventory.
@@ -450,7 +450,13 @@ pub(crate) fn check_rate_pool(
     let Some((label, bps)) = spec.average_rate_rung() else {
         return Ok(());
     };
-    if pool.is_software()
+    // rivet's own encoders code it, on the CPU or with their sample work on a
+    // card's general cores: a pool whose every slot names one will do.
+    let own = |slot: &EncodeSlot| match slot {
+        EncodeSlot::Software { .. } => true,
+        EncodeSlot::Card { backend, .. } => backend.is_some_and(codec::encode::on_general_cores),
+    };
+    if pool.slots().iter().all(own)
         || pinned == Some(codec::encode::EncoderBackend::H26x)
         || pinned == Some(codec::encode::EncoderBackend::Av1)
     {
@@ -481,42 +487,39 @@ fn check_constant_rate_pool(
     pool: &GpuPool,
     pinned: Option<codec::encode::EncoderBackend>,
 ) -> Result<()> {
-    use codec::encode::{EncoderBackend, backend_codes_constant_rate, software_backend_for};
+    use codec::encode::{EncoderBackend, backend_codes_constant_rate, own_encoder};
     let Some((label, bps)) = spec.constant_rate_rung() else {
         return Ok(());
     };
     let codec = spec.video_codec.codec();
-    // Who would encode: the pinned backend, else the software pool's encoder,
-    // else each card by its vendor's backend.
+    // Who would encode: the pinned backend, else each slot's: the one named for
+    // it, or the software encoder, or the card's vendor's.
     let encoders: Vec<(String, Option<EncoderBackend>)> = if let Some(backend) = pinned {
         vec![(backend_label(backend, codec), Some(backend))]
-    } else if pool.is_software() {
-        let backend = software_backend_for(codec);
-        vec![(
-            backend.map_or_else(
-                || format!("no software {} encoder", codec_name(codec)),
-                |b| backend_label(b, codec),
-            ),
-            backend,
-        )]
     } else {
-        pool.snapshot_leases()
+        pool.slots()
             .iter()
-            .map(|c| {
-                let backend = match c.vendor {
-                    GpuVendor::Intel => EncoderBackend::Qsv,
-                    GpuVendor::Nvidia => EncoderBackend::Nvenc,
-                    GpuVendor::Amd => EncoderBackend::Amf,
-                };
-                (
-                    format!(
-                        "{} (gpu {}, {})",
-                        c.name,
-                        c.index,
-                        backend_label(backend, codec)
-                    ),
-                    Some(backend),
-                )
+            .map(|slot| match slot {
+                EncodeSlot::Software { .. } => {
+                    let backend = own_encoder(codec);
+                    let name = backend.map_or_else(
+                        || format!("no software {} encoder", codec_name(codec)),
+                        |b| backend_label(b, codec),
+                    );
+                    (name, backend)
+                }
+                EncodeSlot::Card { card, backend } => {
+                    let backend = backend.unwrap_or(match card.vendor {
+                        GpuVendor::Intel => EncoderBackend::Qsv,
+                        GpuVendor::Nvidia => EncoderBackend::Nvenc,
+                        GpuVendor::Amd => EncoderBackend::Amf,
+                    });
+                    let label = backend_label(backend, codec);
+                    (
+                        format!("{} (gpu {}, {label})", card.name, card.index),
+                        Some(backend),
+                    )
+                }
             })
             .collect()
     };
@@ -748,8 +751,9 @@ pub fn software_only(spec: &crate::spec::OutputSpec) -> bool {
         && !pins_silicon(spec.encode_policy)
 }
 
-/// [`gpu_pool_for_policy`] for a job: the software pool for a job that is
-/// [`software_only`].
+/// [`gpu_pool_for_policy`] for a job: the slots the caller named
+/// ([`OutputSpec::encode_slots`](crate::spec::OutputSpec::encode_slots)), if it
+/// did; the software pool for a job that is [`software_only`].
 ///
 /// # Errors
 ///
@@ -758,6 +762,9 @@ pub fn gpu_pool_for_job(
     spec: &crate::spec::OutputSpec,
     output_pixel_format: PixelFormat,
 ) -> Result<Arc<GpuPool>> {
+    if !spec.encode_slots.is_empty() {
+        return Ok(Arc::new(GpuPool::of(spec.encode_slots.clone())));
+    }
     if software_only(spec) {
         return Ok(software_pool(spec));
     }
@@ -768,8 +775,8 @@ pub fn gpu_pool_for_job(
     )
 }
 
-/// [`gpu_pool_for_serial`] for a job: the software pool for a job that is
-/// [`software_only`].
+/// [`gpu_pool_for_serial`] for a job: the slots the caller named, if it did;
+/// the software pool for a job that is [`software_only`].
 ///
 /// # Errors
 ///
@@ -778,6 +785,9 @@ pub fn gpu_pool_for_serial_job(
     spec: &crate::spec::OutputSpec,
     output_pixel_format: PixelFormat,
 ) -> Result<Arc<GpuPool>> {
+    if !spec.encode_slots.is_empty() {
+        return Ok(Arc::new(GpuPool::of(spec.encode_slots.clone())));
+    }
     if software_only(spec) {
         return Ok(software_pool(spec));
     }
@@ -920,6 +930,50 @@ pub fn serial_target(policy: EncodePolicy, pool: &GpuPool) -> (Option<u32>, Opti
         return (fastest().map(|slot| slot.index), None);
     }
     (serial_gpu_for_policy(policy), None)
+}
+
+/// Where a serial job's encoder runs: the card, if any, and the encoder asked
+/// for by name, if any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SerialEncoder {
+    pub gpu_index: Option<u32>,
+    pub gpu_vendor: Option<GpuVendor>,
+    pub backend: Option<codec::encode::EncoderBackend>,
+}
+
+/// The [`SerialEncoder`] of `slot`.
+pub(crate) fn encoder_of(slot: &EncodeSlot, codec: VideoCodec) -> SerialEncoder {
+    match slot {
+        EncodeSlot::Card { card, backend } => SerialEncoder {
+            gpu_index: Some(card.index),
+            gpu_vendor: Some(card.vendor),
+            backend: *backend,
+        },
+        EncodeSlot::Software { .. } => SerialEncoder {
+            gpu_index: None,
+            gpu_vendor: None,
+            backend: codec::encode::own_encoder(codec),
+        },
+    }
+}
+
+/// Where a serial job encodes: on the first slot the caller named, or, when it
+/// named none, where [`serial_target`] puts it with the encoder `pinned` by
+/// the environment.
+pub(crate) fn serial_encoder(
+    spec: &crate::spec::OutputSpec,
+    pool: &GpuPool,
+    pinned: Option<codec::encode::EncoderBackend>,
+) -> SerialEncoder {
+    if let Some(first) = spec.encode_slots.first() {
+        return encoder_of(first, spec.video_codec.codec());
+    }
+    let (gpu_index, gpu_vendor) = serial_target(spec.encode_policy, pool);
+    SerialEncoder {
+        gpu_index,
+        gpu_vendor,
+        backend: pinned,
+    }
 }
 
 /// The GPU indices an [`EncodePolicy`] selects, in detection order. Used to pin
@@ -1741,9 +1795,9 @@ mod tests {
                 PixelFormat::Yuv420p,
                 None,
             );
-            // The software H.264 / H.265 encoder codes it when the build has
-            // it; the software AV1 encoder never does.
-            if codec != VideoCodec::Av1 && codec::encode::software_backend_for(codec).is_some() {
+            // The software H.264 / H.265 encoder codes it, in every build once
+            // the pool is the CPU; the software AV1 encoder never does.
+            if codec != VideoCodec::Av1 {
                 software.unwrap_or_else(|e| panic!("{codec:?} in software: {e}"));
                 continue;
             }
@@ -1937,5 +1991,77 @@ mod tests {
             EncoderBackend::Vp9,
             VideoCodec::Vp9
         ));
+    }
+
+    /// A caller that names what encodes gets that and nothing else: the pool,
+    /// the serial encoder, and what the rates are checked against.
+    #[test]
+    fn slots_the_caller_named_are_the_pool() {
+        use crate::spec::{OutputSpec, Rung, VideoCodecPolicy};
+        use codec::encode::EncoderBackend;
+        let on = |card: u32, backend| EncodeSlot::Card {
+            card: synth(card, GpuVendor::Amd),
+            backend: Some(backend),
+        };
+        let cpu = EncodeSlot::Software { threads: 3 };
+        let spec = |slots| {
+            let mut spec = OutputSpec::single_file(vec![Rung::new(640, 360)]);
+            spec.video_codec = VideoCodecPolicy::H264;
+            spec.encode_on(slots)
+        };
+        let eight = PixelFormat::Yuv420p;
+
+        let both = spec(vec![on(41, EncoderBackend::Vulkan), cpu.clone()]);
+        for pool in [
+            gpu_pool_for_job(&both, eight).unwrap(),
+            gpu_pool_for_serial_job(&both, eight).unwrap(),
+        ] {
+            assert_eq!(pool.capacity(), 2);
+            assert_eq!(pool.snapshot_leases()[0].index, 41);
+            // The environment's pin is for jobs that named nothing.
+            assert_eq!(
+                serial_encoder(&both, &pool, Some(EncoderBackend::Nvenc)),
+                SerialEncoder {
+                    gpu_index: Some(41),
+                    gpu_vendor: Some(GpuVendor::Amd),
+                    backend: Some(EncoderBackend::Vulkan),
+                }
+            );
+        }
+        let alone = spec(vec![cpu]);
+        let pool = gpu_pool_for_job(&alone, eight).unwrap();
+        assert!(pool.is_software());
+        assert_eq!(
+            serial_encoder(&alone, &pool, None),
+            SerialEncoder {
+                gpu_index: None,
+                gpu_vendor: None,
+                backend: Some(EncoderBackend::H26x),
+            }
+        );
+    }
+
+    /// An average rate is coded by rivet's own encoders: on the CPU and on a
+    /// card's general cores, but not by an encode block beside them.
+    #[test]
+    fn an_average_rate_runs_on_general_cores_and_not_on_a_block() {
+        use crate::spec::{OutputSpec, Rung, VideoCodecPolicy};
+        use codec::encode::EncoderBackend;
+        let check = |backends: &[EncoderBackend]| {
+            let mut slots = vec![EncodeSlot::Software { threads: 2 }];
+            slots.extend(backends.iter().map(|&b| EncodeSlot::Card {
+                card: synth(7, GpuVendor::Amd),
+                backend: Some(b),
+            }));
+            let mut rung = Rung::new(640, 360);
+            rung.quality.overrides.bitrate = Some(900_000);
+            let mut spec = OutputSpec::single_file(vec![rung]).encode_on(slots);
+            spec.video_codec = VideoCodecPolicy::H265;
+            let pool = gpu_pool_for_job(&spec, PixelFormat::Yuv420p).unwrap();
+            check_rate_pool(&spec, &pool, PixelFormat::Yuv420p, None).is_ok()
+        };
+        assert!(check(&[]));
+        assert!(check(&[EncoderBackend::Vulkan]));
+        assert!(!check(&[EncoderBackend::Vulkan, EncoderBackend::Amf]));
     }
 }

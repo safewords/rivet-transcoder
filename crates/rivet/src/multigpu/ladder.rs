@@ -304,7 +304,7 @@ impl<T: Send + 'static> Ladder<T> {
 /// the answer: the pool's builder handed out software slots because the
 /// build has a software encoder for this codec, and constructing one just to
 /// ask spins up a worker pool sized to the whole machine (32 threads on this
-/// box) to encode nothing. So software is checked from the feature flags,
+/// box) to encode nothing. So software is checked from what its encoder takes,
 /// and the encoder is built once per unit of work, as it would be anyway.
 pub(super) fn preflight_encoder(
     params: &MultiGpuParams<'_>,
@@ -320,13 +320,18 @@ pub(super) fn preflight_encoder(
         ));
     }
     if params.gpu_pool.is_software() {
-        if !super::gpu_policy::software_reaches_output(params.codec, params.output_pixel_format) {
+        // By name, as its slots encode: a pool the policy built is there only
+        // where the build falls back to software, and a caller that named
+        // shares of the CPU needs no such fallback.
+        let reaches = codec::encode::own_encoder(params.codec).is_some_and(|own| {
+            !super::gpu_policy::is_ten_bit(params.output_pixel_format)
+                || codec::encode::backend_output_caps_for(own, params.codec).max_bit_depth >= 10
+        });
+        if !reaches {
             bail!(
-                "the encode pool is software but this build's software {:?} encoder cannot produce \
-                 {:?} (the software tier is `--features {}`)",
+                "the encode pool is software, and rivet's own {:?} encoder cannot produce {:?}",
                 params.codec,
                 params.output_pixel_format,
-                codec::encode::software_feature_for(params.codec)
             );
         }
         return Ok(());
@@ -344,7 +349,8 @@ pub(super) fn preflight_encoder(
         pixel_format: params.output_pixel_format,
         ..Default::default()
     };
-    codec::encode::select_encoder(probe, None).map_err(|e| {
+    let named = first.as_ref().and_then(|slot| slot.backend);
+    codec::encode::select_encoder(probe, named).map_err(|e| {
         anyhow!(
             "no {:?} encoder could be started on the encode pool's first card ({}) at {width}x{height}: {e}",
             params.codec,
@@ -880,16 +886,13 @@ fn rung_worker_config(
         // A software lease is a share of the CPU: its thread budget goes to
         // the encoder, and the encoder is asked for by name so a chunk never
         // re-runs the hardware probes the pool already ran. A card leaves
-        // `threads` at 0 (the encoder does not run on host threads) and
-        // `backend` unset (the vendor pin steers the chain).
+        // `threads` at 0 (the encoder does not run on host threads) and,
+        // unless the pool's builder named its encoder, `backend` unset (the
+        // vendor pin steers the chain).
         threads: lease.threads(),
         gpu_index: lease.gpu_index(),
         gpu_vendor: lease.vendor(),
-        backend: if lease.is_software() {
-            codec::encode::software_backend_for(ctx.codec)
-        } else {
-            None
-        },
+        backend: lease.backend(ctx.codec),
         output_color_metadata: ctx.output_color_metadata,
         output_pixel_format: ctx.output_pixel_format,
         constant_qp: ctx.constant_qp,
@@ -1159,23 +1162,16 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
         .flat_map(|(lease, serves)| {
             let on_compute = lease
                 .gpu_index()
-                .filter(|&i| codec::encode::encodes_on_compute(i, params.codec, ten_bit));
+                .filter(|_| on_general_cores(&lease, params.codec, ten_bit));
             let each = on_compute.map_or(1, |index| {
-                compute_workers(&ComputeCard {
-                    plan: params.encode,
-                    asked: std::env::var("RIVET_COMPUTE_ENCODERS")
-                        .ok()
-                        .and_then(|v| v.trim().parse().ok()),
-                    cores: std::thread::available_parallelism().map_or(1, usize::from),
+                general_core_encoders(
+                    params.encode,
+                    index,
                     cards,
-                    vram_mib: codec::gpu::detect_gpus_cached()
-                        .iter()
-                        .find(|d| d.index == index)
-                        .map_or(0, |d| d.vram_mib),
-                    frame: largest.unwrap_or((0, 0)),
+                    largest.unwrap_or((0, 0)),
                     ten_bit,
-                    frames_per_chunk: shape.frames_per_chunk,
-                })
+                    shape.frames_per_chunk,
+                )
             });
             let lease = Arc::new(lease);
             (0..each).map(move |_| (Arc::clone(&lease), serves.clone()))
@@ -1184,10 +1180,7 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
     let workers = leases.len();
     let on_compute: Vec<bool> = leases
         .iter()
-        .map(|l| {
-            l.gpu_index()
-                .is_some_and(|i| codec::encode::encodes_on_compute(i, params.codec, ten_bit))
-        })
+        .map(|l| on_general_cores(l, params.codec, ten_bit))
         .collect();
     let beside_silicon = beside_silicon(&on_compute, params.encode.pins_rungs());
     for (idx, count) in ladder.serving_workers.iter().enumerate() {
@@ -1232,8 +1225,8 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
             rungs = rungs.len(),
             encode = ?params.encode,
             backend = ?codec::encode::software_backend_for(ctx.codec),
-            "ladder workers started on SOFTWARE leases — no GPU can encode this codec in this build; \
-             each worker runs one software encoder at a time on its thread share",
+            "ladder workers started on SOFTWARE leases: each runs one software encoder at a time on \
+             its share of the threads",
         );
     } else {
         tracing::info!(
@@ -1247,12 +1240,52 @@ pub(super) async fn spawn_workers<T: Send + 'static>(
     Ok((worker_tasks, workers))
 }
 
+/// Whether `lease` encodes on its card's general cores: because the pool's
+/// builder named such an encoder for it, or because its encode block was found
+/// to refuse this output.
+fn on_general_cores(lease: &GpuLease, codec: codec::frame::VideoCodec, ten_bit: bool) -> bool {
+    match lease.backend(codec) {
+        Some(named) => codec::encode::on_general_cores(named),
+        None => lease
+            .gpu_index()
+            .is_some_and(|i| codec::encode::encodes_on_compute(i, codec, ten_bit)),
+    }
+}
+
 /// Which workers encode on general cores into rungs that a card's silicon also
 /// codes chunks of (see [`codec::encode::tuning::EncodeOverrides::beside_silicon`]), given which encode
 /// on general cores. None where each card has rungs of its own.
 fn beside_silicon(on_compute: &[bool], own_rungs: bool) -> Vec<bool> {
     let mixed = !own_rungs && on_compute.iter().any(|c| !c);
     on_compute.iter().map(|c| *c && mixed).collect()
+}
+
+/// How many encoders the ladder runs at once on the general cores of the card
+/// with global index `gpu_index`, one of `cards` slots: [`compute_workers`] with
+/// this machine's numbers.
+pub(crate) fn general_core_encoders(
+    plan: EncodePolicy,
+    gpu_index: u32,
+    cards: usize,
+    frame: (u32, u32),
+    ten_bit: bool,
+    frames_per_chunk: u32,
+) -> usize {
+    compute_workers(&ComputeCard {
+        plan,
+        asked: std::env::var("RIVET_COMPUTE_ENCODERS")
+            .ok()
+            .and_then(|v| v.trim().parse().ok()),
+        cores: std::thread::available_parallelism().map_or(1, usize::from),
+        cards,
+        vram_mib: codec::gpu::detect_gpus_cached()
+            .iter()
+            .find(|d| d.index == gpu_index)
+            .map_or(0, |d| d.vram_mib),
+        frame,
+        ten_bit,
+        frames_per_chunk,
+    })
 }
 
 /// What bears on how many encoders a card runs at once on its general cores.
@@ -1361,6 +1394,11 @@ fn spawn_ladder_worker<T: Send + 'static>(
 ) {
     let gpu_index = lease.gpu_index();
     let gpu_vendor = lease.vendor();
+    let on_compute = on_general_cores(
+        &lease,
+        ctx.codec,
+        super::gpu_policy::is_ten_bit(ctx.output_pixel_format),
+    );
     // "gpu 0 (Nvidia)" or "software slot 3 (4 threads)": the log lines below
     // are the answer to "what is actually running this chunk", and on a
     // CPU-only host `gpu_index=None` alone would not say.
@@ -1401,16 +1439,9 @@ fn spawn_ladder_worker<T: Send + 'static>(
             // one-encoder-per-GPU invariant is exactly as true as before.
             let mut sessions = EncoderSessionPool::new();
             // The kernels stay loaded from one chunk's encoder to the next.
-            let _open = gpu_index
-                .filter(|&i| {
-                    let ten_bit = configs
-                        .first()
-                        .is_some_and(|c| super::gpu_policy::is_ten_bit(c.output_pixel_format));
-                    configs
-                        .first()
-                        .is_some_and(|c| codec::encode::encodes_on_compute(i, c.codec, ten_bit))
-                })
-                .and_then(codec::encode::hold_compute_open);
+            let _open = gpu_index.filter(|_| on_compute).and_then(|i| {
+                codec::encode::hold_compute_open(i, configs.first().and_then(|c| c.backend))
+            });
             loop {
                 // Stopped from outside — cancelled, or another part of the run
                 // failed. Return the lease now rather than after draining what

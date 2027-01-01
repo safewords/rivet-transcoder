@@ -351,7 +351,7 @@ pub fn sweep(base: &EncoderConfig, frames: &[VideoFrame], candidates: &[i16]) ->
 
     let mut samples = Vec::with_capacity(deltas.len());
     for delta in deltas {
-        samples.push(measure(base, frames, delta)?);
+        samples.push(measure(base, None, frames, delta)?);
     }
 
     Ok(Sweep { samples })
@@ -376,14 +376,34 @@ pub fn measure_candidate(
     frames: &[VideoFrame],
     delta: i16,
 ) -> Result<Sample> {
-    measure(base, frames, delta)
+    measure(base, None, frames, delta)
 }
 
-fn measure(base: &EncoderConfig, frames: &[VideoFrame], delta: i16) -> Result<Sample> {
+/// [`measure_candidate`] on the encoder asked for by name, when `backend` is
+/// given.
+///
+/// # Errors
+///
+/// As [`measure_candidate`].
+pub fn measure_candidate_on(
+    base: &EncoderConfig,
+    backend: Option<encode::EncoderBackend>,
+    frames: &[VideoFrame],
+    delta: i16,
+) -> Result<Sample> {
+    measure(base, backend, frames, delta)
+}
+
+fn measure(
+    base: &EncoderConfig,
+    backend: Option<encode::EncoderBackend>,
+    frames: &[VideoFrame],
+    delta: i16,
+) -> Result<Sample> {
     let mut config = base.clone();
     config.overrides.quality_delta = delta;
 
-    let mut encoder = encode::select_encoder(config.clone(), None)
+    let mut encoder = encode::select_encoder(config.clone(), backend)
         .with_context(|| format!("creating an encoder for delta {delta}"))?;
 
     let mut payload = Vec::new();

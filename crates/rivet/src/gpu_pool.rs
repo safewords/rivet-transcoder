@@ -29,20 +29,52 @@
 //! which it is through [`GpuLease::kind`]; a software lease carries the
 //! thread budget its encoder should run on, so `slots × threads` covers the
 //! machine once instead of every encoder claiming every core.
+//!
+//! # Slots the caller names
+//!
+//! [`GpuPool::of`] takes the slots as the caller wants them: this card with
+//! that encoder, this card with whichever encoder it starts, a share of the
+//! CPU, or any mix. The engine then encodes on exactly those and decides
+//! nothing. [`crate::measure`] says how fast a set of slots is, for a caller
+//! that wants to choose by speed.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use codec::encode::EncoderBackend;
+use codec::frame::VideoCodec;
 use codec::gpu::{GpuDevice, GpuVendor};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+
+/// One thing that encodes, one encoder at a time: what a [`GpuPool`] is made
+/// of.
+#[derive(Debug, Clone)]
+pub enum EncodeSlot {
+    /// A card.
+    Card {
+        card: GpuDevice,
+        /// The encoder to use on it: its encode block, or its general cores
+        /// through one of the drivers. By name, so a switched-off one runs too
+        /// and nothing else is tried in its place. `None` leaves it to the
+        /// order [`select_encoder`](codec::encode::select_encoder) tries them
+        /// in.
+        backend: Option<EncoderBackend>,
+    },
+    /// A share of the CPU for one software encoder.
+    Software { threads: usize },
+}
 
 /// What a lease is a lease *of*.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeaseKind {
     /// One physical card, exclusively, for the life of the lease.
-    Gpu { index: u32, vendor: GpuVendor },
-    /// One of the pool's CPU shares on a host with no usable encode
-    /// silicon. `threads` is the budget the software encoder built on this
+    /// `backend` is the encoder the pool's builder named for it, if it did.
+    Gpu {
+        index: u32,
+        vendor: GpuVendor,
+        backend: Option<EncoderBackend>,
+    },
+    /// One of the pool's CPU shares. `threads` is the budget the software encoder built on this
     /// lease should run on.
     Software { slot: usize, threads: usize },
 }
@@ -52,7 +84,16 @@ impl std::fmt::Display for LeaseKind {
     /// that say what is actually running a chunk.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LeaseKind::Gpu { index, vendor } => write!(f, "gpu {index} ({vendor:?})"),
+            LeaseKind::Gpu {
+                index,
+                vendor,
+                backend: None,
+            } => write!(f, "gpu {index} ({vendor:?})"),
+            LeaseKind::Gpu {
+                index,
+                vendor,
+                backend: Some(backend),
+            } => write!(f, "gpu {index} ({vendor:?}, {backend:?})"),
             LeaseKind::Software { slot, threads } => {
                 write!(f, "software slot {slot} ({threads} threads)")
             }
@@ -61,26 +102,13 @@ impl std::fmt::Display for LeaseKind {
 }
 
 pub struct GpuPool {
-    /// Per-slot GPU device index (`GpuDevice.index`, not vec position
-    /// — accommodates sparse `CUDA_VISIBLE_DEVICES` setups).
-    gpu_indices: Vec<u32>,
-    /// Per-slot vendor — load-bearing for the encoder factory's
-    /// vendor-aware dispatch. Without it, multi-vendor hosts (NVIDIA
-    /// and Intel Arc) ALWAYS picked NVENC because the factory tries
-    /// NVIDIA first and both vendors expose index 0; the Arc sat
-    /// idle even when the NVIDIA card was busy.
-    gpu_vendors: Vec<GpuVendor>,
-    /// Per-slot human-readable device name. Used by `snapshot_leases`
-    /// (Phase 2 `worker_load` reporting) so the backend's admin view
-    /// can label each GPU lease badge with the same string the hello
-    /// frame already advertised. Stays in lockstep with the hello
-    /// frame's `WsGpuInfo.name`.
-    gpu_names: Vec<String>,
-    /// `Some(threads)` when this is a pool of software slots (see the
-    /// module docs); every slot then carries this thread budget. `None`
-    /// for a pool of cards. The two never mix: a host either has usable
-    /// encode silicon or it does not.
-    software_threads: Option<usize>,
+    /// What each slot is. A card's index is `GpuDevice.index`, not its place
+    /// here (sparse `CUDA_VISIBLE_DEVICES` setups). Its vendor is load-bearing
+    /// for the encoder factory's vendor-aware dispatch: without it,
+    /// multi-vendor hosts (NVIDIA and Intel Arc) ALWAYS picked NVENC because
+    /// the factory tries NVIDIA first; the Arc sat idle even when the NVIDIA
+    /// card was busy.
+    slots: Vec<EncodeSlot>,
     /// Per-slot free flag. `true` = available; `false` = leased.
     /// Atomic so the CAS-find-free-slot path under `claim()` is
     /// lock-free; correctness is enforced by the semaphore counting
@@ -136,6 +164,8 @@ pub struct GpuLeaseEntry {
     pub name: String,
     pub index: u32,
     pub leased: bool,
+    /// The encoder the pool's builder named for this card ([`EncodeSlot`]).
+    pub backend: Option<EncoderBackend>,
 }
 
 /// RAII guard returned by `GpuPool::claim`. The slot is released
@@ -186,6 +216,18 @@ impl GpuLease {
         }
     }
 
+    /// The encoder to ask for by name on this lease: the one the pool's
+    /// builder named for the card, or the software encoder for `codec` on a
+    /// software slot. `None` for a card whose encoder is the dispatch's to
+    /// pick.
+    #[must_use]
+    pub fn backend(&self, codec: VideoCodec) -> Option<EncoderBackend> {
+        match self.kind {
+            LeaseKind::Gpu { backend, .. } => backend,
+            LeaseKind::Software { .. } => codec::encode::own_encoder(codec),
+        }
+    }
+
     /// Whether this is a software slot rather than a card.
     #[must_use]
     pub fn is_software(&self) -> bool {
@@ -206,12 +248,25 @@ impl GpuPool {
     /// special-casing at the call site.
     #[must_use]
     pub fn new(devices: &[GpuDevice]) -> Self {
-        let n = devices.len();
+        Self::of(
+            devices
+                .iter()
+                .map(|card| EncodeSlot::Card {
+                    card: card.clone(),
+                    backend: None,
+                })
+                .collect(),
+        )
+    }
+
+    /// A pool of exactly these slots, for a caller that has decided what
+    /// encodes. Cards and shares of the CPU mix; the ladder hands each the
+    /// work its speed allows. A job that runs one encoder takes the first.
+    #[must_use]
+    pub fn of(slots: Vec<EncodeSlot>) -> Self {
+        let n = slots.len();
         Self {
-            gpu_indices: devices.iter().map(|d| d.index).collect(),
-            gpu_vendors: devices.iter().map(|d| d.vendor).collect(),
-            gpu_names: devices.iter().map(|d| d.name.clone()).collect(),
-            software_threads: None,
+            slots,
             free: Arc::new((0..n).map(|_| AtomicBool::new(true)).collect()),
             // Semaphore::new(0) is valid but `acquire` would deadlock.
             // We never acquire on the empty path because `claim()`
@@ -232,28 +287,32 @@ impl GpuPool {
     /// enforces "one encoder per lease" and nothing else.
     #[must_use]
     pub fn software(slots: usize, threads: usize) -> Self {
-        let n = slots.max(1);
-        Self {
-            gpu_indices: Vec::new(),
-            gpu_vendors: Vec::new(),
-            gpu_names: Vec::new(),
-            software_threads: Some(threads.max(1)),
-            free: Arc::new((0..n).map(|_| AtomicBool::new(true)).collect()),
-            permits: Arc::new(Semaphore::new(n)),
-            pending_claimers: Arc::new(AtomicUsize::new(0)),
-        }
+        let threads = threads.max(1);
+        Self::of(vec![EncodeSlot::Software { threads }; slots.max(1)])
     }
 
-    /// Whether this pool hands out software slots rather than cards.
+    /// The slots, in the order they were given.
+    #[must_use]
+    pub fn slots(&self) -> &[EncodeSlot] {
+        &self.slots
+    }
+
+    /// Whether this pool hands out software slots and no card.
     #[must_use]
     pub fn is_software(&self) -> bool {
-        self.software_threads.is_some()
+        self.software_threads().is_some()
     }
 
-    /// The thread budget of each software slot; `None` for a pool of cards.
+    /// The thread budget of each software slot; `None` for a pool with a card
+    /// in it.
     #[must_use]
     pub fn software_threads(&self) -> Option<usize> {
-        self.software_threads
+        let mut each = self.slots.iter().map(|slot| match slot {
+            EncodeSlot::Software { threads } => Some(*threads),
+            EncodeSlot::Card { .. } => None,
+        });
+        let first = each.next()??;
+        each.all(|t| t.is_some()).then_some(first)
     }
 
     /// How many variant tasks are currently parked inside `claim()`
@@ -294,20 +353,22 @@ impl GpuPool {
     /// Used by the worker's Phase 2 (2026-05-07) load-tick task to
     /// build the `worker_load` frame's `gpu_pool` field.
     ///
-    /// A software pool snapshots as empty: its slots are not cards, and the
-    /// admin view this feeds is a GPU inventory.
+    /// Software slots are left out: they are not cards, and the admin view
+    /// this feeds is a GPU inventory.
     #[must_use]
     pub fn snapshot_leases(&self) -> Vec<GpuLeaseEntry> {
-        self.gpu_indices
+        self.slots
             .iter()
-            .zip(self.gpu_vendors.iter())
-            .zip(self.gpu_names.iter())
             .enumerate()
-            .map(|(slot_idx, ((index, vendor), name))| GpuLeaseEntry {
-                vendor: *vendor,
-                name: name.clone(),
-                index: *index,
-                leased: !self.free[slot_idx].load(Ordering::Acquire),
+            .filter_map(|(slot_idx, slot)| match slot {
+                EncodeSlot::Card { card, backend } => Some(GpuLeaseEntry {
+                    vendor: card.vendor,
+                    name: card.name.clone(),
+                    index: card.index,
+                    leased: !self.free[slot_idx].load(Ordering::Acquire),
+                    backend: *backend,
+                }),
+                EncodeSlot::Software { .. } => None,
             })
             .collect()
     }
@@ -397,14 +458,15 @@ impl GpuPool {
                 .compare_exchange(true, false, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
-                let kind = match self.software_threads {
-                    Some(threads) => LeaseKind::Software {
+                let kind = match &self.slots[slot_idx] {
+                    EncodeSlot::Software { threads } => LeaseKind::Software {
                         slot: slot_idx,
-                        threads,
+                        threads: *threads,
                     },
-                    None => LeaseKind::Gpu {
-                        index: self.gpu_indices[slot_idx],
-                        vendor: self.gpu_vendors[slot_idx],
+                    EncodeSlot::Card { card, backend } => LeaseKind::Gpu {
+                        index: card.index,
+                        vendor: card.vendor,
+                        backend: *backend,
                     },
                 };
                 return Some(GpuLease {
@@ -858,7 +920,8 @@ mod tests {
             l.kind(),
             LeaseKind::Gpu {
                 index: 2,
-                vendor: GpuVendor::Intel
+                vendor: GpuVendor::Intel,
+                backend: None
             }
         );
         assert_eq!(l.gpu_index(), Some(2));
@@ -901,5 +964,55 @@ mod tests {
         ];
         got.sort_unstable();
         assert_eq!(got, vec![0, 2, 5]);
+    }
+
+    /// A pool of named slots leases each as it was given: a card's block,
+    /// another card's general cores, a share of the CPU.
+    #[tokio::test]
+    async fn named_slots_are_leased_as_given() {
+        let pool = Arc::new(GpuPool::of(vec![
+            EncodeSlot::Card {
+                card: synth(0),
+                backend: Some(EncoderBackend::Nvenc),
+            },
+            EncodeSlot::Card {
+                card: synth(1),
+                backend: Some(EncoderBackend::Vulkan),
+            },
+            EncodeSlot::Software { threads: 6 },
+        ]));
+        assert_eq!(pool.capacity(), 3);
+        assert!(!pool.is_software(), "it has cards");
+        assert_eq!(pool.software_threads(), None);
+        let cards = pool.snapshot_leases();
+        assert_eq!(
+            cards
+                .iter()
+                .map(|c| (c.index, c.backend))
+                .collect::<Vec<_>>(),
+            [
+                (0, Some(EncoderBackend::Nvenc)),
+                (1, Some(EncoderBackend::Vulkan))
+            ],
+            "the CPU is not a card"
+        );
+        let (a, b, c) = (
+            pool.claim().await.unwrap(),
+            pool.claim().await.unwrap(),
+            pool.claim().await.unwrap(),
+        );
+        assert_eq!(a.backend(VideoCodec::Av1), Some(EncoderBackend::Nvenc));
+        assert_eq!(b.backend(VideoCodec::Av1), Some(EncoderBackend::Vulkan));
+        assert_eq!(b.kind().to_string(), "gpu 1 (Nvidia, Vulkan)");
+        assert!(c.is_software());
+        assert_eq!((c.threads(), c.gpu_index()), (6, None));
+        assert!(pool.try_claim().is_none());
+    }
+
+    /// Cards without a named encoder keep the dispatch's own choice.
+    #[tokio::test]
+    async fn a_card_without_a_named_encoder_names_none() {
+        let pool = Arc::new(GpuPool::new(&[synth(0)]));
+        assert_eq!(pool.claim().await.unwrap().backend(VideoCodec::Av1), None);
     }
 }

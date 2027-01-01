@@ -1038,7 +1038,8 @@ async fn run_splice_job_inner(
         spec.resolve_output(primary.info.color_metadata, primary.info.pixel_format)
             .1,
     )?;
-    let (encode_gpu, encode_vendor) = multigpu::serial_target(spec.encode_policy, &encode_pool);
+    let serial = multigpu::serial_encoder(spec, &encode_pool, run::encoder_backend_override());
+    let (encode_gpu, encode_vendor) = (serial.gpu_index, serial.gpu_vendor);
     // Average-rate rungs are coded by the software encoder only, constant-rate
     // ones by the cards (see `multigpu::check_rate_pool`); a splice is serial,
     // so the pin counts.
@@ -1047,7 +1048,7 @@ async fn run_splice_job_inner(
         &encode_pool,
         spec.resolve_output(primary.info.color_metadata, primary.info.pixel_format)
             .1,
-        run::encoder_backend_override(),
+        serial.backend,
     )?;
     // `--decode-with-fastest`: benchmark decode-capable GPUs on the first clip
     // and prefer the quickest for the pump (the same decode GPU is used for
@@ -1219,6 +1220,7 @@ async fn run_splice_job_inner(
                 clip_sources,
                 spec,
                 base_cfg,
+                serial.backend,
                 frame_rate,
                 effective_total,
                 combined_audio,

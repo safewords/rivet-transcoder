@@ -57,7 +57,8 @@ facade (see [`lib.rs`](../crates/rivet/src/lib.rs) module docs and
 | [`decode_pump.rs`](../crates/rivet/src/decode_pump.rs) | The shared decode-once pump + fan-out — *the rung benefit*; `FrameNormalizer`, frame-rate-cap decimation, decode-range planning, the decoded-frame / encoder-frame hook calls. |
 | [`fit.rs`](../crates/rivet/src/fit.rs) | Fitting the source into each rung's box (`Fit`, `Orientation`, `Placement`, `fit_rungs`). |
 | [`multigpu/`](../crates/rivet/src/multigpu/) | The multi-GPU orchestrator: the ladder core (`ladder.rs`: range-split decode, scalers, ladder workers serving every rung, the drain/abort loop), the HLS and single-file units (`hls.rs`, `single_file.rs`), and the policy → device-set and pool helpers (`gpu_policy.rs`). |
-| [`gpu_pool.rs`](../crates/rivet/src/gpu_pool.rs) | `GpuPool` / `GpuLease` — one-encoder-per-GPU reservation (the NVENC deadlock fix), or software slots on a host with no usable encode silicon. |
+| [`gpu_pool.rs`](../crates/rivet/src/gpu_pool.rs) | `GpuPool` / `GpuLease` — one-encoder-per-GPU reservation (the NVENC deadlock fix), or software slots on a host with no usable encode silicon; `EncodeSlot`, for a caller that names both. |
+| [`measure.rs`](../crates/rivet/src/measure.rs) | How fast a set of encode slots, or one card's decoder, is: for a caller that chooses its hardware by speed. |
 | [`frame_queue.rs`](../crates/rivet/src/frame_queue.rs) | `SegmentChunkQueue` — bounded single-producer / multi-consumer chunk queue. |
 | [`rung_scaler.rs`](../crates/rivet/src/rung_scaler.rs) | Per-rung scaler task: fit + scale → group K frames into a `SegmentChunk`. |
 | [`encoder_worker/`](../crates/rivet/src/encoder_worker/) | Per-segment (HLS, `cmaf_worker.rs`) and per-chunk (single-file, `chunk_worker.rs`) encode, the `RungCodecInvariant` check (`invariant.rs`), and the per-worker encoder session pool (`session_pool.rs`). |

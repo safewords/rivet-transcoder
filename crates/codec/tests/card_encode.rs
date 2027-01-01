@@ -299,3 +299,72 @@ fn av1() {
     }
     check(VideoCodec::Av1);
 }
+
+/// A texture with a product in it, and two levels of noise: blocks of every
+/// length, intra ones with the large transform among them.
+fn busy(n: usize, w: usize, h: usize) -> Vec<VideoFrame> {
+    (0..n)
+        .map(|t| {
+            let mut out = Vec::with_capacity(w * h * 3 / 2);
+            for y in 0..h {
+                for x in 0..w {
+                    let (px, py) = (x + t * 2, y + t);
+                    let noise =
+                        (x.wrapping_mul(0x9E37) ^ y.wrapping_mul(0x79B9) ^ (t * 0x7F4A)) >> 5;
+                    out.push(
+                        (40 + (px / 3 + py / 5) % 96 + ((px * py) >> 7) % 32 + noise % 3) as u8,
+                    );
+                }
+            }
+            for p in 0..2 {
+                for y in 0..h / 2 {
+                    for x in 0..w / 2 {
+                        out.push((112 + (x + y * (p + 1) + t) / 16 % 32) as u8);
+                    }
+                }
+            }
+            VideoFrame::new(
+                Bytes::from(out),
+                w as u32,
+                h as u32,
+                PixelFormat::Yuv420p,
+                ColorSpace::Bt709,
+                t as u64,
+            )
+        })
+        .collect()
+}
+
+/// Larger and busier than the clips above: what a card's driver does with
+/// every kind of block, against the same kernels on the CPU.
+#[test]
+fn a_busy_picture_is_the_same_on_a_card() {
+    let (w, h) = (1280, 720);
+    let frames = busy(6, w, h);
+    for codec in [VideoCodec::H264, VideoCodec::H265, VideoCodec::Av1] {
+        let config = EncoderConfig {
+            width: w as u32,
+            height: h as u32,
+            codec,
+            ..Default::default()
+        };
+        let mut host = on_host(config.clone()).unwrap();
+        let want = encode(host.as_mut(), &frames).unwrap_or_else(|e| panic!("{codec:?}: {e:#}"));
+        assert_eq!(
+            decode(codec, PixelFormat::Yuv420p, &want).len(),
+            frames.len()
+        );
+        match card::encoder(config, 0) {
+            Ok(mut e) => {
+                let got = encode(e.as_mut(), &frames)
+                    .unwrap_or_else(|e| panic!("{codec:?} on the card: {e:#}"));
+                for (i, (g, w)) in got.iter().zip(&want).enumerate() {
+                    assert!(g.data == w.data, "{codec:?}: packet {i} is not the host's");
+                }
+                println!("{codec:?}: the card's packets are the host's");
+            }
+            Err(e) if card::required() => panic!("{codec:?}: no encoder on the card: {e:#}"),
+            Err(e) => println!("{codec:?}: no card: {e:#}"),
+        }
+    }
+}

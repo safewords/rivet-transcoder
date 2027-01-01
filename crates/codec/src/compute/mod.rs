@@ -228,6 +228,27 @@ pub fn decoder(
     })
 }
 
+/// An encoder for `config` with its kernels run on `threads` of the CPU: slow,
+/// and by construction what a card that runs them rightly puts out, byte for
+/// byte. It is what a card is checked against.
+///
+/// # Errors
+///
+/// When no kernels encode the codec, or the encoder does not take `config`.
+pub fn encoder_on_the_cpu(config: EncoderConfig, threads: usize) -> Result<Box<dyn Encoder>> {
+    Ok(match config.codec {
+        VideoCodec::Av1 => Box::new(encode::av1_sw::Av1Encoder::on_device(
+            config,
+            Arc::new(move || Ok(Box::new(av1::gpu::device::HostDevice::new(threads)) as _)),
+        )?),
+        VideoCodec::H264 | VideoCodec::H265 => Box::new(encode::h26x_sw::H26xEncoder::on_device(
+            config,
+            Arc::new(move || Ok(Box::new(h26x::gpu::device::HostDevice::new(threads)) as _)),
+        )?),
+        other => bail!("no kernels encode {}", other.label()),
+    })
+}
+
 /// An encoder for `config` on card `ordinal` (the driver's number).
 ///
 /// # Errors
