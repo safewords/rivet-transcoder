@@ -64,6 +64,7 @@ pub mod live;
 /// Batch manifest DSL (YAML/JSON), opt-in `batch` feature.
 #[cfg(feature = "batch")]
 pub mod manifest;
+pub mod measure;
 pub mod multigpu;
 /// NDI in and out (opt-in `ndi` feature).
 #[cfg(feature = "ndi")]
@@ -101,7 +102,7 @@ pub use codec;
 pub use container;
 
 // Flatten the most common entry points to the crate root.
-pub use gpu_pool::{GpuLease, GpuPool, LeaseKind};
+pub use gpu_pool::{EncodeSlot, GpuLease, GpuPool, LeaseKind};
 pub use job::{
     AudioHooksOutput, Clip, JobOutput, LiveEnd, LiveStats, LiveTarget, RungArtifact, RungOutput,
     run_audio_hooks, run_audio_hooks_blocking, run_job, run_job_blocking, run_job_blocking_owned,

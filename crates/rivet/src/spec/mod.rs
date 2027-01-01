@@ -144,6 +144,14 @@ pub struct OutputSpec {
     pub gpu_index: Option<u32>,
     /// How to spread encode work across GPUs. See [`EncodePolicy`].
     pub encode_policy: EncodePolicy,
+    /// Exactly what encodes, for a caller that has decided: cards with the
+    /// encoder to use on each, shares of the CPU, or both
+    /// ([`EncodeSlot`](crate::gpu_pool::EncodeSlot)). The engine then leaves
+    /// `encode_policy` to say only how the work is laid across them, and a job
+    /// that runs one encoder takes the first. Empty, the default: the cards
+    /// `encode_policy` selects, or the CPU when none of them encodes the codec.
+    /// [`crate::measure`] times slots for a caller that chooses by speed.
+    pub encode_slots: Vec<crate::gpu_pool::EncodeSlot>,
     /// The decode plan — which card(s) decode and whether the decode is split
     /// into ranges across them. See [`DecodePolicy`]: `Auto` (split, one range
     /// per capable card), `Whole`, `SpecificGpu(i)`, `FastestGpu`, `Ranges(n)`.
@@ -239,6 +247,7 @@ impl Default for OutputSpec {
             input_frame_rate: None,
             gpu_index: None,
             encode_policy: EncodePolicy::default(),
+            encode_slots: Vec::new(),
             decode_policy: DecodePolicy::Auto,
             gop: None,
             gop_seconds: None,
@@ -424,6 +433,13 @@ impl OutputSpec {
         if let EncodePolicy::SingleGpu(idx) = policy {
             self.gpu_index = idx;
         }
+        self
+    }
+
+    /// Name what encodes: see [`encode_slots`](Self::encode_slots).
+    #[must_use]
+    pub fn encode_on(mut self, slots: Vec<crate::gpu_pool::EncodeSlot>) -> Self {
+        self.encode_slots = slots;
         self
     }
 

@@ -649,6 +649,14 @@ card for which there is no CUDA, ROCm or OpenCL.
 The kernels are shaders of their own, `src/vulkan` of `rivet-kernels`, made by
 [`vulkan.py`](../crates/kernels/device/vulkan.py) from the form for Mesa's OpenCL.
 
+**The driver's version matters.** It compiles the shaders, and some compile them
+wrongly without saying so. On an RX 550 the encoders give the bytes they should
+with Mesa 25.2.8 and 26.1.6. With Mesa 25.0.7, which Debian 13 has, only H.265's
+do, and AMD's own Vulkan driver of 2023 gets H.264 wrong. Debian's backports have
+26.1.6. [`rivet::measure::check_general_cores`](../crates/rivet/src/measure.rs)
+compares a card with the same kernels on the CPU in a second or two, and
+`cargo run --release --example speeds` says which of them pass.
+
 It has run on the RX 550 (RADV, Mesa 25.2.8) and on Mesa's software device
 (lavapipe). On the card the `card_*` tests and 40 random cases of each codec both
 ways give the CPU's bytes, and Khronos's validation layer has nothing to say. It is

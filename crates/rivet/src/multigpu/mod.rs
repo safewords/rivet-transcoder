@@ -50,7 +50,6 @@ pub(crate) mod speed;
 
 #[cfg(all(test, feature = "server"))]
 pub(crate) use gpu_policy::cards_for_policy;
-pub(crate) use gpu_policy::check_rate_pool;
 #[cfg(test)]
 pub(crate) use gpu_policy::host_verdicts;
 pub use gpu_policy::{
@@ -59,7 +58,9 @@ pub use gpu_policy::{
     host_software_pool_plan, policy_gpu_indices, serial_gpu_for_policy, serial_target,
     software_only, software_pool_plan,
 };
+pub(crate) use gpu_policy::{SerialEncoder, check_rate_pool, encoder_of, serial_encoder};
 pub use hls::run_multigpu_hls;
+pub(crate) use ladder::general_core_encoders;
 pub use single_file::{RungPackets, run_multigpu_single_file, single_file_chunk_frames};
 
 /// The run was stopped by its caller's cancel signal

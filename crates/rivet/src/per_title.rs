@@ -319,20 +319,21 @@ pub async fn sweep_on_pool(
 
         let frames = Arc::clone(&frames);
         let mut config = base.clone();
-        // A software lease leaves both unpinned (the dispatch falls through
-        // to the software tier) and hands the candidate its thread share.
+        // A software lease pins no card and hands the candidate its thread
+        // share.
         config.gpu_index = lease.gpu_index();
         config.gpu_vendor = lease.vendor();
         if lease.is_software() {
             config.threads = lease.threads();
         }
+        let backend = lease.backend(config.codec);
 
         tasks.spawn_blocking(move || {
             // The lease moves in and is dropped when this returns, which is
             // what hands the card to the next candidate — or to the ladder,
             // once the sweep is done.
             let _lease = lease;
-            match bench::measure_candidate(&config, &frames, delta) {
+            match bench::measure_candidate_on(&config, backend, &frames, delta) {
                 Ok(sample) => Some(sample),
                 Err(e) => {
                     tracing::warn!(delta, error = %e, "per-title: a candidate failed; the sweep continues without it");

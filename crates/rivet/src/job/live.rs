@@ -38,7 +38,6 @@ use anyhow::{Context, Result, bail};
 use codec::audio::AudioFrame;
 use codec::encode::{self, EncoderConfig};
 use codec::frame::{StreamInfo, VideoFrame};
-use codec::gpu::GpuVendor;
 use container::AudioInfo;
 use container::cmaf::{CmafAudioMuxer, CmafTrackManifest, CmafVideoMuxer, CmafVideoMuxerOptions};
 use container::hls::{AudioVariantSpec, VideoVariantSpec};
@@ -567,34 +566,31 @@ static LIVE_CURSOR: AtomicUsize = AtomicUsize::new(0);
 fn placement(
     spec: &OutputSpec,
     output_pixel_format: codec::frame::PixelFormat,
-) -> Result<Vec<(Option<u32>, Option<GpuVendor>)>> {
+) -> Result<Vec<multigpu::SerialEncoder>> {
     let rungs = spec.rungs.len();
     let serial_pool = multigpu::gpu_pool_for_serial_job(spec, output_pixel_format)?;
-    multigpu::check_rate_pool(
-        spec,
-        &serial_pool,
-        output_pixel_format,
-        encoder_backend_override(),
-    )?;
-    let serial = multigpu::serial_target(spec.encode_policy, &serial_pool);
+    let serial = multigpu::serial_encoder(spec, &serial_pool, encoder_backend_override());
+    multigpu::check_rate_pool(spec, &serial_pool, output_pixel_format, serial.backend)?;
     let rate_rungs = spec
         .rungs
         .iter()
         .any(|r| r.quality.overrides.bitrate.is_some());
-    if !spec.encode_policy.spreads() || encoder_backend_override().is_some() || rate_rungs {
+    let chosen = !spec.encode_slots.is_empty();
+    if !spec.encode_policy.spreads()
+        || (!chosen && encoder_backend_override().is_some())
+        || rate_rungs
+    {
         return Ok(vec![serial; rungs]);
     }
     let pool = match multigpu::gpu_pool_for_job(spec, output_pixel_format) {
-        Ok(p) if !p.is_software() && p.capacity() > 1 => p,
+        Ok(p) if (chosen || !p.is_software()) && p.capacity() > 1 => p,
         _ => return Ok(vec![serial; rungs]),
     };
-    let slots = pool.snapshot_leases();
+    let slots = pool.slots();
+    let codec = spec.video_codec.codec();
     let start = LIVE_CURSOR.fetch_add(rungs, Ordering::Relaxed);
     Ok((0..rungs)
-        .map(|i| {
-            let s = &slots[(start + i) % slots.len()];
-            (Some(s.index), Some(s.vendor))
-        })
+        .map(|i| multigpu::encoder_of(&slots[(start + i) % slots.len()], codec))
         .collect())
 }
 
@@ -652,6 +648,7 @@ struct RungWork {
     index: usize,
     rung: Rung,
     cfg: EncoderConfig,
+    backend: Option<codec::encode::EncoderBackend>,
     frame_rate: (u32, u32),
     frames_total: Option<u64>,
     sink: Arc<dyn ProgressSink>,
@@ -667,7 +664,7 @@ fn file_worker(
     let fps = rate_f64(w.frame_rate);
     let codec = w.cfg.codec;
     let color = w.cfg.color_metadata;
-    let mut encoder = encode::select_encoder(w.cfg, encoder_backend_override())
+    let mut encoder = encode::select_encoder(w.cfg, w.backend)
         .with_context(|| format!("creating encoder for rung {}", w.rung.label))?;
     let mut muxer = FileMuxer::new(container, w.rung.width, w.rung.height, fps, codec, false)?;
     muxer.set_color_metadata(color);
@@ -792,7 +789,7 @@ fn hls_worker(
     let color = w.cfg.color_metadata;
     let declared = codec::encode::tuning::ConstantRate::from_overrides(&w.rung.quality.overrides)
         .map(|c| c.bps);
-    let mut encoder = encode::select_encoder(w.cfg.clone(), encoder_backend_override())
+    let mut encoder = encode::select_encoder(w.cfg.clone(), w.backend)
         .with_context(|| format!("creating encoder for rung {}", w.rung.label))?;
     let relative_dir = format!("video/{}", w.rung.label);
     let root = live.lock().unwrap().root.clone();
@@ -1161,7 +1158,14 @@ impl<'a> Engine<'a> {
         let threads = serial_threads_per_rung(rungs.len());
         let places = match output {
             Output::Encode => placement(&resolved, output_pixel_format)?,
-            Output::Ndi => vec![(None, None); rungs.len()],
+            Output::Ndi => vec![
+                multigpu::SerialEncoder {
+                    gpu_index: None,
+                    gpu_vendor: None,
+                    backend: None,
+                };
+                rungs.len()
+            ],
         };
         if let LiveTarget::Dir(root) = target {
             std::fs::create_dir_all(root)
@@ -1183,13 +1187,13 @@ impl<'a> Engine<'a> {
             ));
         }
         for (index, rung) in rungs.iter().enumerate() {
-            let (gpu_index, gpu_vendor) = places[index];
+            let place = places[index];
             let mut cfg = EncoderConfig {
                 frame_rate: fps,
                 pixel_format: output_pixel_format,
                 color_metadata: output_color,
-                gpu_index,
-                gpu_vendor,
+                gpu_index: place.gpu_index,
+                gpu_vendor: place.gpu_vendor,
                 codec: resolved.video_codec.codec(),
                 threads,
                 width: rung.width,
@@ -1233,11 +1237,12 @@ impl<'a> Engine<'a> {
                 width = rung.width,
                 height = rung.height,
                 codec = cfg.codec.label(),
-                gpu = ?gpu_index,
-                vendor = ?gpu_vendor,
+                gpu = ?place.gpu_index,
+                vendor = ?place.gpu_vendor,
                 "live rung"
             );
             let work = RungWork {
+                backend: place.backend,
                 index,
                 rung: rung.clone(),
                 cfg,

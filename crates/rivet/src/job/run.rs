@@ -157,15 +157,11 @@ pub(super) async fn run_single_file(
     // `gpu:N`), so the dispatcher cannot slide to another vendor or to
     // software if that card declines; auto for an unpinned policy, as before.
     // Decode follows the explicit decode_gpu override, else the same GPU.
-    let (encode_gpu, encode_vendor) = multigpu::serial_target(spec.encode_policy, &gpu_pool);
+    let serial = multigpu::serial_encoder(spec, &gpu_pool, encoder_backend_override());
+    let (encode_gpu, encode_vendor) = (serial.gpu_index, serial.gpu_vendor);
     // Bitrate rungs are coded by the software encoder only, which the serial
     // encoder builds by name when pinned to it whatever the pool holds.
-    multigpu::check_rate_pool(
-        spec,
-        &gpu_pool,
-        output_pixel_format,
-        encoder_backend_override(),
-    )?;
+    multigpu::check_rate_pool(spec, &gpu_pool, output_pixel_format, serial.backend)?;
     let decode_gpu = spec.decode_policy.gpu_index().or(encode_gpu);
     let (output_color_metadata, output_pixel_format) =
         spec.resolve_output(header.info.color_metadata, header.info.pixel_format);
@@ -227,6 +223,7 @@ pub(super) async fn run_single_file(
         vec![clip],
         spec,
         base_cfg,
+        serial.backend,
         frame_rate,
         effective_total,
         trimmed_audio,
@@ -246,6 +243,7 @@ pub(super) async fn run_serial_single_file(
     clips: Vec<ClipSource>,
     spec: &OutputSpec,
     base_cfg: EncoderConfig,
+    backend: Option<EncoderBackend>,
     frame_rate: f64,
     effective_total: Option<u64>,
     audio: Option<PreparedAudio>,
@@ -254,7 +252,6 @@ pub(super) async fn run_serial_single_file(
     // The (first clip's) late video start `(ticks, timescale)`; `(0, 1)` for none.
     video_delay: (u64, u32),
 ) -> Result<Vec<RungOutput>> {
-    let backend_override = encoder_backend_override();
     let container = spec.container;
     let rt = tokio::runtime::Handle::current();
 
@@ -287,7 +284,7 @@ pub(super) async fn run_serial_single_file(
                 &rung,
                 rx,
                 base_cfg,
-                backend_override,
+                backend,
                 frame_rate,
                 effective_total,
                 audio.as_ref(),
