@@ -1136,7 +1136,8 @@ pub const DECODE_BENCH_FRAMES: usize = 120;
 /// return the fastest `gpu_index` (what `--decode-with-fastest` pins the pump
 /// to). Construction + first-frame latency is excluded — the clock starts after
 /// a small warmup — so the number reflects steady-state decode throughput, not
-/// driver init. Candidates that fail to construct or decode are skipped;
+/// driver init. Candidates that fail to construct or refuse the stream are
+/// skipped, not timed with the CPU doing their work;
 /// returns `None` if no candidate produced frames or fewer than two candidates
 /// were given (nothing to choose).
 pub fn fastest_decode_gpu(
@@ -1196,8 +1197,9 @@ fn bench_decode_gpu(
 ) -> Result<Option<f64>> {
     const WARMUP: usize = 8;
     let target = WARMUP + measure_frames;
-    let mut demuxer = streaming::demux_streaming(input).context("demux for decode bench")?;
-    let mut decoder = decode::create_decoder_on(codec_name, info.clone(), Some(gpu))
+    let mut demuxer =
+        streaming::demux_streaming_shared(input.clone()).context("demux for decode bench")?;
+    let mut decoder = decode::create_decoder_on_card_only(codec_name, info.clone(), gpu)
         .context("create decoder for bench")?;
     let mut decoded = 0usize;
     let mut clock: Option<Instant> = None;

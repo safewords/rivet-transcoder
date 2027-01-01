@@ -825,7 +825,9 @@ spec.encode_on(vec![
 Which is faster, the card's general cores or the CPU beside it, depends on both,
 on the codec, and on the effort (`SpeedTier`): the CPU gains most from less of it. [`rivet::measure`](../crates/rivet/src/measure.rs) times them:
 `encode_speed` a set of slots, as the ladder would run them, and `decode_speed`
-one card's decoder. A card's general cores are compared with the same kernels on
+one card's decoder, on a clip it is given or on the start of a source
+(`Clip::start_of`). `try_encoder` says whether a slot takes an encoder's exact
+settings. When a card refuses, they say so, and nothing else does its work. A card's general cores are compared with the same kernels on
 the CPU first, and not timed when their driver gets them wrong. It only reports. `cargo run --release --example speeds`
 prints the table for a machine.
 
