@@ -130,6 +130,19 @@ The front-end features of `rivet-transcoder` are `server` (`rivet serve`),
 On Windows the project links the static MSVC CRT.
 See [README → Building](README.md#building) and [`docs/`](docs/) for the full map.
 
+## Before you commit
+
+Formatting, clippy (with its pedantic lints) and the quick tests are checked
+before a commit, here and in every crate's repository, so that what is pushed
+has passed them. Turn the hooks on once in each clone:
+
+```sh
+make hooks      # git config core.hooksPath .githooks, here and in each submodule
+```
+
+A commit that stages something the checks could judge runs the commands in
+[`.githooks/checks`](.githooks/checks) and is refused at the first that fails.
+
 ## Before you submit
 
 - **Tests pass.** Add tests for new behaviour, and run the gate in

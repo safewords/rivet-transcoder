@@ -1,0 +1,9 @@
+# What .githooks/pre-commit runs, a command a line, in order.
+# Keep it in step with what .github/workflows/ci.yml lints and
+# .github/ci/tests.sh tests. The groups of tests.sh that need a Linux runner's
+# tools, or minutes of whole jobs, are left to CI.
+cargo fmt --check -p rivet-codec -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example
+cargo clippy -p rivet-codec -p rivet-transcoder -p rivet-transcribe -p rivet-yolo-example --no-deps --all-targets --locked --features rivet-transcoder/server,rivet-transcoder/batch,rivet-transcoder/image,rivet-transcoder/thumbnail,rivet-transcoder/ipc,rivet-transcoder/ndi,rivet-transcoder/qsv,rivet-transcoder/nvidia,rivet-transcoder/amd,rivet-transcoder/av1-sw-fallback,rivet-transcoder/rav1e-fallback,rivet-transcoder/rav1d-fallback,rivet-transcoder/h26x-fallback,rivet-transcoder/dpir -- -D warnings
+cargo test -p rivet-codec --lib --features serde --locked
+cargo test -p rivet-codec --lib --features serde,qsv,nvidia,amd --locked
+cargo test -p rivet-transcoder --lib --features server,batch,ipc,thumbnail,image,ndi --locked
