@@ -31,7 +31,7 @@ PROFILE_DIR := $(if $(filter dev,$(PROFILE)),debug,$(PROFILE))
 BIN := target/$(PROFILE_DIR)/rivet$(EXE)
 
 .DEFAULT_GOAL := all
-.PHONY: all help submodules submodules-update submodules-status build debug \
+.PHONY: all help submodules submodules-update submodules-status hooks build debug \
         dist install run ndi test test-ndi test-all msrv fmt fmt-check \
         clippy lint doc check clean distclean
 
@@ -58,6 +58,10 @@ submodules-update: ## Move every submodule to the tip of its tracked branch (dev
 
 submodules-status: ## Show each submodule's commit and whether it moved.
 	git submodule status --recursive
+
+hooks: ## Turn on the pre-commit checks, here and in every submodule.
+	git config core.hooksPath .githooks
+	git submodule foreach --quiet --recursive 'git config core.hooksPath .githooks'
 
 # ── Build ─────────────────────────────────────────────────────────────
 
